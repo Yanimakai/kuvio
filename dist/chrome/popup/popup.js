@@ -1,5 +1,6 @@
 import { clearAllBookmarks, deleteBookmark, getAllBookmarks, getSettings, saveSettings, restoreBookmark, updateBookmarkReview, upsertBookmark } from '../shared/storage.js';
 import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
+import { STORAGE_KEYS } from '../shared/constants.js';
 import { applyTranslations, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchAniListEntries,
@@ -143,6 +144,12 @@ const IS_TAB_MODE = POPUP_URL_PARAMS.get('tab') === '1';
 
 const firefoxPermBanner = document.getElementById('firefox-perm-banner');
 const btnFfGrantPerm = document.getElementById('btn-ff-grant-perm');
+
+const SUPPORTS_SIDE_PANEL = Boolean(chrome.sidePanel?.setPanelBehavior);
+const settingSidePanelRow = document.getElementById('setting-sidepanel-row');
+const settingSidePanel = document.getElementById('setting-sidepanel');
+let currentWindowId = null;
+let isSidePanelMode = false;
 
 const settingsMergedList = document.getElementById('settings-merged-list');
 const settingsMergeControls = document.getElementById('settings-merge-controls');
@@ -1416,6 +1423,12 @@ function applyTheme(theme) {
 
 // --- Paramètres ---
 function applySettingsToUI() {
+
+  if (settingSidePanelRow && settingSidePanel) {
+    settingSidePanelRow.classList.toggle('hidden', !SUPPORTS_SIDE_PANEL);
+    settingSidePanel.checked = Boolean(appSettings.openInSidePanel);
+  }
+
   const enabled = appSettings.enabledCategories;
 
   renderFilterBar();
@@ -2059,6 +2072,73 @@ function applyTabModeOnInit() {
   }
 }
 
+// --- Panneau latéral Chrome + synchro temps réel ---
+async function detectAndApplySidePanelMode() {
+  if (IS_TAB_MODE || !SUPPORTS_SIDE_PANEL) return;
+
+  try {
+    const win = await chrome.windows.getCurrent();
+    currentWindowId = win?.id ?? null;
+  } catch {
+    currentWindowId = null;
+  }
+
+  let detected = window.innerHeight > 605;
+  if (!detected && chrome.runtime?.getContexts) {
+    try {
+      const [sidePanels, popups] = await Promise.all([
+        chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }),
+        chrome.runtime.getContexts({ contextTypes: ['POPUP'] }),
+      ]);
+      if (sidePanels.length > 0 && popups.length === 0) {
+        detected = true;
+      }
+    } catch {
+      // Fallback sur la hauteur de fenêtre
+    }
+  }
+
+  isSidePanelMode = detected;
+  if (isSidePanelMode) {
+    document.body.classList.add('sidepanel-mode');
+  }
+}
+
+settingSidePanel?.addEventListener('change', async () => {
+  if (!SUPPORTS_SIDE_PANEL) return;
+  const enabled = Boolean(settingSidePanel.checked);
+
+  // Lance l'ouverture immédiatement dans le geste utilisateur pour ne pas perdre le focus
+  const openPromise =
+    enabled && !isSidePanelMode && currentWindowId && chrome.sidePanel?.open
+      ? chrome.sidePanel.open({ windowId: currentWindowId }).catch(() => {})
+      : Promise.resolve();
+
+  appSettings = await saveSettings({ openInSidePanel: enabled });
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: enabled });
+  await openPromise;
+
+  if (enabled && !isSidePanelMode) {
+    window.close();
+  } else if (!enabled && isSidePanelMode) {
+    showStatus(t('sidePanelDisabledMsg'));
+  } else {
+    showStatus(t('settingsSaved'));
+  }
+});
+
+// Rafraîchit la liste en direct quand le panneau latéral (ou un onglet) reste ouvert pendant la lecture
+let liveRefreshTimer = null;
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes[STORAGE_KEYS.BOOKMARKS]) return;
+  if (!isSidePanelMode && !IS_TAB_MODE) return;
+
+  clearTimeout(liveRefreshTimer);
+  liveRefreshTimer = setTimeout(() => {
+    loadBookmarks();
+  }, 250);
+});
+
 // Initialisation
 async function initPopup() {
   populateLanguageSelect();
@@ -2068,6 +2148,7 @@ async function initPopup() {
   applySettingsToUI();
   await loadBookmarks();
   await checkFirefoxHostPermissions();
+  await detectAndApplySidePanelMode();
   applyTabModeOnInit();
 }
 

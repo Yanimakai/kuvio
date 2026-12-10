@@ -1,32 +1,32 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manga Tracker — Ma Tier List</title>
+  <title>Manga Tracker — My Tier List</title>
   <link rel="stylesheet" href="tierlist.css" />
 </head>
 <body>
   <header class="tl-header">
     <div class="tl-title-group">
-      <h1>Ma Tier List</h1>
-      <p id="tl-subtitle" class="tl-subtitle">Chargement...</p>
+      <h1 id="tl-heading">My Tier List</h1>
+      <p id="tl-subtitle" class="tl-subtitle">Loading...</p>
     </div>
 
     <div class="tl-toolbar">
       <label class="tl-toggle">
         <input id="toggle-scores" type="checkbox" checked />
-        Afficher les notes
+        <span id="lbl-show-scores">Show ratings</span>
       </label>
       <label class="tl-toggle">
         <input id="toggle-empty" type="checkbox" checked />
-        Afficher les tiers vides
+        <span id="lbl-show-empty">Show empty tiers</span>
       </label>
 
       <div class="tl-actions">
-        <button id="btn-download" class="btn btn-primary" type="button">Télécharger PNG</button>
-        <button id="btn-copy" class="btn btn-secondary" type="button">Copier l'image</button>
-        <button id="btn-share" class="btn btn-secondary" type="button">Partager</button>
+        <button id="btn-download" class="btn btn-primary" type="button">Download PNG</button>
+        <button id="btn-copy" class="btn btn-secondary" type="button">Copy image</button>
+        <button id="btn-share" class="btn btn-secondary" type="button">Share</button>
       </div>
     </div>
   </header>

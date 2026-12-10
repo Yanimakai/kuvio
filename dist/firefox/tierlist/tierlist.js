@@ -1,5 +1,6 @@
-import { getAllBookmarks } from '../shared/storage.js';
+import { getAllBookmarks, getSettings } from '../shared/storage.js';
 import { sanitizeUrl } from '../shared/sanitizer.js';
+import { setLanguage, t } from '../shared/i18n.js';
 
 const DEFAULT_TIERS = [
   { name: 'S+', min: 10, color: '#ff4d4d' },
@@ -12,25 +13,327 @@ const DEFAULT_TIERS = [
   { name: 'F', min: 0, color: '#6b7280' },
 ];
 
-const CATEGORY_LABELS = {
-  manga: 'Manga',
-  manhwa: 'Manhwa',
-  manhua: 'Manhua',
-  other: 'Autre',
+const CATEGORY_I18N_KEY = {
+  manga: 'catManga',
+  manhwa: 'catManhwa',
+  manhua: 'catManhua',
+  ln: 'catLn',
+  anime: 'catAnime',
+  series: 'catSeries',
+  other: 'catOther',
+};
+
+const COMMA_DECIMAL_LANGS = new Set(['fr', 'es', 'pt', 'de', 'it', 'ru', 'id']);
+
+const TIERLIST_COPY = {
+  en: {
+    pageTitle: 'Manga Tracker — My Tier List',
+    heading: 'My Tier List',
+    canvasTitle: 'My Tier List — Manga Tracker',
+    loading: 'Loading...',
+    showScores: 'Show ratings',
+    showEmpty: 'Show empty tiers',
+    download: 'Download PNG',
+    copy: 'Copy image',
+    share: 'Share',
+    ratedSingle: '{n} rated work',
+    ratedPlural: '{n} rated works',
+    empty: 'No rated works in the selected categories. Rate your titles out of 10 in the extension, then regenerate your Tier List!',
+    downloaded: 'PNG image downloaded!',
+    downloadErr: 'Unable to generate PNG.',
+    copied: 'Image copied! Paste it with Ctrl + V in Discord, WhatsApp, or anywhere.',
+    copyErr: 'Copy blocked by browser — use "Download PNG".',
+    shareTitle: 'My Tier List',
+    shareText: 'Here is my Tier List generated with Manga Tracker!',
+    shareFallback: 'Native share unavailable here: image copied to clipboard (Ctrl + V)!',
+    shareErr: 'Share canceled or unavailable.',
+  },
+  fr: {
+    pageTitle: 'Manga Tracker — Ma Tier List',
+    heading: 'Ma Tier List',
+    canvasTitle: 'Ma Tier List — Manga Tracker',
+    loading: 'Chargement...',
+    showScores: 'Afficher les notes',
+    showEmpty: 'Afficher les tiers vides',
+    download: 'Télécharger PNG',
+    copy: "Copier l'image",
+    share: 'Partager',
+    ratedSingle: '{n} œuvre notée',
+    ratedPlural: '{n} œuvres notées',
+    empty: "Aucune œuvre notée dans les catégories sélectionnées. Ajoute des notes sur 10 depuis l'extension puis régénère ta Tier List !",
+    downloaded: 'Image PNG téléchargée !',
+    downloadErr: 'Impossible de générer le PNG.',
+    copied: 'Image copiée ! Tu peux faire Ctrl + V dans WhatsApp, Discord ou Gmail.',
+    copyErr: 'Copie bloquée par le navigateur — utilise « Télécharger PNG ».',
+    shareTitle: 'Ma Tier List',
+    shareText: 'Voici ma Tier List générée avec Manga Tracker !',
+    shareFallback: 'Partage natif non supporté ici : image copiée dans le presse-papiers (Ctrl + V) !',
+    shareErr: 'Partage annulé ou indisponible.',
+  },
+  zh: {
+    pageTitle: 'Manga Tracker — 我的排行榜',
+    heading: '我的 Tier List',
+    canvasTitle: '我的 Tier List — Manga Tracker',
+    loading: '加载中...',
+    showScores: '显示评分',
+    showEmpty: '显示空白等级',
+    download: '下载 PNG',
+    copy: '复制图片',
+    share: '分享',
+    ratedSingle: '{n} 部已评分作品',
+    ratedPlural: '{n} 部已评分作品',
+    empty: '所选分类中没有已评分的作品。请先在扩展中给作品评分（满分 10 分），再重新生成！',
+    downloaded: 'PNG 图片已下载！',
+    downloadErr: '无法生成 PNG 图片。',
+    copied: '图片已复制！可直接 Ctrl + V 粘贴到 Discord、微信等处。',
+    copyErr: '浏览器阻止了复制 — 请使用“下载 PNG”。',
+    shareTitle: '我的 Tier List',
+    shareText: '这是我用 Manga Tracker 生成的 Tier List！',
+    shareFallback: '不支持系统分享：图片已复制到剪贴板 (Ctrl + V)！',
+    shareErr: '分享已取消或不可用。',
+  },
+  es: {
+    pageTitle: 'Manga Tracker — Mi Tier List',
+    heading: 'Mi Tier List',
+    canvasTitle: 'Mi Tier List — Manga Tracker',
+    loading: 'Cargando...',
+    showScores: 'Mostrar notas',
+    showEmpty: 'Mostrar niveles vacíos',
+    download: 'Descargar PNG',
+    copy: 'Copiar imagen',
+    share: 'Compartir',
+    ratedSingle: '{n} obra puntuada',
+    ratedPlural: '{n} obras puntuadas',
+    empty: 'No hay obras puntuadas en las categorías seleccionadas. Puntúa tus títulos sobre 10 en la extensión y vuelve a generarla.',
+    downloaded: '¡Imagen PNG descargada!',
+    downloadErr: 'No se pudo generar el PNG.',
+    copied: '¡Imagen copiada! Puedes pegarla con Ctrl + V en Discord o WhatsApp.',
+    copyErr: 'Copia bloqueada por el navegador — usa «Descargar PNG».',
+    shareTitle: 'Mi Tier List',
+    shareText: '¡Aquí tienes mi Tier List creada con Manga Tracker!',
+    shareFallback: 'Compartir no disponible aquí: ¡imagen copiada al portapapeles (Ctrl + V)!',
+    shareErr: 'Compartir cancelado o no disponible.',
+  },
+  ar: {
+    pageTitle: 'Manga Tracker — قائمة الترتيب الخاصة بي',
+    heading: 'قائمة Tier List الخاصة بي',
+    canvasTitle: 'Tier List — Manga Tracker',
+    loading: 'جارٍ التحميل...',
+    showScores: 'إظهار التقييمات',
+    showEmpty: 'إظهار الفئات الفارغة',
+    download: 'تنزيل PNG',
+    copy: 'نسخ الصورة',
+    share: 'مشاركة',
+    ratedSingle: '{n} عمل مُقيَّم',
+    ratedPlural: '{n} أعمال مُقيَّمة',
+    empty: 'لا توجد أعمال مُقيَّمة في الفئات المختارة. أضف تقييمات من 10 في الإضافة ثم أعد إنشاء القائمة!',
+    downloaded: 'تم تنزيل صورة PNG!',
+    downloadErr: 'تعذّر إنشاء صورة PNG.',
+    copied: 'تم نسخ الصورة! يمكنك لصقها عبر Ctrl + V في Discord أو WhatsApp.',
+    copyErr: 'المتصفح منع النسخ — استخدم «تنزيل PNG».',
+    shareTitle: 'قائمة Tier List الخاصة بي',
+    shareText: 'هذه قائمتي التي أنشأتها عبر Manga Tracker!',
+    shareFallback: 'المشاركة غير مدعومة هنا: تم نسخ الصورة إلى الحافظة (Ctrl + V)!',
+    shareErr: 'تم إلغاء المشاركة أو أنها غير متوفرة.',
+  },
+  pt: {
+    pageTitle: 'Manga Tracker — Minha Tier List',
+    heading: 'Minha Tier List',
+    canvasTitle: 'Minha Tier List — Manga Tracker',
+    loading: 'Carregando...',
+    showScores: 'Mostrar notas',
+    showEmpty: 'Mostrar tiers vazios',
+    download: 'Baixar PNG',
+    copy: 'Copiar imagem',
+    share: 'Compartilhar',
+    ratedSingle: '{n} obra avaliada',
+    ratedPlural: '{n} obras avaliadas',
+    empty: 'Nenhuma obra avaliada nas categorias selecionadas. Dê notas de 0 a 10 na extensão e gere sua Tier List novamente!',
+    downloaded: 'Imagem PNG baixada!',
+    downloadErr: 'Não foi possível gerar o PNG.',
+    copied: 'Imagem copiada! Cole com Ctrl + V no WhatsApp ou Discord.',
+    copyErr: 'Cópia bloqueada pelo navegador — use "Baixar PNG".',
+    shareTitle: 'Minha Tier List',
+    shareText: 'Confira minha Tier List gerada com o Manga Tracker!',
+    shareFallback: 'Compartilhamento nativo indisponível: imagem copiada para a área de transferência (Ctrl + V)!',
+    shareErr: 'Compartilhamento cancelado ou indisponível.',
+  },
+  id: {
+    pageTitle: 'Manga Tracker — Tier List Saya',
+    heading: 'Tier List Saya',
+    canvasTitle: 'Tier List Saya — Manga Tracker',
+    loading: 'Memuat...',
+    showScores: 'Tampilkan nilai',
+    showEmpty: 'Tampilkan tier kosong',
+    download: 'Unduh PNG',
+    copy: 'Salin gambar',
+    share: 'Bagikan',
+    ratedSingle: '{n} judul dinilai',
+    ratedPlural: '{n} judul dinilai',
+    empty: 'Belum ada judul yang dinilai di kategori terpilih. Beri nilai hingga 10 di ekstensi lalu buat ulang Tier List!',
+    downloaded: 'Gambar PNG diunduh!',
+    downloadErr: 'Gagal membuat PNG.',
+    copied: 'Gambar disalin! Tempel dengan Ctrl + V di Discord atau WhatsApp.',
+    copyErr: 'Salin diblokir browser — gunakan "Unduh PNG".',
+    shareTitle: 'Tier List Saya',
+    shareText: 'Ini Tier List buatan saya dengan Manga Tracker!',
+    shareFallback: 'Berbagi tidak didukung di sini: gambar disalin ke papan klip (Ctrl + V)!',
+    shareErr: 'Berbagi dibatalkan atau tidak tersedia.',
+  },
+  ja: {
+    pageTitle: 'Manga Tracker — マイ Tier List',
+    heading: 'マイ Tier List',
+    canvasTitle: 'マイ Tier List — Manga Tracker',
+    loading: '読み込み中...',
+    showScores: '評価を表示',
+    showEmpty: '空のランクを表示',
+    download: 'PNG を保存',
+    copy: '画像をコピー',
+    share: '共有',
+    ratedSingle: '評価済み {n} 作品',
+    ratedPlural: '評価済み {n} 作品',
+    empty: '選択したカテゴリに評価済みの作品がありません。拡張機能で10点満点の評価を付けてから再生成してください。',
+    downloaded: 'PNG 画像を保存しました！',
+    downloadErr: 'PNG を生成できませんでした。',
+    copied: '画像をコピーしました！Discord などに Ctrl + V で貼り付けできます。',
+    copyErr: 'コピーがブロックされました。「PNG を保存」をお使いください。',
+    shareTitle: 'マイ Tier List',
+    shareText: 'Manga Tracker で作成した Tier List です！',
+    shareFallback: '共有機能に非対応のため、画像をクリップボードにコピーしました (Ctrl + V)！',
+    shareErr: '共有がキャンセルされたか利用できません。',
+  },
+  ru: {
+    pageTitle: 'Manga Tracker — Мой Tier List',
+    heading: 'Мой Tier List',
+    canvasTitle: 'Мой Tier List — Manga Tracker',
+    loading: 'Загрузка...',
+    showScores: 'Показать оценки',
+    showEmpty: 'Показать пустые уровни',
+    download: 'Скачать PNG',
+    copy: 'Копировать',
+    share: 'Поделиться',
+    ratedSingle: '{n} оценённый тайтл',
+    ratedPlural: 'Оценено тайтлов: {n}',
+    empty: 'В выбранных категориях нет оценённых тайтлов. Поставьте оценки до 10 в расширении и создайте Tier List снова!',
+    downloaded: 'Изображение PNG скачано!',
+    downloadErr: 'Не удалось создать PNG.',
+    copied: 'Изображение скопировано! Вставьте через Ctrl + V в Discord или Telegram.',
+    copyErr: 'Копирование заблокировано браузером — используйте «Скачать PNG».',
+    shareTitle: 'Мой Tier List',
+    shareText: 'Вот мой Tier List, созданный в Manga Tracker!',
+    shareFallback: 'Системный шеринг недоступен: изображение скопировано в буфер обмена (Ctrl + V)!',
+    shareErr: 'Отправка отменена или недоступна.',
+  },
+  de: {
+    pageTitle: 'Manga Tracker — Meine Tier List',
+    heading: 'Meine Tier List',
+    canvasTitle: 'Meine Tier List — Manga Tracker',
+    loading: 'Wird geladen...',
+    showScores: 'Bewertungen anzeigen',
+    showEmpty: 'Leere Stufen anzeigen',
+    download: 'PNG herunterladen',
+    copy: 'Bild kopieren',
+    share: 'Teilen',
+    ratedSingle: '{n} bewerteter Titel',
+    ratedPlural: '{n} bewertete Titel',
+    empty: 'Keine bewerteten Titel in den gewählten Kategorien. Bewerte Werke bis 10 in der Erweiterung und erstelle die Tier List neu!',
+    downloaded: 'PNG-Bild heruntergeladen!',
+    downloadErr: 'PNG konnte nicht erstellt werden.',
+    copied: 'Bild kopiert! Mit Strg + V in Discord oder WhatsApp einfügen.',
+    copyErr: 'Kopieren vom Browser blockiert — nutze „PNG herunterladen“.',
+    shareTitle: 'Meine Tier List',
+    shareText: 'Hier ist meine mit Manga Tracker erstellte Tier List!',
+    shareFallback: 'Teilen hier nicht unterstützt: Bild in die Zwischenablage kopiert (Strg + V)!',
+    shareErr: 'Teilen abgebrochen oder nicht verfügbar.',
+  },
+  it: {
+    pageTitle: 'Manga Tracker — La mia Tier List',
+    heading: 'La mia Tier List',
+    canvasTitle: 'La mia Tier List — Manga Tracker',
+    loading: 'Caricamento...',
+    showScores: 'Mostra voti',
+    showEmpty: 'Mostra livelli vuoti',
+    download: 'Scarica PNG',
+    copy: 'Copia immagine',
+    share: 'Condividi',
+    ratedSingle: '{n} opera valutata',
+    ratedPlural: '{n} opere valutate',
+    empty: 'Nessuna opera valutata nelle categorie selezionate. Dai un voto fino a 10 nell’estensione e rigenera la Tier List!',
+    downloaded: 'Immagine PNG scaricata!',
+    downloadErr: 'Impossibile generare il PNG.',
+    copied: 'Immagine copiata! Incollala con Ctrl + V su WhatsApp o Discord.',
+    copyErr: 'Copia bloccata dal browser — usa «Scarica PNG».',
+    shareTitle: 'La mia Tier List',
+    shareText: 'Ecco la mia Tier List creata con Manga Tracker!',
+    shareFallback: 'Condivisione nativa non disponibile: immagine copiata negli appunti (Ctrl + V)!',
+    shareErr: 'Condivisione annullata o non disponibile.',
+  },
 };
 
 const boardEl = document.getElementById('tierlist-board');
+const headingEl = document.getElementById('tl-heading');
 const subtitleEl = document.getElementById('tl-subtitle');
 const statusEl = document.getElementById('tl-status');
+const lblShowScores = document.getElementById('lbl-show-scores');
+const lblShowEmpty = document.getElementById('lbl-show-empty');
 const toggleScores = document.getElementById('toggle-scores');
 const toggleEmpty = document.getElementById('toggle-empty');
 const btnDownload = document.getElementById('btn-download');
 const btnCopy = document.getElementById('btn-copy');
 const btnShare = document.getElementById('btn-share');
 
+const colorSchemeMedia = window.matchMedia('(prefers-color-scheme: light)');
+
+let currentLang = 'en';
+let currentThemeSetting = 'dark';
 let computedTiers = [];
 let activeCategories = [];
 let totalRatedCount = 0;
+
+function copyOf(key) {
+  const dict = TIERLIST_COPY[currentLang] || TIERLIST_COPY.en;
+  return dict[key] ?? TIERLIST_COPY.en[key] ?? '';
+}
+
+function getCategoryLabel(cat) {
+  const i18nKey = CATEGORY_I18N_KEY[cat];
+  return i18nKey ? t(i18nKey) : cat;
+}
+
+function resolveEffectiveTheme(themePref) {
+  if (themePref === 'light') return 'light';
+  if (themePref === 'auto' || themePref === 'system') {
+    return colorSchemeMedia.matches ? 'light' : 'dark';
+  }
+  return 'dark';
+}
+
+function applyTheme(themePref) {
+  currentThemeSetting = themePref || 'dark';
+  document.documentElement.dataset.theme = resolveEffectiveTheme(currentThemeSetting);
+}
+
+function applyLanguageUI(langCode) {
+  currentLang = langCode || 'en';
+  setLanguage(currentLang);
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+  document.title = copyOf('pageTitle');
+
+  if (headingEl) headingEl.textContent = copyOf('heading');
+  if (lblShowScores) lblShowScores.textContent = copyOf('showScores');
+  if (lblShowEmpty) lblShowEmpty.textContent = copyOf('showEmpty');
+  if (btnDownload) btnDownload.textContent = copyOf('download');
+  if (btnCopy) btnCopy.textContent = copyOf('copy');
+  if (btnShare) btnShare.textContent = copyOf('share');
+}
+
+function updateSubtitle() {
+  const catText = activeCategories.map((c) => getCategoryLabel(c)).join(' · ');
+  const countTemplate = totalRatedCount === 1 ? copyOf('ratedSingle') : copyOf('ratedPlural');
+  const countText = countTemplate.replace('{n}', String(totalRatedCount));
+  subtitleEl.textContent = `${countText} · ${catText}`;
+}
 
 function showStatus(text, isError = false) {
   statusEl.textContent = text;
@@ -40,7 +343,8 @@ function showStatus(text, isError = false) {
 }
 
 function formatScore(val) {
-  return String(val).replace('.', ',');
+  const str = String(val);
+  return COMMA_DECIMAL_LANGS.has(currentLang) ? str.replace('.', ',') : str;
 }
 
 function getTierRangeLabel(tiers, index) {
@@ -53,10 +357,14 @@ function getTierRangeLabel(tiers, index) {
 }
 
 async function init() {
-  const [{ tierlist_config_v1: savedConfig }, bookmarksDict] = await Promise.all([
+  const [settings, { tierlist_config_v1: savedConfig }, bookmarksDict] = await Promise.all([
+    getSettings(),
     chrome.storage.local.get('tierlist_config_v1'),
     getAllBookmarks(),
   ]);
+
+  applyTheme(settings.theme || 'dark');
+  applyLanguageUI(settings.language || 'en');
 
   const categories =
     Array.isArray(savedConfig?.categories) && savedConfig.categories.length > 0
@@ -66,11 +374,10 @@ async function init() {
   const tiers =
     Array.isArray(savedConfig?.tiers) && savedConfig.tiers.length > 0
       ? [...savedConfig.tiers].sort((a, b) => b.min - a.min)
-      : DEFAULT_TIERS.map((t) => ({ ...t }));
+      : DEFAULT_TIERS.map((tier) => ({ ...tier }));
 
   activeCategories = categories;
 
-  // Filtre : uniquement les catégories choisies + œuvres ayant une note
   const rated = Object.values(bookmarksDict).filter(
     (bm) =>
       categories.includes(bm.type) &&
@@ -81,7 +388,6 @@ async function init() {
 
   totalRatedCount = rated.length;
 
-  // Répartition dans les tiers (du plus haut au plus bas)
   computedTiers = tiers.map((tier, index) => ({
     ...tier,
     rangeLabel: getTierRangeLabel(tiers, index),
@@ -90,31 +396,28 @@ async function init() {
 
   for (const bm of rated) {
     const score = Number(bm.rating);
-    const targetTier = computedTiers.find((t) => score >= t.min);
+    const targetTier = computedTiers.find((tier) => score >= tier.min);
     if (targetTier) {
       targetTier.items.push(bm);
     }
   }
 
-  // Tri décroissant à l'intérieur de chaque rangée (mieux noté à gauche → moins bien noté à droite)
   for (const tier of computedTiers) {
     tier.items.sort(
       (a, b) =>
         Number(b.rating) - Number(a.rating) ||
-        (a.title || '').localeCompare(b.title || '', 'fr', { sensitivity: 'base' })
+        (a.title || '').localeCompare(b.title || '', currentLang, { sensitivity: 'base' })
     );
   }
 
-  const catText = categories.map((c) => CATEGORY_LABELS[c] || c).join(' · ');
-  subtitleEl.textContent = `${totalRatedCount} œuvre${totalRatedCount > 1 ? 's' : ''} notée${totalRatedCount > 1 ? 's' : ''} · ${catText}`;
-
+  updateSubtitle();
   renderBoard();
 }
 
 function getVisibleTiers() {
   return toggleEmpty.checked
     ? computedTiers
-    : computedTiers.filter((t) => t.items.length > 0);
+    : computedTiers.filter((tier) => tier.items.length > 0);
 }
 
 function renderBoard() {
@@ -123,8 +426,7 @@ function renderBoard() {
   if (totalRatedCount === 0) {
     const empty = document.createElement('div');
     empty.className = 'tl-empty-state';
-    empty.textContent =
-      "Aucune œuvre notée dans les catégories sélectionnées. Ajoute des notes sur 10 depuis l'extension puis régénère ta Tier List !";
+    empty.textContent = copyOf('empty');
     boardEl.appendChild(empty);
     return;
   }
@@ -193,7 +495,7 @@ function renderBoard() {
   }
 }
 
-// --- Rendu haute résolution sur Canvas (pour PNG / Copie / Partage) ---
+// --- Rendu haute résolution sur Canvas (adapté au thème clair/sombre) ---
 function loadImageForCanvas(url) {
   return new Promise((resolve) => {
     const safeUrl = sanitizeUrl(url);
@@ -212,6 +514,29 @@ function loadImageForCanvas(url) {
 async function generateTierlistBlob() {
   const visibleTiers = getVisibleTiers();
   const showScores = toggleScores.checked;
+  const isLight = resolveEffectiveTheme(currentThemeSetting) === 'light';
+
+  const palette = isLight
+    ? {
+        bg: '#f1f5f9',
+        headerBg: '#ffffff',
+        headerText: '#0f172a',
+        muted: '#475569',
+        rowBg: '#f8fafc',
+        border: '#cbd5e1',
+        placeholderBg: '#cbd5e1',
+        placeholderText: '#0f172a',
+      }
+    : {
+        bg: '#0f172a',
+        headerBg: '#1e293b',
+        headerText: '#f8fafc',
+        muted: '#94a3b8',
+        rowBg: '#1a2234',
+        border: '#334155',
+        placeholderBg: '#334155',
+        placeholderText: '#f8fafc',
+      };
 
   const boardWidth = 1160;
   const labelWidth = 120;
@@ -223,8 +548,7 @@ async function generateTierlistBlob() {
   const footerH = 28;
   const cols = Math.floor((boardWidth - labelWidth - pad * 2 + gap) / (cardW + gap));
 
-  // Précharge toutes les images en parallèle
-  const allItems = visibleTiers.flatMap((t) => t.items);
+  const allItems = visibleTiers.flatMap((tier) => tier.items);
   const imageMap = new Map();
   await Promise.all(
     allItems.map(async (bm) => {
@@ -234,7 +558,6 @@ async function generateTierlistBlob() {
     })
   );
 
-  // Calcule la hauteur de chaque rangée
   const rowHeights = visibleTiers.map((tier) => {
     const rowsNeeded = Math.max(1, Math.ceil(tier.items.length / cols));
     return rowsNeeded * cardH + (rowsNeeded - 1) * gap + pad * 2;
@@ -247,20 +570,18 @@ async function generateTierlistBlob() {
   canvas.height = totalHeight;
   const ctx = canvas.getContext('2d');
 
-  // Fond global
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, boardWidth, totalHeight);
 
-  // Bandeau titre
-  ctx.fillStyle = '#1e293b';
+  ctx.fillStyle = palette.headerBg;
   ctx.fillRect(0, 0, boardWidth, headerH);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = palette.headerText;
   ctx.font = 'bold 22px "Segoe UI", sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Ma Tier List — Manga Tracker', 20, headerH / 2);
+  ctx.fillText(copyOf('canvasTitle'), 20, headerH / 2);
 
-  const catText = activeCategories.map((c) => CATEGORY_LABELS[c] || c).join(' · ');
-  ctx.fillStyle = '#94a3b8';
+  const catText = activeCategories.map((c) => getCategoryLabel(c)).join(' · ');
+  ctx.fillStyle = palette.muted;
   ctx.font = '14px "Segoe UI", sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(catText, boardWidth - 20, headerH / 2);
@@ -271,15 +592,12 @@ async function generateTierlistBlob() {
   visibleTiers.forEach((tier, tierIdx) => {
     const rowH = rowHeights[tierIdx];
 
-    // Fond de la rangée
-    ctx.fillStyle = '#1a2234';
+    ctx.fillStyle = palette.rowBg;
     ctx.fillRect(labelWidth, y, boardWidth - labelWidth, rowH);
 
-    // Case couleur du tier
     ctx.fillStyle = tier.color;
     ctx.fillRect(0, y, labelWidth, rowH);
 
-    // Nom du tier
     ctx.fillStyle = '#0f172a';
     ctx.font = '800 24px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
@@ -287,7 +605,6 @@ async function generateTierlistBlob() {
     ctx.fillText(tier.name, labelWidth / 2, y + rowH / 2, labelWidth - 12);
     ctx.textAlign = 'left';
 
-    // Cartes des œuvres
     tier.items.forEach((bm, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
@@ -296,7 +613,6 @@ async function generateTierlistBlob() {
 
       const img = bm.coverUrl ? imageMap.get(bm.coverUrl) : null;
       if (img) {
-        // Recadrage "object-fit: cover"
         const scale = Math.max(cardW / img.width, cardH / img.height);
         const sw = cardW / scale;
         const sh = cardH / scale;
@@ -304,16 +620,15 @@ async function generateTierlistBlob() {
         const sy = (img.height - sh) / 2;
         ctx.drawImage(img, sx, sy, sw, sh, x, cy, cardW, cardH);
       } else {
-        ctx.fillStyle = '#334155';
+        ctx.fillStyle = palette.placeholderBg;
         ctx.fillRect(x, cy, cardW, cardH);
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = palette.placeholderText;
         ctx.font = 'bold 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText((bm.title || '').slice(0, 12), x + cardW / 2, cy + cardH / 2, cardW - 8);
         ctx.textAlign = 'left';
       }
 
-      // Bandeau titre en bas
       ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
       ctx.fillRect(x, cy + cardH - 20, cardW, 20);
       ctx.fillStyle = '#ffffff';
@@ -322,7 +637,6 @@ async function generateTierlistBlob() {
       ctx.fillText((bm.title || '').slice(0, 15), x + cardW / 2, cy + cardH - 10, cardW - 6);
       ctx.textAlign = 'left';
 
-      // Badge note en haut à droite
       if (showScores) {
         const scoreText = formatScore(bm.rating);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
@@ -335,8 +649,7 @@ async function generateTierlistBlob() {
       }
     });
 
-    // Bordures
-    ctx.strokeStyle = '#334155';
+    ctx.strokeStyle = palette.border;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -346,18 +659,35 @@ async function generateTierlistBlob() {
     y += rowH;
   });
 
-// Filigrane discret en bas à droite
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = palette.bg;
   ctx.fillRect(0, y, boardWidth, footerH);
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = palette.muted;
   ctx.font = '600 11px "Segoe UI", sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Créé avec Manga Tracker', boardWidth - 16, y + footerH / 2);
+  ctx.fillText(t('watermark'), boardWidth - 16, y + footerH / 2);
   ctx.textAlign = 'left';
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
+
+// --- Synchronisation en direct si l'utilisateur change langue ou thème dans le popup ---
+colorSchemeMedia.addEventListener('change', () => {
+  if (currentThemeSetting === 'auto' || currentThemeSetting === 'system') {
+    applyTheme(currentThemeSetting);
+  }
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes.settings_v1?.newValue) return;
+  const next = changes.settings_v1.newValue;
+  if (next.theme) applyTheme(next.theme);
+  if (next.language && next.language !== currentLang) {
+    applyLanguageUI(next.language);
+    updateSubtitle();
+    renderBoard();
+  }
+});
 
 // --- Boutons d'action ---
 toggleScores.addEventListener('change', renderBoard);
@@ -371,12 +701,12 @@ btnDownload.addEventListener('click', async () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `tierlist-manga-${new Date().toISOString().slice(0, 10)}.png`;
+    a.download = `tierlist-${new Date().toISOString().slice(0, 10)}.png`;
     a.click();
     URL.revokeObjectURL(url);
-    showStatus('Image PNG téléchargée !');
+    showStatus(copyOf('downloaded'));
   } catch {
-    showStatus('Impossible de générer le PNG.', true);
+    showStatus(copyOf('downloadErr'), true);
   } finally {
     btnDownload.disabled = false;
   }
@@ -388,9 +718,9 @@ btnCopy.addEventListener('click', async () => {
   try {
     const blob = await generateTierlistBlob();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    showStatus('Image copiée ! Tu peux faire Ctrl + V dans WhatsApp, Discord ou Gmail.');
+    showStatus(copyOf('copied'));
   } catch {
-    showStatus('Copie bloquée par le navigateur — utilise "Télécharger PNG".', true);
+    showStatus(copyOf('copyErr'), true);
   } finally {
     btnCopy.disabled = false;
   }
@@ -401,21 +731,21 @@ btnShare.addEventListener('click', async () => {
   btnShare.disabled = true;
   try {
     const blob = await generateTierlistBlob();
-    const file = new File([blob], 'ma-tierlist-manga.png', { type: 'image/png' });
+    const file = new File([blob], 'tierlist.png', { type: 'image/png' });
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({
-        title: 'Ma Tier List Manga',
-        text: 'Voici ma Tier List générée avec Manga Tracker !',
+        title: copyOf('shareTitle'),
+        text: copyOf('shareText'),
         files: [file],
       });
     } else {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      showStatus('Partage natif non supporté ici : image copiée dans ton presse-papiers (Ctrl + V) !');
+      showStatus(copyOf('shareFallback'));
     }
   } catch (err) {
     if (err?.name !== 'AbortError') {
-      showStatus('Partage annulé ou indisponible.', true);
+      showStatus(copyOf('shareErr'), true);
     }
   } finally {
     btnShare.disabled = false;

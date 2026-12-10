@@ -1253,3 +1253,21 @@ export function applyTranslations(root = document) {
     if (key) el.setAttribute('placeholder', t(key));
   });
 }
+
+const RELEASE_BADGE_TRANSLATIONS = {
+  en: { releaseEpShort: 'Ep.', releaseOut: 'out', releaseNewEp: 'New ep. available', releaseInDays: 'in {d}d', releaseToday: 'today' },
+  fr: { releaseEpShort: 'Ép.', releaseOut: 'dispo', releaseNewEp: 'Nouvel ép. dispo', releaseInDays: 'dans {d}j', releaseToday: "aujourd'hui" },
+  zh: { releaseEpShort: '第', releaseOut: '已更新', releaseNewEp: '有新集数', releaseInDays: '{d}天后', releaseToday: '今天' },
+  es: { releaseEpShort: 'Ep.', releaseOut: 'disp.', releaseNewEp: 'Nuevo ep. disponible', releaseInDays: 'en {d}d', releaseToday: 'hoy' },
+  ar: { releaseEpShort: 'حلقة', releaseOut: 'متاحة', releaseNewEp: 'حلقة جديدة متاحة', releaseInDays: 'خلال {d}ي', releaseToday: 'اليوم' },
+  pt: { releaseEpShort: 'Ep.', releaseOut: 'disp.', releaseNewEp: 'Novo ep. disponível', releaseInDays: 'em {d}d', releaseToday: 'hoje' },
+  id: { releaseEpShort: 'Ep.', releaseOut: 'rilis', releaseNewEp: 'Ep. baru tersedia', releaseInDays: '{d}h lagi', releaseToday: 'hari ini' },
+  ja: { releaseEpShort: '第', releaseOut: '配信中', releaseNewEp: '新話あり', releaseInDays: 'あと{d}日', releaseToday: '本日' },
+  ru: { releaseEpShort: 'Сер.', releaseOut: 'вышла', releaseNewEp: 'Новая серия', releaseInDays: 'через {d}д', releaseToday: 'сегодня' },
+  de: { releaseEpShort: 'Fl.', releaseOut: 'da', releaseNewEp: 'Neue Folge da', releaseInDays: 'in {d}T', releaseToday: 'heute' },
+  it: { releaseEpShort: 'Ep.', releaseOut: 'disp.', releaseNewEp: 'Nuovo ep. disponibile', releaseInDays: 'tra {d}g', releaseToday: 'oggi' },
+};
+
+for (const [lang, entries] of Object.entries(RELEASE_BADGE_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}

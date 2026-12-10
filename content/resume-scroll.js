@@ -6,6 +6,9 @@
   const MIN_SCROLL_TO_SAVE = 150; // px
   const CHAPTER_END_PERCENT = 0.95;
 
+  const CHAPTER_URL_RE =
+    /(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter)/i;
+
   const RESUME_LABELS = {
     en: 'Continue where you left off',
     fr: "Reprendre où tu t'es arrêté",
@@ -46,6 +49,16 @@
   let lastSentPct = -1;
   let currentUrlKey = '';
 
+  // Cache léger pour éviter de relire le storage à chaque scroll
+  let bookmarksStorageKey = null;
+  let trackedCacheUrl = '';
+  let trackedCacheResult = null;
+
+  function invalidateTrackedCache() {
+    trackedCacheUrl = '';
+    trackedCacheResult = null;
+  }
+
   function getChapterKey(rawHref = window.location.href) {
     try {
       const u = new URL(rawHref);
@@ -58,6 +71,86 @@
     } catch {
       return String(rawHref || '').split('#')[0].replace(/\/+$/, '');
     }
+  }
+
+  function getOrigin(rawHref) {
+    try {
+      return new URL(rawHref).origin.toLowerCase();
+    } catch {
+      return '';
+    }
+  }
+
+  async function getAllStoredBookmarks() {
+    try {
+      if (bookmarksStorageKey) {
+        const res = await chrome.storage.local.get(bookmarksStorageKey);
+        const dict = res?.[bookmarksStorageKey];
+        if (dict && typeof dict === 'object') return Object.values(dict);
+      }
+
+      // Vérifie d'abord la clé standard, sinon détecte automatiquement le dictionnaire de favoris
+      const direct = await chrome.storage.local.get('bookmarks_v1');
+      if (direct?.bookmarks_v1 && typeof direct.bookmarks_v1 === 'object') {
+        bookmarksStorageKey = 'bookmarks_v1';
+        return Object.values(direct.bookmarks_v1);
+      }
+
+      const all = await chrome.storage.local.get(null);
+      for (const [k, val] of Object.entries(all || {})) {
+        if (
+          k === STORAGE_KEY ||
+          k === 'settings_v1' ||
+          k === 'tierlist_config_v1' ||
+          k === 'release_cache_v1' ||
+          !val ||
+          typeof val !== 'object' ||
+          Array.isArray(val)
+        ) {
+          continue;
+        }
+        const entries = Object.values(val);
+        if (entries.some((item) => item && typeof item === 'object' && typeof item.url === 'string' && typeof item.title === 'string')) {
+          bookmarksStorageKey = k;
+          return entries;
+        }
+      }
+    } catch {
+      // Extension rechargée ou storage indisponible
+    }
+    return [];
+  }
+
+  async function isTrackedReadingPage() {
+    const key = getChapterKey();
+    if (trackedCacheUrl === key && trackedCacheResult !== null) {
+      return trackedCacheResult;
+    }
+
+    const bookmarks = await getAllStoredBookmarks();
+    const currentOrigin = getOrigin(window.location.href);
+    const hasChapterUrl = CHAPTER_URL_RE.test(window.location.href);
+
+    let matched = false;
+    for (const bm of bookmarks) {
+      if (!bm?.url) continue;
+      // Ignore les œuvres vidéo (elles ont leur propre reprise par timecode)
+      if (bm.type === 'anime' || bm.type === 'series') continue;
+
+      if (getChapterKey(bm.url) === key) {
+        matched = true;
+        break;
+      }
+
+      if (hasChapterUrl && currentOrigin && getOrigin(bm.url) === currentOrigin) {
+        matched = true;
+        break;
+      }
+    }
+
+    trackedCacheUrl = key;
+    trackedCacheResult = matched;
+    return matched;
   }
 
   function normalizeSnippet(text) {
@@ -111,18 +204,6 @@
       return fallback;
     }
     return [];
-  }
-
-  function isLikelyChapterPage() {
-    const url = window.location.href.toLowerCase();
-    if (
-      /(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter)/i.test(
-        url
-      )
-    ) {
-      return true;
-    }
-    return getReaderImages().length >= 3 || getReaderParagraphs().length >= 8;
   }
 
   function computeElementsSpanPercent(elements, scrollY, maxScroll) {
@@ -234,7 +315,7 @@
   }
 
   async function saveCurrentPosition() {
-    if (!isLikelyChapterPage()) return;
+    if (!(await isTrackedReadingPage())) return;
 
     const pos = capturePosition();
     const key = getChapterKey();
@@ -497,15 +578,27 @@
 
   async function checkAndShowResumePill() {
     const key = getChapterKey();
-    const { settings_v1: settings } = await chrome.storage.local.get('settings_v1');
-    const showPillEnabled = !settings || settings.resumeScrollEnabled !== false;
-    if (!showPillEnabled) return;
-
-    const lang = settings?.language || 'en';
+    const isTracked = await isTrackedReadingPage();
 
     try {
-      const data = await chrome.storage.local.get(STORAGE_KEY);
-      const map = data[STORAGE_KEY] || {};
+      const data = await chrome.storage.local.get([STORAGE_KEY, 'settings_v1']);
+      const map = data[STORAGE_KEY] && typeof data[STORAGE_KEY] === 'object' ? data[STORAGE_KEY] : {};
+
+      // Si cette page n'est pas un favori suivi, on n'affiche rien et on nettoie un éventuel ancien faux positif
+      if (!isTracked) {
+        if (map[key] || map[`${key}/`]) {
+          delete map[key];
+          delete map[`${key}/`];
+          await chrome.storage.local.set({ [STORAGE_KEY]: map });
+        }
+        return;
+      }
+
+      const settings = data.settings_v1;
+      const showPillEnabled = !settings || settings.resumeScrollEnabled !== false;
+      if (!showPillEnabled) return;
+
+      const lang = settings?.language || 'en';
       const saved = map[key] || map[`${key}/`];
 
       if (
@@ -525,6 +618,7 @@
     if (nextKey === currentUrlKey) return;
     currentUrlKey = nextKey;
     hasRestoredOrDismissed = false;
+    invalidateTrackedCache();
     clearPillDom();
     setTimeout(checkAndShowResumePill, 700);
   }
@@ -532,6 +626,13 @@
   function init() {
     currentUrlKey = getChapterKey();
     checkAndShowResumePill();
+
+    // Si le détecteur vient d'ajouter/mettre à jour un favori, on invalide le cache
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local') return;
+      if (bookmarksStorageKey && !changes[bookmarksStorageKey]) return;
+      invalidateTrackedCache();
+    });
 
     window.addEventListener(
       'scroll',

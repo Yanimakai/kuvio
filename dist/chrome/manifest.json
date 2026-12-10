@@ -10,7 +10,8 @@
   },
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://graphql.anilist.co/*",
@@ -54,6 +55,10 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none';"
+  },
+
+  "side_panel": {
+    "default_path": "popup/popup.html"
   }
 }
 

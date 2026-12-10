@@ -1,7 +1,7 @@
 import { clearAllBookmarks, deleteBookmark, getAllBookmarks, getSettings, saveSettings, restoreBookmark, updateBookmarkReview, upsertBookmark } from '../shared/storage.js';
 import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
 import { STORAGE_KEYS } from '../shared/constants.js';
-import { applyTranslations, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
+import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchAniListEntries,
   fetchMalEntriesByUsername,
@@ -579,6 +579,9 @@ function renderList() {
     dateSpan.textContent = formatRelativeDate(bm.updatedAt);
 
     meta.append(siteSpan, dateSpan);
+
+    const releaseBadge = createReleaseBadgeElement(bm);
+    if (releaseBadge) meta.appendChild(releaseBadge); // ou l'élément de ligne d'infos de la carte
 
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -2139,6 +2142,71 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }, 250);
 });
 
+let releaseCache = {};
+
+async function loadReleaseCacheAndRefresh() {
+  const res = await chrome.storage.local.get('release_cache_v1');
+  if (res?.release_cache_v1 && typeof res.release_cache_v1 === 'object') {
+    releaseCache = res.release_cache_v1;
+    renderList();
+  }
+
+  try {
+    const reply = await chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE' });
+    if (reply?.ok && reply.cache) {
+      releaseCache = reply.cache;
+      renderList();
+    }
+  } catch {
+    // Ignore si le service worker est inactif
+  }
+}
+
+function createReleaseBadgeElement(bm) {
+  if (!bm || (bm.type !== 'anime' && bm.type !== 'series')) return null;
+  const info = releaseCache[bm.id];
+  if (!info || !info.isReleasing) return null;
+
+  const currentEp = Number(bm.chapter) || 0;
+  const latestAired = Number(info.latestAiredEpisode) || 0;
+  const nextEp = Number(info.nextEpisode) || 0;
+  const nextAirDate = Number(info.nextAirDate) || 0;
+  const lang = getLanguage();
+
+  const badge = document.createElement('span');
+  badge.className = 'release-badge';
+
+  // Cas 1 : œuvre en cours avec un nouvel épisode déjà sorti
+  if (latestAired > currentEp) {
+    badge.classList.add('release-badge--available');
+    badge.textContent =
+      lang === 'ja' || lang === 'zh'
+        ? `${t('releaseEpShort')}${latestAired}${lang === 'ja' ? '話' : '集'} ${t('releaseOut')}`
+        : `${t('releaseEpShort')} ${latestAired} ${t('releaseOut')}`;
+    badge.title = `${t('releaseNewEp')} (${currentEp} → ${latestAired})`;
+    return badge;
+  }
+
+  // Cas 2 : à jour sur une œuvre en cours, compte à rebours du prochain épisode
+  if (nextEp > currentEp && nextAirDate > Date.now()) {
+    const diffDays = Math.ceil((nextAirDate - Date.now()) / (24 * 60 * 60 * 1000));
+    const whenText =
+      diffDays <= 0
+        ? t('releaseToday')
+        : t('releaseInDays').replace('{d}', String(diffDays));
+
+    badge.classList.add('release-badge--upcoming');
+    badge.textContent =
+      lang === 'ja' || lang === 'zh'
+        ? `${t('releaseEpShort')}${nextEp}${lang === 'ja' ? '話' : '集'} · ${whenText}`
+        : `${t('releaseEpShort')} ${nextEp} · ${whenText}`;
+    badge.title = new Date(nextAirDate).toLocaleString();
+    return badge;
+  }
+
+  return null;
+}
+
 // Initialisation
 async function initPopup() {
   populateLanguageSelect();
@@ -2150,6 +2218,7 @@ async function initPopup() {
   await checkFirefoxHostPermissions();
   await detectAndApplySidePanelMode();
   applyTabModeOnInit();
+  loadReleaseCacheAndRefresh();
 }
 
 initPopup();

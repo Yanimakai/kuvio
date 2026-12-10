@@ -5,6 +5,27 @@
   --text: #f8fafc;
   --muted: #94a3b8;
   --accent: #38bdf8;
+  --accent-text: #0f172a;
+  --pill-bg: rgba(56, 189, 248, 0.14);
+  --pill-border: rgba(56, 189, 248, 0.35);
+  --chip-bg: #0f172a;
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #0284c7;
+  --accent-text: #ffffff;
+  --pill-bg: rgba(2, 132, 199, 0.12);
+  --pill-border: rgba(2, 132, 199, 0.3);
+  --chip-bg: #f8fafc;
+  --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  color-scheme: light;
 }
 
 * {
@@ -22,11 +43,12 @@ body {
   align-items: center;
   justify-content: center;
   padding: 32px 16px;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .container {
   width: 100%;
-  max-width: 780px;
+  max-width: 800px;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -40,8 +62,15 @@ body {
   gap: 12px;
 }
 
-.lang-bar {
+.top-controls {
   align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.control-group {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,7 +78,7 @@ body {
   color: var(--muted);
 }
 
-.lang-bar select {
+.control-group select {
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);
@@ -60,9 +89,9 @@ body {
 }
 
 .badge-pill {
-  background: rgba(56, 189, 248, 0.14);
+  background: var(--pill-bg);
   color: var(--accent);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  border: 1px solid var(--pill-border);
   border-radius: 999px;
   padding: 4px 14px;
   font-size: 12px;
@@ -78,7 +107,7 @@ h1 {
 .subtitle {
   color: var(--muted);
   font-size: 15px;
-  max-width: 560px;
+  max-width: 580px;
   line-height: 1.5;
 }
 
@@ -102,6 +131,7 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: var(--shadow);
 }
 
 .step-num {
@@ -109,7 +139,7 @@ h1 {
   height: 28px;
   border-radius: 50%;
   background: var(--accent);
-  color: #0f172a;
+  color: var(--accent-text);
   font-weight: 800;
   font-size: 14px;
   display: flex;
@@ -125,7 +155,7 @@ h1 {
 .step-card p {
   font-size: 13px;
   color: var(--muted);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .step-card strong {
@@ -138,6 +168,7 @@ h1 {
   border-radius: 12px;
   padding: 20px;
   text-align: center;
+  box-shadow: var(--shadow);
 }
 
 .setup-box h2 {
@@ -162,7 +193,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--bg);
+  background: var(--chip-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 14px;
@@ -170,6 +201,7 @@ h1 {
   font-weight: 600;
   cursor: pointer;
   user-select: none;
+  transition: border-color 0.15s ease;
 }
 
 .cat-chip:hover {
@@ -182,7 +214,7 @@ h1 {
 
 .btn-primary {
   background: var(--accent);
-  color: #0f172a;
+  color: var(--accent-text);
   border: none;
   border-radius: 8px;
   padding: 12px 32px;

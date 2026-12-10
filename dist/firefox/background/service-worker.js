@@ -14,7 +14,26 @@ const VIDEO_TYPES = ['anime', 'series'];
 const videoMetaCache = new Map();
 let videoUpdateQueue = Promise.resolve();
 
+async function syncSidePanelBehavior() {
+  if (!chrome.sidePanel?.setPanelBehavior) return;
+  try {
+    const settings = await getSettings();
+    await chrome.sidePanel.setPanelBehavior({
+      openPanelOnActionClick: Boolean(settings.openInSidePanel),
+    });
+  } catch {
+    // Ignoré sur les navigateurs sans chrome.sidePanel
+  }
+}
+
+chrome.runtime.onStartup.addListener(() => {
+  syncSidePanelBehavior();
+});
+
+syncSidePanelBehavior();
+
 chrome.runtime.onInstalled.addListener(async (details) => {
+  await syncSidePanelBehavior();
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   }
