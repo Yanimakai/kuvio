@@ -1,0 +1,882 @@
+import { getAllBookmarks, updateBookmarkReview, upsertBookmark } from './storage.js';
+import { normalizeTitleKey } from './sanitizer.js';
+
+const ANILIST_API = 'https://graphql.anilist.co';
+const VIDEO_TYPES = new Set(['anime', 'series']);
+const TRACKER_URL_RE = /^https?:\/\/(?:www\.)?(?:anilist\.co|myanimelist\.net|imdb\.com|trakt\.tv)\//i;
+const TRAKT_API = 'https://api.trakt.tv';
+// Optionnel : si tu crées une app gratuite sur trakt.tv/oauth/applications et colles ton Client ID ici,
+// tes utilisateurs n'auront même pas besoin de renseigner de clé API (juste leur pseudo).
+const DEFAULT_TRAKT_CLIENT_ID = '';
+
+const DEFAULT_STATUSES = {
+  current: true,
+  completed: true,
+  onHold: true,
+  dropped: false,
+  planning: false,
+};
+
+function mapAniListStatus(raw) {
+  switch (String(raw || '').toUpperCase()) {
+    case 'CURRENT':
+    case 'REPEATING':
+      return 'current';
+    case 'COMPLETED':
+      return 'completed';
+    case 'PAUSED':
+      return 'onHold';
+    case 'DROPPED':
+      return 'dropped';
+    case 'PLANNING':
+      return 'planning';
+    default:
+      return 'current';
+  }
+}
+
+function mapMalJsonStatus(raw) {
+  switch (Number(raw)) {
+    case 1:
+      return 'current';
+    case 2:
+      return 'completed';
+    case 3:
+      return 'onHold';
+    case 4:
+      return 'dropped';
+    case 6:
+      return 'planning';
+    default:
+      return 'current';
+  }
+}
+
+function mapMalXmlStatus(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('plan')) return 'planning';
+  if (s.includes('drop')) return 'dropped';
+  if (s.includes('hold')) return 'onHold';
+  if (s.includes('complet')) return 'completed';
+  return 'current';
+}
+
+const ANILIST_LIST_QUERY = `
+  query ($userName: String, $type: MediaType) {
+    MediaListCollection(userName: $userName, type: $type) {
+      lists {
+        entries {
+          status
+          score(format: POINT_10_DECIMAL)
+          progress
+          notes
+          media {
+            id
+            format
+            duration
+            countryOfOrigin
+            siteUrl
+            title {
+              romaji
+              english
+              native
+            }
+            synonyms
+            coverImage {
+              large
+              medium
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+function mapAniListMediaType(listType, media) {
+  if (listType === 'ANIME') return 'anime';
+  if (media?.format === 'NOVEL') return 'other';
+  if (media?.countryOfOrigin === 'KR') return 'manhwa';
+  if (media?.countryOfOrigin === 'CN' || media?.countryOfOrigin === 'TW') return 'manhua';
+  if (media?.format === 'NOVEL') return 'ln';
+  return 'manga';
+}
+
+function mapMalMangaType(rawType) {
+  const t = String(rawType || '').toLowerCase();
+  if (t.includes('manhwa')) return 'manhwa';
+  if (t.includes('manhua')) return 'manhua';
+  if (t.includes('novel')) return 'other';
+  if (t.includes('novel')) return 'ln';
+  return 'manga';
+}
+
+function normalizeRating(rawScore) {
+  const num = Number(rawScore);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.min(10, Math.round(num * 10) / 10);
+}
+
+// =========================================================
+// 1. IMPORT ANILIST (par pseudo public)
+// =========================================================
+async function queryAniListCollection(userName, type) {
+  const res = await fetch(ANILIST_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      query: ANILIST_LIST_QUERY,
+      variables: { userName: userName.trim(), type },
+    }),
+  });
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok || json?.errors?.length) {
+    const msg = json?.errors?.[0]?.message || `AniList HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  return json?.data?.MediaListCollection?.lists || [];
+}
+
+export async function fetchAniListEntries(
+  username,
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const cleanUser = String(username || '').trim();
+  if (!cleanUser) throw new Error('Please enter an AniList username.');
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const listTypes = [];
+  if (includeAnime) listTypes.push('ANIME');
+  if (includeManga) listTypes.push('MANGA');
+
+  const collected = new Map();
+
+  for (const listType of listTypes) {
+    onStatus(`AniList (${listType.toLowerCase()})...`);
+    const lists = await queryAniListCollection(cleanUser, listType);
+
+    for (const list of lists) {
+      for (const entry of list.entries || []) {
+        const media = entry.media;
+        if (!media?.id) continue;
+
+        const statusKey = mapAniListStatus(entry.status);
+        if (!activeStatuses[statusKey]) continue;
+
+        const dedupeKey = `${listType}:${media.id}`;
+        if (collected.has(dedupeKey)) continue;
+
+        const rating = normalizeRating(entry.score);
+        const title = media.title?.english || media.title?.romaji || media.title?.native || 'Untitled';
+        const aliases = [
+          media.title?.romaji,
+          media.title?.english,
+          media.title?.native,
+          ...(media.synonyms || []),
+        ].filter(Boolean);
+
+        const type = mapAniListMediaType(listType, media);
+        const id = listType === 'ANIME' ? `anilist_anime_${media.id}` : `anilist_${media.id}`;
+
+        collected.set(dedupeKey, {
+          id,
+          title,
+          chapter: Math.max(0, Number(entry.progress) || 0),
+          episodeDuration: listType === 'ANIME' && Number(media.duration) > 0 ? Number(media.duration) : null,
+          type,
+          url: media.siteUrl || `https://anilist.co/${listType.toLowerCase()}/${media.id}`,
+          coverUrl: media.coverImage?.large || media.coverImage?.medium || null,
+          aliases,
+          rating,
+          review: String(entry.notes || '').trim().slice(0, 1000),
+        });
+      }
+    }
+  }
+
+  return Array.from(collected.values());
+}
+
+// =========================================================
+// 2. IMPORT MYANIMELIST (par pseudo public)
+// =========================================================
+async function fetchMalListPaginated(username, kind, onStatus) {
+  const all = [];
+  let offset = 0;
+
+  while (offset <= 6000) {
+    onStatus(`MyAnimeList (${kind}, ${all.length}...)`);
+    const endpoint = `https://myanimelist.net/${kind}list/${encodeURIComponent(
+      username
+    )}/load.json?offset=${offset}&status=7`;
+
+    const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+    if (res.status === 400 || res.status === 403) {
+      throw new Error('MAL list is private or unavailable. Use the "MAL (XML file)" option instead.');
+    }
+    if (res.status === 404) {
+      throw new Error('MyAnimeList user not found.');
+    }
+    if (!res.ok) {
+      throw new Error(`MyAnimeList error (HTTP ${res.status}). Try the XML export option.`);
+    }
+
+    const batch = await res.json().catch(() => null);
+    if (!Array.isArray(batch)) {
+      throw new Error('Unexpected response from MyAnimeList. Try the XML export option.');
+    }
+
+    all.push(...batch);
+    if (batch.length < 300) break;
+    offset += 300;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+
+  return all;
+}
+
+export async function fetchMalEntriesByUsername(
+  username,
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const cleanUser = String(username || '').trim();
+  if (!cleanUser) throw new Error('Please enter a MyAnimeList username.');
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const entries = [];
+
+  if (includeAnime) {
+    const rawAnime = await fetchMalListPaginated(cleanUser, 'anime', onStatus);
+    for (const item of rawAnime) {
+      const statusKey = mapMalJsonStatus(item.status);
+      if (!activeStatuses[statusKey]) continue;
+
+      const title = String(item.anime_title_eng || item.anime_title || '').trim();
+      if (!title) continue;
+
+      const relUrl = String(item.anime_url || `/anime/${item.anime_id}`);
+      const fullUrl = relUrl.startsWith('http') ? relUrl : `https://myanimelist.net${relUrl}`;
+
+      entries.push({
+        id: `mal_anime_${item.anime_id}`,
+        title,
+        chapter: Math.max(0, Number(item.num_watched_episodes) || 0),
+        type: 'anime',
+        url: fullUrl,
+        coverUrl: item.anime_image_path || null,
+        aliases: [String(item.anime_title || '').trim(), String(item.anime_title_eng || '').trim()].filter(Boolean),
+        rating: normalizeRating(item.score),
+        review: '',
+      });
+    }
+  }
+
+  if (includeManga) {
+    const rawManga = await fetchMalListPaginated(cleanUser, 'manga', onStatus);
+    for (const item of rawManga) {
+      const statusKey = mapMalJsonStatus(item.status);
+      if (!activeStatuses[statusKey]) continue;
+
+      const title = String(item.manga_title_eng || item.manga_title || '').trim();
+      if (!title) continue;
+
+      const relUrl = String(item.manga_url || `/manga/${item.manga_id}`);
+      const fullUrl = relUrl.startsWith('http') ? relUrl : `https://myanimelist.net${relUrl}`;
+
+      entries.push({
+        id: `mal_manga_${item.manga_id}`,
+        title,
+        chapter: Math.max(0, Number(item.num_read_chapters) || 0),
+        type: mapMalMangaType(item.manga_media_type_string),
+        url: fullUrl,
+        coverUrl: item.manga_image_path || null,
+        aliases: [String(item.manga_title || '').trim(), String(item.manga_title_eng || '').trim()].filter(Boolean),
+        rating: normalizeRating(item.score),
+        review: '',
+      });
+    }
+  }
+
+  return entries;
+
+}
+
+// =========================================================
+// 3. IMPORT MYANIMELIST (fichier .xml ou .xml.gz)
+// =========================================================
+async function readXmlFileText(file) {
+  if (/\.gz$/i.test(file.name) && typeof DecompressionStream !== 'undefined') {
+    const decompressed = file.stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(decompressed).text();
+  }
+  return file.text();
+}
+
+function getXmlText(parent, tag) {
+  return (parent.querySelector(tag)?.textContent || '').trim();
+}
+
+export async function parseMalXmlFile(
+  file,
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {}
+) {
+  if (!file) throw new Error('Please select a MAL .xml or .xml.gz file.');
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const xmlText = await readXmlFileText(file);
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) {
+    throw new Error('Invalid XML file. Export your list directly from MyAnimeList.');
+  }
+
+  const entries = [];
+
+  if (includeAnime) {
+    for (const node of doc.querySelectorAll('anime')) {
+      const statusKey = mapMalXmlStatus(getXmlText(node, 'my_status'));
+      if (!activeStatuses[statusKey]) continue;
+
+      const idNum = getXmlText(node, 'series_animedb_id');
+      const title = getXmlText(node, 'series_title');
+      if (!title) continue;
+
+      entries.push({
+        id: idNum ? `mal_anime_${idNum}` : undefined,
+        title,
+        chapter: Math.max(0, Number(getXmlText(node, 'my_watched_episodes')) || 0),
+        type: 'anime',
+        url: idNum ? `https://myanimelist.net/anime/${idNum}` : 'https://myanimelist.net',
+        coverUrl: null,
+        aliases: [title],
+        rating: normalizeRating(getXmlText(node, 'my_score')),
+        review: getXmlText(node, 'my_comments').slice(0, 1000),
+      });
+    }
+  }
+
+  if (includeManga) {
+    for (const node of doc.querySelectorAll('manga')) {
+      const statusKey = mapMalXmlStatus(getXmlText(node, 'my_status'));
+      if (!activeStatuses[statusKey]) continue;
+
+      const idNum = getXmlText(node, 'manga_mangadb_id');
+      const title = getXmlText(node, 'manga_title');
+      if (!title) continue;
+
+      entries.push({
+        id: idNum ? `mal_manga_${idNum}` : undefined,
+        title,
+        chapter: Math.max(0, Number(getXmlText(node, 'my_read_chapters')) || 0),
+        type: 'manga',
+        url: idNum ? `https://myanimelist.net/manga/${idNum}` : 'https://myanimelist.net',
+        coverUrl: null,
+        aliases: [title],
+        rating: normalizeRating(getXmlText(node, 'my_score')),
+        review: getXmlText(node, 'my_comments').slice(0, 1000),
+      });
+    }
+  }
+
+  return entries;
+}
+
+
+// =========================================================
+// ENRICHISSEMENT SÉRIES VIA TVMAZE (affiches + durées)
+// =========================================================
+const tvmazeImportCache = new Map();
+
+async function lookupShowOnTVMaze(title, imdbId = '') {
+  const cacheKey = imdbId ? `imdb:${imdbId}` : `q:${normalizeTitleKey(title)}`;
+  if (tvmazeImportCache.has(cacheKey)) return tvmazeImportCache.get(cacheKey);
+
+  let show = null;
+
+  try {
+    if (imdbId) {
+      const res = await fetch(
+        `https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbId)}`
+      );
+      if (res.status === 429) return { rateLimited: true };
+      if (res.ok) show = await res.json();
+    }
+
+    if (!show && title) {
+      const res = await fetch(
+        `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(title)}`
+      );
+      if (res.status === 429) return { rateLimited: true };
+      if (res.ok) show = await res.json();
+    }
+  } catch {
+    return null;
+  }
+
+  const result = show
+    ? {
+        tvmazeId: show.id ? `tvmaze_${show.id}` : null,
+        canonicalTitle: show.name || title,
+        coverUrl: show.image?.medium || show.image?.original || null,
+        episodeDuration: Number(show.averageRuntime || show.runtime) || null,
+        isJapaneseAnimation: show.type === 'Animation' && show.language === 'Japanese',
+      }
+    : null;
+
+  tvmazeImportCache.set(cacheKey, result);
+  return result;
+}
+
+async function enrichSeriesWithTVMaze(entries, onStatus = () => {}) {
+  const existingDict = await getAllBookmarks();
+  const existingWithCover = new Set();
+
+  for (const bm of Object.values(existingDict)) {
+    if (bm.coverUrl) {
+      existingWithCover.add(bm.id);
+      const key = normalizeTitleKey(bm.title);
+      if (key) existingWithCover.add(key);
+    }
+  }
+
+  let fetchedCount = 0;
+
+  for (let i = 0; i < entries.length; i++) {
+    const item = entries[i];
+    const normTitle = normalizeTitleKey(item.title);
+    if (existingWithCover.has(item.id) || (normTitle && existingWithCover.has(normTitle))) {
+      continue;
+    }
+
+    fetchedCount++;
+    if (fetchedCount === 1 || fetchedCount % 5 === 0) {
+      onStatus(`TVMaze covers (${i + 1} / ${entries.length})...`);
+    }
+
+    const meta = await lookupShowOnTVMaze(item.title, item.imdbId);
+    if (meta?.rateLimited) {
+      // Stoppe la recherche d'affiches si TVMaze limite temporairement, mais garde tout l'import
+      break;
+    }
+
+    if (meta) {
+      if (meta.coverUrl) item.coverUrl = meta.coverUrl;
+      if (!item.episodeDuration && meta.episodeDuration) {
+        item.episodeDuration = meta.episodeDuration;
+      }
+      if (meta.canonicalTitle && meta.canonicalTitle !== item.title) {
+        item.aliases = [...(item.aliases || []), meta.canonicalTitle];
+      }
+      if (meta.isJapaneseAnimation) {
+        item.type = 'anime';
+      }
+    }
+
+    await new Promise((r) => setTimeout(r, 260));
+  }
+
+  return entries;
+}
+
+// =========================================================
+// 4. IMPORT IMDb (fichier CSV : Your Ratings ou Watchlist)
+// =========================================================
+function parseCsvRows(rawText) {
+  const text = String(rawText || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r' && next === '\n') {
+      row.push(field.trim());
+      rows.push(row);
+      row = [];
+      field = '';
+      i++;
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(field.trim());
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim());
+    rows.push(row);
+  }
+
+  return rows.filter((r) => r.some((cell) => cell !== ''));
+}
+
+export async function parseImdbCsvFile(
+  file,
+  { statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  if (!file) throw new Error('Please select an IMDb .csv export file.');
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const csvText = await file.text();
+  const rows = parseCsvRows(csvText);
+
+  if (rows.length < 2) {
+    throw new Error('Empty or invalid IMDb CSV file.');
+  }
+
+  const headers = rows[0].map((h) => h.toLowerCase().trim());
+  const col = (name) => headers.indexOf(name);
+
+  const idxConst = col('const');
+  const idxRating = col('your rating');
+  const idxTitle = col('title');
+  const idxOrigTitle = col('original title');
+  const idxUrl = col('url');
+  const idxType = col('title type');
+  const idxRuntime = col('runtime (mins)');
+
+  if (idxTitle === -1) {
+    throw new Error('Unrecognized IMDb CSV format (missing "Title" column).');
+  }
+
+  const entries = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const rawType = (r[idxType] || '').toLowerCase().replace(/\s+/g, '');
+
+    // Ne garde que les séries et mini-séries TV (ignore films, épisodes isolés, jeux vidéo)
+    if (rawType && !['tvseries', 'tvminiseries'].includes(rawType)) {
+      continue;
+    }
+
+    const title = (r[idxTitle] || r[idxOrigTitle] || '').trim();
+    if (!title) continue;
+
+    const rating = idxRating >= 0 ? normalizeRating(r[idxRating]) : null;
+    // Dans un export Watchlist IMDb, "Your Rating" est vide -> traité comme "Plan to Watch"
+    if (rating === null && !activeStatuses.planning) {
+      continue;
+    }
+
+    const imdbId = idxConst >= 0 ? (r[idxConst] || '').trim() : '';
+    const origTitle = idxOrigTitle >= 0 ? (r[idxOrigTitle] || '').trim() : '';
+    const runtime = idxRuntime >= 0 ? Number(r[idxRuntime]) : 0;
+    const rawUrl = idxUrl >= 0 ? (r[idxUrl] || '').trim() : '';
+
+    entries.push({
+      id: imdbId ? `imdb_${imdbId}` : undefined,
+      imdbId,
+      title,
+      chapter: 0,
+      type: 'series',
+      url:
+        rawUrl ||
+        (imdbId ? `https://www.imdb.com/title/${imdbId}/` : 'https://www.imdb.com'),
+      coverUrl: null,
+      aliases: [title, origTitle].filter(Boolean),
+      rating,
+      review: '',
+      episodeDuration: Number.isFinite(runtime) && runtime > 0 ? Math.round(runtime) : null,
+    });
+  }
+
+  if (entries.length > 0) {
+    await enrichSeriesWithTVMaze(entries, onStatus);
+  }
+
+  return entries;
+}
+
+// =========================================================
+// 5. IMPORT TRAKT.TV (par pseudo public)
+// =========================================================
+async function fetchTraktEndpoint(path, clientId) {
+  const res = await fetch(`${TRAKT_API}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      'trakt-api-version': '2',
+      'trakt-api-key': clientId,
+    },
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('Invalid Trakt Client ID or private Trakt profile.');
+  }
+  if (res.status === 404) {
+    throw new Error('Trakt user not found.');
+  }
+  if (!res.ok) {
+    throw new Error(`Trakt API error (HTTP ${res.status}).`);
+  }
+  return res.json();
+}
+
+export async function fetchTraktEntriesByUsername(
+  username,
+  clientIdInput,
+  { statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const cleanUser = String(username || '').trim();
+  if (!cleanUser) throw new Error('Please enter a Trakt username.');
+
+  const clientId = String(clientIdInput || DEFAULT_TRAKT_CLIENT_ID || '').trim();
+  if (!clientId) {
+    throw new Error('Please enter a Trakt Client ID (free at trakt.tv/oauth/applications).');
+  }
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const encodedUser = encodeURIComponent(cleanUser);
+
+  onStatus('Trakt (watched shows)...');
+  const watchedList = await fetchTraktEndpoint(
+    `/users/${encodedUser}/watched/shows?extended=full`,
+    clientId
+  );
+
+  onStatus('Trakt (ratings)...');
+  const ratingsList = await fetchTraktEndpoint(`/users/${encodedUser}/ratings/shows`, clientId).catch(
+    () => []
+  );
+
+  const ratingByTraktId = new Map();
+  for (const r of Array.isArray(ratingsList) ? ratingsList : []) {
+    const tid = r?.show?.ids?.trakt;
+    const score = normalizeRating(r?.rating);
+    if (tid && score !== null) ratingByTraktId.set(tid, score);
+  }
+
+  const collected = new Map();
+
+  for (const item of Array.isArray(watchedList) ? watchedList : []) {
+    const show = item?.show;
+    const tid = show?.ids?.trakt;
+    if (!show || !tid) continue;
+
+    let watchedEpisodes = 0;
+    let latestSeason = null;
+
+    if (Array.isArray(item.seasons)) {
+      for (const s of item.seasons) {
+        if (Number(s.number) <= 0) continue; // Ignore les spéciaux (Saison 0)
+        const epCount = Array.isArray(s.episodes) ? s.episodes.length : 0;
+        if (epCount > 0) {
+          watchedEpisodes += epCount;
+          if (latestSeason === null || Number(s.number) > latestSeason) {
+            latestSeason = Number(s.number);
+          }
+        }
+      }
+    }
+    if (watchedEpisodes === 0) {
+      watchedEpisodes = Math.max(0, Number(item.plays) || 0);
+    }
+
+    const aired = Number(show.aired_episodes) || 0;
+    const statusKey = aired > 0 && watchedEpisodes >= aired ? 'completed' : 'current';
+    if (!activeStatuses[statusKey]) continue;
+
+    const imdbId = show.ids?.imdb || '';
+    const slug = show.ids?.slug || String(tid);
+    const runtime = Number(show.runtime) || 0;
+
+    collected.set(tid, {
+      id: imdbId ? `imdb_${imdbId}` : `trakt_${tid}`,
+      imdbId,
+      title: show.title || 'Untitled',
+      chapter: watchedEpisodes,
+      season: latestSeason,
+      type: 'series',
+      url: `https://trakt.tv/shows/${slug}`,
+      coverUrl: null,
+      aliases: [show.title].filter(Boolean),
+      rating: ratingByTraktId.get(tid) ?? null,
+      review: '',
+      episodeDuration: runtime > 0 ? Math.round(runtime) : null,
+    });
+  }
+
+  // Séries notées mais pas encore marquées vues
+  for (const r of Array.isArray(ratingsList) ? ratingsList : []) {
+    const show = r?.show;
+    const tid = show?.ids?.trakt;
+    if (!show || !tid || collected.has(tid)) continue;
+    if (!activeStatuses.completed && !activeStatuses.current) continue;
+
+    const imdbId = show.ids?.imdb || '';
+    const slug = show.ids?.slug || String(tid);
+
+    collected.set(tid, {
+      id: imdbId ? `imdb_${imdbId}` : `trakt_${tid}`,
+      imdbId,
+      title: show.title || 'Untitled',
+      chapter: 0,
+      season: null,
+      type: 'series',
+      url: `https://trakt.tv/shows/${slug}`,
+      coverUrl: null,
+      aliases: [show.title].filter(Boolean),
+      rating: normalizeRating(r?.rating),
+      review: '',
+      episodeDuration: null,
+    });
+  }
+
+  // Watchlist Trakt (si "À voir" est coché)
+  if (activeStatuses.planning) {
+    onStatus('Trakt (watchlist)...');
+    const watchlist = await fetchTraktEndpoint(
+      `/users/${encodedUser}/watchlist/shows?extended=full`,
+      clientId
+    ).catch(() => []);
+
+    for (const item of Array.isArray(watchlist) ? watchlist : []) {
+      const show = item?.show;
+      const tid = show?.ids?.trakt;
+      if (!show || !tid || collected.has(tid)) continue;
+
+      const imdbId = show.ids?.imdb || '';
+      const slug = show.ids?.slug || String(tid);
+      const runtime = Number(show.runtime) || 0;
+
+      collected.set(tid, {
+        id: imdbId ? `imdb_${imdbId}` : `trakt_${tid}`,
+        imdbId,
+        title: show.title || 'Untitled',
+        chapter: 0,
+        season: null,
+        type: 'series',
+        url: `https://trakt.tv/shows/${slug}`,
+        coverUrl: null,
+        aliases: [show.title].filter(Boolean),
+        rating: ratingByTraktId.get(tid) ?? null,
+        review: '',
+        episodeDuration: runtime > 0 ? Math.round(runtime) : null,
+      });
+    }
+  }
+
+  const entries = Array.from(collected.values());
+  if (entries.length > 0) {
+    await enrichSeriesWithTVMaze(entries, onStatus);
+  }
+
+  return entries;
+}
+
+
+// =========================================================
+// 4. FUSION INTELLIGENTE DANS LE STOCKAGE LOCAL
+// =========================================================
+export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
+  const existingDict = await getAllBookmarks();
+  const byId = new Map();
+  const byScopeAndTitle = new Map();
+
+  const getScope = (type) => (VIDEO_TYPES.has(type) ? 'video' : 'reading');
+
+  const indexBookmark = (bm) => {
+    byId.set(bm.id, bm);
+    const scope = getScope(bm.type);
+    const keys = [bm.title, ...(bm.aliases || [])].map(normalizeTitleKey).filter(Boolean);
+    for (const key of keys) {
+      byScopeAndTitle.set(`${scope}:${key}`, bm);
+    }
+  };
+
+  Object.values(existingDict).forEach(indexBookmark);
+
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (let i = 0; i < entries.length; i++) {
+    const item = entries[i];
+    if (i % 15 === 0) {
+      onStatus(`${i + 1} / ${entries.length}...`);
+    }
+
+    const scope = getScope(item.type);
+    let existing = (item.id && byId.get(item.id)) || null;
+
+    if (!existing) {
+      const candidateKeys = [item.title, ...(item.aliases || [])]
+        .map(normalizeTitleKey)
+        .filter(Boolean);
+      for (const key of candidateKeys) {
+        const match = byScopeAndTitle.get(`${scope}:${key}`);
+        if (match) {
+          existing = match;
+          break;
+        }
+      }
+    }
+
+    try {
+      const keepExistingUrl = Boolean(existing?.url && !TRACKER_URL_RE.test(existing.url));
+      const mergedRating =
+        existing?.rating !== null && existing?.rating !== undefined ? existing.rating : item.rating;
+      const mergedReview = existing?.review || item.review || '';
+
+      const payload = {
+        id: existing ? existing.id : item.id,
+        title: existing ? existing.title : item.title,
+        chapter: Math.max(Number(existing?.chapter) || 0, Number(item.chapter) || 0),
+        type: existing ? existing.type : item.type,
+        url: keepExistingUrl ? existing.url : item.url,
+        episodeDuration: existing?.episodeDuration || item.episodeDuration || null,
+        coverUrl: existing?.coverUrl || item.coverUrl || null,
+        aliases: [...(existing?.aliases || []), item.title, ...(item.aliases || [])],
+        rating: mergedRating,
+        review: mergedReview,
+        season: existing?.season ?? item.season ?? null,
+        episodeDuration: existing?.episodeDuration || item.episodeDuration || null,
+      };
+
+      const saved = await upsertBookmark(payload);
+
+      // Filet de sécurité si upsertBookmark n'a pas persisté la note/avis
+      if (
+        (mergedRating !== null && mergedRating !== undefined && saved.rating == null) ||
+        (mergedReview && !saved.review)
+      ) {
+        await updateBookmarkReview(saved.id, {
+          rating: mergedRating ?? '',
+          review: mergedReview,
+        });
+      }
+
+      indexBookmark(saved);
+      if (existing) updated++;
+      else added++;
+    } catch {
+      skipped++;
+    }
+  }
+
+  return { added, updated, skipped, total: entries.length };
+}

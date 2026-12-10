@@ -1,0 +1,2155 @@
+import { clearAllBookmarks, deleteBookmark, getAllBookmarks, getSettings, saveSettings, restoreBookmark, updateBookmarkReview, upsertBookmark } from '../shared/storage.js';
+import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
+import { STORAGE_KEYS } from '../shared/constants.js';
+import { applyTranslations, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
+import {
+  fetchAniListEntries,
+  fetchMalEntriesByUsername,
+  fetchTraktEntriesByUsername,
+  importEntriesIntoStorage,
+  parseImdbCsvFile,
+  parseMalXmlFile,
+} from '../shared/importer.js';
+
+const CATEGORY_ORDER = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'ln', 'other'];
+const READING_CATEGORIES = new Set(['manga', 'manhwa', 'manhua', 'ln']);
+const VIDEO_CATEGORIES = new Set(['anime', 'series']);
+const CATEGORY_I18N_KEY = {
+  manga: 'catManga',
+  manhwa: 'catManhwa',
+  manhua: 'catManhua',
+  anime: 'catAnime',
+  series: 'catSeries',
+  ln: 'catLn',
+  other: 'catOther',
+};
+
+// Éléments DOM
+const listEl = document.getElementById('bookmark-list');
+const countBadge = document.getElementById('count-badge');
+const searchInput = document.getElementById('search-input');
+const sortSelect = document.getElementById('sort-select');
+const filterBar = document.getElementById('filter-bar');
+const statusMsg = document.getElementById('status-msg');
+
+const manualPanel = document.getElementById('manual-panel');
+const manualForm = document.getElementById('manual-form');
+const manualTitle = document.getElementById('manual-title');
+const manualChapter = document.getElementById('manual-chapter');
+const manualType = document.getElementById('manual-type');
+const manualUrl = document.getElementById('manual-url');
+
+const mergePanel = document.getElementById('merge-panel');
+const mergeInfo = document.getElementById('merge-info');
+const mergeTarget = document.getElementById('merge-target');
+
+const reviewPanel = document.getElementById('review-panel');
+const reviewTargetTitle = document.getElementById('review-target-title');
+const reviewViewMode = document.getElementById('review-view-mode');
+const reviewViewRating = document.getElementById('review-view-rating');
+const reviewViewText = document.getElementById('review-view-text');
+const btnCloseReview = document.getElementById('btn-close-review');
+const btnEditReview = document.getElementById('btn-edit-review');
+
+const reviewEditMode = document.getElementById('review-edit-mode');
+const ratingInput = document.getElementById('rating-input');
+const ratingLiveStars = document.getElementById('rating-live-stars');
+const btnClearRating = document.getElementById('btn-clear-rating');
+const reviewText = document.getElementById('review-text');
+const reviewCount = document.getElementById('review-count');
+const btnCancelReview = document.getElementById('btn-cancel-review');
+const btnSaveReview = document.getElementById('btn-save-review');
+
+let activeReviewBookmark = null;
+
+const btnToggleManual = document.getElementById('btn-toggle-manual');
+const btnCancelManual = document.getElementById('btn-cancel-manual');
+const btnCancelMerge = document.getElementById('btn-cancel-merge');
+const btnConfirmMerge = document.getElementById('btn-confirm-merge');
+const btnExport = document.getElementById('btn-export');
+const btnImport = document.getElementById('btn-import');
+const fileImport = document.getElementById('file-import');
+
+const btnToggleStats = document.getElementById('btn-toggle-stats');
+const statsPanel = document.getElementById('stats-panel');
+const btnCloseStats = document.getElementById('btn-close-stats');
+const statsKpis = document.getElementById('stats-kpis');
+const statsBreakdown = document.getElementById('stats-breakdown');
+const statsTopSection = document.getElementById('stats-top-section');
+const statsTopList = document.getElementById('stats-top-list');
+const statsPanelTitle = document.getElementById('stats-panel-title');
+const btnStatsModeReading = document.getElementById('btn-stats-mode-reading');
+const btnStatsModeVideo = document.getElementById('btn-stats-mode-video');
+const statsCatFilters = document.getElementById('stats-cat-filters');
+const statsWatchTimeEl = document.getElementById('stats-watchtime');
+
+const btnToggleTierlist = document.getElementById('btn-toggle-tierlist');
+const tierlistPanel = document.getElementById('tierlist-panel');
+const btnCloseTierlist = document.getElementById('btn-close-tierlist');
+const tlCategories = document.getElementById('tl-categories');
+const btnTlAdvanced = document.getElementById('btn-tl-advanced');
+const btnTlReset = document.getElementById('btn-tl-reset');
+const tlAdvancedBox = document.getElementById('tl-advanced-box');
+const tlTiersList = document.getElementById('tl-tiers-list');
+const btnTlAddTier = document.getElementById('btn-tl-add-tier');
+const btnGenerateTierlist = document.getElementById('btn-generate-tierlist');
+
+const btnToggleSettings = document.getElementById('btn-toggle-settings');
+const settingsPanel = document.getElementById('settings-panel');
+const btnCloseSettings = document.getElementById('btn-close-settings');
+const settingsCategories = document.getElementById('settings-categories');
+const settingResumeScroll = document.getElementById('setting-resume-scroll');
+const settingAutoScroll = document.getElementById('setting-auto-scroll');
+const settingLanguage = document.getElementById('setting-language');
+const settingTheme = document.getElementById('setting-theme');
+const btnOpenImport = document.getElementById('btn-open-import');
+const importPanel = document.getElementById('import-panel');
+const btnOpenClearAll = document.getElementById('btn-open-clear-all');
+const clearAllPanel = document.getElementById('clear-all-panel');
+const btnCloseClearAll = document.getElementById('btn-close-clear-all');
+const clearAllWarning = document.getElementById('clear-all-warning');
+const btnClearBackup = document.getElementById('btn-clear-backup');
+const clearAllPromptLabel = document.getElementById('clear-all-prompt-label');
+const clearAllInput = document.getElementById('clear-all-input');
+const btnCancelClearAll = document.getElementById('btn-cancel-clear-all');
+const btnConfirmClearAll = document.getElementById('btn-confirm-clear-all');
+const btnCloseImport = document.getElementById('btn-close-import');
+const importSource = document.getElementById('import-source');
+const importUsernameField = document.getElementById('import-username-field');
+const importUsername = document.getElementById('import-username');
+const importFileField = document.getElementById('import-file-field');
+const importMalFile = document.getElementById('import-mal-file');
+const importTraktClientField = document.getElementById('import-trakt-client-field');
+const importTraktClient = document.getElementById('import-trakt-client');
+const importCsvField = document.getElementById('import-csv-field');
+const importImdbFile = document.getElementById('import-imdb-file');
+const importMediaField = document.getElementById('import-media-field');
+const importStatusRowCurrent = document.getElementById('import-status-row-current');
+const importStatusRowCompleted = document.getElementById('import-status-row-completed');
+const importStatusRowOnHold = document.getElementById('import-status-row-onhold');
+const importStatusRowDropped = document.getElementById('import-status-row-dropped');
+const importIncAnime = document.getElementById('import-inc-anime');
+const importIncManga = document.getElementById('import-inc-manga');
+const importStatusCurrent = document.getElementById('import-status-current');
+const importStatusCompleted = document.getElementById('import-status-completed');
+const importStatusOnHold = document.getElementById('import-status-onhold');
+const importStatusDropped = document.getElementById('import-status-dropped');
+const importStatusPlanning = document.getElementById('import-status-planning');
+const importProgress = document.getElementById('import-progress');
+const btnRunImport = document.getElementById('btn-run-import');
+
+const IS_FIREFOX = /\bFirefox\//i.test(navigator.userAgent);
+const POPUP_URL_PARAMS = new URLSearchParams(window.location.search);
+const IS_TAB_MODE = POPUP_URL_PARAMS.get('tab') === '1';
+
+const firefoxPermBanner = document.getElementById('firefox-perm-banner');
+const btnFfGrantPerm = document.getElementById('btn-ff-grant-perm');
+
+const SUPPORTS_SIDE_PANEL = Boolean(chrome.sidePanel?.setPanelBehavior);
+const settingSidePanelRow = document.getElementById('setting-sidepanel-row');
+const settingSidePanel = document.getElementById('setting-sidepanel');
+let currentWindowId = null;
+let isSidePanelMode = false;
+
+const settingsMergedList = document.getElementById('settings-merged-list');
+const settingsMergeControls = document.getElementById('settings-merge-controls');
+const settingsMergeEmpty = document.getElementById('settings-merge-empty');
+const mergeCatA = document.getElementById('merge-cat-a');
+const mergeCatB = document.getElementById('merge-cat-b');
+const btnAddCatMerge = document.getElementById('btn-add-cat-merge');
+
+const btnStatsDownload = document.getElementById('btn-stats-download');
+const btnStatsCopy = document.getElementById('btn-stats-copy');
+const btnStatsShare = document.getElementById('btn-stats-share');
+
+let appSettings = {
+  enabledCategories: ['manga', 'manhwa', 'manhua', 'other', 'anime', 'series', 'ln'],
+  mergedCategories: [],
+  resumeScrollEnabled: true,
+  autoScrollEnabled: true,
+  language: 'en',
+  theme: 'dark',
+};
+
+// État local de l'interface
+let allBookmarks = [];
+let activeFilter = 'all';
+let searchQuery = '';
+let activeSort = 'recent';
+let mergeSourceId = null;
+
+function getCategoryLabel(cat) {
+  return t(CATEGORY_I18N_KEY[cat] || 'catOther');
+}
+
+function getGroupLabel(cats) {
+  return cats.map(getCategoryLabel).join(' / ');
+}
+
+function getActiveFilterTypes() {
+  if (!activeFilter || activeFilter === 'all') return null;
+  const types = activeFilter.split(',').filter(Boolean);
+  return types.length > 0 ? types : null;
+}
+
+function getSortCountMode() {
+  const types = getActiveFilterTypes();
+  if (!types) return null;
+  if (types.every((type) => READING_CATEGORIES.has(type))) return 'chapters';
+  if (types.every((type) => VIDEO_CATEGORIES.has(type))) return 'episodes';
+  return null;
+}
+
+function updateSortOptions() {
+  const mode = getSortCountMode();
+  const options = [
+    { value: 'recent', label: t('sortRecent') },
+    { value: 'rating_desc', label: t('sortRating') },
+    { value: 'rating_asc', label: t('sortRatingAsc') },
+  ];
+
+  if (mode === 'chapters') {
+    options.push(
+      { value: 'chapter_desc', label: t('sortChapters') },
+      { value: 'chapter_asc', label: t('sortChaptersAsc') }
+    );
+  } else if (mode === 'episodes') {
+    options.push(
+      { value: 'chapter_desc', label: t('sortEpisodesDesc') },
+      { value: 'chapter_asc', label: t('sortEpisodesAsc') }
+    );
+  }
+
+  options.push({ value: 'title_asc', label: t('sortTitle') });
+
+  if (!options.some((o) => o.value === activeSort)) {
+    activeSort = 'recent';
+  }
+
+  sortSelect.replaceChildren();
+  for (const optData of options) {
+    const opt = document.createElement('option');
+    opt.value = optData.value;
+    opt.textContent = optData.label;
+    sortSelect.appendChild(opt);
+  }
+  sortSelect.value = activeSort;
+}
+
+function getEnabledTabs() {
+  const enabled = appSettings.enabledCategories || [];
+  const merged = appSettings.mergedCategories || [];
+  const emitted = new Set();
+  const tabs = [];
+
+  for (const cat of CATEGORY_ORDER) {
+    if (!enabled.includes(cat) || emitted.has(cat)) continue;
+
+    const group = merged.find((g) => g.includes(cat));
+    if (group && group.length >= 2) {
+      const validGroup = CATEGORY_ORDER.filter((c) => group.includes(c) && enabled.includes(c));
+      if (validGroup.length >= 2) {
+        validGroup.forEach((c) => emitted.add(c));
+        tabs.push({
+          key: validGroup.join(','),
+          types: validGroup,
+          label: getGroupLabel(validGroup),
+        });
+        continue;
+      }
+    }
+
+    emitted.add(cat);
+    tabs.push({
+      key: cat,
+      types: [cat],
+      label: getCategoryLabel(cat),
+    });
+  }
+
+  return tabs;
+}
+
+function renderFilterBar() {
+  const tabs = getEnabledTabs();
+  const validKeys = new Set(['all', ...tabs.map((tab) => tab.key)]);
+
+  if (!validKeys.has(activeFilter)) {
+    activeFilter = 'all';
+  }
+
+  filterBar.replaceChildren();
+
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = `chip${activeFilter === 'all' ? ' active' : ''}`;
+  allBtn.dataset.type = 'all';
+  allBtn.textContent = t('filterAll');
+  filterBar.appendChild(allBtn);
+
+  for (const tab of tabs) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `chip${activeFilter === tab.key ? ' active' : ''}`;
+    btn.dataset.type = tab.key;
+    btn.textContent = tab.label;
+    filterBar.appendChild(btn);
+  }
+
+  updateSortOptions();
+}
+
+function pruneMergedCategories(enabledCategories, mergedCategories) {
+  const used = new Set();
+  const cleaned = [];
+  for (const group of mergedCategories || []) {
+    if (!Array.isArray(group)) continue;
+    const valid = [];
+    for (const cat of CATEGORY_ORDER) {
+      if (group.includes(cat) && enabledCategories.includes(cat) && !used.has(cat)) {
+        used.add(cat);
+        valid.push(cat);
+      }
+    }
+    if (valid.length >= 2) {
+      cleaned.push(valid);
+    }
+  }
+  return cleaned;
+}
+
+function syncMergeSelectB() {
+  if (mergeCatA.value && mergeCatB.value === mergeCatA.value) {
+    const otherOpt = Array.from(mergeCatB.options).find((o) => o.value !== mergeCatA.value);
+    if (otherOpt) mergeCatB.value = otherOpt.value;
+  }
+}
+
+function renderCategoryMergeSettings() {
+  if (!settingsMergedList || !settingsMergeControls) return;
+
+  const merged = appSettings.mergedCategories || [];
+  settingsMergedList.replaceChildren();
+
+  merged.forEach((group, idx) => {
+    const row = document.createElement('div');
+    row.className = 'merged-item';
+
+    const label = document.createElement('span');
+    label.textContent = getGroupLabel(group);
+
+    const btnUnmerge = document.createElement('button');
+    btnUnmerge.type = 'button';
+    btnUnmerge.className = 'btn-small btn-danger';
+    btnUnmerge.textContent = '✕';
+    btnUnmerge.addEventListener('click', async () => {
+      const nextMerged = merged.filter((_, i) => i !== idx);
+      appSettings = await saveSettings({ mergedCategories: nextMerged });
+      applySettingsToUI();
+      renderList();
+      showStatus(t('settingsSaved'));
+    });
+
+    row.append(label, btnUnmerge);
+    settingsMergedList.appendChild(row);
+  });
+
+  const tabs = getEnabledTabs();
+  if (tabs.length < 2) {
+    settingsMergeControls.classList.add('hidden');
+    settingsMergeEmpty?.classList.remove('hidden');
+    return;
+  }
+
+  settingsMergeControls.classList.remove('hidden');
+  settingsMergeEmpty?.classList.add('hidden');
+
+  mergeCatA.replaceChildren();
+  mergeCatB.replaceChildren();
+
+  for (const tab of tabs) {
+    const optA = document.createElement('option');
+    optA.value = tab.key;
+    optA.textContent = tab.label;
+    mergeCatA.appendChild(optA);
+
+    const optB = document.createElement('option');
+    optB.value = tab.key;
+    optB.textContent = tab.label;
+    mergeCatB.appendChild(optB);
+  }
+
+  mergeCatA.selectedIndex = 0;
+  mergeCatB.selectedIndex = 1;
+}
+
+let statusTimeoutId = null;
+
+function showStatus(text, isError = false, options = {}) {
+  const { actionLabel = null, onAction = null, duration = actionLabel ? 5500 : 3500 } = options;
+
+  if (statusTimeoutId) {
+    clearTimeout(statusTimeoutId);
+    statusTimeoutId = null;
+  }
+
+  statusMsg.replaceChildren();
+
+  const textSpan = document.createElement('span');
+  textSpan.className = 'status-msg-text';
+  textSpan.textContent = text;
+  statusMsg.appendChild(textSpan);
+
+  if (actionLabel && typeof onAction === 'function') {
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'btn-status-undo';
+    actionBtn.textContent = actionLabel;
+    actionBtn.addEventListener('click', async () => {
+      actionBtn.disabled = true;
+      if (statusTimeoutId) {
+        clearTimeout(statusTimeoutId);
+        statusTimeoutId = null;
+      }
+      await onAction();
+    });
+    statusMsg.appendChild(actionBtn);
+  }
+
+  statusMsg.classList.toggle('error', Boolean(isError));
+  statusMsg.classList.remove('hidden');
+
+  statusTimeoutId = setTimeout(() => {
+    statusMsg.classList.add('hidden');
+    statusTimeoutId = null;
+  }, duration);
+}
+
+function formatRelativeDate(timestamp) {
+  if (!timestamp) return '';
+  const diffMin = Math.floor((Date.now() - timestamp) / 60000);
+  if (diffMin < 1) return "À l'instant";
+  if (diffMin < 60) return `Il y a ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `Il y a ${diffHours} h`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `Il y a ${diffDays} j`;
+  return new Date(timestamp).toLocaleDateString(appSettings.language || 'en');
+}
+
+function formatTimecode(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+async function loadBookmarks() {
+  const dict = await getAllBookmarks();
+  allBookmarks = Object.values(dict).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const enabled = appSettings.enabledCategories || [];
+  const visibleCount = allBookmarks.filter((bm) => enabled.includes(bm.type)).length;
+  countBadge.textContent = String(visibleCount);
+  renderList();
+  if (!statsPanel.classList.contains('hidden')) {
+    renderStats();
+  }
+}
+
+function renderList() {
+  listEl.replaceChildren();
+
+  const enabled = appSettings.enabledCategories || [];
+  const activeTypes = getActiveFilterTypes();
+  const queryKey = normalizeTitleKey(searchQuery);
+
+  const filtered = allBookmarks.filter((bm) => {
+    if (activeTypes) {
+      if (!activeTypes.includes(bm.type)) return false;
+    } else if (enabled.length > 0 && !enabled.includes(bm.type)) {
+      return false;
+    }
+    if (!queryKey) return true;
+    const haystack = [bm.title, bm.domain, ...(bm.aliases || [])]
+      .map(normalizeTitleKey)
+      .join(' ');
+    return haystack.includes(queryKey);
+  });
+
+  filtered.sort((a, b) => {
+    if (activeSort === 'rating_desc' || activeSort === 'rating_asc') {
+      const aHas = a.rating !== null && a.rating !== undefined;
+      const bHas = b.rating !== null && b.rating !== undefined;
+      if (aHas && !bHas) return -1;
+      if (!aHas && bHas) return 1;
+      if (aHas && bHas && a.rating !== b.rating) {
+        return activeSort === 'rating_desc' ? b.rating - a.rating : a.rating - b.rating;
+      }
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    }
+
+    if (activeSort === 'chapter_desc' || activeSort === 'chapter_asc') {
+      const diff = (Number(b.chapter) || 0) - (Number(a.chapter) || 0);
+      if (diff !== 0) return activeSort === 'chapter_desc' ? diff : -diff;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    }
+
+    if (activeSort === 'title_asc') {
+      return (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+    }
+
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent =
+      allBookmarks.length === 0
+        ? 'No bookmarks yet. Read a chapter or click "+ Add".'
+        : 'No results found.';
+    listEl.appendChild(empty);
+    return;
+  }
+
+  for (const bm of filtered) {
+    const card = document.createElement('article');
+    card.className = 'card';
+
+    const layout = document.createElement('div');
+    layout.className = 'card-layout';
+
+    const safeCover = sanitizeUrl(bm.coverUrl);
+    if (safeCover) {
+      const img = document.createElement('img');
+      img.className = 'card-cover';
+      img.src = safeCover;
+      img.alt = bm.title;
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => {
+        const fallback = document.createElement('div');
+        fallback.className = 'card-cover-placeholder';
+        fallback.textContent = bm.title.charAt(0) || '?';
+        img.replaceWith(fallback);
+      });
+      layout.appendChild(img);
+    } else {
+      const fallback = document.createElement('div');
+      fallback.className = 'card-cover-placeholder';
+      fallback.textContent = bm.title.charAt(0) || '?';
+      layout.appendChild(fallback);
+    }
+
+    const content = document.createElement('div');
+    content.className = 'card-content';
+
+    const top = document.createElement('div');
+    top.className = 'card-top';
+
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.textContent = bm.title;
+
+    const pill = document.createElement('span');
+    pill.className = 'chapter-pill';
+    const isVideo = VIDEO_CATEGORIES.has(bm.type);
+    if (isVideo) {
+      const seasonPrefix = bm.season ? `S${bm.season} ` : '';
+      const timeSuffix = bm.timestamp > 10 ? ` · ${formatTimecode(bm.timestamp)}` : '';
+      pill.textContent = `${seasonPrefix}Ep. ${bm.chapter}${timeSuffix}`;
+    } else {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(bm.chapterProgress) || 0)));
+      const displayPct = pct >= 95 ? 100 : pct;
+      const pctSuffix = displayPct >= 5 ? ` · ${displayPct}%` : '';
+      pill.textContent = `Ch. ${bm.chapter}${pctSuffix}`;
+    }
+
+    top.append(title, pill);
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+
+    const siteSpan = document.createElement('span');
+    siteSpan.textContent = `${getCategoryLabel(bm.type).toUpperCase()} · ${bm.domain || 'site'}`;
+
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = formatRelativeDate(bm.updatedAt);
+
+    meta.append(siteSpan, dateSpan);
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    const btnResume = document.createElement('button');
+    btnResume.type = 'button';
+    btnResume.className = 'btn-resume';
+    btnResume.textContent = t('btnResume');
+    btnResume.addEventListener('click', () => {
+      const safeUrl = sanitizeUrl(bm.url);
+      if (safeUrl) {
+        chrome.tabs.create({ url: safeUrl });
+      } else {
+        showStatus('URL invalide ou bloquée par sécurité.', true);
+      }
+    });
+
+    const hasReviewData = (bm.rating !== null && bm.rating !== undefined) || Boolean(bm.review);
+    const btnReview = document.createElement('button');
+    btnReview.type = 'button';
+    btnReview.className = 'btn-small';
+    btnReview.textContent = hasReviewData ? t('btnReview') : t('btnRate');
+    btnReview.addEventListener('click', () => openReviewPanel(bm));
+
+    const btnMerge = document.createElement('button');
+    btnMerge.type = 'button';
+    btnMerge.className = 'btn-small';
+    btnMerge.textContent = t('btnMerge');
+    btnMerge.addEventListener('click', () => openMergePanel(bm));
+
+    const btnDel = document.createElement('button');
+    btnDel.type = 'button';
+    btnDel.className = 'btn-small btn-danger';
+    btnDel.textContent = '✕';
+    btnDel.addEventListener('click', async () => {
+      const snapshot = JSON.parse(JSON.stringify(bm));
+      await deleteBookmark(bm.id);
+      await loadBookmarks();
+      showStatus(t('bookmarkDeleted').replace('{title}', bm.title), false, {
+        actionLabel: t('btnUndo'),
+        duration: 5500,
+        onAction: async () => {
+          await restoreBookmark(snapshot);
+          await loadBookmarks();
+          showStatus(t('bookmarkRestored').replace('{title}', snapshot.title));
+        },
+      });
+    });
+
+    actions.append(btnResume, btnReview, btnMerge, btnDel);
+
+    content.append(top, meta);
+
+    if (bm.rating !== null && bm.rating !== undefined) {
+      const ratingRow = document.createElement('div');
+      ratingRow.className = 'card-rating-row';
+
+      const stars = createStarsElement(bm.rating);
+      const score = document.createElement('span');
+      score.className = 'card-rating-value';
+      score.textContent = `${formatRating(bm.rating)} / 10`;
+
+      ratingRow.append(stars, score);
+      content.appendChild(ratingRow);
+    }
+
+    content.appendChild(actions);
+    layout.appendChild(content);
+    card.appendChild(layout);
+    listEl.appendChild(card);
+  }
+}
+
+function closeAllPanels(exceptPanel = null) {
+  const panels = [manualPanel, mergePanel, reviewPanel, statsPanel, tierlistPanel, settingsPanel, importPanel, clearAllPanel];
+  for (const panel of panels) {
+    if (panel && panel !== exceptPanel) {
+      panel.classList.add('hidden');
+    }
+  }
+}
+
+// --- Ajout manuel ---
+btnToggleManual.addEventListener('click', async () => {
+  const isOpening = manualPanel.classList.contains('hidden');
+  closeAllPanels();
+  if (!isOpening) return;
+  manualPanel.classList.remove('hidden');
+
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.url && sanitizeUrl(tab.url)) {
+      manualUrl.value = tab.url;
+    }
+    if (tab?.title && !manualTitle.value) {
+      manualTitle.value = tab.title.slice(0, 120);
+    }
+  } catch {
+    // Silencieux si aucun onglet web actif
+  }
+  manualTitle.focus();
+});
+
+btnCancelManual.addEventListener('click', () => {
+  manualPanel.classList.add('hidden');
+  manualForm.reset();
+});
+
+manualForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await upsertBookmark({
+      title: manualTitle.value,
+      chapter: manualChapter.value,
+      type: manualType.value,
+      url: manualUrl.value,
+    });
+    manualForm.reset();
+    manualPanel.classList.add('hidden');
+    showStatus('Bookmark saved!');
+    await loadBookmarks();
+  } catch (err) {
+    showStatus(err.message || 'Error while saving.', true);
+  }
+});
+
+// --- Fusion manuelle de bookmarks ---
+function openMergePanel(sourceBookmark) {
+  if (allBookmarks.length < 2) {
+    showStatus('You need at least 2 bookmarks to merge.', true);
+    return;
+  }
+  closeAllPanels();
+  mergeSourceId = sourceBookmark.id;
+  mergeInfo.textContent = `Aliases from "${sourceBookmark.title}" will be added to the target (highest chapter is kept).`;
+
+  mergeTarget.replaceChildren();
+  for (const bm of allBookmarks) {
+    if (bm.id === sourceBookmark.id) continue;
+    const opt = document.createElement('option');
+    opt.value = bm.id;
+    opt.textContent = `${bm.title} (${VIDEO_CATEGORIES.has(bm.type) ? 'Ep.' : 'Ch.'} ${bm.chapter})`;
+    mergeTarget.appendChild(opt);
+  }
+
+  mergePanel.classList.remove('hidden');
+}
+
+btnCancelMerge.addEventListener('click', () => {
+  mergeSourceId = null;
+  mergePanel.classList.add('hidden');
+});
+
+btnConfirmMerge.addEventListener('click', async () => {
+  const targetId = mergeTarget.value;
+  if (!mergeSourceId || !targetId || mergeSourceId === targetId) return;
+
+  const source = allBookmarks.find((b) => b.id === mergeSourceId);
+  const target = allBookmarks.find((b) => b.id === targetId);
+  if (!source || !target) return;
+
+  const keepSourceProgress = source.chapter > target.chapter;
+  await upsertBookmark({
+    id: target.id,
+    title: target.title,
+    chapter: keepSourceProgress ? source.chapter : target.chapter,
+    url: keepSourceProgress ? source.url : target.url,
+    type: target.type,
+    aliases: [...(target.aliases || []), source.title, ...(source.aliases || [])],
+    rating: target.rating ?? source.rating ?? null,
+    review: target.review || source.review || '',
+  });
+
+  await deleteBookmark(source.id);
+  mergeSourceId = null;
+  mergePanel.classList.add('hidden');
+  showStatus(`Merged into "${target.title}".`);
+  await loadBookmarks();
+});
+
+// --- Notes et avis (sur 10 avec étoiles proportionnelles) ---
+function formatRating(rating) {
+  return appSettings.language === 'fr' ? String(rating).replace('.', ',') : String(rating);
+}
+
+function createStarsElement(rating) {
+  const safeRating = Math.max(0, Math.min(10, Number(rating) || 0));
+  const percent = safeRating * 10;
+
+  const wrapper = document.createElement('span');
+  wrapper.className = 'stars-display';
+  wrapper.setAttribute('aria-label', `${formatRating(safeRating)} / 10`);
+
+  const bg = document.createElement('span');
+  bg.className = 'stars-bg';
+  bg.textContent = '★★★★★';
+
+  const fg = document.createElement('span');
+  fg.className = 'stars-fg';
+  fg.textContent = '★★★★★';
+  fg.style.width = `${percent}%`;
+
+  wrapper.append(bg, fg);
+  return wrapper;
+}
+
+function updateLiveStars() {
+  ratingLiveStars.replaceChildren();
+  const raw = ratingInput.value.trim();
+  if (raw === '') return;
+  const val = Number(raw.replace(',', '.'));
+  if (Number.isFinite(val) && val >= 0 && val <= 10) {
+    ratingLiveStars.appendChild(createStarsElement(val));
+  }
+}
+
+function updateReviewCounter() {
+  reviewCount.textContent = `${reviewText.value.length} / 1000`;
+}
+
+function showReviewViewMode(bm) {
+  reviewViewRating.replaceChildren();
+
+  if (bm.rating !== null && bm.rating !== undefined) {
+    reviewViewRating.appendChild(createStarsElement(bm.rating));
+    const score = document.createElement('span');
+    score.className = 'review-view-score';
+    score.textContent = `${formatRating(bm.rating)} / 10`;
+    reviewViewRating.appendChild(score);
+  } else {
+    const emptyRating = document.createElement('span');
+    emptyRating.className = 'review-view-empty';
+    emptyRating.textContent = 'No rating yet';
+    reviewViewRating.appendChild(emptyRating);
+  }
+
+  if (bm.review) {
+    reviewViewText.textContent = bm.review;
+    reviewViewText.classList.remove('review-view-empty');
+  } else {
+    reviewViewText.textContent = 'No review saved.';
+    reviewViewText.classList.add('review-view-empty');
+  }
+
+  reviewEditMode.classList.add('hidden');
+  reviewViewMode.classList.remove('hidden');
+}
+
+function showReviewEditMode(bm) {
+  ratingInput.value = bm.rating !== null && bm.rating !== undefined ? String(bm.rating) : '';
+  reviewText.value = bm.review || '';
+  updateLiveStars();
+  updateReviewCounter();
+
+  reviewViewMode.classList.add('hidden');
+  reviewEditMode.classList.remove('hidden');
+  ratingInput.focus();
+}
+
+function openReviewPanel(bm) {
+  closeAllPanels();
+  activeReviewBookmark = bm;
+  reviewTargetTitle.textContent = `${bm.title}`;
+
+  const hasData = (bm.rating !== null && bm.rating !== undefined) || Boolean(bm.review);
+  if (hasData) {
+    showReviewViewMode(bm);
+  } else {
+    showReviewEditMode(bm);
+  }
+
+  reviewPanel.classList.remove('hidden');
+}
+
+btnCloseReview.addEventListener('click', () => {
+  activeReviewBookmark = null;
+  reviewPanel.classList.add('hidden');
+});
+
+btnEditReview.addEventListener('click', () => {
+  if (!activeReviewBookmark) return;
+  showReviewEditMode(activeReviewBookmark);
+});
+
+ratingInput.addEventListener('input', updateLiveStars);
+
+btnClearRating.addEventListener('click', () => {
+  ratingInput.value = '';
+  updateLiveStars();
+});
+
+reviewText.addEventListener('input', updateReviewCounter);
+
+btnCancelReview.addEventListener('click', () => {
+  if (!activeReviewBookmark) {
+    reviewPanel.classList.add('hidden');
+    return;
+  }
+  const hasData =
+    (activeReviewBookmark.rating !== null && activeReviewBookmark.rating !== undefined) ||
+    Boolean(activeReviewBookmark.review);
+  if (hasData) {
+    showReviewViewMode(activeReviewBookmark);
+  } else {
+    activeReviewBookmark = null;
+    reviewPanel.classList.add('hidden');
+  }
+});
+
+btnSaveReview.addEventListener('click', async () => {
+  if (!activeReviewBookmark) return;
+  try {
+    const updated = await updateBookmarkReview(activeReviewBookmark.id, {
+      rating: ratingInput.value,
+      review: reviewText.value,
+    });
+    activeReviewBookmark = updated;
+    showStatus('Rating & review saved!');
+    await loadBookmarks();
+
+    const hasData =
+      (updated.rating !== null && updated.rating !== undefined) || Boolean(updated.review);
+    if (hasData) {
+      showReviewViewMode(updated);
+    } else {
+      activeReviewBookmark = null;
+      reviewPanel.classList.add('hidden');
+    }
+  } catch (err) {
+    showStatus(err.message || 'Error while saving.', true);
+  }
+});
+
+// --- Statistiques (Lecture vs Vidéo + filtres + temps passé) ---
+const STATS_READING_ORDER = ['manga', 'manhwa', 'manhua', 'ln', 'other'];
+const STATS_VIDEO_ORDER = ['anime', 'series'];
+const STATS_CATEGORY_COLORS = {
+  manga: '#38bdf8',
+  manhwa: '#34d399',
+  manhua: '#a78bfa',
+  ln: '#fbbf24',
+  anime: '#f472b6',
+  series: '#fb923c',
+  other: '#94a3b8',
+};
+
+let statsMode = 'reading';
+let statsSelectedCats = new Set();
+
+function getAvailableStatsCategories(mode) {
+  const enabled = appSettings.enabledCategories || CATEGORY_ORDER;
+  const base = mode === 'video' ? STATS_VIDEO_ORDER : STATS_READING_ORDER;
+  return base.filter((cat) => enabled.includes(cat));
+}
+
+function pickDefaultStatsMode() {
+  const readingCats = getAvailableStatsCategories('reading');
+  const videoCats = getAvailableStatsCategories('video');
+
+  if (readingCats.length === 0 && videoCats.length > 0) return 'video';
+  if (videoCats.length === 0) return 'reading';
+
+  const readingCount = allBookmarks.filter((bm) => readingCats.includes(bm.type)).length;
+  const videoCount = allBookmarks.filter((bm) => videoCats.includes(bm.type)).length;
+  return videoCount > readingCount ? 'video' : 'reading';
+}
+
+function setStatsMode(mode, resetSelection = true) {
+  const available = getAvailableStatsCategories(mode);
+  if (available.length === 0) {
+    const fallback = mode === 'video' ? 'reading' : 'video';
+    statsMode = fallback;
+    statsSelectedCats = new Set(getAvailableStatsCategories(fallback));
+  } else {
+    statsMode = mode;
+    if (resetSelection) {
+      statsSelectedCats = new Set(available);
+    } else {
+      const kept = available.filter((c) => statsSelectedCats.has(c));
+      statsSelectedCats = new Set(kept.length > 0 ? kept : available);
+    }
+  }
+  renderStatsControls();
+  renderStats();
+}
+
+function renderStatsControls() {
+  const readingCats = getAvailableStatsCategories('reading');
+  const videoCats = getAvailableStatsCategories('video');
+
+  if (btnStatsModeReading) {
+    btnStatsModeReading.disabled = readingCats.length === 0;
+    btnStatsModeReading.classList.toggle('active', statsMode === 'reading');
+  }
+  if (btnStatsModeVideo) {
+    btnStatsModeVideo.disabled = videoCats.length === 0;
+    btnStatsModeVideo.classList.toggle('active', statsMode === 'video');
+  }
+
+  if (!statsCatFilters) return;
+  statsCatFilters.replaceChildren();
+
+  const available = getAvailableStatsCategories(statsMode);
+  for (const cat of available) {
+    const label = document.createElement('label');
+    label.className = 'tl-check';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = cat;
+    cb.checked = statsSelectedCats.has(cat);
+    cb.addEventListener('change', () => {
+      if (!cb.checked && statsSelectedCats.size <= 1) {
+        cb.checked = true;
+        showStatus(t('keepOneCategory'), true);
+        return;
+      }
+      if (cb.checked) statsSelectedCats.add(cat);
+      else statsSelectedCats.delete(cat);
+      renderStats();
+    });
+
+    const span = document.createElement('span');
+    span.textContent = getCategoryLabel(cat);
+
+    label.append(cb, span);
+    statsCatFilters.appendChild(label);
+  }
+}
+
+function computeVideoWatchTime(items) {
+  let totalMinutes = 0;
+  let isApprox = false;
+
+  for (const bm of items) {
+    const episodes = Math.max(0, Number(bm.chapter) || 0);
+    let minsPerEp = Number(bm.episodeDuration) || 0;
+
+    if (minsPerEp <= 0 && Number(bm.duration) >= 120) {
+      minsPerEp = Math.round(Number(bm.duration) / 60);
+    }
+    if (minsPerEp <= 0) {
+      minsPerEp = bm.type === 'series' ? 45 : 24;
+      if (episodes > 0) isApprox = true;
+    }
+
+    if (episodes > 0) {
+      totalMinutes += episodes * minsPerEp;
+    } else if (Number(bm.timestamp) >= 60) {
+      totalMinutes += Math.round(Number(bm.timestamp) / 60);
+    }
+  }
+
+  return { totalMinutes, isApprox };
+}
+
+function formatWatchTime(totalMinutes, isApprox) {
+  const prefix = isApprox && totalMinutes > 0 ? '~' : '';
+  const locale = appSettings.language || 'en';
+
+  if (totalMinutes <= 0) return '0 h';
+  if (totalMinutes < 60) return `${prefix}${Math.round(totalMinutes)} min`;
+
+  const totalHours = Math.round(totalMinutes / 60);
+  if (totalMinutes < 1440) {
+    const h = Math.floor(totalMinutes / 60);
+    const m = Math.round(totalMinutes % 60);
+    return m > 0 ? `${prefix}${h} h ${m} min` : `${prefix}${h} h`;
+  }
+
+  const days = (totalMinutes / 1440).toFixed(1);
+  const formattedDays = locale === 'fr' ? days.replace('.', ',') : days;
+  return `${prefix}${totalHours.toLocaleString(locale)} h (${formattedDays} ${t('statsDaysShort')})`;
+}
+
+function getStatsScopeData() {
+  const available = getAvailableStatsCategories(statsMode);
+  const selectedCats = available.filter((cat) => statsSelectedCats.has(cat));
+  const activeCats = selectedCats.length > 0 ? selectedCats : available;
+  const items = allBookmarks.filter((bm) => activeCats.includes(bm.type));
+  return { activeCats, items };
+}
+
+function createKpiCard(valueText, labelText, extraEl = null) {
+  const card = document.createElement('div');
+  card.className = 'kpi-card';
+
+  const val = document.createElement('div');
+  val.className = 'kpi-value';
+  val.textContent = valueText;
+
+  const lbl = document.createElement('div');
+  lbl.className = 'kpi-label';
+  lbl.textContent = labelText;
+
+  card.append(val, lbl);
+  if (extraEl) card.appendChild(extraEl);
+  return card;
+}
+
+function renderStats() {
+  statsKpis.replaceChildren();
+  statsBreakdown.replaceChildren();
+  statsTopList.replaceChildren();
+
+  const isVideoMode = statsMode === 'video';
+  if (statsPanelTitle) {
+    statsPanelTitle.textContent = isVideoMode ? t('statsVideoTitle') : t('statsReadingTitle');
+  }
+
+  const { activeCats, items } = getStatsScopeData();
+  const locale = appSettings.language || 'en';
+
+  const totalWorks = items.length;
+  const totalUnits = items.reduce((sum, bm) => sum + (Number(bm.chapter) || 0), 0);
+  const ratedWorks = items.filter(
+    (bm) => bm.rating !== null && bm.rating !== undefined && Number.isFinite(Number(bm.rating))
+  );
+
+  const avgRating =
+    ratedWorks.length > 0
+      ? Math.round(
+          (ratedWorks.reduce((sum, bm) => sum + Number(bm.rating), 0) / ratedWorks.length) * 10
+        ) / 10
+      : null;
+
+  statsKpis.appendChild(createKpiCard(String(totalWorks), t('statsWorks')));
+  statsKpis.appendChild(
+    createKpiCard(
+      totalUnits.toLocaleString(locale),
+      isVideoMode ? t('statsEpisodes') : t('statsChapters')
+    )
+  );
+
+  if (avgRating !== null) {
+    statsKpis.appendChild(
+      createKpiCard(`${formatRating(avgRating)}/10`, t('statsAverage'), createStarsElement(avgRating))
+    );
+  } else {
+    statsKpis.appendChild(createKpiCard('—', t('statsAverage')));
+  }
+
+  // Temps total de visionnage (mode Vidéo uniquement)
+  if (statsWatchTimeEl) {
+    if (isVideoMode) {
+      const { totalMinutes, isApprox } = computeVideoWatchTime(items);
+      statsWatchTimeEl.replaceChildren();
+
+      const lbl = document.createElement('span');
+      lbl.className = 'stats-watchtime-label';
+      lbl.textContent = `⏱ ${t('statsWatchTime')}`;
+
+      const val = document.createElement('span');
+      val.className = 'stats-watchtime-value';
+      val.textContent = formatWatchTime(totalMinutes, isApprox);
+
+      statsWatchTimeEl.append(lbl, val);
+      statsWatchTimeEl.classList.remove('hidden');
+    } else {
+      statsWatchTimeEl.classList.add('hidden');
+    }
+  }
+
+  for (const key of activeCats) {
+    const count = items.filter((bm) => bm.type === key).length;
+    if (key === 'other' && count === 0 && activeCats.length > 1) continue;
+
+    const percent = totalWorks > 0 ? Math.round((count / totalWorks) * 100) : 0;
+
+    const row = document.createElement('div');
+    row.className = 'breakdown-row';
+
+    const labelRow = document.createElement('div');
+    labelRow.className = 'breakdown-label-row';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = getCategoryLabel(key);
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'breakdown-count';
+    countSpan.textContent = `${count} (${percent}%)`;
+
+    labelRow.append(nameSpan, countSpan);
+
+    const track = document.createElement('div');
+    track.className = 'breakdown-track';
+
+    const fill = document.createElement('div');
+    fill.className = `breakdown-fill type-${key}`;
+    fill.style.width = `${percent}%`;
+
+    track.appendChild(fill);
+    row.append(labelRow, track);
+    statsBreakdown.appendChild(row);
+  }
+
+  if (ratedWorks.length > 0) {
+    const top3 = [...ratedWorks]
+      .sort((a, b) => Number(b.rating) - Number(a.rating) || (b.chapter || 0) - (a.chapter || 0))
+      .slice(0, 3);
+
+    top3.forEach((bm, index) => {
+      const item = document.createElement('div');
+      item.className = 'top-item';
+
+      const title = document.createElement('span');
+      title.className = 'top-item-title';
+      title.textContent = `${index + 1}. ${bm.title}`;
+
+      const score = document.createElement('span');
+      score.className = 'top-item-score';
+      score.textContent = `★ ${formatRating(bm.rating)} / 10`;
+
+      item.append(title, score);
+      statsTopList.appendChild(item);
+    });
+
+    statsTopSection.classList.remove('hidden');
+  } else {
+    statsTopSection.classList.add('hidden');
+  }
+}
+
+btnStatsModeReading?.addEventListener('click', () => setStatsMode('reading', true));
+btnStatsModeVideo?.addEventListener('click', () => setStatsMode('video', true));
+
+btnToggleStats.addEventListener('click', () => {
+  const isOpening = statsPanel.classList.contains('hidden');
+  closeAllPanels();
+  if (isOpening) {
+    setStatsMode(pickDefaultStatsMode(), true);
+    statsPanel.classList.remove('hidden');
+  }
+});
+
+btnCloseStats.addEventListener('click', () => {
+  statsPanel.classList.add('hidden');
+});
+// --- Configuration Tier List ---
+const DEFAULT_TIERS = [
+  { name: 'S+', min: 10, color: '#ff4d4d' },
+  { name: 'S', min: 9, color: '#ff7f50' },
+  { name: 'A', min: 8, color: '#ffb347' },
+  { name: 'B', min: 7, color: '#ffd700' },
+  { name: 'C', min: 6, color: '#9acd32' },
+  { name: 'D', min: 4, color: '#4db8ff' },
+  { name: 'E', min: 2, color: '#a78bfa' },
+  { name: 'F', min: 0, color: '#6b7280' },
+];
+
+let customTiers = DEFAULT_TIERS.map((tier) => ({ ...tier }));
+
+function renderTierEditor() {
+  tlTiersList.replaceChildren();
+
+  customTiers.forEach((tier, index) => {
+    const row = document.createElement('div');
+    row.className = 'tl-tier-row';
+
+    const colorInput = document.createElement('input');
+    colorInput.type = 'color';
+    colorInput.className = 'tl-tier-color';
+    colorInput.value = tier.color;
+    colorInput.addEventListener('input', (e) => {
+      customTiers[index].color = e.target.value;
+    });
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'tl-tier-name';
+    nameInput.maxLength = 20;
+    nameInput.value = tier.name;
+    nameInput.placeholder = 'Tier name';
+    nameInput.addEventListener('input', (e) => {
+      customTiers[index].name = e.target.value;
+    });
+
+    const prefix = document.createElement('span');
+    prefix.className = 'tl-tier-prefix';
+    prefix.textContent = '≥';
+
+    const minInput = document.createElement('input');
+    minInput.type = 'number';
+    minInput.className = 'tl-tier-min';
+    minInput.min = '0';
+    minInput.max = '10';
+    minInput.step = '0.1';
+    minInput.value = String(tier.min);
+    minInput.addEventListener('input', (e) => {
+      const val = Number(String(e.target.value).replace(',', '.'));
+      if (Number.isFinite(val) && val >= 0 && val <= 10) {
+        customTiers[index].min = Math.round(val * 10) / 10;
+      }
+    });
+
+    const btnRemove = document.createElement('button');
+    btnRemove.type = 'button';
+    btnRemove.className = 'btn-small btn-danger';
+    btnRemove.textContent = '✕';
+    btnRemove.addEventListener('click', () => {
+      if (customTiers.length <= 1) return;
+      customTiers.splice(index, 1);
+      renderTierEditor();
+    });
+
+    row.append(colorInput, nameInput, prefix, minInput, btnRemove);
+    tlTiersList.appendChild(row);
+  });
+}
+
+btnToggleTierlist.addEventListener('click', () => {
+  const isOpening = tierlistPanel.classList.contains('hidden');
+  closeAllPanels();
+  if (isOpening) {
+    renderTierEditor();
+    tierlistPanel.classList.remove('hidden');
+  }
+});
+
+btnCloseTierlist.addEventListener('click', () => {
+  tierlistPanel.classList.add('hidden');
+});
+
+btnTlAdvanced.addEventListener('click', () => {
+  const isOpening = tlAdvancedBox.classList.contains('hidden');
+  tlAdvancedBox.classList.toggle('hidden');
+  btnTlReset.classList.toggle('hidden', !isOpening);
+});
+
+btnTlReset.addEventListener('click', () => {
+  customTiers = DEFAULT_TIERS.map((tier) => ({ ...tier }));
+  renderTierEditor();
+});
+
+btnTlAddTier.addEventListener('click', () => {
+  customTiers.push({ name: 'New', min: 0, color: '#64748b' });
+  renderTierEditor();
+});
+
+btnGenerateTierlist.addEventListener('click', async () => {
+  const selectedCategories = Array.from(
+    tlCategories.querySelectorAll('input[type="checkbox"]:checked')
+  ).map((cb) => cb.value);
+
+  if (selectedCategories.length === 0) {
+    showStatus(t('keepOneCategory'), true);
+    return;
+  }
+
+  const validTiers = customTiers
+    .map((tier) => ({
+      name: (tier.name || '').trim() || 'Tier',
+      min: Math.max(0, Math.min(10, Number(tier.min) || 0)),
+      color: tier.color || '#64748b',
+    }))
+    .sort((a, b) => b.min - a.min);
+
+  await chrome.storage.local.set({
+    tierlist_config_v1: {
+      categories: selectedCategories,
+      tiers: validTiers,
+      createdAt: Date.now(),
+    },
+  });
+
+  chrome.tabs.create({ url: chrome.runtime.getURL('tierlist/tierlist.html') });
+});
+
+// --- Recherche et filtres ---
+searchInput.addEventListener('input', (e) => {
+  searchQuery = e.target.value;
+  renderList();
+});
+
+sortSelect.addEventListener('change', (e) => {
+  activeSort = e.target.value || 'recent';
+  renderList();
+});
+
+filterBar.addEventListener('click', (e) => {
+  const btn = e.target.closest('.chip');
+  if (!btn) return;
+  activeFilter = btn.dataset.type || 'all';
+  filterBar.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+  btn.classList.add('active');
+  updateSortOptions();
+  renderList();
+});
+
+// --- Export / Import JSON ---
+btnExport.addEventListener('click', async () => {
+  const dict = await getAllBookmarks();
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    bookmarks: Object.values(dict),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = `manga-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(blobUrl);
+  showStatus('JSON backup downloaded.');
+});
+
+btnImport.addEventListener('click', () => fileImport.click());
+
+fileImport.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const items = Array.isArray(data?.bookmarks) ? data.bookmarks : [];
+    let importedCount = 0;
+
+    for (const item of items) {
+      try {
+        await upsertBookmark(item);
+        importedCount++;
+      } catch {
+        // Ignore silencieusement les entrées invalides ou corrompues
+      }
+    }
+
+    showStatus(`${importedCount} bookmark(s) imported.`);
+    await loadBookmarks();
+  } catch {
+    showStatus('Invalid JSON file.', true);
+  } finally {
+    fileImport.value = '';
+  }
+});
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+}
+
+
+// --- Paramètres ---
+function applySettingsToUI() {
+
+  if (settingSidePanelRow && settingSidePanel) {
+    settingSidePanelRow.classList.toggle('hidden', !SUPPORTS_SIDE_PANEL);
+    settingSidePanel.checked = Boolean(appSettings.openInSidePanel);
+  }
+
+  const enabled = appSettings.enabledCategories;
+
+  renderFilterBar();
+  renderCategoryMergeSettings();
+
+  settingsCategories.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.checked = enabled.includes(cb.value);
+  });
+  settingResumeScroll.checked = appSettings.resumeScrollEnabled;
+  settingAutoScroll.checked = appSettings.autoScrollEnabled;
+  settingLanguage.value = appSettings.language || 'en';
+  const activeTheme = appSettings.theme === 'light' ? 'light' : 'dark';
+  if (settingTheme) settingTheme.value = activeTheme;
+  applyTheme(activeTheme);
+
+  tlCategories.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    const isEnabled = enabled.includes(cb.value);
+    cb.closest('.tl-check')?.classList.toggle('hidden', !isEnabled);
+    cb.checked = isEnabled && cb.value !== 'other';
+  });
+
+  const visibleCount = allBookmarks.filter((bm) => enabled.includes(bm.type)).length;
+  countBadge.textContent = String(visibleCount);
+}
+
+btnToggleSettings.addEventListener('click', () => {
+  const isOpening = settingsPanel.classList.contains('hidden');
+  closeAllPanels();
+  if (isOpening) {
+    applySettingsToUI();
+    settingsPanel.classList.remove('hidden');
+  }
+});
+
+btnCloseSettings.addEventListener('click', () => {
+  settingsPanel.classList.add('hidden');
+});
+
+settingsCategories.addEventListener('change', async () => {
+  const checked = Array.from(
+    settingsCategories.querySelectorAll('input[type="checkbox"]:checked')
+  ).map((cb) => cb.value);
+
+  if (checked.length === 0) {
+    showStatus(t('keepOneCategory'), true);
+    applySettingsToUI();
+    return;
+  }
+
+  const nextMerged = pruneMergedCategories(checked, appSettings.mergedCategories);
+  appSettings = await saveSettings({ enabledCategories: checked, mergedCategories: nextMerged });
+  applySettingsToUI();
+  renderList();
+  showStatus(t('settingsSaved'));
+});
+
+mergeCatA?.addEventListener('change', syncMergeSelectB);
+
+btnAddCatMerge?.addEventListener('click', async () => {
+  const keyA = mergeCatA.value;
+  const keyB = mergeCatB.value;
+  if (!keyA || !keyB || keyA === keyB) {
+    showStatus(t('settingsMergeSameError'), true);
+    return;
+  }
+
+  const catsA = keyA.split(',').filter(Boolean);
+  const catsB = keyB.split(',').filter(Boolean);
+  const enabled = appSettings.enabledCategories || [];
+
+  // Sécurité : vérifie que toutes les catégories sélectionnées sont bien cochées
+  if (![...catsA, ...catsB].every((c) => enabled.includes(c))) {
+    showStatus(t('settingsMergeNeedTwo'), true);
+    return;
+  }
+
+  const combinedSet = new Set([...catsA, ...catsB]);
+  const combinedGroup = CATEGORY_ORDER.filter((c) => combinedSet.has(c));
+
+  const untouched = (appSettings.mergedCategories || []).filter(
+    (group) => !group.some((c) => combinedSet.has(c))
+  );
+  const nextMerged = pruneMergedCategories(enabled, [...untouched, combinedGroup]);
+
+  appSettings = await saveSettings({ mergedCategories: nextMerged });
+  applySettingsToUI();
+  renderList();
+  showStatus(t('settingsSaved'));
+});
+
+settingResumeScroll.addEventListener('change', async () => {
+  appSettings = await saveSettings({ resumeScrollEnabled: settingResumeScroll.checked });
+  showStatus(t('settingsSaved'));
+});
+
+settingAutoScroll.addEventListener('change', async () => {
+  appSettings = await saveSettings({ autoScrollEnabled: settingAutoScroll.checked });
+  showStatus(t('settingsSaved'));
+});
+
+function populateLanguageSelect() {
+  settingLanguage.replaceChildren();
+  for (const lang of LANGUAGES) {
+    const opt = document.createElement('option');
+    opt.value = lang.code;
+    opt.textContent = lang.label;
+    settingLanguage.appendChild(opt);
+  }
+}
+
+settingLanguage.addEventListener('change', async () => {
+  const nextLang = settingLanguage.value;
+  appSettings = await saveSettings({ language: nextLang });
+  setLanguage(nextLang);
+  applyTranslations();
+  applySettingsToUI();
+  renderList();
+  if (!statsPanel.classList.contains('hidden')) {
+    renderStatsControls();
+    renderStats();
+  }
+  showStatus(t('settingsSaved'));
+});
+
+settingTheme?.addEventListener('change', async () => {
+  const nextTheme = settingTheme.value === 'light' ? 'light' : 'dark';
+  appSettings = await saveSettings({ theme: nextTheme });
+  applyTheme(nextTheme);
+  showStatus(t('settingsSaved'));
+});
+
+// --- Export / Partage de la carte Stats ---
+async function generateStatsCardBlob() {
+  const isVideoMode = statsMode === 'video';
+  const locale = appSettings.language || 'en';
+  const { activeCats, items } = getStatsScopeData();
+
+  const totalWorks = items.length;
+  const totalUnits = items.reduce((sum, bm) => sum + (Number(bm.chapter) || 0), 0);
+  const rated = items.filter(
+    (bm) => bm.rating !== null && bm.rating !== undefined && Number.isFinite(Number(bm.rating))
+  );
+  const avgRating =
+    rated.length > 0
+      ? formatRating((rated.reduce((sum, bm) => sum + Number(bm.rating), 0) / rated.length).toFixed(1))
+      : '—';
+
+  const top3 = [...rated]
+    .sort((a, b) => Number(b.rating) - Number(a.rating) || (b.chapter || 0) - (a.chapter || 0))
+    .slice(0, 3);
+
+  const catMeta = activeCats
+    .filter((key) => !(key === 'other' && activeCats.length > 1 && items.every((bm) => bm.type !== 'other')))
+    .map((key) => ({
+      key,
+      label: getCategoryLabel(key),
+      color: STATS_CATEGORY_COLORS[key] || '#94a3b8',
+    }));
+
+  const watchTimeInfo = isVideoMode ? computeVideoWatchTime(items) : null;
+  const watchBlockH = isVideoMode ? 52 : 0;
+
+  const W = 620;
+  const pad = 28;
+  const catBlockH = catMeta.length * 36 + 24;
+  const topBlockH = top3.length > 0 ? top3.length * 42 + 34 : 0;
+  const H = 195 + watchBlockH + catBlockH + topBlockH + 38;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 22px "Segoe UI", sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.fillText(isVideoMode ? t('statsVideoTitle') : t('statsReadingTitle'), pad, 24);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '13px "Segoe UI", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(new Date().toLocaleDateString(locale), W - pad, 30);
+  ctx.textAlign = 'left';
+
+  const kpiY = 68;
+  const kpiGap = 12;
+  const kpiW = (W - pad * 2 - kpiGap * 2) / 3;
+  const kpiH = 84;
+  const kpis = [
+    { value: String(totalWorks), label: t('statsWorks').toUpperCase(), color: '#f8fafc' },
+    {
+      value: totalUnits.toLocaleString(locale),
+      label: (isVideoMode ? t('statsEpisodes') : t('statsChapters')).toUpperCase(),
+      color: '#38bdf8',
+    },
+    { value: avgRating === '—' ? '—' : `${avgRating}/10`, label: t('statsAverage').toUpperCase(), color: '#fbbf24' },
+  ];
+
+  kpis.forEach((k, i) => {
+    const x = pad + i * (kpiW + kpiGap);
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, kpiY, kpiW, kpiH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = k.color;
+    ctx.font = 'bold 24px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(k.value, x + kpiW / 2, kpiY + 34);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11px "Segoe UI", sans-serif';
+    ctx.fillText(k.label, x + kpiW / 2, kpiY + 62);
+  });
+  ctx.textAlign = 'left';
+
+  let y = kpiY + kpiH + 14;
+  const barW = W - pad * 2;
+
+  // Bandeau temps de visionnage en mode Vidéo
+  if (isVideoMode && watchTimeInfo) {
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(pad, y, barW, 38, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 11px "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`⏱ ${t('statsWatchTime').toUpperCase()}`, pad + 14, y + 19);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 15px "Segoe UI", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(formatWatchTime(watchTimeInfo.totalMinutes, watchTimeInfo.isApprox), W - pad - 14, y + 19);
+    ctx.textAlign = 'left';
+
+    y += 52;
+  } else {
+    y += 14;
+  }
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 11px "Segoe UI", sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.fillText(t('statsBreakdown').toUpperCase(), pad, y);
+  y += 22;
+
+  for (const cat of catMeta) {
+    const count = items.filter((bm) => bm.type === cat.key).length;
+    const pct = totalWorks > 0 ? Math.round((count / totalWorks) * 100) : 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 13px "Segoe UI", sans-serif';
+    ctx.fillText(cat.label, pad, y);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${count} (${pct}%)`, W - pad, y);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(pad, y + 20, barW, 8, 4);
+    ctx.fill();
+
+    if (pct > 0) {
+      ctx.fillStyle = cat.color;
+      ctx.beginPath();
+      ctx.roundRect(pad, y + 20, Math.max(8, (barW * pct) / 100), 8, 4);
+      ctx.fill();
+    }
+
+    y += 36;
+  }
+
+  if (top3.length > 0) {
+    y += 10;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 11px "Segoe UI", sans-serif';
+    ctx.fillText(t('statsTopRated').toUpperCase(), pad, y);
+    y += 22;
+
+    top3.forEach((bm, idx) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pad, y, barW, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 13px "Segoe UI", sans-serif';
+      ctx.textBaseline = 'middle';
+      const titleText = `${idx + 1}. ${bm.title}`;
+      ctx.fillText(
+        titleText.length > 44 ? `${titleText.slice(0, 43)}…` : titleText,
+        pad + 12,
+        y + 17
+      );
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      const score = formatRating(bm.rating);
+      ctx.fillText(`★ ${score} / 10`, W - pad - 12, y + 17);
+      ctx.textAlign = 'left';
+
+      y += 42;
+    });
+  }
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 11px "Segoe UI", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(t('watermark'), W - pad, H - 14);
+  ctx.textAlign = 'left';
+
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+btnStatsDownload.addEventListener('click', async () => {
+  try {
+    const blob = await generateStatsCardBlob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `stats-manga-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showStatus('Stats card downloaded!');
+  } catch {
+    showStatus('Could not generate card.', true);
+  }
+});
+
+btnStatsCopy.addEventListener('click', async () => {
+  try {
+    const blob = await generateStatsCardBlob();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    showStatus('Stats copied! Press Ctrl + V to share.');
+  } catch {
+    showStatus('Copy blocked — use "PNG".', true);
+  }
+});
+
+btnStatsShare.addEventListener('click', async () => {
+  try {
+    const blob = await generateStatsCardBlob();
+    const file = new File([blob], 'my-manga-stats.png', { type: 'image/png' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: t('statsTitle'),
+        text: t('watermark'),
+        files: [file],
+      });
+    } else {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showStatus('Image copied to clipboard (Ctrl + V)!');
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      showStatus('Share cancelled or unavailable.', true);
+    }
+  }
+});
+
+// --- Import AniList / MyAnimeList / IMDb / Trakt ---
+function updateImportSourceFields() {
+  const src = importSource?.value || 'anilist';
+  const isMalXml = src === 'mal_xml';
+  const isImdbCsv = src === 'imdb_csv';
+  const isTrakt = src === 'trakt_user';
+  const isSeriesSource = isImdbCsv || isTrakt;
+
+  importUsernameField?.classList.toggle('hidden', isMalXml || isImdbCsv);
+  importTraktClientField?.classList.toggle('hidden', !isTrakt);
+  importFileField?.classList.toggle('hidden', !isMalXml);
+  importCsvField?.classList.toggle('hidden', !isImdbCsv);
+
+  // Anime / Manga checkboxes uniquement pour AniList & MAL
+  importMediaField?.classList.toggle('hidden', isSeriesSource);
+
+  // IMDb CSV n'a pas de statut En cours / Terminé / Pause / Abandonné (uniquement Notes vs Watchlist)
+  importStatusRowCurrent?.classList.toggle('hidden', isImdbCsv);
+  importStatusRowCompleted?.classList.toggle('hidden', isImdbCsv);
+  importStatusRowOnHold?.classList.toggle('hidden', isImdbCsv || isTrakt);
+  importStatusRowDropped?.classList.toggle('hidden', isImdbCsv || isTrakt);
+}
+
+btnOpenImport?.addEventListener('click', () => {
+  closeAllPanels();
+  if (importTraktClient && appSettings.traktClientId) {
+    importTraktClient.value = appSettings.traktClientId;
+  }
+  updateImportSourceFields();
+  importProgress?.classList.add('hidden');
+  importPanel?.classList.remove('hidden');
+  if (!['mal_xml', 'imdb_csv'].includes(importSource?.value)) {
+    importUsername?.focus();
+  }
+});
+
+btnCloseImport?.addEventListener('click', () => {
+  importPanel?.classList.add('hidden');
+});
+
+importSource?.addEventListener('change', updateImportSourceFields);
+
+btnRunImport?.addEventListener('click', async () => {
+  const source = importSource.value;
+  const isSeriesSource = source === 'imdb_csv' || source === 'trakt_user';
+  const includeAnime = Boolean(importIncAnime.checked);
+  const includeManga = Boolean(importIncManga.checked);
+  const statuses = {
+    current: Boolean(importStatusCurrent?.checked),
+    completed: Boolean(importStatusCompleted?.checked),
+    onHold: Boolean(importStatusOnHold?.checked),
+    dropped: Boolean(importStatusDropped?.checked),
+    planning: Boolean(importStatusPlanning?.checked),
+  };
+
+  if (!isSeriesSource && !includeAnime && !includeManga) {
+    showStatus(t('keepOneCategory'), true);
+    return;
+  }
+
+  if (source !== 'imdb_csv' && !Object.values(statuses).some(Boolean)) {
+    showStatus(t('importSelectOneStatus'), true);
+    return;
+  }
+
+  btnRunImport.disabled = true;
+  importProgress.classList.remove('hidden');
+  importProgress.textContent = 'Connecting...';
+
+  try {
+    let entries = [];
+    const onStatus = (msg) => {
+      importProgress.textContent = msg;
+    };
+
+    if (source === 'anilist') {
+      entries = await fetchAniListEntries(
+        importUsername.value,
+        { includeAnime, includeManga, statuses },
+        onStatus
+      );
+    } else if (source === 'mal_user') {
+      entries = await fetchMalEntriesByUsername(
+        importUsername.value,
+        { includeAnime, includeManga, statuses },
+        onStatus
+      );
+    } else if (source === 'mal_xml') {
+      entries = await parseMalXmlFile(importMalFile.files?.[0], {
+        includeAnime,
+        includeManga,
+        statuses,
+      });
+    } else if (source === 'imdb_csv') {
+      entries = await parseImdbCsvFile(
+        importImdbFile.files?.[0],
+        { statuses },
+        onStatus
+      );
+    } else if (source === 'trakt_user') {
+      const clientId = (importTraktClient?.value || '').trim();
+      if (clientId && clientId !== appSettings.traktClientId) {
+        appSettings = await saveSettings({ traktClientId: clientId });
+      }
+      entries = await fetchTraktEntriesByUsername(
+        importUsername.value,
+        clientId,
+        { statuses },
+        onStatus
+      );
+    }
+
+    if (entries.length === 0) {
+      importProgress.textContent = '';
+      importProgress.classList.add('hidden');
+      showStatus('No entries found to import.', true);
+      return;
+    }
+
+    importProgress.textContent = `Importing ${entries.length} titles...`;
+    const result = await importEntriesIntoStorage(entries, onStatus);
+
+    await loadBookmarks();
+    importProgress.textContent = `Done: +${result.added} added, ${result.updated} updated.`;
+    showStatus(`Import complete: +${result.added} added, ${result.updated} updated!`);
+  } catch (err) {
+    importProgress.textContent = '';
+    importProgress.classList.add('hidden');
+    showStatus(err?.message || 'Import failed.', true);
+  } finally {
+    btnRunImport.disabled = false;
+  }
+});
+
+// --- Suppression totale sécurisée ---
+function isClearKeywordValid(value) {
+  const typed = String(value || '').trim().toUpperCase();
+  const expected = t('clearAllKeyword').trim().toUpperCase();
+  return typed === expected || typed === 'DELETE';
+}
+
+function closeClearAllPanel() {
+  clearAllPanel?.classList.add('hidden');
+  if (clearAllInput) clearAllInput.value = '';
+  if (btnConfirmClearAll) btnConfirmClearAll.disabled = true;
+}
+
+btnOpenClearAll?.addEventListener('click', () => {
+  if (allBookmarks.length === 0) {
+    showStatus(t('clearAllEmpty'), true);
+    return;
+  }
+
+  closeAllPanels();
+  const keyword = t('clearAllKeyword');
+  if (clearAllWarning) {
+    clearAllWarning.textContent = t('clearAllWarning').replace('{count}', String(allBookmarks.length));
+  }
+  if (clearAllPromptLabel) {
+    clearAllPromptLabel.textContent = t('clearAllPrompt').replace('{keyword}', keyword);
+  }
+  if (clearAllInput) {
+    clearAllInput.value = '';
+    clearAllInput.placeholder = keyword;
+  }
+  if (btnConfirmClearAll) {
+    btnConfirmClearAll.disabled = true;
+  }
+
+  clearAllPanel?.classList.remove('hidden');
+  clearAllInput?.focus();
+});
+
+btnCloseClearAll?.addEventListener('click', closeClearAllPanel);
+btnCancelClearAll?.addEventListener('click', closeClearAllPanel);
+
+btnClearBackup?.addEventListener('click', () => {
+  btnExport?.click();
+});
+
+clearAllInput?.addEventListener('input', () => {
+  if (btnConfirmClearAll) {
+    btnConfirmClearAll.disabled = !isClearKeywordValid(clearAllInput.value);
+  }
+});
+
+btnConfirmClearAll?.addEventListener('click', async () => {
+  if (!isClearKeywordValid(clearAllInput?.value)) return;
+  await clearAllBookmarks();
+  closeClearAllPanel();
+  activeFilter = 'all';
+  searchQuery = '';
+  if (searchInput) searchInput.value = '';
+  renderFilterBar();
+  await loadBookmarks();
+  showStatus(t('clearAllDone'));
+});
+
+// --- Compatibilité Firefox (permissions MV3 + sélecteur de fichiers dans un onglet) ---
+async function checkFirefoxHostPermissions() {
+  if (!IS_FIREFOX || !firefoxPermBanner || !chrome.permissions?.contains) return;
+  try {
+    const granted = await chrome.permissions.contains({ origins: ['<all_urls>'] });
+    firefoxPermBanner.classList.toggle('hidden', Boolean(granted));
+  } catch {
+    firefoxPermBanner.classList.add('hidden');
+  }
+}
+
+btnFfGrantPerm?.addEventListener('click', async () => {
+  try {
+    const granted = await chrome.permissions.request({ origins: ['<all_urls>'] });
+    if (granted) {
+      firefoxPermBanner?.classList.add('hidden');
+      showStatus(t('ffPermGranted'));
+    }
+  } catch {
+    // Ignore si annulé par l'utilisateur
+  }
+});
+
+// Sur Firefox, un <input type="file"> dans un popup ferme immédiatement le popup :
+// on ouvre la page dans un onglet dédié directement sur le bon panneau.
+if (IS_FIREFOX && !IS_TAB_MODE) {
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLInputElement) || target.type !== 'file') return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const params = new URLSearchParams({ tab: '1' });
+      if (target.closest('#import-panel')) {
+        params.set('panel', 'import');
+        if (importSource?.value) params.set('source', importSource.value);
+      }
+
+      chrome.tabs.create({ url: chrome.runtime.getURL(`popup/popup.html?${params.toString()}`) });
+      window.close();
+    },
+    true
+  );
+}
+
+function applyTabModeOnInit() {
+  if (!IS_TAB_MODE) return;
+  document.body.classList.add('tab-mode');
+
+  const panel = POPUP_URL_PARAMS.get('panel');
+  if (panel === 'import') {
+    const source = POPUP_URL_PARAMS.get('source');
+    if (source && importSource) importSource.value = source;
+    closeAllPanels();
+    if (importTraktClient && appSettings.traktClientId) {
+      importTraktClient.value = appSettings.traktClientId;
+    }
+    updateImportSourceFields();
+    importPanel?.classList.remove('hidden');
+  }
+}
+
+// --- Panneau latéral Chrome + synchro temps réel ---
+async function detectAndApplySidePanelMode() {
+  if (IS_TAB_MODE || !SUPPORTS_SIDE_PANEL) return;
+
+  try {
+    const win = await chrome.windows.getCurrent();
+    currentWindowId = win?.id ?? null;
+  } catch {
+    currentWindowId = null;
+  }
+
+  let detected = window.innerHeight > 605;
+  if (!detected && chrome.runtime?.getContexts) {
+    try {
+      const [sidePanels, popups] = await Promise.all([
+        chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }),
+        chrome.runtime.getContexts({ contextTypes: ['POPUP'] }),
+      ]);
+      if (sidePanels.length > 0 && popups.length === 0) {
+        detected = true;
+      }
+    } catch {
+      // Fallback sur la hauteur de fenêtre
+    }
+  }
+
+  isSidePanelMode = detected;
+  if (isSidePanelMode) {
+    document.body.classList.add('sidepanel-mode');
+  }
+}
+
+settingSidePanel?.addEventListener('change', async () => {
+  if (!SUPPORTS_SIDE_PANEL) return;
+  const enabled = Boolean(settingSidePanel.checked);
+
+  // Lance l'ouverture immédiatement dans le geste utilisateur pour ne pas perdre le focus
+  const openPromise =
+    enabled && !isSidePanelMode && currentWindowId && chrome.sidePanel?.open
+      ? chrome.sidePanel.open({ windowId: currentWindowId }).catch(() => {})
+      : Promise.resolve();
+
+  appSettings = await saveSettings({ openInSidePanel: enabled });
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: enabled });
+  await openPromise;
+
+  if (enabled && !isSidePanelMode) {
+    window.close();
+  } else if (!enabled && isSidePanelMode) {
+    showStatus(t('sidePanelDisabledMsg'));
+  } else {
+    showStatus(t('settingsSaved'));
+  }
+});
+
+// Rafraîchit la liste en direct quand le panneau latéral (ou un onglet) reste ouvert pendant la lecture
+let liveRefreshTimer = null;
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes[STORAGE_KEYS.BOOKMARKS]) return;
+  if (!isSidePanelMode && !IS_TAB_MODE) return;
+
+  clearTimeout(liveRefreshTimer);
+  liveRefreshTimer = setTimeout(() => {
+    loadBookmarks();
+  }, 250);
+});
+
+// Initialisation
+async function initPopup() {
+  populateLanguageSelect();
+  appSettings = await getSettings();
+  setLanguage(appSettings.language || 'en');
+  applyTranslations();
+  applySettingsToUI();
+  await loadBookmarks();
+  await checkFirefoxHostPermissions();
+  await detectAndApplySidePanelMode();
+  applyTabModeOnInit();
+}
+
+initPopup();

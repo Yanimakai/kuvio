@@ -1,0 +1,131 @@
+/**
+ * Suivi d'engagement (temps de lecture / scroll) et coordination anti-missclick (Phase 4 & 6).
+ */
+(() => {
+  'use strict';
+
+  const DEBUG = false;
+  const log = (...args) => {
+    if (DEBUG) console.info('[Manga Tracker]', ...args);
+  };
+
+  let activeCleanup = null;
+
+  function cleanupActiveTracker() {
+    if (typeof activeCleanup === 'function') {
+      activeCleanup();
+      activeCleanup = null;
+    }
+    globalThis.__MANGA_TRACKER__?.removeToast?.();
+  }
+
+  function getScrollPercent() {
+    const doc = document.documentElement;
+    const scrollTop = window.scrollY || doc.scrollTop || 0;
+    const maxScroll = doc.scrollHeight - window.innerHeight;
+    if (maxScroll <= 50) return 0;
+    return Math.min(100, Math.round((scrollTop / maxScroll) * 100));
+  }
+
+  function sendForceUpdate(bookmarkId, detection) {
+    chrome.runtime.sendMessage(
+      {
+        action: 'CONFIRM_UPDATE',
+        payload: {
+          id: bookmarkId,
+          chapter: detection.chapter,
+          url: detection.url,
+          title: detection.title,
+          type: detection.type,
+        },
+      },
+      (response) => {
+        if (chrome.runtime.lastError) return;
+        if (response?.ok) {
+          log('Mise à jour confirmée :', response.bookmark);
+        }
+      }
+    );
+  }
+
+  function submitDetection(detection) {
+    chrome.runtime.sendMessage(
+      { action: 'PAGE_DETECTED', payload: detection },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          log('Erreur de communication :', chrome.runtime.lastError.message);
+          return;
+        }
+        if (!response?.ok) {
+          log('Échec sauvegarde :', response?.error);
+          return;
+        }
+
+        if (response.status === 'needs_confirmation') {
+          log(
+            `Missclick potentiel (${response.bookmark.chapter} → ${detection.chapter}), attente de confirmation.`
+          );
+          globalThis.__MANGA_TRACKER__?.showMissclickToast?.({
+            title: response.bookmark.title,
+            currentChapter: response.bookmark.chapter,
+            newChapter: detection.chapter,
+            onConfirm: () => sendForceUpdate(response.bookmark.id, detection),
+            onIgnore: () => log('Saut de chapitre ignoré.'),
+          });
+          return;
+        }
+
+        log(`Sauvegardé (${response.status}) :`, response.bookmark);
+      }
+    );
+  }
+
+  /**
+   * Attend que l'utilisateur soit réellement engagé (temps ou scroll) avant de sauvegarder.
+   */
+  function trackDetection(detection) {
+    cleanupActiveTracker();
+
+    chrome.runtime.sendMessage({ action: 'GET_SETTINGS' }, (response) => {
+      if (chrome.runtime.lastError) return;
+
+      const settings = response?.settings || {
+        minReadTimeSeconds: 15,
+        minScrollPercent: 30,
+      };
+
+      let committed = false;
+
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        cleanupActiveTracker();
+        submitDetection(detection);
+      };
+
+      // Déclencheur 1 : Temps minimum passé sur l'onglet actif
+      const timerId = setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          commit();
+        }
+      }, settings.minReadTimeSeconds * 1000);
+
+      // Déclencheur 2 : Scroll suffisant sur la page
+      const onScroll = () => {
+        if (getScrollPercent() >= settings.minScrollPercent) {
+          commit();
+        }
+      };
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+
+      activeCleanup = () => {
+        clearTimeout(timerId);
+        window.removeEventListener('scroll', onScroll);
+      };
+    });
+  }
+
+  globalThis.__MANGA_TRACKER__ = globalThis.__MANGA_TRACKER__ || {};
+  globalThis.__MANGA_TRACKER__.trackDetection = trackDetection;
+})();

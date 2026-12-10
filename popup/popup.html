@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manga & Webtoon Tracker</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-top">
+      <div class="header-left">
+        <button id="btn-toggle-settings" class="btn-icon" type="button" title="Settings">⚙</button>
+      </div>
+      <div class="header-brand">
+        <h1>Manga Tracker</h1>
+        <span id="count-badge" class="badge">0</span>
+      </div>
+      <div class="header-utils">
+        <button id="btn-export" class="btn-icon" type="button" title="Export JSON">↓</button>
+        <button id="btn-import" class="btn-icon" type="button" title="Import JSON">↑</button>
+        <input id="file-import" type="file" accept="application/json" class="hidden" />
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="btn-toggle-manual" class="btn-primary" type="button" data-i18n="btnAdd">Add</button>
+      <button id="btn-toggle-stats" class="btn-secondary" type="button" data-i18n="btnStats">Stats</button>
+      <button id="btn-toggle-tierlist" class="btn-secondary" type="button" data-i18n="btnTierlist">Tier List</button>
+    </div>
+  </header>
+  <div id="firefox-perm-banner" class="ff-perm-banner hidden">
+    <span data-i18n="ffPermText">Allow access to websites so auto-tracking and imports work on Firefox.</span>
+    <button id="btn-ff-grant-perm" class="btn-primary btn-small" type="button" data-i18n="ffPermBtn">
+      Enable access
+    </button>
+  </div>
+
+  <section id="manual-panel" class="panel hidden">
+    <h2 class="panel-title">Manual Add</h2>
+    <form id="manual-form">
+      <div class="field">
+        <label for="manual-title">Title</label>
+        <input id="manual-title" type="text" required maxlength="200" placeholder="e.g. Eleceed" />
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="manual-chapter">Chapter</label>
+          <input id="manual-chapter" type="number" step="0.01" min="0" required placeholder="e.g. 355" />
+        </div>
+        <div class="field">
+          <label for="manual-type">Type</label>
+          <select id="manual-type">
+            <option value="manga" data-i18n="catManga">Manga</option>
+            <option value="manhwa" data-i18n="catManhwa">Manhwa</option>
+            <option value="manhua" data-i18n="catManhua">Manhua</option>
+            <option value="other" data-i18n="catOther">Other</option>
+            <option value="anime" data-i18n="catAnime">Anime</option>
+            <option value="series" data-i18n="catSeries">Series</option>
+            <option value="ln" data-i18n="catLn">Light Novel</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="manual-url">Page URL</label>
+        <input id="manual-url" type="url" required placeholder="https://..." />
+      </div>
+      <div class="panel-actions">
+        <button id="btn-cancel-manual" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
+        <button class="btn-primary" type="submit" data-i18n="btnSave">Save</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="merge-panel" class="panel hidden">
+    <h2 class="panel-title">Merge Bookmark</h2>
+    <p id="merge-info" class="merge-info"></p>
+    <div class="field">
+      <label for="merge-target">Merge into:</label>
+      <select id="merge-target"></select>
+    </div>
+    <div class="panel-actions">
+      <button id="btn-cancel-merge" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
+      <button id="btn-confirm-merge" class="btn-primary" type="button" data-i18n="btnMerge">Merge</button>
+    </div>
+  </section>
+
+  <section id="review-panel" class="panel hidden">
+    <h2 id="review-target-title" class="panel-title">Review</h2>
+
+    <!-- Mode Lecture -->
+    <div id="review-view-mode" class="hidden">
+      <div id="review-view-rating" class="review-view-rating"></div>
+      <div id="review-view-text" class="review-full-text"></div>
+      <div class="panel-actions">
+        <button id="btn-close-review" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+        <button id="btn-edit-review" class="btn-primary" type="button">Edit</button>
+      </div>
+    </div>
+
+    <!-- Mode Édition -->
+    <div id="review-edit-mode" class="hidden">
+      <div class="field">
+        <label for="rating-input">Rating (out of 10)</label>
+        <div class="rating-input-row">
+          <input
+            id="rating-input"
+            class="rating-number-input"
+            type="number"
+            min="0"
+            max="10"
+            step="0.1"
+            placeholder="e.g. 9.4"
+          />
+          <span class="rating-max">/ 10</span>
+          <div id="rating-live-stars" class="stars-preview"></div>
+          <button id="btn-clear-rating" class="btn-secondary" type="button">Clear</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="review-text">Personal review</label>
+          <span id="review-count" class="char-count">0 / 1000</span>
+        </div>
+        <textarea
+          id="review-text"
+          rows="4"
+          maxlength="1000"
+          placeholder="Your thoughts, favorite arc, a note for later..."
+        ></textarea>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-cancel-review" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
+        <button id="btn-save-review" class="btn-primary" type="button" data-i18n="btnSave">Save</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="stats-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 id="stats-panel-title" class="panel-title" data-i18n="statsTitle">Reading Stats</h2>
+      <button id="btn-close-stats" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div id="stats-mode-tabs" class="stats-mode-tabs">
+      <button id="btn-stats-mode-reading" class="stats-mode-btn active" type="button" data-mode="reading" data-i18n="statsModeReading">
+        Reading
+      </button>
+      <button id="btn-stats-mode-video" class="stats-mode-btn" type="button" data-mode="video" data-i18n="statsModeVideo">
+        Video
+      </button>
+    </div>
+
+    <div id="stats-cat-filters" class="tl-checkboxes stats-cat-filters"></div>
+
+    <div id="stats-kpis" class="stats-kpis"></div>
+
+    <div id="stats-watchtime" class="stats-watchtime-card hidden"></div>
+
+    <div class="stats-section">
+      <h3 class="stats-subtitle" data-i18n="statsBreakdown">Breakdown</h3>
+      <div id="stats-breakdown" class="stats-breakdown"></div>
+    </div>
+
+    <div id="stats-top-section" class="stats-section hidden">
+      <h3 class="stats-subtitle" data-i18n="statsTopRated">Top Rated</h3>
+      <div id="stats-top-list" class="stats-top-list"></div>
+    </div>
+
+    <div class="stats-actions">
+      <button id="btn-stats-download" class="btn-primary" type="button" data-i18n="statsDownload">PNG</button>
+      <button id="btn-stats-copy" class="btn-secondary" type="button" data-i18n="statsCopy">Copy</button>
+      <button id="btn-stats-share" class="btn-secondary" type="button" data-i18n="statsShare">Share</button>
+    </div>
+  </section>
+
+  <section id="tierlist-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="btnTierlist">Tier List</h2>
+      <button id="btn-close-tierlist" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div class="field">
+      <label data-i18n="settingsCategories">Tracked categories</label>
+      <div id="tl-categories" class="tl-checkboxes">
+        <label class="tl-check"><input type="checkbox" value="manga" checked /> <span data-i18n="catManga">Manga</span></label>
+        <label class="tl-check"><input type="checkbox" value="manhwa" checked /> <span data-i18n="catManhwa">Manhwa</span></label>
+        <label class="tl-check"><input type="checkbox" value="manhua" checked /> <span data-i18n="catManhua">Manhua</span></label>
+        <label class="tl-check"><input type="checkbox" value="other" /> <span data-i18n="catOther">Other</span></label>
+        <label class="tl-check"><input type="checkbox" value="anime" checked /> <span data-i18n="catAnime">Anime</span></label>
+        <label class="tl-check"><input type="checkbox" value="series" checked /> <span data-i18n="catSeries">Series</span></label>
+        <label class="tl-check"><input type="checkbox" value="ln" checked /> <span data-i18n="catLn">Light Novel</span></label>
+      </div>
+    </div>
+
+    <div class="tl-advanced-toggle-row">
+      <button id="btn-tl-advanced" class="btn-small" type="button">⚙ Advanced settings</button>
+      <button id="btn-tl-reset" class="btn-small hidden" type="button">Reset</button>
+    </div>
+
+    <div id="tl-advanced-box" class="tl-advanced-box hidden">
+      <p class="tl-hint">Define each tier from highest to lowest (minimum rating included, out of 10).</p>
+      <div id="tl-tiers-list" class="tl-tiers-list"></div>
+      <button id="btn-tl-add-tier" class="btn-small" type="button">+ Add tier</button>
+    </div>
+
+    <div class="panel-actions">
+      <button id="btn-generate-tierlist" class="btn-primary" type="button" data-i18n="btnTierlist">Generate Tier List</button>
+    </div>
+  </section>
+
+  <section id="settings-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="settingsTitle">Settings</h2>
+      <button id="btn-close-settings" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="stats-subtitle" data-i18n="settingsLanguage">Language</h3>
+      <select id="setting-language" class="settings-select"></select>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="stats-subtitle" data-i18n="settingsTheme">Theme</h3>
+      <select id="setting-theme" class="settings-select">
+        <option value="dark" data-i18n="themeDark">Dark</option>
+        <option value="light" data-i18n="themeLight">Light</option>
+      </select>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="stats-subtitle" data-i18n="settingsCategories">Tracked categories</h3>
+      <p class="tl-hint" data-i18n="settingsCategoriesHint">Unchecked categories are hidden and ignored by auto-detection.</p>
+      <div id="settings-categories" class="settings-list">
+        <label class="settings-row">
+          <span data-i18n="catManga">Manga</span>
+          <input type="checkbox" value="manga" checked />
+        </label>
+        <label class="settings-row">
+          <span data-i18n="catManhwa">Manhwa</span>
+          <input type="checkbox" value="manhwa" checked />
+        </label>
+        <label class="settings-row">
+          <span data-i18n="catManhua">Manhua</span>
+          <input type="checkbox" value="manhua" checked />
+        </label>
+        <label class="settings-row">
+          <span data-i18n="catOther">Other</span>
+          <input type="checkbox" value="other" checked />
+        </label>
+        <label class="settings-row">
+          <span data-i18n="catAnime">Anime</span>
+          <input type="checkbox" value="anime" checked />
+        </label>
+        <label class="settings-row">
+          <span data-i18n="catSeries">Series</span>
+          <input type="checkbox" value="series" checked />
+        </label>
+        <label class="settings-row">
+          <span data-i18n="catLn">Light Novel</span>
+          <input type="checkbox" value="ln" checked />
+        </label>
+        <label id="setting-sidepanel-row" class="settings-row hidden">
+          <span data-i18n="settingSidePanel">Open in Chrome Side Panel</span>
+          <input id="setting-sidepanel" type="checkbox" />
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="stats-subtitle" data-i18n="settingsMergeCategories">Merge categories</h3>
+      <p class="tl-hint" data-i18n="settingsMergeHint">Combine enabled categories into a single tab (e.g. Manhwa / Manhua).</p>
+      <div id="settings-merged-list" class="merged-list"></div>
+      <div id="settings-merge-controls" class="merge-cat-row">
+        <select id="merge-cat-a" class="settings-select"></select>
+        <span class="merge-cat-plus">+</span>
+        <select id="merge-cat-b" class="settings-select"></select>
+        <button id="btn-add-cat-merge" class="btn-small" type="button" data-i18n="btnMerge">Merge</button>
+      </div>
+      <p id="settings-merge-empty" class="tl-hint hidden" data-i18n="settingsMergeNeedTwo">Enable at least 2 categories to merge.</p>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="stats-subtitle" data-i18n="settingsReading">Reading</h3>
+      <label class="settings-row">
+        <span data-i18n="settingsResumeScroll">“Continue where you left off ↓” button</span>
+        <input id="setting-resume-scroll" type="checkbox" checked />
+      </label>
+      <label class="settings-row">
+        <span data-i18n="settingsAutoScroll">Hands-free auto-scroll (Alt + S)</span>
+        <input id="setting-auto-scroll" type="checkbox" checked />
+      </label>
+    </div>
+    <div class="settings-group">
+      <h3 class="stats-subtitle" data-i18n="settingsImport">Import Library</h3>
+      <button id="btn-open-import" class="btn-secondary" type="button" style="width: 100%;" data-i18n="btnOpenImport">
+        Import from AniList / MAL
+      </button>
+    </div>
+    <div class="settings-group danger-zone">
+      <button id="btn-open-clear-all" class="btn-danger-full" type="button" data-i18n="btnOpenClearAll">
+        Delete all bookmarks
+      </button>
+    </div>
+    <p class="settings-credits" style="margin-top: 12px; font-size: 11px; color: #94a3b8; text-align: center;">
+      Metadata: <a href="https://anilist.co" target="_blank" rel="noopener noreferrer" style="color: #38bdf8;">AniList</a>
+      &amp;
+      <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer" style="color: #38bdf8;">TVMaze</a>
+    </p>
+  </section>
+
+  <section id="import-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="importTitle">Import from AniList / MAL</h2>
+      <button id="btn-close-import" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <p class="tl-hint" data-i18n="importHint">
+      Existing bookmarks keep their reading/streaming URL and highest progress.
+    </p>
+
+    <div class="field">
+      <label for="import-source" data-i18n="importSource">Source</label>
+      <select id="import-source" class="settings-select">
+        <option value="anilist">AniList (Username)</option>
+        <option value="mal_user">MyAnimeList (Username)</option>
+        <option value="mal_xml">MyAnimeList (.xml / .xml.gz)</option>
+        <option value="imdb_csv">IMDb (CSV Export)</option>
+        <option value="trakt_user">Trakt.tv (Username)</option>
+      </select>
+    </div>
+
+    <div id="import-username-field" class="field">
+      <label for="import-username" data-i18n="importUsername">Username</label>
+      <input id="import-username" type="text" maxlength="80" placeholder="e.g. username" />
+    </div>
+
+    <div id="import-trakt-client-field" class="field hidden">
+      <label for="import-trakt-client" data-i18n="importTraktClientId">Trakt Client ID</label>
+      <input id="import-trakt-client" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="64-character Client ID" />
+      <p class="tl-hint" style="margin-top: 4px;" data-i18n="importTraktHint">
+        Get a free Client ID at trakt.tv/oauth/applications (saved automatically).
+      </p>
+    </div>
+
+    <div id="import-file-field" class="field hidden">
+      <label for="import-mal-file" data-i18n="importFile">MAL Export (.xml or .xml.gz)</label>
+      <input id="import-mal-file" type="file" accept=".xml,.gz,application/xml,text/xml,application/gzip" />
+    </div>
+
+    <div id="import-csv-field" class="field hidden">
+      <label for="import-imdb-file" data-i18n="importImdbFile">IMDb Export (.csv)</label>
+      <input id="import-imdb-file" type="file" accept=".csv,text/csv" />
+      <p class="tl-hint" style="margin-top: 4px;" data-i18n="importImdbHint">
+        Export from IMDb → Your Ratings or Watchlist → Export (.csv).
+      </p>
+    </div>
+
+    <div id="import-media-field" class="field">
+      <label data-i18n="importOptions">Include</label>
+      <div class="tl-checkboxes">
+        <label class="tl-check">
+          <input id="import-inc-anime" type="checkbox" checked />
+          <span data-i18n="catAnime">Anime</span>
+        </label>
+        <label class="tl-check">
+          <input id="import-inc-manga" type="checkbox" checked />
+          <span data-i18n="catManga">Manga</span> / Manhwa / Manhua
+        </label>
+      </div>
+    </div>
+
+    <div id="import-statuses-field" class="field">
+      <label data-i18n="importStatuses">Statuses to include</label>
+      <div class="tl-checkboxes">
+        <label id="import-status-row-current" class="tl-check">
+          <input id="import-status-current" type="checkbox" checked />
+          <span data-i18n="importStatusCurrent">Watching / Reading</span>
+        </label>
+        <label id="import-status-row-completed" class="tl-check">
+          <input id="import-status-completed" type="checkbox" checked />
+          <span data-i18n="importStatusCompleted">Completed</span>
+        </label>
+        <label id="import-status-row-onhold" class="tl-check">
+          <input id="import-status-onhold" type="checkbox" checked />
+          <span data-i18n="importStatusOnHold">On Hold</span>
+        </label>
+        <label id="import-status-row-dropped" class="tl-check">
+          <input id="import-status-dropped" type="checkbox" />
+          <span data-i18n="importStatusDropped">Dropped</span>
+        </label>
+        <label id="import-status-row-planning" class="tl-check">
+          <input id="import-status-planning" type="checkbox" />
+          <span data-i18n="importStatusPlanning">Plan to Watch / Read</span>
+        </label>
+      </div>
+    </div>
+
+    <p id="import-progress" class="tl-hint hidden"></p>
+
+    <div class="panel-actions">
+      <button id="btn-run-import" class="btn-primary" type="button" data-i18n="importStart">Start Import</button>
+    </div>
+  </section>
+
+  <section id="clear-all-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title danger-title" data-i18n="clearAllTitle">Delete all bookmarks</h2>
+      <button id="btn-close-clear-all" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div id="clear-all-warning" class="danger-warning-box"></div>
+
+    <button id="btn-clear-backup" class="btn-secondary" type="button" style="width: 100%; margin-bottom: 10px;" data-i18n="clearAllBackupFirst">
+      Download JSON backup first
+    </button>
+
+    <div class="field">
+      <label id="clear-all-prompt-label" for="clear-all-input">Type "DELETE" to confirm:</label>
+      <input id="clear-all-input" type="text" autocomplete="off" spellcheck="false" />
+    </div>
+
+    <div class="panel-actions">
+      <button id="btn-cancel-clear-all" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
+      <button id="btn-confirm-clear-all" class="btn-danger-solid" type="button" disabled data-i18n="clearAllConfirmBtn">
+        Delete everything
+      </button>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="search-row">
+      <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search a title..." />
+      <select id="sort-select" class="sort-select" aria-label="Sort by">
+        <option value="recent" data-i18n="sortRecent">Recent</option>
+        <option value="rating_desc" data-i18n="sortRating">Best rated</option>
+        <option value="rating_asc">Rating ↑</option>
+        <option value="chapter_desc" data-i18n="sortChapters">Most chapters</option>
+        <option value="title_asc" data-i18n="sortTitle">A → Z</option>
+      </select>
+    </div>
+    <div id="filter-bar" class="filters">
+      <button class="chip active" data-type="all" type="button" data-i18n="filterAll">All</button>
+      <button class="chip" data-type="manga" type="button" data-i18n="catManga">Manga</button>
+      <button class="chip" data-type="manhwa" type="button" data-i18n="catManhwa">Manhwa</button>
+      <button class="chip" data-type="manhua" type="button" data-i18n="catManhua">Manhua</button>
+      <button class="chip" data-type="anime" type="button" data-i18n="catAnime">Anime</button>
+      <button class="chip" data-type="series" type="button" data-i18n="catSeries">Series</button>
+    </div>
+  </section>
+
+  <div id="status-msg" class="status-msg hidden"></div>
+
+  <main id="bookmark-list" class="bookmark-list"></main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

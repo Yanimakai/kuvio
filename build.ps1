@@ -1,0 +1,22 @@
+$exclude = @(
+  'dist',
+  'node_modules',
+  'build.mjs',
+  'build.ps1',
+  'manifest.json',
+  'manifest.firefox.json'
+)
+
+foreach ($target in @('chrome', 'firefox')) {
+  $out = Join-Path 'dist' $target
+  if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+  New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+  Get-ChildItem | Where-Object { $exclude -notcontains $_.Name } | ForEach-Object {
+    Copy-Item -Path $_.FullName -Destination $out -Recurse -Force
+  }
+
+  $manifestSrc = if ($target -eq 'firefox') { 'manifest.firefox.json' } else { 'manifest.json' }
+  Copy-Item -Path $manifestSrc -Destination (Join-Path $out 'manifest.json') -Force
+  Write-Host "Build pret : dist\$target\" -ForegroundColor Green
+}

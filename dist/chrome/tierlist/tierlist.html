@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manga Tracker — Ma Tier List</title>
+  <link rel="stylesheet" href="tierlist.css" />
+</head>
+<body>
+  <header class="tl-header">
+    <div class="tl-title-group">
+      <h1>Ma Tier List</h1>
+      <p id="tl-subtitle" class="tl-subtitle">Chargement...</p>
+    </div>
+
+    <div class="tl-toolbar">
+      <label class="tl-toggle">
+        <input id="toggle-scores" type="checkbox" checked />
+        Afficher les notes
+      </label>
+      <label class="tl-toggle">
+        <input id="toggle-empty" type="checkbox" checked />
+        Afficher les tiers vides
+      </label>
+
+      <div class="tl-actions">
+        <button id="btn-download" class="btn btn-primary" type="button">Télécharger PNG</button>
+        <button id="btn-copy" class="btn btn-secondary" type="button">Copier l'image</button>
+        <button id="btn-share" class="btn btn-secondary" type="button">Partager</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="tl-status" class="tl-status hidden"></div>
+
+  <main class="tl-container">
+    <div id="tierlist-board" class="tl-board"></div>
+  </main>
+
+  <script type="module" src="tierlist.js"></script>
+</body>
+</html>

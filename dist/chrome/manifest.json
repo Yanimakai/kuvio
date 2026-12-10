@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Manga & Webtoon Tracker",
+  "version": "1.0.0",
+  "description": "Marque-page intelligent et sécurisé pour mangas, webtoons et animes.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://graphql.anilist.co/*",
+    "https://s4.anilist.co/*",
+    "https://api.tvmaze.com/*",
+    "https://static.tvmaze.com/*",
+    "https://myanimelist.net/*",
+    "https://cdn.myanimelist.net/*",
+    "https://api.trakt.tv/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "content/toast.js",
+        "content/tracker.js",
+        "content/detector.js",
+        "content/resume-scroll.js",
+        "content/auto-scroll.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "all_frames": true,
+      "js": ["content/video-tracker.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Manga & Webtoon Tracker",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none';"
+  }
+}
+

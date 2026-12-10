@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome to Manga Tracker</title>
+  <link rel="stylesheet" href="welcome.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="top-controls">
+        <div class="control-group">
+          <label for="welcome-theme" id="lbl-theme">Theme:</label>
+          <select id="welcome-theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="auto">Auto</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="welcome-lang" id="lbl-lang">Language:</label>
+          <select id="welcome-lang"></select>
+        </div>
+      </div>
+
+      <div class="badge-pill">Manga Tracker</div>
+      <h1 id="w-title">Welcome to Manga Tracker</h1>
+      <p id="w-subtitle" class="subtitle">
+        Track your mangas, light novels, anime &amp; series automatically across all your favorite sites — 100% local, zero account required.
+      </p>
+    </header>
+
+    <section class="steps-grid">
+      <article class="step-card">
+        <div class="step-num">1</div>
+        <h2 id="w-step1-title">Pin the extension</h2>
+        <p id="w-step1-desc">
+          Click the <strong>puzzle icon 🧩</strong> at the top-right of your browser, then pin <strong>Manga Tracker</strong> to keep it one click away.
+        </p>
+      </article>
+
+      <article class="step-card">
+        <div class="step-num">2</div>
+        <h2 id="w-step2-title">Read &amp; watch as usual</h2>
+        <p id="w-step2-desc">
+          Open any chapter or episode on your favorite site. Your progress is saved automatically, and a floating button lets you <strong>continue right where you left off</strong>.
+        </p>
+      </article>
+
+      <article class="step-card">
+        <div class="step-num">3</div>
+        <h2 id="w-step3-title">Auto-Scroll, Stats &amp; Tier List</h2>
+        <p id="w-step3-desc">
+          Press <strong>Alt + S</strong> for hands-free auto-scroll. Rate your works out of 10 to generate shareable <strong>Tier Lists</strong> and <strong>Stats cards</strong> in PNG.
+        </p>
+      </article>
+    </section>
+
+    <section class="setup-box">
+      <h2 id="w-cat-title">What do you follow?</h2>
+      <p id="w-cat-hint" class="hint">You can change this anytime in Settings.</p>
+      <div id="welcome-categories" class="cat-grid">
+        <label class="cat-chip">
+          <input type="checkbox" value="manga" checked />
+          <span data-i18n="catManga">Manga</span>
+        </label>
+        <label class="cat-chip">
+          <input type="checkbox" value="manhwa" checked />
+          <span data-i18n="catManhwa">Manhwa</span>
+        </label>
+        <label class="cat-chip">
+          <input type="checkbox" value="manhua" checked />
+          <span data-i18n="catManhua">Manhua</span>
+        </label>
+        <label class="cat-chip">
+          <input type="checkbox" value="ln" checked />
+          <span data-i18n="catLn">Light Novel</span>
+        </label>
+        <label class="cat-chip">
+          <input type="checkbox" value="anime" checked />
+          <span data-i18n="catAnime">Anime</span>
+        </label>
+        <label class="cat-chip">
+          <input type="checkbox" value="series" checked />
+          <span data-i18n="catSeries">TV Shows</span>
+        </label>
+        <label class="cat-chip">
+          <input type="checkbox" value="other" checked />
+          <span data-i18n="catOther">Other</span>
+        </label>
+      </div>
+    </section>
+
+    <footer class="footer-cta">
+      <button id="btn-start" class="btn-primary" type="button">Get Started</button>
+    </footer>
+  </main>
+
+  <script type="module" src="welcome.js"></script>
+</body>
+</html>

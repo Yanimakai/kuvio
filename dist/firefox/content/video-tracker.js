@@ -1,0 +1,805 @@
+(() => {
+  'use strict';
+
+  const VIDEO_RESUME_KEY = 'video_resume_v1';
+  const IFRAME_INTERVAL_MS = 3000;
+  const TOP_INTERVAL_MS = 2500;
+  const JUMP_THRESHOLD_SEC = 120; // Seuil anti-missclick : 2 min (évite les faux positifs sur les openings)
+  const JUMP_GUARD_MS = 12000;    // Durée d'affichage de la pilule anti-missclick
+  const IGNORED_HOSTS = /(youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
+
+  const VIDEO_I18N = {
+    en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here' },
+    fr: { resume: 'Reprendre à', missclick: 'Missclick ?', back: 'Revenir à', stay: 'Rester ici' },
+    zh: { resume: '继续观看', missclick: '误触了吗？', back: '返回至', stay: '留在此处' },
+    es: { resume: 'Reanudar en', missclick: '¿Clic accidental?', back: 'Volver a', stay: 'Quedarse aquí' },
+    ar: { resume: 'متابعة من', missclick: 'نقرة خاطئة؟', back: 'العودة إلى', stay: 'البقاء هنا' },
+    pt: { resume: 'Retomar em', missclick: 'Clique acidental?', back: 'Voltar para', stay: 'Ficar aqui' },
+    id: { resume: 'Lanjutkan di', missclick: 'Salah klik?', back: 'Kembali ke', stay: 'Tetap di sini' },
+    ja: { resume: '続きから再生', missclick: '誤操作ですか？', back: '戻る', stay: 'このまま' },
+    ru: { resume: 'Продолжить с', missclick: 'Случайный клик?', back: 'Вернуться к', stay: 'Остаться' },
+    de: { resume: 'Fortsetzen ab', missclick: 'Verklickt?', back: 'Zurück zu', stay: 'Hier bleiben' },
+    it: { resume: 'Riprendi da', missclick: 'Clic accidentale?', back: 'Torna a', stay: 'Resta qui' },
+  };
+
+  let currentVideoLang = 'en';
+
+  function vt(key) {
+    return VIDEO_I18N[currentVideoLang]?.[key] || VIDEO_I18N.en[key];
+  }
+
+  chrome.storage.local.get('settings_v1').then((res) => {
+    const lang = res?.settings_v1?.language;
+    if (lang && VIDEO_I18N[lang]) currentVideoLang = lang;
+  }).catch(() => {});
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.settings_v1?.newValue?.language) {
+      const lang = changes.settings_v1.newValue.language;
+      if (VIDEO_I18N[lang]) currentVideoLang = lang;
+    }
+  });
+
+  function formatTimecode(seconds) {
+    const s = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+  }
+
+  function findMainVideo() {
+    return Array.from(document.querySelectorAll('video')).find((v) => {
+      const rect = v.getBoundingClientRect();
+      return rect.width >= 250 && rect.height >= 140;
+    });
+  }
+
+  // Retourne l'élément plein écran (s'il ne s'agit pas d'une balise <video> nue) ou <html>
+  function getOverlayMountTarget() {
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fs && fs.tagName !== 'VIDEO') return fs;
+    return document.documentElement;
+  }
+
+  function mountOverlay(hostEl) {
+    if (!hostEl) return;
+    const target = getOverlayMountTarget();
+    if (hostEl.parentNode !== target) {
+      target.appendChild(hostEl);
+    }
+  }
+
+  function stopPlayerEventLeak(el) {
+    for (const evt of ['click', 'mousedown', 'mouseup', 'pointerdown', 'dblclick']) {
+      el.addEventListener(evt, (e) => e.stopPropagation());
+    }
+  }
+
+  function createMissclickHost({ fromSeconds, toSeconds, topPosition, onBack, onStay }) {
+    const host = document.createElement('div');
+    host.id = 'mt-video-missclick-host';
+    const shadow = host.attachShadow({ mode: 'closed' });
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .mt-pill {
+        position: fixed;
+        ${topPosition ? 'top: 20px;' : 'bottom: 28px;'}
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 2147483647;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px 10px;
+        max-width: calc(100% - 24px);
+        background: rgba(15, 23, 42, 0.95);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(251, 191, 36, 0.85);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+        color: #f8fafc;
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        pointer-events: auto;
+      }
+      .mt-label { color: #cbd5e1; white-space: nowrap; }
+      .mt-back {
+        all: unset;
+        cursor: pointer;
+        background: #fbbf24;
+        color: #0f172a;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .mt-back:hover { opacity: 0.9; }
+      .mt-stay {
+        all: unset;
+        cursor: pointer;
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .mt-stay:hover { color: #f8fafc; }
+    `;
+
+    const pill = document.createElement('div');
+    pill.className = 'mt-pill';
+    stopPlayerEventLeak(pill);
+
+    const label = document.createElement('span');
+    label.className = 'mt-label';
+    label.textContent = `${vt('missclick')} (${formatTimecode(fromSeconds)} → ${formatTimecode(toSeconds)})`;
+
+    const btnBack = document.createElement('button');
+    btnBack.type = 'button';
+    btnBack.className = 'mt-back';
+    btnBack.textContent = `↩ ${vt('back')} ${formatTimecode(fromSeconds)}`;
+    btnBack.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onBack();
+    });
+
+    const btnStay = document.createElement('button');
+    btnStay.type = 'button';
+    btnStay.className = 'mt-stay';
+    btnStay.textContent = vt('stay');
+    btnStay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onStay();
+    });
+
+    pill.append(label, btnBack, btnStay);
+    shadow.append(style, pill);
+    return host;
+  }
+
+  // =========================================================
+  // MODE 1 : IFRAME (Vidmoly, Sibnet, Sendvid, etc.)
+  // =========================================================
+  if (window !== window.top) {
+    let attachedVideo = null;
+    let lastSent = 0;
+    let stableTime = 0;
+    let ignoreJumpUntil = 0;
+
+    // État anti-missclick géré directement dans l'iframe (compatible plein écran)
+    let iframeJumpHost = null;
+    let iframeJumpActive = false;
+    let iframeJumpOrigin = 0;
+    let iframeJumpTimer = null;
+    let pendingIframeProgress = null;
+
+    function clearIframeJumpGuard(action = 'cancel') {
+      if (iframeJumpTimer) {
+        clearTimeout(iframeJumpTimer);
+        iframeJumpTimer = null;
+      }
+      iframeJumpActive = false;
+      iframeJumpHost?.remove();
+      iframeJumpHost = null;
+
+      if (action === 'confirmed') {
+        const current = pendingIframeProgress?.current ?? Math.floor(attachedVideo?.currentTime || 0);
+        const duration = pendingIframeProgress?.duration ?? Math.floor(attachedVideo?.duration || 0);
+        pendingIframeProgress = null;
+        window.top.postMessage(
+          {
+            source: 'MT_VIDEO_IFRAME',
+            type: 'JUMP_RESOLVED',
+            action: 'confirmed',
+            currentTime: current,
+            duration,
+          },
+          '*'
+        );
+      } else if (action === 'reverted') {
+        pendingIframeProgress = null;
+        window.top.postMessage(
+          { source: 'MT_VIDEO_IFRAME', type: 'JUMP_RESOLVED', action: 'reverted' },
+          '*'
+        );
+      } else {
+        pendingIframeProgress = null;
+      }
+    }
+
+    function triggerIframeMissclick(fromSeconds, toSeconds, duration) {
+      if (!iframeJumpActive) {
+        iframeJumpOrigin = fromSeconds;
+        iframeJumpActive = true;
+        window.top.postMessage({ source: 'MT_VIDEO_IFRAME', type: 'JUMP_PAUSE_SAVE' }, '*');
+      }
+
+      pendingIframeProgress = { current: toSeconds, duration };
+
+      iframeJumpHost?.remove();
+      iframeJumpHost = createMissclickHost({
+        fromSeconds: iframeJumpOrigin,
+        toSeconds,
+        topPosition: true,
+        onBack: () => {
+          const target = iframeJumpOrigin;
+          clearIframeJumpGuard('reverted');
+          if (attachedVideo) {
+            ignoreJumpUntil = Date.now() + 4000;
+            stableTime = target;
+            attachedVideo.currentTime = target;
+            attachedVideo.play().catch(() => {});
+          }
+        },
+        onStay: () => {
+          clearIframeJumpGuard('confirmed');
+        },
+      });
+      mountOverlay(iframeJumpHost);
+
+      if (iframeJumpTimer) clearTimeout(iframeJumpTimer);
+      iframeJumpTimer = setTimeout(() => {
+        clearIframeJumpGuard('confirmed');
+      }, JUMP_GUARD_MS);
+    }
+
+    // Déplace automatiquement la pilule si l'utilisateur entre ou sort du plein écran
+    const onIframeFullscreenChange = () => {
+      if (iframeJumpHost) mountOverlay(iframeJumpHost);
+    };
+    document.addEventListener('fullscreenchange', onIframeFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onIframeFullscreenChange);
+
+    function notifyTop(videoEl, force = false) {
+      const current = Math.floor(videoEl.currentTime || 0);
+      const duration = Math.floor(videoEl.duration || 0);
+      if (duration > 0 && duration < 180) return; // Ignore les pubs courtes
+
+      if (
+        Date.now() > ignoreJumpUntil &&
+        stableTime >= 15 &&
+        Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC
+      ) {
+        const isEndReset = current < 5 && duration > 0 && stableTime / duration > 0.9;
+        const fromTime = stableTime;
+        stableTime = current;
+
+        if (!isEndReset) {
+          triggerIframeMissclick(fromTime, current, duration);
+          return;
+        }
+      }
+
+      if (!videoEl.seeking) {
+        stableTime = current;
+      }
+
+      if (iframeJumpActive) {
+        pendingIframeProgress = { current, duration };
+        return;
+      }
+
+      if (current < 5) return;
+
+      const now = Date.now();
+      if (!force && now - lastSent < IFRAME_INTERVAL_MS) return;
+      lastSent = now;
+
+      window.top.postMessage(
+        { source: 'MT_VIDEO_IFRAME', type: 'TIME_UPDATE', currentTime: current, duration, force },
+        '*'
+      );
+    }
+
+    function attachIframeVideo(videoEl) {
+      if (attachedVideo === videoEl) return;
+      attachedVideo = videoEl;
+      stableTime = Math.floor(videoEl.currentTime || 0);
+
+      videoEl.addEventListener('timeupdate', () => notifyTop(videoEl, false));
+      videoEl.addEventListener('pause', () => notifyTop(videoEl, true));
+      videoEl.addEventListener('seeked', () => notifyTop(videoEl, true));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) notifyTop(videoEl, true);
+      });
+      window.addEventListener('pagehide', () => notifyTop(videoEl, true));
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data?.source !== 'MT_VIDEO_TOP') return;
+
+      if (e.data.type === 'CLEAR_GUARD') {
+        clearIframeJumpGuard('cancel');
+        return;
+      }
+
+      if (e.data.type === 'SEEK_TO') {
+        const vid = attachedVideo || findMainVideo();
+        if (vid && Number.isFinite(e.data.time)) {
+          clearIframeJumpGuard('cancel');
+          ignoreJumpUntil = Date.now() + 4000;
+          stableTime = Math.floor(e.data.time);
+          vid.currentTime = e.data.time;
+          vid.play().catch(() => {});
+        }
+      }
+    });
+
+    const check = () => {
+      const vid = findMainVideo();
+      if (vid) attachIframeVideo(vid);
+    };
+
+    check();
+    new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+    return;
+  }
+
+  // =========================================================
+  // MODE 2 : PAGE PRINCIPALE (Anime-Sama, Crunchyroll, etc.)
+  // =========================================================
+  if (IGNORED_HOSTS.test(window.location.hostname)) return;
+
+  let episodeInfo = null;
+  let resumeHost = null;
+  let jumpHost = null;
+  let lastSavedTime = 0;
+  let lastSaveTs = 0;
+
+  // État anti-missclick (lecteur local ou verrouillage demandé par une iframe)
+  let jumpGuardActive = false;
+  let iframeGuardActive = false;
+  let jumpOriginTime = 0;
+  let jumpGuardTimer = null;
+  let pendingProgress = null;
+  let localStableTime = 0;
+  let localIgnoreJumpUntil = 0;
+
+  function guessMediaType(url, title) {
+    const haystack = `${url} ${title}`.toLowerCase();
+    if (
+      /(anime|crunchyroll|aniwatch|hianime|voiranime|anime-sama|gogoanime|9anime|wakanim|adn|nekosama|miruro|animepahe|aniwave|kaido|kickassanime|animesuge|allanime|audio=(?:sub|dub)|[?&]type=(?:sub|dub))/i.test(
+        haystack
+      )
+    ) {
+      return 'anime';
+    }
+    return 'series';
+  }
+
+  
+function cleanVideoTitle(raw) {
+    const hostRoot = window.location.hostname
+      .replace(/^www\./i, '')
+      .split('.')[0]
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    let cleaned = (raw || '')
+      // Coupe tout à partir des mentions typiques de streaming / langues (ex: "en streaming VF et VOSTFR")
+      .replace(
+        /\s*[-|–—•:,]?\s*\b(?:en\s+streaming|regarder\s+en\s+streaming|voir\s+en\s+streaming|streaming\s+(?:vf|vostfr|hd|gratuit|complet)|vf\s*(?:et|\/|&|\|)\s*vostfr|vostfr\s*(?:et|\/|&|\|)\s*vf)\b.*$/i,
+        ''
+      )
+      // Coupe le nom des plateformes connues en fin de titre
+      .replace(
+        /\s*[-|–—•:]\s*(anime-sama|voiranime|hianime|aniwatch|crunchyroll|miruro|animepahe|french[\s-]?stream|watch|regarder|streaming|anime|series|séries|série|serie|film|tv).*$/i,
+        ''
+      );
+
+    // Coupe le nom du domaine courant s'il apparaît en début ou fin de titre
+    if (hostRoot && hostRoot.length >= 3) {
+      cleaned = cleaned.replace(new RegExp(`\\s*[-|–—•:]\\s*${hostRoot}.*$`, 'i'), '');
+      cleaned = cleaned.replace(new RegExp(`^${hostRoot}\\s*[-|–—•:]\\s*`, 'i'), '');
+    }
+
+    // Coupe tout ce qui suit Saison X / Episode X / S01E01 (si un titre précède)
+    cleaned = cleaned
+      .replace(/^(.{2,}?)\s*[-|–—•:,]?\s*\bS\d{1,2}\s*[-_.]?\s*E\d{1,4}\b.*$/i, '$1')
+      .replace(/^(.{2,}?)\s*[-|–—•:,]?\s*\b(?:saison|season)\s*[-_.]?\s*\d+\b.*$/i, '$1')
+      .replace(/^(.{2,}?)\s*[-|–—•:,]?\s*\b(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d+\b.*$/i, '$1');
+
+    return cleaned
+      .replace(/^\s*(watch|regarder|voir|stream|streaming|série|serie)\s+/i, '')
+      .replace(/\(\s*(?:19|20)\d{2}\s*\)/g, '')
+      .replace(/\b(vostfr|vf|french|truefrench|sub|dub|hd|4k|1080p|720p|streaming|watch|online|free|gratuit|complet|anime-sama)\b/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^[-|–—:\s|()]+|[-|–—:\s|()]+$/g, '')
+      .trim();
+  }
+
+  function extractTitleFromPage() {
+    // 1. Sélecteur dédié (ex: Anime-Sama)
+    const domTitle = document.querySelector('#titreOeuvre, [id*="titreOeuvre" i]')?.textContent?.trim();
+    if (domTitle && domTitle.length >= 2) {
+      return cleanVideoTitle(domTitle) || domTitle;
+    }
+
+    // 2. Titre de l'onglet nettoyé
+    const fromDocTitle = cleanVideoTitle(document.title);
+    if (fromDocTitle && fromDocTitle.length >= 2 && !/^(accueil|home|watch|streaming)$/i.test(fromDocTitle)) {
+      return fromDocTitle;
+    }
+
+    // 3. Slug d'URL (/catalogue/..., /serie/..., /series/..., /tv/..., /watch/...)
+    const slugMatch =
+      window.location.pathname.match(/\/(?:catalogue|serie|series|tv|show|shows)\/([^/]+)/i) ||
+      window.location.pathname.match(/\/watch\/(?:[^/]+\/)?([a-z0-9]+-[a-z0-9-]+)\/?$/i);
+
+    if (slugMatch) {
+      const slugTitle = decodeURIComponent(slugMatch[1])
+        .replace(/^(?:watch|regarder)-/i, '')
+        .replace(/-\d{4,}$/, '') // Retire les IDs numériques en fin de slug (ex: breaking-bad-39506)
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return cleanVideoTitle(slugTitle);
+    }
+
+    return window.location.hostname;
+  }
+
+  function detectSeasonFromDOM() {
+    for (const sel of document.querySelectorAll('select')) {
+      const text = (sel.options?.[sel.selectedIndex]?.text || '').trim();
+      const m = text.match(/^(?:saison|season|s\.?)\s*[-:.#]?\s*(\d{1,2})\b/i);
+      if (m) return Number(m[1]);
+    }
+    for (const el of document.querySelectorAll('h1, h2, h3, h4, button, [class*="season" i], [class*="saison" i]')) {
+      if (el.children.length > 0) continue;
+      const text = (el.textContent || '').trim();
+      if (text.length === 0 || text.length > 25) continue;
+      const m = text.match(/^(?:saison|season)\s*[-:.#]?\s*(\d{1,2})\b/i);
+      if (m) return Number(m[1]);
+    }
+    return null;
+  }
+
+  function detectEpisodeFromDOM() {
+    for (const sel of document.querySelectorAll('select')) {
+      const text = (sel.options?.[sel.selectedIndex]?.text || '').trim();
+      const m = text.match(/^(?:episode|épisode|ep\.?)\s*[-:.#]?\s*(\d{1,4})\b/i);
+      if (m) return Number(m[1]);
+    }
+    for (const el of document.querySelectorAll('h1, h2, h3, h4, p, span, div')) {
+      if (el.children.length > 0) continue;
+      const text = (el.textContent || '').trim();
+      if (text.length === 0 || text.length > 35) continue;
+      const m = text.match(/^(?:episode|épisode|ep\.?)\s*[-:.#]?\s*(\d{1,4})\b/i);
+      if (m) return Number(m[1]);
+    }
+    return null;
+  }
+
+  function detectEpisodeInfo() {
+    const url = window.location.href;
+    const rawTitle = document.title || '';
+    const combined = `${rawTitle} ${decodeURIComponent(url)}`;
+
+    if (/\/scan(?:s)?(?:\/|$)/i.test(window.location.pathname)) return null;
+
+    let season = null;
+    let episode = null;
+
+    const sxe = combined.match(/\bS(\d{1,2})\s*[-_.]?\s*E(\d{1,4})\b/i);
+    if (sxe) {
+      season = Number(sxe[1]);
+      episode = Number(sxe[2]);
+    } else {
+      const sMatch = combined.match(/\b(?:saison|season)\s*[-_./:=]?\s*(\d{1,2})\b/i);
+      if (sMatch) season = Number(sMatch[1]);
+
+      const eMatch = combined.match(/\b(?:episode|épisode|ep)\s*[-_.:/#=]?\s*(\d{1,4})\b/i);
+      if (eMatch) episode = Number(eMatch[1]);
+    }
+
+    if (!season) season = detectSeasonFromDOM();
+    if (!episode) episode = detectEpisodeFromDOM();
+
+    if (!episode || !Number.isFinite(episode)) return null;
+
+    return {
+      title: extractTitleFromPage(),
+      season,
+      episode,
+      type: guessMediaType(url, rawTitle),
+    };
+  }
+  
+
+  
+  function getEpisodeStorageKey(info) {
+    return `${window.location.origin}${window.location.pathname}#ep${info.episode}`;
+  }
+
+  function postToIframes(message) {
+    document.querySelectorAll('iframe').forEach((frame) => {
+      try {
+        frame.contentWindow?.postMessage(message, '*');
+      } catch {
+        // Silencieux
+      }
+    });
+  }
+
+  function sendSeekToPlayers(seconds) {
+    const localVid = findMainVideo();
+    if (localVid) {
+      localIgnoreJumpUntil = Date.now() + 4000;
+      localStableTime = Math.floor(seconds);
+      localVid.currentTime = seconds;
+      localVid.play().catch(() => {});
+    }
+    postToIframes({ source: 'MT_VIDEO_TOP', type: 'SEEK_TO', time: seconds });
+  }
+
+  function showResumePill(savedSeconds) {
+    if (resumeHost) resumeHost.remove();
+
+    resumeHost = document.createElement('div');
+    resumeHost.id = 'mt-video-resume-host';
+    const shadow = resumeHost.attachShadow({ mode: 'closed' });
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .mt-pill {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 2147483647;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(56, 189, 248, 0.7);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        color: #f8fafc;
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .mt-go { all: unset; cursor: pointer; color: #38bdf8; font-weight: 700; }
+      .mt-go:hover { text-decoration: underline; }
+      .mt-close { all: unset; cursor: pointer; color: #94a3b8; font-size: 14px; padding-left: 4px; }
+      .mt-close:hover { color: #f8fafc; }
+    `;
+
+    const pill = document.createElement('div');
+    pill.className = 'mt-pill';
+    stopPlayerEventLeak(pill);
+
+    const btnGo = document.createElement('button');
+    btnGo.type = 'button';
+    btnGo.className = 'mt-go';
+    btnGo.textContent = `▶ ${vt('resume')} ${formatTimecode(savedSeconds)}`;
+    btnGo.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sendSeekToPlayers(savedSeconds);
+      resumeHost?.remove();
+      resumeHost = null;
+    });
+
+    const btnClose = document.createElement('button');
+    btnClose.type = 'button';
+    btnClose.className = 'mt-close';
+    btnClose.textContent = '✕';
+    btnClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resumeHost?.remove();
+      resumeHost = null;
+    });
+
+    pill.append(btnGo, btnClose);
+    shadow.append(style, pill);
+    mountOverlay(resumeHost);
+
+    setTimeout(() => {
+      resumeHost?.remove();
+      resumeHost = null;
+    }, 15000);
+  }
+
+  function clearJumpGuard(commitPending = false) {
+    if (jumpGuardTimer) {
+      clearTimeout(jumpGuardTimer);
+      jumpGuardTimer = null;
+    }
+    jumpGuardActive = false;
+    jumpHost?.remove();
+    jumpHost = null;
+
+    if (commitPending && pendingProgress) {
+      const { current, duration } = pendingProgress;
+      pendingProgress = null;
+      saveVideoProgress(current, duration, true);
+    } else {
+      pendingProgress = null;
+    }
+  }
+
+  function handleLocalBigJump(fromSeconds, toSeconds, duration) {
+    if (!jumpGuardActive) {
+      jumpOriginTime = fromSeconds;
+      jumpGuardActive = true;
+    }
+
+    pendingProgress = { current: toSeconds, duration };
+
+    jumpHost?.remove();
+    jumpHost = createMissclickHost({
+      fromSeconds: jumpOriginTime,
+      toSeconds,
+      topPosition: Boolean(document.fullscreenElement || document.webkitFullscreenElement),
+      onBack: () => {
+        const target = jumpOriginTime;
+        clearJumpGuard(false);
+        sendSeekToPlayers(target);
+      },
+      onStay: () => {
+        clearJumpGuard(true);
+      },
+    });
+    mountOverlay(jumpHost);
+
+    if (jumpGuardTimer) clearTimeout(jumpGuardTimer);
+    jumpGuardTimer = setTimeout(() => {
+      clearJumpGuard(true);
+    }, JUMP_GUARD_MS);
+  }
+
+  // Déplace les pilules si un lecteur local passe en plein écran
+  const onTopFullscreenChange = () => {
+    if (jumpHost) mountOverlay(jumpHost);
+    if (resumeHost) mountOverlay(resumeHost);
+  };
+  document.addEventListener('fullscreenchange', onTopFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onTopFullscreenChange);
+
+  async function checkSavedResume() {
+    if (!episodeInfo) return;
+    try {
+      const res = await chrome.storage.local.get(VIDEO_RESUME_KEY);
+      const saved = res[VIDEO_RESUME_KEY]?.[getEpisodeStorageKey(episodeInfo)];
+      if (saved && saved.timestamp >= 10) {
+        const isNearEnd = saved.duration > 0 && saved.timestamp / saved.duration > 0.95;
+        if (!isNearEnd) showResumePill(saved.timestamp);
+      }
+    } catch {
+      // Silencieux
+    }
+  }
+
+  async function saveVideoProgress(current, duration, force = false) {
+    if (jumpGuardActive || iframeGuardActive) {
+      pendingProgress = { current, duration };
+      return;
+    }
+
+    episodeInfo = detectEpisodeInfo();
+    if (!episodeInfo) return;
+
+    const now = Date.now();
+    if (!force && (Math.abs(current - lastSavedTime) < 2 || now - lastSaveTs < TOP_INTERVAL_MS)) {
+      return;
+    }
+
+    lastSavedTime = current;
+    lastSaveTs = now;
+
+    try {
+      const { settings_v1 } = await chrome.storage.local.get('settings_v1');
+      const enabled = settings_v1?.enabledCategories;
+      if (Array.isArray(enabled) && !enabled.includes(episodeInfo.type)) return;
+
+      const res = await chrome.storage.local.get(VIDEO_RESUME_KEY);
+      const map = res[VIDEO_RESUME_KEY] || {};
+      map[getEpisodeStorageKey(episodeInfo)] = { timestamp: current, duration, updatedAt: now };
+      await chrome.storage.local.set({ [VIDEO_RESUME_KEY]: map });
+
+      chrome.runtime.sendMessage({
+        type: 'VIDEO_PROGRESS_UPDATE',
+        payload: {
+          title: episodeInfo.title,
+          chapter: episodeInfo.episode,
+          season: episodeInfo.season,
+          type: episodeInfo.type,
+          url: window.location.href,
+          timestamp: current,
+          duration,
+        },
+      });
+    } catch {
+      // Silencieux
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (e.data?.source !== 'MT_VIDEO_IFRAME') return;
+
+    if (e.data.type === 'JUMP_PAUSE_SAVE') {
+      iframeGuardActive = true;
+      return;
+    }
+
+    if (e.data.type === 'JUMP_RESOLVED') {
+      iframeGuardActive = false;
+      if (e.data.action === 'confirmed' && Number.isFinite(e.data.currentTime)) {
+        saveVideoProgress(e.data.currentTime, e.data.duration || 0, true);
+      }
+      return;
+    }
+
+    if (e.data.type === 'TIME_UPDATE') {
+      saveVideoProgress(e.data.currentTime, e.data.duration, Boolean(e.data.force));
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target?.tagName === 'SELECT') {
+      clearJumpGuard(false);
+      iframeGuardActive = false;
+      postToIframes({ source: 'MT_VIDEO_TOP', type: 'CLEAR_GUARD' });
+      setTimeout(() => {
+        episodeInfo = detectEpisodeInfo();
+        checkSavedResume();
+      }, 400);
+    }
+  });
+
+  function handleLocalVideoTick(vid, force = false) {
+    const current = Math.floor(vid.currentTime || 0);
+    const duration = Math.floor(vid.duration || 0);
+    if (duration > 0 && duration < 180) return;
+
+    if (
+      Date.now() > localIgnoreJumpUntil &&
+      localStableTime >= 15 &&
+      Math.abs(current - localStableTime) >= JUMP_THRESHOLD_SEC
+    ) {
+      const isEndReset = current < 5 && duration > 0 && localStableTime / duration > 0.9;
+      const fromTime = localStableTime;
+      localStableTime = current;
+      if (!isEndReset) {
+        handleLocalBigJump(fromTime, current, duration);
+        return;
+      }
+    }
+
+    if (!vid.seeking) {
+      localStableTime = current;
+    }
+    if (current < 5) return;
+    saveVideoProgress(current, duration, force);
+  }
+
+  function initTop() {
+    episodeInfo = detectEpisodeInfo();
+    if (episodeInfo) {
+      checkSavedResume();
+    }
+
+    const localVid = findMainVideo();
+    if (localVid) {
+      localStableTime = Math.floor(localVid.currentTime || 0);
+      localVid.addEventListener('timeupdate', () => handleLocalVideoTick(localVid, false));
+      localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
+      localVid.addEventListener('seeked', () => handleLocalVideoTick(localVid, true));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) handleLocalVideoTick(localVid, true);
+      });
+    }
+  }
+
+  if (document.readyState === 'complete') {
+    setTimeout(initTop, 1000);
+  } else {
+    window.addEventListener('load', () => setTimeout(initTop, 1000), { once: true });
+  }
+})();
