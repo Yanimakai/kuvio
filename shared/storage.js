@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, LIMITS, STORAGE_KEYS } from './constants.js';
+import { clearBookmarkTombstone, recordBookmarkTombstone } from './sync.js';
 import {
   extractDomain,
   normalizeTitleKey,
@@ -99,6 +100,8 @@ export async function upsertBookmark(input) {
   bookmarks[id] = bookmark;
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
 
+  await clearBookmarkTombstone(bookmark.id);
+
   return bookmark;
 }
 
@@ -114,6 +117,7 @@ export async function deleteBookmark(id) {
 
   delete bookmarks[cleanId];
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+  await recordBookmarkTombstone(id);
   return true;
 }
 
@@ -248,7 +252,7 @@ export async function getSettings() {
  */
 export async function saveSettings(partial) {
   const current = await getSettings();
-  const next = { ...current, ...partial };
+  const next = { ...current, ...partial, updatedAt: Date.now() };
   await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
   return next;
 }
@@ -262,5 +266,6 @@ export async function restoreBookmark(bookmark) {
   const all = await getAllBookmarks();
   all[bookmark.id] = bookmark;
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
+  await clearBookmarkTombstone(bookmark.id);
   return bookmark;
 }

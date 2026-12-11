@@ -1,0 +1,274 @@
+// shared/sync.js
+import {
+  fetchUserProfile,
+  getValidSession,
+  isSupabaseConfigured,
+  pullBookmarksSince,
+  pullUserSettings,
+  pushBookmarksBatch,
+  pushUserSettings,
+  SYNC_META_KEY,
+} from './supabase.js';
+
+const BOOKMARKS_KEY = 'bookmarks_v1';
+const SETTINGS_KEY = 'settings_v1';
+const TOMBSTONES_KEY = 'sync_tombstones_v1';
+const BATCH_SIZE = 100;
+
+let syncRunning = false;
+let applyingRemote = false;
+
+export function isApplyingRemoteSync() {
+  return applyingRemote;
+}
+
+// --- Gestion des suppressions (Tombstones) ---
+
+export async function recordBookmarkTombstone(id) {
+  if (!id) return;
+  const res = await chrome.storage.local.get(TOMBSTONES_KEY);
+  const map = res?.[TOMBSTONES_KEY] || {};
+  map[id] = Date.now();
+  await chrome.storage.local.set({ [TOMBSTONES_KEY]: map });
+}
+
+export async function clearBookmarkTombstone(id) {
+  if (!id) return;
+  const res = await chrome.storage.local.get(TOMBSTONES_KEY);
+  const map = res?.[TOMBSTONES_KEY];
+  if (!map || !map[id]) return;
+  delete map[id];
+  await chrome.storage.local.set({ [TOMBSTONES_KEY]: map });
+}
+
+export async function getSyncMeta() {
+  const res = await chrome.storage.local.get(SYNC_META_KEY);
+  return res?.[SYNC_META_KEY] || { lastSyncAt: 0, lastError: null, plan: 'free' };
+}
+
+async function saveSyncMeta(patch) {
+  const current = await getSyncMeta();
+  const next = { ...current, ...patch };
+  await chrome.storage.local.set({ [SYNC_META_KEY]: next });
+  return next;
+}
+
+function getBookmarkTimestamp(bm) {
+  return Math.max(Number(bm?.updatedAt) || 0, Number(bm?.lastVisited) || 0);
+}
+
+function getCanonicalKey(bm) {
+  const title = String(bm?.title || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+  const type = String(bm?.type || bm?.category || '').toLowerCase().trim();
+  return title ? `${type}::${title}` : null;
+}
+
+// --- Fusion d'un bookmark local et distant ---
+
+function mergeBookmark(local, remote) {
+  const localTs = getBookmarkTimestamp(local);
+  const remoteTs = getBookmarkTimestamp(remote);
+
+  // Last-Write-Wins pour les métadonnées (note, avis, titre, couverture...)
+  const winner = remoteTs > localTs ? { ...local, ...remote } : { ...remote, ...local };
+
+  // Sécurité progression : on ne régresse jamais sur le chapitre/épisode
+  const localCh = Number(local?.chapter) || 0;
+  const remoteCh = Number(remote?.chapter) || 0;
+  if (localCh > remoteCh) {
+    winner.chapter = local.chapter;
+    if (local.url) winner.url = local.url;
+    if (local.timestamp !== undefined) winner.timestamp = local.timestamp;
+    if (local.chapterProgress !== undefined) winner.chapterProgress = local.chapterProgress;
+  }
+  if (localCh === remoteCh) {
+    const localVideoTs = Number(local?.timestamp) || 0;
+    const remoteVideoTs = Number(remote?.timestamp) || 0;
+    if (localVideoTs > remoteVideoTs) {
+      winner.timestamp = local.timestamp;
+    }
+  }
+
+  winner.updatedAt = Math.max(localTs, remoteTs) || Date.now();
+  return winner;
+}
+
+// --- Synchro complète bidirectionnelle ---
+
+export async function syncNow({ full = false } = {}) {
+  if (syncRunning) return { ok: true, skipped: true };
+  if (!isSupabaseConfigured()) return { ok: false, error: 'Supabase not configured.' };
+
+  const session = await getValidSession();
+  if (!session) return { ok: false, error: 'Not signed in.' };
+
+  syncRunning = true;
+
+  try {
+    const meta = await getSyncMeta();
+    const sinceMs = full ? 0 : Number(meta.lastSyncAt) || 0;
+    const syncStartedAt = Date.now();
+
+    // 1. Charge l'état local + le profil (plan free/pro)
+    const [storageRes, profile, remoteRows] = await Promise.all([
+      chrome.storage.local.get([BOOKMARKS_KEY, SETTINGS_KEY, TOMBSTONES_KEY]),
+      fetchUserProfile(session),
+      pullBookmarksSince(sinceMs, session),
+    ]);
+
+    const localBookmarks = { ...(storageRes?.[BOOKMARKS_KEY] || {}) };
+    const localSettings = storageRes?.[SETTINGS_KEY] || null;
+    const tombstones = { ...(storageRes?.[TOMBSTONES_KEY] || {}) };
+
+    let localChanged = false;
+    const remoteIndex = new Map();
+
+    // Index des favoris locaux par clé canonique (type + titre) pour éviter les doublons
+    const localByCanonical = new Map();
+    for (const [id, bm] of Object.entries(localBookmarks)) {
+      const key = getCanonicalKey(bm);
+      if (key && !localByCanonical.has(key)) localByCanonical.set(key, id);
+    }
+
+    // 2. PULL : applique les changements distants en local
+    for (const row of remoteRows) {
+      const id = row.bookmark_id;
+      remoteIndex.set(id, row);
+
+      const localBm = localBookmarks[id];
+      const localDeletedAt = Number(tombstones[id]) || 0;
+      const remoteDeletedAt = Number(row.deleted_at) || 0;
+      const remoteUpdatedAt = Number(row.updated_at) || 0;
+
+      if (remoteDeletedAt > 0) {
+        if (localBm && remoteDeletedAt >= getBookmarkTimestamp(localBm)) {
+          delete localBookmarks[id];
+          localChanged = true;
+        }
+        if (tombstones[id]) delete tombstones[id];
+        continue;
+      }
+
+      if (localDeletedAt > remoteUpdatedAt) continue;
+
+      const remoteBm = { ...(row.data || {}), id, updatedAt: remoteUpdatedAt };
+
+      if (!localBm) {
+        // Vérifie si le même titre existe déjà localement sous un autre ID
+        const canonKey = getCanonicalKey(remoteBm);
+        const dupLocalId = canonKey ? localByCanonical.get(canonKey) : null;
+
+        if (dupLocalId && dupLocalId !== id && localBookmarks[dupLocalId]) {
+          const merged = mergeBookmark(localBookmarks[dupLocalId], remoteBm);
+          merged.id = id;
+          delete localBookmarks[dupLocalId];
+          localBookmarks[id] = merged;
+          localByCanonical.set(canonKey, id);
+          localChanged = true;
+        } else {
+          localBookmarks[id] = remoteBm;
+          if (canonKey) localByCanonical.set(canonKey, id);
+          if (tombstones[id]) delete tombstones[id];
+          localChanged = true;
+        }
+      } else {
+        const merged = mergeBookmark(localBm, remoteBm);
+        if (JSON.stringify(merged) !== JSON.stringify(localBm)) {
+          localBookmarks[id] = merged;
+          localChanged = true;
+        }
+      }
+    }
+    // 3. PUSH : prépare les favoris locaux modifiés + tombstones à envoyer
+    const toPush = [];
+
+    for (const [id, bm] of Object.entries(localBookmarks)) {
+      const bmUpdated = getBookmarkTimestamp(bm);
+      const remoteRow = remoteIndex.get(id);
+      const remoteUpdated = Number(remoteRow?.updated_at) || 0;
+
+      const needsPush =
+        sinceMs === 0
+          ? !remoteRow || bmUpdated > remoteUpdated || Number(bm.chapter || 0) > Number(remoteRow?.data?.chapter || 0)
+          : bmUpdated > sinceMs;
+
+      if (needsPush) {
+        toPush.push({
+          bookmark_id: id,
+          data: bm,
+          updated_at: bmUpdated || syncStartedAt,
+          deleted_at: null,
+        });
+      }
+    }
+
+    for (const [id, deletedAt] of Object.entries(tombstones)) {
+      if (localBookmarks[id]) continue;
+      toPush.push({
+        bookmark_id: id,
+        data: {},
+        updated_at: Number(deletedAt) || syncStartedAt,
+        deleted_at: Number(deletedAt) || syncStartedAt,
+      });
+    }
+
+    // Envoie par lots de 100 pour rester léger
+    for (let i = 0; i < toPush.length; i += BATCH_SIZE) {
+      await pushBookmarksBatch(toPush.slice(i, i + BATCH_SIZE), session);
+    }
+
+    // 4. Synchro des paramètres (user_settings)
+    const remoteSettingsRow = await pullUserSettings(session);
+    const localSettingsTs = Number(localSettings?.updatedAt) || 0;
+    const remoteSettingsTs = Number(remoteSettingsRow?.updated_at) || 0;
+    let nextSettings = localSettings;
+    let settingsChanged = false;
+
+    if (remoteSettingsRow?.data && remoteSettingsTs > localSettingsTs) {
+      nextSettings = { ...remoteSettingsRow.data, updatedAt: remoteSettingsTs };
+      settingsChanged = true;
+    } else if (localSettings && (localSettingsTs > remoteSettingsTs || !remoteSettingsRow)) {
+      const ts = localSettingsTs || syncStartedAt;
+      await pushUserSettings({ ...localSettings, updatedAt: ts }, ts, session);
+    }
+
+    // 5. Écrit les éventuels changements locaux sans redéclencher un push en boucle
+    if (localChanged || settingsChanged || Object.keys(tombstones).length > 0) {
+      applyingRemote = true;
+      try {
+        const updates = { [TOMBSTONES_KEY]: {} };
+        if (localChanged) updates[BOOKMARKS_KEY] = localBookmarks;
+        if (settingsChanged && nextSettings) updates[SETTINGS_KEY] = nextSettings;
+        await chrome.storage.local.set(updates);
+      } finally {
+        setTimeout(() => {
+          applyingRemote = false;
+        }, 300);
+      }
+    }
+
+    const updatedMeta = await saveSyncMeta({
+      lastSyncAt: syncStartedAt,
+      lastError: null,
+      plan: profile?.plan || meta.plan || 'free',
+    });
+
+    return {
+      ok: true,
+      pulled: remoteRows.length,
+      pushed: toPush.length,
+      meta: updatedMeta,
+    };
+  } catch (err) {
+    const message = err?.message || 'Sync failed.';
+    await saveSyncMeta({ lastError: message });
+    return { ok: false, error: message };
+  } finally {
+    syncRunning = false;
+  }
+}

@@ -458,19 +458,49 @@ function cleanVideoTitle(raw) {
     return null;
   }
 
+  let lastClickedEpisode = null;
+  let lastClickedUrl = window.location.href;
+
+  function extractEpisodeNumberFromText(raw) {
+    const text = (raw || '').replace(/\s+/g, ' ').trim();
+    if (!text || text.length > 45) return null;
+    const m = text.match(/^(?:[▶►•|·\s]*)(?:episode|épisode|ep\.?)\s*[-:.#]?\s*(\d{1,4})\b/i);
+    return m ? Number(m[1]) : null;
+  }
+
   function detectEpisodeFromDOM() {
+    // 1. Menu déroulant <select> (ex: Anime-Sama)
     for (const sel of document.querySelectorAll('select')) {
-      const text = (sel.options?.[sel.selectedIndex]?.text || '').trim();
-      const m = text.match(/^(?:episode|épisode|ep\.?)\s*[-:.#]?\s*(\d{1,4})\b/i);
-      if (m) return Number(m[1]);
+      const num = extractEpisodeNumberFromText(sel.options?.[sel.selectedIndex]?.text);
+      if (num) return num;
     }
-    for (const el of document.querySelectorAll('h1, h2, h3, h4, p, span, div')) {
+
+    // 2. Dernier épisode cliqué par l'utilisateur sur cette page
+    if (lastClickedEpisode && lastClickedUrl === window.location.href) {
+      return lastClickedEpisode;
+    }
+
+    // 3. Bouton/ligne marqué comme actif dans le DOM (ex: Episode 8 en surbrillance)
+    const activeSelectors = [
+      '[class*="active" i]',
+      '[class*="current" i]',
+      '[class*="playing" i]',
+      '[class*="selected" i]',
+      '[aria-current="true"]',
+    ].join(', ');
+
+    for (const el of document.querySelectorAll(activeSelectors)) {
+      const num = extractEpisodeNumberFromText(el.textContent);
+      if (num) return num;
+    }
+
+    // 4. Fallback uniquement sur les titres (h1-h4), jamais sur les listes de boutons
+    for (const el of document.querySelectorAll('h1, h2, h3, h4')) {
       if (el.children.length > 0) continue;
-      const text = (el.textContent || '').trim();
-      if (text.length === 0 || text.length > 35) continue;
-      const m = text.match(/^(?:episode|épisode|ep\.?)\s*[-:.#]?\s*(\d{1,4})\b/i);
-      if (m) return Number(m[1]);
+      const num = extractEpisodeNumberFromText(el.textContent);
+      if (num) return num;
     }
+
     return null;
   }
 
@@ -512,7 +542,7 @@ function cleanVideoTitle(raw) {
 
   
   function getEpisodeStorageKey(info) {
-    return `${window.location.origin}${window.location.pathname}#ep${info.episode}`;
+    return `${window.location.origin}${window.location.pathname}${window.location.search}#ep${info.episode}`;
   }
 
   function postToIframes(message) {
@@ -752,6 +782,28 @@ function cleanVideoTitle(raw) {
       }, 400);
     }
   });
+
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = e.target?.closest?.('a, button, li, div, span');
+      if (!el) return;
+      const num = extractEpisodeNumberFromText(el.textContent);
+      if (!num) return;
+
+      lastClickedEpisode = num;
+      lastClickedUrl = window.location.href;
+      clearJumpGuard(false);
+      iframeGuardActive = false;
+      postToIframes({ source: 'MT_VIDEO_TOP', type: 'CLEAR_GUARD' });
+
+      setTimeout(() => {
+        episodeInfo = detectEpisodeInfo();
+        checkSavedResume();
+      }, 400);
+    },
+    true
+  );
 
   function handleLocalVideoTick(vid, force = false) {
     const current = Math.floor(vid.currentTime || 0);

@@ -1,7 +1,7 @@
 import { clearAllBookmarks, deleteBookmark, getAllBookmarks, getSettings, saveSettings, restoreBookmark, updateBookmarkReview, upsertBookmark } from '../shared/storage.js';
 import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
 import { STORAGE_KEYS } from '../shared/constants.js';
-import { applyTranslations, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
+import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchAniListEntries,
   fetchMalEntriesByUsername,
@@ -579,6 +579,9 @@ function renderList() {
     dateSpan.textContent = formatRelativeDate(bm.updatedAt);
 
     meta.append(siteSpan, dateSpan);
+
+    const releaseBadge = createReleaseBadgeElement(bm);
+    if (releaseBadge) meta.appendChild(releaseBadge); // ou l'élément de ligne d'infos de la carte
 
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -1544,6 +1547,7 @@ settingLanguage.addEventListener('change', async () => {
   appSettings = await saveSettings({ language: nextLang });
   setLanguage(nextLang);
   applyTranslations();
+  refreshAuthUI();
   applySettingsToUI();
   renderList();
   if (!statsPanel.classList.contains('hidden')) {
@@ -2139,6 +2143,223 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }, 250);
 });
 
+let releaseCache = {};
+
+async function loadReleaseCacheAndRefresh() {
+  const res = await chrome.storage.local.get('release_cache_v1');
+  if (res?.release_cache_v1 && typeof res.release_cache_v1 === 'object') {
+    releaseCache = res.release_cache_v1;
+    renderList();
+  }
+
+  try {
+    const reply = await chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE' });
+    if (reply?.ok && reply.cache) {
+      releaseCache = reply.cache;
+      renderList();
+    }
+  } catch {
+    // Ignore si le service worker est inactif
+  }
+}
+
+function createReleaseBadgeElement(bm) {
+  if (!bm || (bm.type !== 'anime' && bm.type !== 'series')) return null;
+  const info = releaseCache[bm.id];
+  if (!info || !info.isReleasing) return null;
+
+  const currentEp = Number(bm.chapter) || 0;
+  const latestAired = Number(info.latestAiredEpisode) || 0;
+  const nextEp = Number(info.nextEpisode) || 0;
+  const nextAirDate = Number(info.nextAirDate) || 0;
+  const lang = getLanguage();
+
+  const badge = document.createElement('span');
+  badge.className = 'release-badge';
+
+  // Cas 1 : œuvre en cours avec un nouvel épisode déjà sorti
+  if (latestAired > currentEp) {
+    badge.classList.add('release-badge--available');
+    badge.textContent =
+      lang === 'ja' || lang === 'zh'
+        ? `${t('releaseEpShort')}${latestAired}${lang === 'ja' ? '話' : '集'} ${t('releaseOut')}`
+        : `${t('releaseEpShort')} ${latestAired} ${t('releaseOut')}`;
+    badge.title = `${t('releaseNewEp')} (${currentEp} → ${latestAired})`;
+    return badge;
+  }
+
+  // Cas 2 : à jour sur une œuvre en cours, compte à rebours du prochain épisode
+  if (nextEp > currentEp && nextAirDate > Date.now()) {
+    const diffDays = Math.ceil((nextAirDate - Date.now()) / (24 * 60 * 60 * 1000));
+    const whenText =
+      diffDays <= 0
+        ? t('releaseToday')
+        : t('releaseInDays').replace('{d}', String(diffDays));
+
+    badge.classList.add('release-badge--upcoming');
+    badge.textContent =
+      lang === 'ja' || lang === 'zh'
+        ? `${t('releaseEpShort')}${nextEp}${lang === 'ja' ? '話' : '集'} · ${whenText}`
+        : `${t('releaseEpShort')} ${nextEp} · ${whenText}`;
+    badge.title = new Date(nextAirDate).toLocaleString();
+    return badge;
+  }
+
+  return null;
+}
+
+// --- Compte & Synchro Cloud (Supabase) ---
+const authLoggedOutBox = document.getElementById('auth-logged-out');
+const authLoggedInBox = document.getElementById('auth-logged-in');
+const authEmailInput = document.getElementById('auth-email');
+const authPasswordInput = document.getElementById('auth-password');
+const btnAuthSignIn = document.getElementById('btn-auth-signin');
+const btnAuthSignUp = document.getElementById('btn-auth-signup');
+const authUserEmail = document.getElementById('auth-user-email');
+const authPlanBadge = document.getElementById('auth-plan-badge');
+const authSyncStatus = document.getElementById('auth-sync-status');
+const btnSyncNow = document.getElementById('btn-sync-now');
+const btnAuthSignOut = document.getElementById('btn-auth-signout');
+
+function setAuthBusy(busy) {
+  [btnAuthSignIn, btnAuthSignUp, btnSyncNow, btnAuthSignOut].forEach((btn) => {
+    if (btn) btn.disabled = busy;
+  });
+}
+
+async function refreshAuthUI() {
+  if (!authLoggedOutBox || !authLoggedInBox) return;
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'AUTH_GET_STATUS' });
+    if (res?.ok && res.signedIn) {
+      authLoggedOutBox.classList.add('hidden');
+      authLoggedInBox.classList.remove('hidden');
+      authUserEmail.textContent = res.email || '';
+
+      const isPro = res.plan === 'pro';
+      authPlanBadge.textContent = isPro ? 'PRO' : 'FREE';
+      authPlanBadge.classList.toggle('pro', isPro);
+
+      if (res.lastError) {
+        authSyncStatus.textContent = `${t('cloudErrorPrefix')} ${res.lastError}`;
+      } else if (res.lastSyncAt) {
+        authSyncStatus.textContent = `${t('cloudLastSync')} ${formatRelativeDate(res.lastSyncAt)}`;
+      } else {
+        authSyncStatus.textContent = t('cloudReady');
+      }
+    } else {
+      authLoggedInBox.classList.add('hidden');
+      authLoggedOutBox.classList.remove('hidden');
+    }
+  } catch {
+    // Service worker indisponible
+  }
+}
+
+const authErrorMsg = document.getElementById('auth-error-msg');
+
+function setAuthError(msg = '') {
+  if (authErrorMsg) authErrorMsg.textContent = msg;
+}
+
+btnAuthSignIn?.addEventListener('click', async () => {
+  const email = authEmailInput?.value.trim();
+  const password = authPasswordInput?.value || '';
+  setAuthError('');
+
+  if (!email || password.length < 6) {
+    setAuthError(t('cloudFieldsRequired'));
+    showStatus(t('cloudFieldsRequired'), true);
+    return;
+  }
+
+  setAuthBusy(true);
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'AUTH_SIGN_IN', email, password });
+    if (!res?.ok) {
+      const msg = res?.error || 'Sign in failed.';
+      setAuthError(msg);
+      showStatus(msg, true);
+      return;
+    }
+    authPasswordInput.value = '';
+    await loadBookmarks();
+    await refreshAuthUI();
+    showStatus(t('cloudSignedInMsg'));
+  } catch (err) {
+    setAuthError(err?.message || 'Error');
+  } finally {
+    setAuthBusy(false);
+  }
+});
+
+btnAuthSignUp?.addEventListener('click', async () => {
+  const email = authEmailInput?.value.trim();
+  const password = authPasswordInput?.value || '';
+  setAuthError('');
+
+  if (!email || password.length < 6) {
+    setAuthError(t('cloudFieldsRequired'));
+    showStatus(t('cloudFieldsRequired'), true);
+    return;
+  }
+
+  setAuthBusy(true);
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'AUTH_SIGN_UP', email, password });
+    if (!res?.ok) {
+      const msg = res?.error || 'Sign up failed.';
+      setAuthError(msg);
+      showStatus(msg, true);
+      return;
+    }
+    authPasswordInput.value = '';
+    if (res.needsEmailConfirm) {
+      showStatus(t('cloudConfirmEmailMsg'));
+    } else {
+      await loadBookmarks();
+      await refreshAuthUI();
+      showStatus(t('cloudCreatedMsg'));
+    }
+  } catch (err) {
+    setAuthError(err?.message || 'Error');
+  } finally {
+    setAuthBusy(false);
+  }
+});
+
+btnSyncNow?.addEventListener('click', async () => {
+  setAuthBusy(true);
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'SYNC_NOW', full: true });
+    if (!res?.ok) {
+      showStatus(res?.error || 'Sync failed.', true);
+    } else {
+      await loadBookmarks();
+      showStatus(
+        t('cloudSyncedStats')
+          .replace('{pushed}', String(res.pushed || 0))
+          .replace('{pulled}', String(res.pulled || 0))
+      );
+    }
+    await refreshAuthUI();
+  } finally {
+    setAuthBusy(false);
+  }
+});
+
+btnAuthSignOut?.addEventListener('click', async () => {
+  setAuthBusy(true);
+  try {
+    await chrome.runtime.sendMessage({ type: 'AUTH_SIGN_OUT' });
+    setAuthError('');
+    await refreshAuthUI();
+    showStatus(t('cloudSignedOutMsg'));
+  } finally {
+    setAuthBusy(false);
+  }
+});
+
 // Initialisation
 async function initPopup() {
   populateLanguageSelect();
@@ -2150,6 +2371,12 @@ async function initPopup() {
   await checkFirefoxHostPermissions();
   await detectAndApplySidePanelMode();
   applyTabModeOnInit();
+  loadReleaseCacheAndRefresh();
+  refreshAuthUI();
+  chrome.runtime.sendMessage({ type: 'SYNC_NOW' }).then((res) => {
+    if (res?.ok && res.pulled > 0) loadBookmarks();
+    refreshAuthUI();
+  }).catch(() => {});
 }
 
 initPopup();

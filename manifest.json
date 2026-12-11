@@ -20,7 +20,8 @@
     "https://static.tvmaze.com/*",
     "https://myanimelist.net/*",
     "https://cdn.myanimelist.net/*",
-    "https://api.trakt.tv/*"
+    "https://api.trakt.tv/*",
+    "https://supabase.com/"
   ],
   "background": {
     "service_worker": "background/service-worker.js",

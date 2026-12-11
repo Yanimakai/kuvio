@@ -1,4 +1,6 @@
 import { normalizeTitleKey } from '../shared/sanitizer.js';
+import { getValidSession, signIn, signOut, signUp } from '../shared/supabase.js';
+import { getSyncMeta, isApplyingRemoteSync, syncNow } from '../shared/sync.js';
 import { resolveMediaWithAniList } from './anilist-api.js';
 import {
   findBookmarkByTitle,
@@ -524,8 +526,309 @@ async function handleChapterProgress({ url, progress }) {
   return { updated: true, progress: normalizedPct };
 }
 
+
+const RELEASE_CACHE_KEY = 'release_cache_v1';
+const RELEASING_CACHE_TTL_MS = 6 * 60 * 60 * 1000;        // 6 h pour les œuvres en cours
+const FINISHED_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;    // 7 jours pour les œuvres terminées
+const MAX_REFRESH_PER_OPEN = 20;
+
+const ANILIST_AIRING_QUERY = `
+  query ($search: String, $id: Int) {
+    Media(id: $id, search: $search, type: ANIME) {
+      id
+      status
+      episodes
+      nextAiringEpisode {
+        episode
+        airingAt
+      }
+    }
+  }
+`;
+
+async function getReleaseCache() {
+  const res = await chrome.storage.local.get(RELEASE_CACHE_KEY);
+  const raw = res?.[RELEASE_CACHE_KEY];
+  return raw && typeof raw === 'object' ? raw : {};
+}
+
+async function saveReleaseCache(cache) {
+  await chrome.storage.local.set({ [RELEASE_CACHE_KEY]: cache });
+}
+
+function extractAniListId(bm) {
+  const match = String(bm?.id || '').match(/anilist(?:_anime)?[_:](\d+)/i);
+  return match ? Number(match[1]) : null;
+}
+
+async function fetchLastAiredEpisodeFromAniList(mediaId) {
+  if (!mediaId) return 0;
+  const query = `
+    query ($id: Int) {
+      Page(page: 1, perPage: 1) {
+        airingSchedules(mediaId: $id, notYetAired: false, sort: EPISODE_DESC) {
+          episode
+        }
+      }
+    }
+  `;
+  try {
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query, variables: { id: mediaId } }),
+    });
+    if (!res.ok) return 0;
+    const json = await res.json();
+    return Number(json?.data?.Page?.airingSchedules?.[0]?.episode) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function fetchAniListReleaseInfo(bm) {
+  const id = extractAniListId(bm);
+  const variables = id ? { id } : { search: bm.title };
+
+  const res = await fetch('https://graphql.anilist.co', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ query: ANILIST_AIRING_QUERY, variables }),
+  });
+
+  if (!res.ok) return null;
+
+  const json = await res.json();
+  const media = json?.data?.Media;
+  if (!media) return null;
+
+  const isReleasing = media.status === 'RELEASING';
+  const nextEpNum = Number(media.nextAiringEpisode?.episode) || 0;
+  const nextAirAt = Number(media.nextAiringEpisode?.airingAt)
+    ? Number(media.nextAiringEpisode.airingAt) * 1000
+    : null;
+
+  let latestAiredEpisode = 0;
+  if (isReleasing) {
+    latestAiredEpisode =
+      nextEpNum > 1 ? nextEpNum - 1 : await fetchLastAiredEpisodeFromAniList(media.id);
+  }
+
+  return {
+    source: 'anilist',
+    isReleasing,
+    latestAiredEpisode,
+    nextEpisode: isReleasing && nextEpNum > 0 ? nextEpNum : null,
+    nextAirDate: isReleasing ? nextAirAt : null,
+    checkedAt: Date.now(),
+  };
+}
+
+async function fetchTVMazeReleaseInfo(bm) {
+  let show = null;
+
+  try {
+    const imdbMatch = String(bm?.id || '').match(/(tt\d+)/i);
+    if (imdbMatch) {
+      const r = await fetch(
+        `https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbMatch[1])}`
+      );
+      if (r.ok) show = await r.json();
+    }
+
+    if (!show && bm?.title) {
+      const r = await fetch(
+        `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(bm.title)}`
+      );
+      if (r.ok) show = await r.json();
+    }
+  } catch {
+    return null;
+  }
+
+  if (!show) return null;
+
+  let latestEpisode = 0;
+  let nextEpisode = null;
+  let nextAirDate = null;
+
+  const prevHref = show?._links?.previousepisode?.href;
+  const nextHref = show?._links?.nextepisode?.href;
+
+  if (prevHref) {
+    try {
+      const prevRes = await fetch(prevHref.replace(/^http:/i, 'https:'));
+      if (prevRes.ok) {
+        const prevEp = await prevRes.json();
+        latestEpisode = Number(prevEp?.number) || 0;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  if (nextHref) {
+    try {
+      const nextRes = await fetch(nextHref.replace(/^http:/i, 'https:'));
+      if (nextRes.ok) {
+        const nextEp = await nextRes.json();
+        nextEpisode = Number(nextEp?.number) || null;
+        if (nextEp?.airstamp) {
+          const ts = Date.parse(nextEp.airstamp);
+          if (Number.isFinite(ts)) nextAirDate = ts;
+        }
+        if (!latestEpisode && nextEpisode && nextEpisode > 1) {
+          latestEpisode = nextEpisode - 1;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  const isReleasing = show.status === 'Running';
+
+  return {
+    source: 'tvmaze',
+    isReleasing,
+    latestAiredEpisode: isReleasing ? latestEpisode : 0,
+    nextEpisode: isReleasing ? nextEpisode : null,
+    nextAirDate: isReleasing ? nextAirDate : null,
+    checkedAt: Date.now(),
+  };
+}
+
+export async function refreshReleaseBadges({ force = false } = {}) {
+  const allDict = await getAllBookmarks();
+  const candidates = Object.values(allDict)
+    .filter(
+      (bm) =>
+        (bm.type === 'anime' || bm.type === 'series') &&
+        bm.status !== 'completed' &&
+        Boolean(bm.title)
+    )
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  
+
+  const cache = await getReleaseCache();
+  const now = Date.now();
+  let refreshed = 0;
+
+  for (const bm of candidates) {
+    if (refreshed >= MAX_REFRESH_PER_OPEN) break;
+
+    const cached = cache[bm.id];
+    const hasNewSchema = cached && typeof cached.isReleasing === 'boolean';
+    const ttl = cached?.isReleasing ? RELEASING_CACHE_TTL_MS : FINISHED_CACHE_TTL_MS;
+    const isFresh = hasNewSchema && now - (cached.checkedAt || 0) < ttl;
+    if (!force && isFresh) continue;
+
+    const info =
+      bm.type === 'anime'
+        ? await fetchAniListReleaseInfo(bm)
+        : await fetchTVMazeReleaseInfo(bm);
+
+    if (info) {
+      cache[bm.id] = info;
+      refreshed++;
+      // Petite pause pour ménager les APIs publiques
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  if (refreshed > 0) {
+    await saveReleaseCache(cache);
+  }
+
+  return cache;
+}
+
+let autoSyncTimer = null;
+
+function scheduleAutoSync() {
+  if (isApplyingRemoteSync()) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => {
+    syncNow().catch(() => {});
+  }, 2500);
+}
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local') return;
+  if (changes.bookmarks_v1 || changes.settings_v1) {
+    scheduleAutoSync();
+  }
+});
+
+// Synchro au démarrage du navigateur
+chrome.runtime.onStartup.addListener(() => {
+  syncNow().catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+
+  if (message?.type === 'AUTH_GET_STATUS') {
+    Promise.all([getValidSession(), getSyncMeta()])
+      .then(([session, meta]) =>
+        sendResponse({
+          ok: true,
+          signedIn: Boolean(session),
+          email: session?.user?.email || null,
+          plan: meta?.plan || 'free',
+          lastSyncAt: meta?.lastSyncAt || 0,
+          lastError: meta?.lastError || null,
+        })
+      )
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
+  if (message?.type === 'AUTH_SIGN_IN') {
+    signIn(message.email, message.password)
+      .then(async (session) => {
+        const sync = await syncNow({ full: true });
+        sendResponse({ ok: true, email: session.user.email, sync });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Sign in failed.' }));
+    return true;
+  }
+
+  if (message?.type === 'AUTH_SIGN_UP') {
+    signUp(message.email, message.password)
+      .then(async ({ session, needsEmailConfirm }) => {
+        const sync = session ? await syncNow({ full: true }) : null;
+        sendResponse({ ok: true, needsEmailConfirm, email: session?.user?.email || null, sync });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Sign up failed.' }));
+    return true;
+  }
+
+  if (message?.type === 'AUTH_SIGN_OUT') {
+    signOut()
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
+  if (message?.type === 'SYNC_NOW') {
+    syncNow({ full: Boolean(message.full) })
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+  
   if (sender.id !== chrome.runtime.id) return false;
+
+  if (message?.type === 'REFRESH_RELEASE_CACHE') {
+  refreshReleaseBadges({ force: Boolean(message.force) })
+    .then((cache) => sendResponse({ ok: true, cache }))
+    .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error' }));
+  return true;
+}
 
   if (message?.action === 'GET_SETTINGS') {
     getSettings()

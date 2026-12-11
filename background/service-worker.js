@@ -1,4 +1,6 @@
 import { normalizeTitleKey } from '../shared/sanitizer.js';
+import { getValidSession, signIn, signOut, signUp } from '../shared/supabase.js';
+import { getSyncMeta, isApplyingRemoteSync, syncNow } from '../shared/sync.js';
 import { resolveMediaWithAniList } from './anilist-api.js';
 import {
   findBookmarkByTitle,
@@ -745,7 +747,80 @@ export async function refreshReleaseBadges({ force = false } = {}) {
   return cache;
 }
 
+let autoSyncTimer = null;
+
+function scheduleAutoSync() {
+  if (isApplyingRemoteSync()) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => {
+    syncNow().catch(() => {});
+  }, 2500);
+}
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local') return;
+  if (changes.bookmarks_v1 || changes.settings_v1) {
+    scheduleAutoSync();
+  }
+});
+
+// Synchro au démarrage du navigateur
+chrome.runtime.onStartup.addListener(() => {
+  syncNow().catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+
+  if (message?.type === 'AUTH_GET_STATUS') {
+    Promise.all([getValidSession(), getSyncMeta()])
+      .then(([session, meta]) =>
+        sendResponse({
+          ok: true,
+          signedIn: Boolean(session),
+          email: session?.user?.email || null,
+          plan: meta?.plan || 'free',
+          lastSyncAt: meta?.lastSyncAt || 0,
+          lastError: meta?.lastError || null,
+        })
+      )
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
+  if (message?.type === 'AUTH_SIGN_IN') {
+    signIn(message.email, message.password)
+      .then(async (session) => {
+        const sync = await syncNow({ full: true });
+        sendResponse({ ok: true, email: session.user.email, sync });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Sign in failed.' }));
+    return true;
+  }
+
+  if (message?.type === 'AUTH_SIGN_UP') {
+    signUp(message.email, message.password)
+      .then(async ({ session, needsEmailConfirm }) => {
+        const sync = session ? await syncNow({ full: true }) : null;
+        sendResponse({ ok: true, needsEmailConfirm, email: session?.user?.email || null, sync });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Sign up failed.' }));
+    return true;
+  }
+
+  if (message?.type === 'AUTH_SIGN_OUT') {
+    signOut()
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
+  if (message?.type === 'SYNC_NOW') {
+    syncNow({ full: Boolean(message.full) })
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+  
   if (sender.id !== chrome.runtime.id) return false;
 
   if (message?.type === 'REFRESH_RELEASE_CACHE') {

@@ -215,6 +215,34 @@
       <button id="btn-close-settings" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
     </div>
 
+    <div class="settings-section" id="cloud-sync-section">
+      <div class="settings-section-title" data-i18n="cloudTitle">☁️ Compte &amp; Synchro Cloud</div>
+
+    <!-- État déconnecté -->
+      <div id="auth-logged-out" class="cloud-auth-box">
+        <input type="email" id="auth-email" class="cloud-input" placeholder="Email" data-i18n-placeholder="cloudEmailPlaceholder" autocomplete="email" />
+        <input type="password" id="auth-password" class="cloud-input" placeholder="Mot de passe (6+ car.)" data-i18n-placeholder="cloudPasswordPlaceholder" autocomplete="current-password" />
+        <div class="cloud-btn-row">
+          <button type="button" id="btn-auth-signin" class="btn-resume" data-i18n="cloudSignIn">Connexion</button>
+          <button type="button" id="btn-auth-signup" class="btn-small" data-i18n="cloudSignUp">Créer un compte</button>
+        </div>
+        <div id="auth-error-msg" class="cloud-sync-status" style="color: #f87171;"></div>
+      </div>
+
+      <!-- État connecté -->
+      <div id="auth-logged-in" class="cloud-auth-box hidden">
+        <div class="cloud-user-row">
+          <span id="auth-user-email" class="cloud-user-email"></span>
+          <span id="auth-plan-badge" class="cloud-plan-badge">FREE</span>
+        </div>
+        <div id="auth-sync-status" class="cloud-sync-status" data-i18n="cloudNeverSynced">Jamais synchronisé</div>
+        <div class="cloud-btn-row">
+          <button type="button" id="btn-sync-now" class="btn-resume" data-i18n="cloudSyncNow">↻ Synchroniser</button>
+          <button type="button" id="btn-auth-signout" class="btn-small btn-danger" data-i18n="cloudSignOut">Déconnexion</button>
+        </div>
+      </div>
+    </div>
+
     <div class="settings-group">
       <h3 class="stats-subtitle" data-i18n="settingsLanguage">Language</h3>
       <select id="setting-language" class="settings-select"></select>
