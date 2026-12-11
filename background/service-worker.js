@@ -1,4 +1,10 @@
 import { normalizeTitleKey } from '../shared/sanitizer.js';
+import {
+  connectAniList,
+  disconnectAniList,
+  getAniListStatus,
+  syncBookmarkToAniList,
+} from '../shared/trackers/anilist.js';
 import { getValidSession, signIn, signOut, signUp } from '../shared/supabase.js';
 import { getSyncMeta, isApplyingRemoteSync, syncNow } from '../shared/sync.js';
 import { resolveMediaWithAniList } from './anilist-api.js';
@@ -15,6 +21,30 @@ const NOVEL_TYPES = ['ln'];
 const VIDEO_TYPES = ['anime', 'series'];
 const videoMetaCache = new Map();
 let videoUpdateQueue = Promise.resolve();
+const lastAniListSyncedChapter = new Map();
+
+function triggerAniListSync(bm) {
+  if (!bm?.id) return;
+  const progress = Math.floor(Number(bm.chapter) || 0);
+  if (progress <= 0) return;
+
+  // Évite de spammer AniList toutes les 3s sur le même épisode
+  if (lastAniListSyncedChapter.get(bm.id) === progress) return;
+  lastAniListSyncedChapter.set(bm.id, progress);
+
+  const payload = {
+    ...bm,
+    anilistId: bm.anilistId || extractAniListId(bm),
+  };
+
+  console.log('[AniList sync] envoi :', payload.title, 'Ep/Ch.', progress);
+  syncBookmarkToAniList(payload)
+    .then((res) => console.log('[AniList sync] résultat :', res))
+    .catch((err) => {
+      lastAniListSyncedChapter.delete(bm.id); // Réessaiera au prochain tick
+      console.warn('[AniList sync] erreur :', err?.message);
+    });
+}
 
 async function syncSidePanelBehavior() {
   if (!chrome.sidePanel?.setPanelBehavior) return;
@@ -321,8 +351,10 @@ async function handlePageDetected(payload) {
         aliases: [title, ...(resolvedLn?.aliases || [])],
         coverUrl: existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null,
       });
+      triggerAniListSync(updated);
       return { status: 'updated', bookmark: updated };
     }
+    
 
     const resolved = await resolveMediaWithAniList(existing.title);
     const finalType = resolved?.mediaType || existing.type || type;
@@ -467,6 +499,7 @@ async function processVideoProgress(payload) {
   }
 
   const saved = await upsertBookmark(data);
+  triggerAniListSync(saved);
   console.info(
     '[Manga Tracker] Vidéo enregistrée :',
     saved.title,
@@ -475,6 +508,8 @@ async function processVideoProgress(payload) {
     `${saved.timestamp}s`,
     saved.coverUrl ? '(affiche OK)' : '(sans affiche)'
   );
+
+  
   return saved;
 }
 
@@ -771,6 +806,27 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
+  if (message?.type === 'ANILIST_GET_STATUS') {
+    getAniListStatus()
+      .then((status) => sendResponse({ ok: true, ...status }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'ANILIST_CONNECT') {
+    connectAniList()
+      .then((auth) => sendResponse({ ok: true, connected: true, username: auth.username }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'ANILIST_DISCONNECT') {
+    disconnectAniList()
+      .then(() => sendResponse({ ok: true, connected: false }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
   if (message?.type === 'AUTH_GET_STATUS') {
     Promise.all([getValidSession(), getSyncMeta()])
       .then(([session, meta]) =>
@@ -839,7 +895,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.action === 'PAGE_DETECTED' && message.payload) {
     handlePageDetected(message.payload)
-      .then((result) => sendResponse({ ok: true, ...result }))
+      .then((result) => {
+        if (result?.bookmark && result.status !== 'needs_confirmation') {
+          triggerAniListSync(result.bookmark);
+        }
+        sendResponse({ ok: true, ...result });
+      })
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
@@ -867,6 +928,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch((err) => sendResponse({ ok: false, error: err?.message }));
     return true;
   }
+
+  
 
   return false;
 });

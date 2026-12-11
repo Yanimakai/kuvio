@@ -1548,6 +1548,7 @@ settingLanguage.addEventListener('change', async () => {
   setLanguage(nextLang);
   applyTranslations();
   refreshAuthUI();
+  refreshAniListUI();
   applySettingsToUI();
   renderList();
   if (!statsPanel.classList.contains('hidden')) {
@@ -2285,6 +2286,7 @@ btnAuthSignIn?.addEventListener('click', async () => {
     authPasswordInput.value = '';
     await loadBookmarks();
     await refreshAuthUI();
+    await refreshAniListUI();
     showStatus(t('cloudSignedInMsg'));
   } catch (err) {
     setAuthError(err?.message || 'Error');
@@ -2319,6 +2321,7 @@ btnAuthSignUp?.addEventListener('click', async () => {
     } else {
       await loadBookmarks();
       await refreshAuthUI();
+      await refreshAniListUI();
       showStatus(t('cloudCreatedMsg'));
     }
   } catch (err) {
@@ -2343,6 +2346,7 @@ btnSyncNow?.addEventListener('click', async () => {
       );
     }
     await refreshAuthUI();
+    await refreshAniListUI();
   } finally {
     setAuthBusy(false);
   }
@@ -2354,9 +2358,49 @@ btnAuthSignOut?.addEventListener('click', async () => {
     await chrome.runtime.sendMessage({ type: 'AUTH_SIGN_OUT' });
     setAuthError('');
     await refreshAuthUI();
+    await refreshAniListUI();
     showStatus(t('cloudSignedOutMsg'));
   } finally {
     setAuthBusy(false);
+  }
+});
+
+const anilistStatusText = document.getElementById('anilist-status-text');
+const btnAnilistToggle = document.getElementById('btn-anilist-toggle');
+let anilistConnected = false;
+
+async function refreshAniListUI() {
+  if (!anilistStatusText || !btnAnilistToggle) return;
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'ANILIST_GET_STATUS' });
+    anilistConnected = Boolean(res?.ok && res?.connected);
+    if (anilistConnected) {
+      anilistStatusText.textContent = `AniList : ${res.username || 'Connecté'}`;
+      btnAnilistToggle.textContent = 'Délier';
+      btnAnilistToggle.classList.add('btn-danger');
+    } else {
+      anilistStatusText.textContent = 'AniList : non connecté';
+      btnAnilistToggle.textContent = 'Lier AniList';
+      btnAnilistToggle.classList.remove('btn-danger');
+    }
+  } catch {
+    anilistStatusText.textContent = 'AniList : erreur';
+  }
+}
+
+btnAnilistToggle?.addEventListener('click', async () => {
+  btnAnilistToggle.disabled = true;
+  try {
+    const type = anilistConnected ? 'ANILIST_DISCONNECT' : 'ANILIST_CONNECT';
+    const res = await chrome.runtime.sendMessage({ type });
+    if (!res?.ok) {
+      showStatus(res?.error || 'Erreur AniList', true);
+    } else {
+      showStatus(anilistConnected ? 'AniList délié.' : `AniList lié (${res.username}) !`);
+    }
+    await refreshAniListUI();
+  } finally {
+    btnAnilistToggle.disabled = false;
   }
 });
 
@@ -2373,6 +2417,7 @@ async function initPopup() {
   applyTabModeOnInit();
   loadReleaseCacheAndRefresh();
   refreshAuthUI();
+  refreshAniListUI();
   chrome.runtime.sendMessage({ type: 'SYNC_NOW' }).then((res) => {
     if (res?.ok && res.pulled > 0) loadBookmarks();
     refreshAuthUI();
