@@ -382,33 +382,33 @@ function cleanVideoTitle(raw) {
     let cleaned = (raw || '')
       // Coupe tout à partir des mentions typiques de streaming / langues (ex: "en streaming VF et VOSTFR")
       .replace(
-        /\s*[-|–—•:,]?\s*\b(?:en\s+streaming|regarder\s+en\s+streaming|voir\s+en\s+streaming|streaming\s+(?:vf|vostfr|hd|gratuit|complet)|vf\s*(?:et|\/|&|\|)\s*vostfr|vostfr\s*(?:et|\/|&|\|)\s*vf)\b.*$/i,
+        /\s*[-|–—·•:,]?\s*\b(?:en\s+streaming|regarder\s+en\s+streaming|voir\s+en\s+streaming|streaming\s+(?:vf|vostfr|hd|gratuit|complet)|vf\s*(?:et|\/|&|\|)\s*vostfr|vostfr\s*(?:et|\/|&|\|)\s*vf)\b.*$/i,
         ''
       )
       // Coupe le nom des plateformes connues en fin de titre
       .replace(
-        /\s*[-|–—•:]\s*(anime-sama|voiranime|hianime|aniwatch|crunchyroll|miruro|animepahe|french[\s-]?stream|watch|regarder|streaming|anime|series|séries|série|serie|film|tv).*$/i,
+        /\s*[-|–—·•:]\s*(anime-sama|voiranime|hianime|aniwatch|crunchyroll|miruro|animepahe|french[\s-]?stream|watch|regarder|streaming|anime|series|séries|série|serie|film|tv).*$/i,
         ''
       );
 
     // Coupe le nom du domaine courant s'il apparaît en début ou fin de titre
     if (hostRoot && hostRoot.length >= 3) {
-      cleaned = cleaned.replace(new RegExp(`\\s*[-|–—•:]\\s*${hostRoot}.*$`, 'i'), '');
-      cleaned = cleaned.replace(new RegExp(`^${hostRoot}\\s*[-|–—•:]\\s*`, 'i'), '');
+      cleaned = cleaned.replace(new RegExp(`\\s*[-|–—·•:]\\s*${hostRoot}.*$`, 'i'), '');
+      cleaned = cleaned.replace(new RegExp(`^${hostRoot}\\s*[-|–—·•:]\\s*`, 'i'), '');
     }
 
     // Coupe tout ce qui suit Saison X / Episode X / S01E01 (si un titre précède)
     cleaned = cleaned
-      .replace(/^(.{2,}?)\s*[-|–—•:,]?\s*\bS\d{1,2}\s*[-_.]?\s*E\d{1,4}\b.*$/i, '$1')
-      .replace(/^(.{2,}?)\s*[-|–—•:,]?\s*\b(?:saison|season)\s*[-_.]?\s*\d+\b.*$/i, '$1')
-      .replace(/^(.{2,}?)\s*[-|–—•:,]?\s*\b(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d+\b.*$/i, '$1');
+      .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\bS\d{1,2}\s*[-_.]?\s*E\d{1,4}\b.*$/i, '$1')
+      .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\b(?:saison|season)\s*[-_.]?\s*\d+\b.*$/i, '$1')
+      .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\b(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d+\b.*$/i, '$1');
 
     return cleaned
       .replace(/^\s*(watch|regarder|voir|stream|streaming|série|serie)\s+/i, '')
       .replace(/\(\s*(?:19|20)\d{2}\s*\)/g, '')
       .replace(/\b(vostfr|vf|french|truefrench|sub|dub|hd|4k|1080p|720p|streaming|watch|online|free|gratuit|complet|anime-sama)\b/gi, '')
       .replace(/\s{2,}/g, ' ')
-      .replace(/^[-|–—:\s|()]+|[-|–—:\s|()]+$/g, '')
+      .replace(/^[-|–—·•:\s|()]+|[-|–—·•:\s|()]+$/g, '')
       .trim();
   }
 
