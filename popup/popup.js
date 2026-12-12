@@ -446,6 +446,61 @@ function formatTimecode(seconds) {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 
+function formatEpisodePill(bm) {
+  const isVideo = VIDEO_CATEGORIES.has(bm.type);
+  if (isVideo) {
+    const seasonPrefix = bm.season ? `S${bm.season} ` : '';
+    const epLabel = `${seasonPrefix}Ep. ${bm.chapter}`;
+
+    const totalSec =
+      Number(bm.duration) > 0
+        ? Number(bm.duration)
+        : Number(bm.episodeDuration) > 0
+          ? Number(bm.episodeDuration) * 60
+          : 0;
+
+    const isEpDone =
+      Boolean(bm.episodeCompleted) ||
+      bm.status === 'completed' ||
+      (totalSec > 0 && Number(bm.timestamp) / totalSec >= 0.9);
+
+    if (isEpDone) {
+      return { text: `${epLabel} ✓`, done: true };
+    }
+    if (bm.timestamp > 10) {
+      return { text: `${epLabel} · ${formatTimecode(bm.timestamp)}`, done: false };
+    }
+    return { text: epLabel, done: false };
+  }
+
+  // Mangas / Manhwas / LN
+  const pct = Math.max(0, Math.min(100, Math.round(Number(bm.chapterProgress) || 0)));
+  const displayPct = pct >= 95 ? 100 : pct;
+  if (displayPct >= 100 || bm.status === 'completed') {
+    return { text: `Ch. ${bm.chapter} ✓`, done: true };
+  }
+  const pctSuffix = displayPct >= 5 ? ` · ${displayPct}%` : '';
+  return { text: `Ch. ${bm.chapter}${pctSuffix}`, done: false };
+}
+
+function createStatusBadgeEl(bm) {
+  const isCompleted = bm.status === 'completed';
+  const isWatching = bm.status === 'watching' || (!isCompleted && bm.timestamp > 0);
+
+  if (!isCompleted && !isWatching) return null;
+
+  const badge = document.createElement('span');
+  badge.className = `status-badge ${isCompleted ? 'status-completed' : 'status-watching'}`;
+
+  if (isCompleted) {
+    badge.textContent = 'Completed';
+  } else {
+    const isVideo = bm.type === 'anime' || bm.type === 'series';
+    badge.textContent = isVideo ? 'Watching' : 'Reading';
+  }
+  return badge;
+}
+
 async function loadBookmarks() {
   const dict = await getAllBookmarks();
   allBookmarks = Object.values(dict).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -555,17 +610,9 @@ function renderList() {
 
     const pill = document.createElement('span');
     pill.className = 'chapter-pill';
-    const isVideo = VIDEO_CATEGORIES.has(bm.type);
-    if (isVideo) {
-      const seasonPrefix = bm.season ? `S${bm.season} ` : '';
-      const timeSuffix = bm.timestamp > 10 ? ` · ${formatTimecode(bm.timestamp)}` : '';
-      pill.textContent = `${seasonPrefix}Ep. ${bm.chapter}${timeSuffix}`;
-    } else {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(bm.chapterProgress) || 0)));
-      const displayPct = pct >= 95 ? 100 : pct;
-      const pctSuffix = displayPct >= 5 ? ` · ${displayPct}%` : '';
-      pill.textContent = `Ch. ${bm.chapter}${pctSuffix}`;
-    }
+    const pillInfo = formatEpisodePill(bm);
+    pill.textContent = pillInfo.text;
+    if (pillInfo.done) pill.classList.add('pill-completed');
 
     top.append(title, pill);
 
@@ -580,8 +627,18 @@ function renderList() {
 
     meta.append(siteSpan, dateSpan);
 
+    const statusBadge = createStatusBadgeEl(bm);
     const releaseBadge = createReleaseBadgeElement(bm);
-    if (releaseBadge) meta.appendChild(releaseBadge); // ou l'élément de ligne d'infos de la carte
+
+    content.append(top, meta);
+
+    if (statusBadge || releaseBadge) {
+      const badgesRow = document.createElement('div');
+      badgesRow.className = 'card-badges';
+      if (statusBadge) badgesRow.appendChild(statusBadge);
+      if (releaseBadge) badgesRow.appendChild(releaseBadge);
+      content.appendChild(badgesRow);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -633,7 +690,7 @@ function renderList() {
 
     actions.append(btnResume, btnReview, btnMerge, btnDel);
 
-    content.append(top, meta);
+    
 
     if (bm.rating !== null && bm.rating !== undefined) {
       const ratingRow = document.createElement('div');
@@ -2367,6 +2424,8 @@ btnAuthSignOut?.addEventListener('click', async () => {
 
 const anilistStatusText = document.getElementById('anilist-status-text');
 const btnAnilistToggle = document.getElementById('btn-anilist-toggle');
+const anilistActionsRow = document.getElementById('anilist-actions-row');
+const btnAnilistExport = document.getElementById('btn-anilist-export');
 let anilistConnected = false;
 
 async function refreshAniListUI() {
@@ -2378,14 +2437,18 @@ async function refreshAniListUI() {
       anilistStatusText.textContent = `AniList : ${res.username || 'Connecté'}`;
       btnAnilistToggle.textContent = 'Délier';
       btnAnilistToggle.classList.add('btn-danger');
+      anilistActionsRow?.classList.remove('hidden');
     } else {
       anilistStatusText.textContent = 'AniList : non connecté';
       btnAnilistToggle.textContent = 'Lier AniList';
       btnAnilistToggle.classList.remove('btn-danger');
+      anilistActionsRow?.classList.add('hidden');
     }
   } catch {
     anilistStatusText.textContent = 'AniList : erreur';
   }
+
+  
 }
 
 btnAnilistToggle?.addEventListener('click', async () => {
@@ -2401,6 +2464,53 @@ btnAnilistToggle?.addEventListener('click', async () => {
     await refreshAniListUI();
   } finally {
     btnAnilistToggle.disabled = false;
+  }
+});
+
+function renderAniListExportState(state) {
+  if (!btnAnilistExport) return;
+  if (state?.running) {
+    btnAnilistExport.disabled = true;
+    btnAnilistExport.textContent = `⏳ Export ${state.done || 0}/${state.total || '?'}...`;
+  } else {
+    btnAnilistExport.disabled = false;
+    btnAnilistExport.textContent = '📤 Tout exporter vers AniList';
+  }
+}
+
+// Restaure l'état si un export est déjà en cours à l'ouverture du popup
+chrome.storage.local.get('anilist_export_state_v1').then((res) => {
+  if (res?.anilist_export_state_v1) renderAniListExportState(res.anilist_export_state_v1);
+});
+
+// Met à jour le compteur en temps réel
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.anilist_export_state_v1) return;
+  const st = changes.anilist_export_state_v1.newValue;
+  renderAniListExportState(st);
+
+  if (st && !st.running) {
+    if (st.error) {
+      showStatus(st.error, true);
+    } else if (st.finishedAt) {
+      showStatus(
+        `AniList : ${st.exported}/${st.total} exporté(s)` +
+          (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
+          (st.failed ? `, ${st.failed} échec(s)` : '') +
+          '.'
+      );
+    }
+  }
+});
+
+btnAnilistExport?.addEventListener('click', async () => {
+  btnAnilistExport.disabled = true;
+  btnAnilistExport.textContent = '⏳ Démarrage...';
+  const res = await chrome.runtime.sendMessage({ type: 'ANILIST_EXPORT_ALL' });
+  if (!res?.ok) {
+    btnAnilistExport.disabled = false;
+    btnAnilistExport.textContent = '📤 Tout exporter vers AniList';
+    showStatus(res?.error || 'Erreur lors de l’export AniList.', true);
   }
 });
 

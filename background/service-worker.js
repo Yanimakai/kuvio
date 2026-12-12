@@ -4,6 +4,7 @@ import {
   disconnectAniList,
   getAniListStatus,
   syncBookmarkToAniList,
+  exportAllBookmarksToAniList,
 } from '../shared/trackers/anilist.js';
 import { getValidSession, signIn, signOut, signUp } from '../shared/supabase.js';
 import { getSyncMeta, isApplyingRemoteSync, syncNow } from '../shared/sync.js';
@@ -28,7 +29,6 @@ function triggerAniListSync(bm) {
   const progress = Math.floor(Number(bm.chapter) || 0);
   if (progress <= 0) return;
 
-  // Évite de spammer AniList toutes les 3s sur le même épisode
   if (lastAniListSyncedChapter.get(bm.id) === progress) return;
   lastAniListSyncedChapter.set(bm.id, progress);
 
@@ -39,9 +39,14 @@ function triggerAniListSync(bm) {
 
   console.log('[AniList sync] envoi :', payload.title, 'Ep/Ch.', progress);
   syncBookmarkToAniList(payload)
-    .then((res) => console.log('[AniList sync] résultat :', res))
+    .then(async (res) => {
+      console.log('[AniList sync] résultat :', res);
+      if (res?.ok && res.status === 'COMPLETED' && bm.status !== 'completed') {
+        await upsertBookmark({ ...bm, status: 'completed' });
+      }
+    })
     .catch((err) => {
-      lastAniListSyncedChapter.delete(bm.id); // Réessaiera au prochain tick
+      lastAniListSyncedChapter.delete(bm.id);
       console.warn('[AniList sync] erreur :', err?.message);
     });
 }
@@ -460,6 +465,8 @@ async function processVideoProgress(payload) {
     }
   }
 
+  
+
   if (!existing || !data.coverUrl) {
     let meta = null;
 
@@ -498,7 +505,19 @@ async function processVideoProgress(payload) {
     data.id = `video_${data.type}_${slug}`;
   }
 
+  const isVideoFinished =
+    Number(data.duration) > 0 && Number(data.timestamp) / Number(data.duration) >= 0.90;
+
+  data.episodeCompleted = isVideoFinished;
+
+  // Passe automatiquement en "watching" si l'œuvre n'a pas encore de statut
+  if (!existing?.status) {
+    data.status = 'watching';
+  }
+
   const saved = await upsertBookmark(data);
+
+
   triggerAniListSync(saved);
   console.info(
     '[Manga Tracker] Vidéo enregistrée :',
@@ -824,6 +843,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     disconnectAniList()
       .then(() => sendResponse({ ok: true, connected: false }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'ANILIST_EXPORT_ALL') {
+    getAllBookmarks()
+      .then((bookmarks) => {
+        exportAllBookmarksToAniList(bookmarks).catch((err) => {
+          console.warn('[AniList export] erreur :', err?.message);
+          chrome.storage.local.set({
+            anilist_export_state_v1: { running: false, error: err?.message || 'Erreur export' },
+          });
+        });
+        sendResponse({ ok: true, started: true });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Erreur export AniList' }));
     return true;
   }
 
