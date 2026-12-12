@@ -13,6 +13,7 @@ import {
   findBookmarkByTitle,
   getAllBookmarks,
   getSettings,
+  saveSettings,
   upsertBookmark,
   findBookmarkByVideoUrl,
 } from '../shared/storage.js';
@@ -824,6 +825,20 @@ chrome.runtime.onStartup.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+
+
+  if (message?.type === 'SET_SIDE_PANEL') {
+    const enabled = Boolean(message.enabled);
+    saveSettings({ openInSidePanel: enabled })
+      .then(async () => {
+        if (chrome.sidePanel?.setPanelBehavior) {
+          await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: enabled });
+        }
+        sendResponse({ ok: true, enabled });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+    }
 
   if (message?.type === 'ANILIST_GET_STATUS') {
     getAniListStatus()

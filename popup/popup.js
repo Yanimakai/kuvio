@@ -1514,11 +1514,18 @@ function applySettingsToUI() {
   countBadge.textContent = String(visibleCount);
 }
 
-btnToggleSettings.addEventListener('click', () => {
+btnToggleSettings.addEventListener('click', async () => {
   const isOpening = settingsPanel.classList.contains('hidden');
   closeAllPanels();
   if (isOpening) {
+    appSettings = await getSettings();
     applySettingsToUI();
+    if (chrome.sidePanel?.getPanelBehavior && settingSidePanel) {
+      const behavior = await chrome.sidePanel.getPanelBehavior().catch(() => null);
+      if (behavior && typeof behavior.openPanelOnActionClick === 'boolean') {
+        settingSidePanel.checked = behavior.openPanelOnActionClick;
+      }
+    }
     settingsPanel.classList.remove('hidden');
   }
 });
@@ -2170,22 +2177,35 @@ settingSidePanel?.addEventListener('change', async () => {
   if (!SUPPORTS_SIDE_PANEL) return;
   const enabled = Boolean(settingSidePanel.checked);
 
-  // Lance l'ouverture immédiatement dans le geste utilisateur pour ne pas perdre le focus
-  const openPromise =
-    enabled && !isSidePanelMode && currentWindowId && chrome.sidePanel?.open
-      ? chrome.sidePanel.open({ windowId: currentWindowId }).catch(() => {})
-      : Promise.resolve();
+  // Envoie l'ordre au Service Worker AVANT d'ouvrir/fermer quoi que ce soit
+  const persistPromise = chrome.runtime
+    .sendMessage({ type: 'SET_SIDE_PANEL', enabled })
+    .catch(() => {});
 
-  appSettings = await saveSettings({ openInSidePanel: enabled });
-  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: enabled });
-  await openPromise;
-
-  if (enabled && !isSidePanelMode) {
-    window.close();
-  } else if (!enabled && isSidePanelMode) {
-    showStatus(t('sidePanelDisabledMsg'));
+  if (enabled) {
+    if (!isSidePanelMode && currentWindowId && chrome.sidePanel?.open) {
+      // Doit être appelé dans le geste utilisateur
+      chrome.sidePanel.open({ windowId: currentWindowId }).catch(() => {});
+    }
+    await persistPromise;
+    appSettings = { ...appSettings, openInSidePanel: true };
+    if (!isSidePanelMode) window.close();
   } else {
-    showStatus(t('settingsSaved'));
+    await persistPromise;
+    appSettings = { ...appSettings, openInSidePanel: false };
+
+    if (isSidePanelMode) {
+      try {
+        if (chrome.action?.openPopup) {
+          await chrome.action.openPopup();
+        }
+      } catch {
+        // Si Chrome bloque openPopup(), le prochain clic sur l'icône ouvrira bien le popup classique
+      }
+      window.close();
+    } else {
+      showStatus(t('settingsSaved'));
+    }
   }
 });
 
@@ -2390,12 +2410,17 @@ btnAuthSignUp?.addEventListener('click', async () => {
 
 btnSyncNow?.addEventListener('click', async () => {
   setAuthBusy(true);
+  const originalText = btnSyncNow.textContent;
+  btnSyncNow.textContent = '⏳ Synchro...';
+
   try {
     const res = await chrome.runtime.sendMessage({ type: 'SYNC_NOW', full: true });
     if (!res?.ok) {
+      btnSyncNow.textContent = '⚠ Erreur';
       showStatus(res?.error || 'Sync failed.', true);
     } else {
       await loadBookmarks();
+      btnSyncNow.textContent = '✓ À jour';
       showStatus(
         t('cloudSyncedStats')
           .replace('{pushed}', String(res.pushed || 0))
@@ -2403,9 +2428,14 @@ btnSyncNow?.addEventListener('click', async () => {
       );
     }
     await refreshAuthUI();
-    await refreshAniListUI();
+  } catch (err) {
+    btnSyncNow.textContent = '⚠ Erreur';
+    showStatus(err?.message || 'Sync failed.', true);
   } finally {
-    setAuthBusy(false);
+    setTimeout(() => {
+      btnSyncNow.textContent = originalText;
+      setAuthBusy(false);
+    }, 1200);
   }
 });
 
@@ -2502,6 +2532,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
   }
 });
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes[STORAGE_KEYS.SETTINGS]?.newValue) return;
+  const next = changes[STORAGE_KEYS.SETTINGS].newValue;
+  appSettings = { ...appSettings, ...next };
+  if (settingSidePanel) settingSidePanel.checked = Boolean(next.openInSidePanel);
+});
+
 
 btnAnilistExport?.addEventListener('click', async () => {
   btnAnilistExport.disabled = true;

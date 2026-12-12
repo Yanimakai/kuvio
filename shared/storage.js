@@ -93,6 +93,11 @@ export async function upsertBookmark(input) {
         ? Math.round(Number(input.episodeDuration))
         : (existing?.episodeDuration ?? null),  
     chapterProgress,
+    status: input?.status ?? existing?.status ?? null,
+    episodeCompleted:
+      typeof input?.episodeCompleted === 'boolean'
+        ? input.episodeCompleted
+        : (existing?.episodeCompleted ?? false),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
