@@ -14,7 +14,7 @@ export const LANGUAGES = [
 
 export const TRANSLATIONS = {
   en: {
-    cloudTitle: '☁️ Account & Cloud Sync',
+    cloudTitle: ' Account & Cloud Sync',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Password (6+ chars)',
     cloudSignIn: 'Sign in',
@@ -31,7 +31,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Account created! Check your email to confirm.',
     cloudSignedOutMsg: 'Signed out.',
     cloudSyncedStats: 'Synced ({pushed} sent, {pulled} received).',
-    searchPlaceholder: 'Search a title...',
+    searchPlaceholder: 'Search',
     filterAll: 'All',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -141,7 +141,7 @@ export const TRANSLATIONS = {
   },
 
   fr: {
-    cloudTitle: '☁️ Compte & Synchro Cloud',
+    cloudTitle: ' Compte & Synchro Cloud',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Mot de passe (6+ car.)',
     cloudSignIn: 'Connexion',
@@ -158,7 +158,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Compte créé ! Vérifie tes emails pour confirmer.',
     cloudSignedOutMsg: 'Déconnecté.',
     cloudSyncedStats: 'Synchronisé ({pushed} envoyé(s), {pulled} reçu(s)).',
-    searchPlaceholder: 'Rechercher un titre...',
+    searchPlaceholder: 'Rechercher',
     filterAll: 'Tous',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -268,7 +268,7 @@ export const TRANSLATIONS = {
   },
 
   zh: {
-    cloudTitle: '☁️ 账号与云端同步',
+    cloudTitle: ' 账号与云端同步',
     cloudEmailPlaceholder: '邮箱',
     cloudPasswordPlaceholder: '密码（至少6位）',
     cloudSignIn: '登录',
@@ -285,7 +285,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: '账号已创建！请查收验证邮件。',
     cloudSignedOutMsg: '已退出登录。',
     cloudSyncedStats: '同步完成（上传 {pushed}，下载 {pulled}）。',
-    searchPlaceholder: '搜索标题...',
+    searchPlaceholder: '搜索',
     filterAll: '全部',
     catManga: '日漫',
     catManhwa: '韩漫',
@@ -395,7 +395,7 @@ export const TRANSLATIONS = {
   },
 
   es: {
-    cloudTitle: '☁️ Cuenta y Sincronización',
+    cloudTitle: ' Cuenta y Sincronización',
     cloudEmailPlaceholder: 'Correo electrónico',
     cloudPasswordPlaceholder: 'Contraseña (6+ car.)',
     cloudSignIn: 'Iniciar sesión',
@@ -412,7 +412,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: '¡Cuenta creada! Revisa tu correo para confirmar.',
     cloudSignedOutMsg: 'Sesión cerrada.',
     cloudSyncedStats: 'Sincronizado ({pushed} enviados, {pulled} recibidos).',
-    searchPlaceholder: 'Buscar un título...',
+    searchPlaceholder: 'Buscar',
     filterAll: 'Todos',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -522,7 +522,7 @@ export const TRANSLATIONS = {
   },
 
   ar: {
-    cloudTitle: '☁️ الحساب والمزامنة السحابية',
+    cloudTitle: ' الحساب والمزامنة السحابية',
     cloudEmailPlaceholder: 'البريد الإلكتروني',
     cloudPasswordPlaceholder: 'كلمة المرور (6+ أحرف)',
     cloudSignIn: 'تسجيل الدخول',
@@ -539,7 +539,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'تم إنشاء الحساب! تحقق من بريدك للتأكيد.',
     cloudSignedOutMsg: 'تم تسجيل الخروج.',
     cloudSyncedStats: 'تمت المزامنة (إرسال {pushed}، استلام {pulled}).',
-    searchPlaceholder: 'ابحث عن عنوان...',
+    searchPlaceholder: 'بحث',
     filterAll: 'الكل',
     catManga: 'مانجا',
     catManhwa: 'مانهوا',
@@ -649,7 +649,7 @@ export const TRANSLATIONS = {
   },
 
   pt: {
-    cloudTitle: '☁️ Conta e Sincronização',
+    cloudTitle: ' Conta e Sincronização',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Senha (6+ car.)',
     cloudSignIn: 'Entrar',
@@ -666,7 +666,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Conta criada! Verifique seu email para confirmar.',
     cloudSignedOutMsg: 'Desconectado.',
     cloudSyncedStats: 'Sincronizado ({pushed} enviados, {pulled} recebidos).',
-    searchPlaceholder: 'Pesquisar um título...',
+    searchPlaceholder: 'Pesquisar',
     filterAll: 'Todos',
     catManga: 'Mangá',
     catManhwa: 'Manhwa',
@@ -776,7 +776,7 @@ export const TRANSLATIONS = {
   },
 
   id: {
-    cloudTitle: '☁️ Akun & Sinkronisasi Cloud',
+    cloudTitle: ' Akun & Sinkronisasi Cloud',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Kata sandi (6+ kar.)',
     cloudSignIn: 'Masuk',
@@ -793,7 +793,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Akun dibuat! Cek email untuk konfirmasi.',
     cloudSignedOutMsg: 'Berhasil keluar.',
     cloudSyncedStats: 'Tersinkronisasi ({pushed} dikirim, {pulled} diterima).',
-    searchPlaceholder: 'Cari judul...',
+    searchPlaceholder: 'Cari',
     filterAll: 'Semua',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -903,7 +903,7 @@ export const TRANSLATIONS = {
   },
 
   ja: {
-    cloudTitle: '☁️ アカウントとクラウド同期',
+    cloudTitle: ' アカウントとクラウド同期',
     cloudEmailPlaceholder: 'メールアドレス',
     cloudPasswordPlaceholder: 'パスワード（6文字以上）',
     cloudSignIn: 'ログイン',
@@ -920,7 +920,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'アカウントを作成しました！メールを確認してください。',
     cloudSignedOutMsg: 'ログアウトしました。',
     cloudSyncedStats: '同期完了（送信 {pushed}、受信 {pulled}）。',
-    searchPlaceholder: 'タイトルを検索...',
+    searchPlaceholder: '検索',
     filterAll: 'すべて',
     catManga: '漫画',
     catManhwa: 'マンファ',
@@ -1030,7 +1030,7 @@ export const TRANSLATIONS = {
   },
 
   ru: {
-    cloudTitle: '☁️ Аккаунт и Облако',
+    cloudTitle: ' Аккаунт и Облако',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Пароль (6+ симв.)',
     cloudSignIn: 'Войти',
@@ -1047,7 +1047,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Аккаунт создан! Подтвердите email.',
     cloudSignedOutMsg: 'Вы вышли из аккаунта.',
     cloudSyncedStats: 'Синхронизировано (отправлено: {pushed}, получено: {pulled}).',
-    searchPlaceholder: 'Поиск по названию...',
+    searchPlaceholder: 'Поиск',
     filterAll: 'Все',
     catManga: 'Манга',
     catManhwa: 'Манхва',
@@ -1157,7 +1157,7 @@ export const TRANSLATIONS = {
   },
 
   de: {
-    cloudTitle: '☁️ Konto & Cloud-Sync',
+    cloudTitle: ' Konto & Cloud-Sync',
     cloudEmailPlaceholder: 'E-Mail',
     cloudPasswordPlaceholder: 'Passwort (6+ Zeichen)',
     cloudSignIn: 'Anmelden',
@@ -1174,7 +1174,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Konto erstellt! Bestätige deine E-Mail.',
     cloudSignedOutMsg: 'Abgemeldet.',
     cloudSyncedStats: 'Synchronisiert ({pushed} gesendet, {pulled} empfangen).',
-    searchPlaceholder: 'Titel suchen...',
+    searchPlaceholder: 'Suchen',
     filterAll: 'Alle',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -1284,7 +1284,7 @@ export const TRANSLATIONS = {
   },
 
   it: {
-    cloudTitle: '☁️ Account e Sync Cloud',
+    cloudTitle: ' Account e Sync Cloud',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Password (6+ car.)',
     cloudSignIn: 'Accedi',
@@ -1301,7 +1301,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Account creato! Controlla la tua email per confermare.',
     cloudSignedOutMsg: 'Disconnesso.',
     cloudSyncedStats: 'Sincronizzato ({pushed} inviati, {pulled} ricevuti).',
-    searchPlaceholder: 'Cerca un titolo...',
+    searchPlaceholder: 'Cerca',
     filterAll: 'Tutti',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -1455,6 +1455,79 @@ const RELEASE_BADGE_TRANSLATIONS = {
   it: { releaseEpShort: 'Ep.', releaseOut: 'disp.', releaseNewEp: 'Nuovo ep. disponibile', releaseInDays: 'tra {d}g', releaseToday: 'oggi' },
 };
 
+const TIERLIST_ADVANCED_TRANSLATIONS = {
+  en: {
+    tierlistAdvanced: '⚙ Advanced settings',
+    tierlistReset: 'Reset',
+    tierlistHint: 'Define each tier from highest to lowest (minimum rating included, out of 10).',
+    tierlistAddTier: 'Add tier',
+  },
+  fr: {
+    tierlistAdvanced: '⚙ Paramètres avancés',
+    tierlistReset: 'Réinitialiser',
+    tierlistHint: 'Définis chaque palier du plus haut au plus bas (note minimale incluse, sur 10).',
+    tierlistAddTier: 'Ajouter un palier',
+  },
+  zh: {
+    tierlistAdvanced: '⚙ 高级设置',
+    tierlistReset: '重置',
+    tierlistHint: '从高到低定义每个等级（包含最低分，满分10分）。',
+    tierlistAddTier: '添加等级',
+  },
+  es: {
+    tierlistAdvanced: '⚙ Ajustes avanzados',
+    tierlistReset: 'Restablecer',
+    tierlistHint: 'Define cada nivel de mayor a menor (nota mínima incluida, sobre 10).',
+    tierlistAddTier: 'Añadir nivel',
+  },
+  ar: {
+    tierlistAdvanced: '⚙ إعدادات متقدمة',
+    tierlistReset: 'إعادة تعيين',
+    tierlistHint: 'حدّد كل مستوى من الأعلى إلى الأدنى (يشمل الحد الأدنى للتقييم، من 10).',
+    tierlistAddTier: 'إضافة مستوى',
+  },
+  pt: {
+    tierlistAdvanced: '⚙ Configurações avançadas',
+    tierlistReset: 'Redefinir',
+    tierlistHint: 'Defina cada nível do maior para o menor (nota mínima incluída, de 0 a 10).',
+    tierlistAddTier: 'Adicionar nível',
+  },
+  id: {
+    tierlistAdvanced: '⚙ Pengaturan lanjutan',
+    tierlistReset: 'Reset',
+    tierlistHint: 'Tentukan setiap tier dari tertinggi ke terendah (nilai minimum termasuk, dari 10).',
+    tierlistAddTier: 'Tambah tier',
+  },
+  ja: {
+    tierlistAdvanced: '⚙ 詳細設定',
+    tierlistReset: 'リセット',
+    tierlistHint: '各ティアを高い順に定義します（最低評価を含む、10点満点）。',
+    tierlistAddTier: 'ティアを追加',
+  },
+  ru: {
+    tierlistAdvanced: '⚙ Расширенные настройки',
+    tierlistReset: 'Сбросить',
+    tierlistHint: 'Задайте каждый тир от высшего к низшему (минимальная оценка включительно, из 10).',
+    tierlistAddTier: 'Добавить тир',
+  },
+  de: {
+    tierlistAdvanced: '⚙ Erweiterte Einstellungen',
+    tierlistReset: 'Zurücksetzen',
+    tierlistHint: 'Definiere jede Stufe von oben nach unten (Mindestbewertung inklusive, von 10).',
+    tierlistAddTier: 'Stufe hinzufügen',
+  },
+  it: {
+    tierlistAdvanced: '⚙ Impostazioni avanzate',
+    tierlistReset: 'Ripristina',
+    tierlistHint: 'Definisci ogni livello dal più alto al più basso (voto minimo incluso, su 10).',
+    tierlistAddTier: 'Aggiungi livello',
+  },
+};
+
 for (const [lang, entries] of Object.entries(RELEASE_BADGE_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+
+for (const [lang, entries] of Object.entries(TIERLIST_ADVANCED_TRANSLATIONS)) {
   if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
 }

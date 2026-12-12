@@ -29,6 +29,7 @@ const listEl = document.getElementById('bookmark-list');
 const countBadge = document.getElementById('count-badge');
 const searchInput = document.getElementById('search-input');
 const sortSelect = document.getElementById('sort-select');
+const statusFilterSelect = document.getElementById('status-filter');
 const filterBar = document.getElementById('filter-bar');
 const statusMsg = document.getElementById('status-msg');
 
@@ -176,6 +177,7 @@ let allBookmarks = [];
 let activeFilter = 'all';
 let searchQuery = '';
 let activeSort = 'recent';
+let activeStatusFilter = 'all';
 let mergeSourceId = null;
 
 function getCategoryLabel(cat) {
@@ -220,7 +222,11 @@ function updateSortOptions() {
     );
   }
 
-  options.push({ value: 'title_asc', label: t('sortTitle') });
+  options.push(
+    { value: 'status_watching', label: 'En cours d’abord' },
+    { value: 'status_completed', label: 'Complétés d’abord' },
+    { value: 'title_asc', label: t('sortTitle') }
+  );
 
   if (!options.some((o) => o.value === activeSort)) {
     activeSort = 'recent';
@@ -483,22 +489,84 @@ function formatEpisodePill(bm) {
   return { text: `Ch. ${bm.chapter}${pctSuffix}`, done: false };
 }
 
+function getEffectiveStatus(bm) {
+  if (bm.status === 'completed') return 'completed';
+  if (bm.status === 'watching' || bm.timestamp > 0) return 'watching';
+  return 'none';
+}
+
+const STATUS_OPTIONS = [
+  { value: 'watching', label: 'Watching' },
+  { value: 'completed', label: 'Completed' },
+  // Facile à étendre plus tard :
+  // { value: 'on_hold', label: 'On Hold' },
+  // { value: 'dropped', label: 'Dropped' },
+];
+
+function closeAllStatusMenus() {
+  document.querySelectorAll('.status-menu').forEach((menu) => menu.remove());
+}
+
+document.addEventListener('click', closeAllStatusMenus);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllStatusMenus();
+});
+
 function createStatusBadgeEl(bm) {
-  const isCompleted = bm.status === 'completed';
-  const isWatching = bm.status === 'watching' || (!isCompleted && bm.timestamp > 0);
+  const effective = getEffectiveStatus(bm);
+  if (effective === 'none') return null;
 
-  if (!isCompleted && !isWatching) return null;
+  const currentOpt =
+    STATUS_OPTIONS.find((opt) => opt.value === effective) || STATUS_OPTIONS[0];
 
-  const badge = document.createElement('span');
-  badge.className = `status-badge ${isCompleted ? 'status-completed' : 'status-watching'}`;
+  const wrapper = document.createElement('div');
+  wrapper.className = 'status-picker';
 
-  if (isCompleted) {
-    badge.textContent = 'Completed';
-  } else {
-    const isVideo = bm.type === 'anime' || bm.type === 'series';
-    badge.textContent = isVideo ? 'Watching' : 'Reading';
-  }
-  return badge;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `status-badge status-${currentOpt.value}`;
+  btn.textContent = currentOpt.label;
+  btn.title = 'Changer le statut';
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+
+    // Si le menu de cette carte est déjà ouvert, on le referme
+    const existingMenu = wrapper.querySelector('.status-menu');
+    closeAllStatusMenus();
+    if (existingMenu) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'status-menu';
+
+    for (const opt of STATUS_OPTIONS) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `status-menu-item${opt.value === effective ? ' is-active' : ''}`;
+      item.textContent = opt.label;
+
+      item.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        closeAllStatusMenus();
+        if (opt.value === effective) return;
+
+        try {
+          await upsertBookmark({ ...bm, status: opt.value });
+          bm.status = opt.value;
+          renderList();
+        } catch (err) {
+          showStatus(err?.message || 'Erreur lors du changement de statut.', true);
+        }
+      });
+
+      menu.appendChild(item);
+    }
+
+    wrapper.appendChild(menu);
+  });
+
+  wrapper.appendChild(btn);
+  return wrapper;
 }
 
 async function loadBookmarks() {
@@ -526,12 +594,19 @@ function renderList() {
     } else if (enabled.length > 0 && !enabled.includes(bm.type)) {
       return false;
     }
+
+    if (activeStatusFilter !== 'all') {
+      if (getEffectiveStatus(bm) !== activeStatusFilter) return false;
+    }
+
     if (!queryKey) return true;
     const haystack = [bm.title, bm.domain, ...(bm.aliases || [])]
       .map(normalizeTitleKey)
       .join(' ');
     return haystack.includes(queryKey);
   });
+
+  
 
   filtered.sort((a, b) => {
     if (activeSort === 'rating_desc' || activeSort === 'rating_asc') {
@@ -548,6 +623,16 @@ function renderList() {
     if (activeSort === 'chapter_desc' || activeSort === 'chapter_asc') {
       const diff = (Number(b.chapter) || 0) - (Number(a.chapter) || 0);
       if (diff !== 0) return activeSort === 'chapter_desc' ? diff : -diff;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    }
+
+    if (activeSort === 'status_watching' || activeSort === 'status_completed') {
+      const rank =
+        activeSort === 'status_watching'
+          ? { watching: 0, completed: 1, none: 2 }
+          : { completed: 0, watching: 1, none: 2 };
+      const diff = rank[getEffectiveStatus(a)] - rank[getEffectiveStatus(b)];
+      if (diff !== 0) return diff;
       return (b.updatedAt || 0) - (a.updatedAt || 0);
     }
 
@@ -1415,6 +1500,11 @@ searchInput.addEventListener('input', (e) => {
 
 sortSelect.addEventListener('change', (e) => {
   activeSort = e.target.value || 'recent';
+  renderList();
+});
+
+statusFilterSelect?.addEventListener('change', (e) => {
+  activeStatusFilter = e.target.value || 'all';
   renderList();
 });
 
@@ -2552,6 +2642,99 @@ btnAnilistExport?.addEventListener('click', async () => {
   }
 });
 
+const malStatusText = document.getElementById('mal-status-text');
+const btnMalToggle = document.getElementById('btn-mal-toggle');
+const malActionsRow = document.getElementById('mal-actions-row');
+const btnMalExport = document.getElementById('btn-mal-export');
+let malConnected = false;
+
+async function refreshMalUI() {
+  if (!malStatusText || !btnMalToggle) return;
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'MAL_GET_STATUS' });
+    malConnected = Boolean(res?.ok && res?.connected);
+    if (malConnected) {
+      malStatusText.textContent = `MAL : ${res.username || 'Connecté'}`;
+      btnMalToggle.textContent = 'Délier';
+      btnMalToggle.classList.add('btn-danger');
+      malActionsRow?.classList.remove('hidden');
+    } else {
+      malStatusText.textContent = 'MAL : non connecté';
+      btnMalToggle.textContent = 'Lier MAL';
+      btnMalToggle.classList.remove('btn-danger');
+      malActionsRow?.classList.add('hidden');
+    }
+  } catch {
+    malStatusText.textContent = 'MAL : erreur';
+  }
+}
+
+btnMalToggle?.addEventListener('click', async () => {
+  btnMalToggle.disabled = true;
+  try {
+    const type = malConnected ? 'MAL_DISCONNECT' : 'MAL_CONNECT';
+    const res = await chrome.runtime.sendMessage({ type });
+    if (!res?.ok) {
+      showStatus(res?.error || 'Erreur MyAnimeList', true);
+    } else {
+      showStatus(malConnected ? 'MAL délié.' : `MAL lié (${res.username}) !`);
+    }
+    await refreshMalUI();
+  } finally {
+    btnMalToggle.disabled = false;
+  }
+});
+
+function renderMalExportState(state) {
+  if (!btnMalExport) return;
+  const isStale = state?.running && Date.now() - (state.updatedAt || 0) > 25000;
+
+  if (state?.running && !isStale) {
+    btnMalExport.disabled = true;
+    btnMalExport.textContent = `⏳ Export MAL ${state.done || 0}/${state.total || '?'}...`;
+  } else if (isStale) {
+    btnMalExport.disabled = false;
+    btnMalExport.textContent = `▶ Reprendre l'export MAL (${state.done || 0}/${state.total || '?'})`;
+  } else {
+    btnMalExport.disabled = false;
+    btnMalExport.textContent = '📤 Tout exporter vers MAL';
+  }
+}
+
+chrome.storage.local.get('mal_export_state_v1').then((res) => {
+  if (res?.mal_export_state_v1) renderMalExportState(res.mal_export_state_v1);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.mal_export_state_v1) return;
+  const st = changes.mal_export_state_v1.newValue;
+  renderMalExportState(st);
+
+  if (st && !st.running) {
+    if (st.error) {
+      showStatus(st.error, true);
+    } else if (st.finishedAt) {
+      showStatus(
+        `MAL : ${st.exported}/${st.total} exporté(s)` +
+          (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
+          (st.failed ? `, ${st.failed} échec(s)` : '') +
+          '.'
+      );
+    }
+  }
+});
+
+btnMalExport?.addEventListener('click', async () => {
+  btnMalExport.disabled = true;
+  btnMalExport.textContent = '⏳ Démarrage...';
+  const res = await chrome.runtime.sendMessage({ type: 'MAL_EXPORT_ALL' });
+  if (!res?.ok) {
+    btnMalExport.disabled = false;
+    btnMalExport.textContent = '📤 Tout exporter vers MAL';
+    showStatus(res?.error || 'Erreur lors de l’export MAL.', true);
+  }
+});
+
 // Initialisation
 async function initPopup() {
   populateLanguageSelect();
@@ -2566,6 +2749,7 @@ async function initPopup() {
   loadReleaseCacheAndRefresh();
   refreshAuthUI();
   refreshAniListUI();
+  refreshMalUI();
   chrome.runtime.sendMessage({ type: 'SYNC_NOW' }).then((res) => {
     if (res?.ok && res.pulled > 0) loadBookmarks();
     refreshAuthUI();

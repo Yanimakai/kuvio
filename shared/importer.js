@@ -1,6 +1,14 @@
 import { getAllBookmarks, updateBookmarkReview, upsertBookmark } from './storage.js';
 import { normalizeTitleKey } from './sanitizer.js';
 
+
+function normalizeImportedStatus(rawStatus) {
+  const val = String(rawStatus ?? '').trim().toLowerCase();
+  if (val === '2' || val === 'completed') return 'completed';
+  if (val === '1' || val === 'watching' || val === 'reading' || val === 'current') return 'watching';
+  return null;
+}
+
 const ANILIST_API = 'https://graphql.anilist.co';
 const VIDEO_TYPES = new Set(['anime', 'series']);
 const TRACKER_URL_RE = /^https?:\/\/(?:www\.)?(?:anilist\.co|myanimelist\.net|imdb\.com|trakt\.tv)\//i;
@@ -270,6 +278,7 @@ export async function fetchMalEntriesByUsername(
         aliases: [String(item.anime_title || '').trim(), String(item.anime_title_eng || '').trim()].filter(Boolean),
         rating: normalizeRating(item.score),
         review: '',
+        status: normalizeImportedStatus(item.status),
       });
     }
   }
@@ -353,6 +362,7 @@ export async function parseMalXmlFile(
         aliases: [title],
         rating: normalizeRating(getXmlText(node, 'my_score')),
         review: getXmlText(node, 'my_comments').slice(0, 1000),
+        status: normalizeImportedStatus(myStatus),
       });
     }
   }
@@ -848,13 +858,13 @@ export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
         chapter: Math.max(Number(existing?.chapter) || 0, Number(item.chapter) || 0),
         type: existing ? existing.type : item.type,
         url: keepExistingUrl ? existing.url : item.url,
-        episodeDuration: existing?.episodeDuration || item.episodeDuration || null,
         coverUrl: existing?.coverUrl || item.coverUrl || null,
         aliases: [...(existing?.aliases || []), item.title, ...(item.aliases || [])],
         rating: mergedRating,
         review: mergedReview,
         season: existing?.season ?? item.season ?? null,
         episodeDuration: existing?.episodeDuration || item.episodeDuration || null,
+        status: item.status ?? existing?.status ?? null,
       };
 
       const saved = await upsertBookmark(payload);

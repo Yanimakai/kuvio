@@ -194,14 +194,14 @@
     </div>
 
     <div class="tl-advanced-toggle-row">
-      <button id="btn-tl-advanced" class="btn-small" type="button">⚙ Advanced settings</button>
-      <button id="btn-tl-reset" class="btn-small hidden" type="button">Reset</button>
+      <button id="btn-tl-advanced" class="btn-small" type="button" data-i18n="tierlistAdvanced">⚙ Advanced settings</button>
+      <button id="btn-tl-reset" class="btn-small hidden" type="button" data-i18n="tierlistReset">Reset</button>
     </div>
 
     <div id="tl-advanced-box" class="tl-advanced-box hidden">
-      <p class="tl-hint">Define each tier from highest to lowest (minimum rating included, out of 10).</p>
+      <p class="tl-hint" data-i18n="tierlistHint">Define each tier from highest to lowest (minimum rating included, out of 10).</p>
       <div id="tl-tiers-list" class="tl-tiers-list"></div>
-      <button id="btn-tl-add-tier" class="btn-small" type="button">+ Add tier</button>
+      <button id="btn-tl-add-tier" class="btn-small" type="button" data-i18n="tierlistAddTier">+ Add tier</button>
     </div>
 
     <div class="panel-actions">
@@ -244,13 +244,20 @@
     </div>
 
     <div class="settings-section" id="trackers-section">
-      <div class="settings-section-title">🔗 Trackers externes</div>
+      <div class="settings-section-title">Trackers externes</div>
       <div class="cloud-user-row">
         <span id="anilist-status-text" class="cloud-sync-status">AniList : non connecté</span>
         <button type="button" id="btn-anilist-toggle" class="btn-small">Lier AniList</button>
       </div>
       <div id="anilist-actions-row" class="cloud-btn-row hidden" style="margin-top: 8px;">
         <button type="button" id="btn-anilist-export" class="btn-resume">📤 Tout exporter vers AniList</button>
+      </div>
+      <div class="cloud-user-row" style="margin-top: 10px;">
+        <span id="mal-status-text" class="cloud-sync-status">MAL : non connecté</span>
+        <button type="button" id="btn-mal-toggle" class="btn-small">Lier MAL</button>
+      </div>
+      <div id="mal-actions-row" class="cloud-btn-row hidden" style="margin-top: 8px;">
+        <button type="button" id="btn-mal-export" class="btn-resume">📤 Tout exporter vers MAL</button>
       </div>
       <div class="settings-section" id="trackers-section" style="margin-bottom: 16px;"></div>      
     </div>
@@ -471,6 +478,11 @@
   <section class="controls">
     <div class="search-row">
       <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search a title..." />
+      <select id="status-filter" class="sort-select" aria-label="Filtrer par statut">
+        <option value="all">Tous les statuts</option>
+        <option value="watching">Watching / Reading</option>
+        <option value="completed">Completed</option>
+      </select>
       <select id="sort-select" class="sort-select" aria-label="Sort by">
         <option value="recent" data-i18n="sortRecent">Recent</option>
         <option value="rating_desc" data-i18n="sortRating">Best rated</option>

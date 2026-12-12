@@ -6,6 +6,13 @@ import {
   syncBookmarkToAniList,
   exportAllBookmarksToAniList,
 } from '../shared/trackers/anilist.js';
+import {
+  connectMal,
+  disconnectMal,
+  exportAllBookmarksToMal,
+  getMalStatus,
+  syncBookmarkToMal,
+} from '../shared/trackers/mal.js';
 import { getValidSession, signIn, signOut, signUp } from '../shared/supabase.js';
 import { getSyncMeta, isApplyingRemoteSync, syncNow } from '../shared/sync.js';
 import { resolveMediaWithAniList } from './anilist-api.js';
@@ -24,6 +31,7 @@ const VIDEO_TYPES = ['anime', 'series'];
 const videoMetaCache = new Map();
 let videoUpdateQueue = Promise.resolve();
 const lastAniListSyncedChapter = new Map();
+const lastMalSyncedChapter = new Map();
 
 function triggerAniListSync(bm) {
   if (!bm?.id) return;
@@ -50,7 +58,25 @@ function triggerAniListSync(bm) {
       lastAniListSyncedChapter.delete(bm.id);
       console.warn('[AniList sync] erreur :', err?.message);
     });
+
+
+  // --- MyAnimeList ---
+  if (lastMalSyncedChapter.get(bm.id) !== progress) {
+    lastMalSyncedChapter.set(bm.id, progress);
+
+    syncBookmarkToMal(bm)
+      .then(async (res) => {
+        if (res?.ok && res.status === 'COMPLETED' && bm.status !== 'completed') {
+          await upsertBookmark({ ...bm, status: 'completed' });
+        }
+      })
+      .catch((err) => {
+        lastMalSyncedChapter.delete(bm.id);
+        console.warn('[MAL sync] erreur :', err?.message);
+      });
+  }
 }
+
 
 async function syncSidePanelBehavior() {
   if (!chrome.sidePanel?.setPanelBehavior) return;
@@ -873,6 +899,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true, started: true });
       })
       .catch((err) => sendResponse({ ok: false, error: err?.message || 'Erreur export AniList' }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_GET_STATUS') {
+    getMalStatus()
+      .then((status) => sendResponse({ ok: true, ...status }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_CONNECT') {
+    connectMal()
+      .then((auth) => sendResponse({ ok: true, connected: true, username: auth.username }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_DISCONNECT') {
+    disconnectMal()
+      .then(() => sendResponse({ ok: true, connected: false }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_EXPORT_ALL') {
+    getAllBookmarks()
+      .then((bookmarks) => {
+        exportAllBookmarksToMal(bookmarks).catch((err) => {
+          console.warn('[MAL export] erreur :', err?.message);
+          chrome.storage.local.set({
+            mal_export_state_v1: { running: false, error: err?.message || 'Erreur export MAL' },
+          });
+        });
+        sendResponse({ ok: true, started: true });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Erreur export MAL' }));
     return true;
   }
 

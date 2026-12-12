@@ -20,7 +20,9 @@
     "https://myanimelist.net/*",
     "https://cdn.myanimelist.net/*",
     "https://api.trakt.tv/*",
-    "https://supabase.com/"
+    "https://supabase.com/",
+    "https://myanimelist.net/*",
+    "https://api.myanimelist.net/*"
   ],
   "background": {
     "scripts": ["background/service-worker.js"],
