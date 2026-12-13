@@ -508,7 +508,7 @@ function getEffectiveStatus(bm) {
 }
 
 function closeAllStatusMenus() {
-  document.querySelectorAll('.status-menu, .chapter-menu').forEach((menu) => menu.remove());
+  document.querySelectorAll('.status-menu, .chapter-menu, .card-more-menu').forEach((menu) => menu.remove());
 }
 
 document.addEventListener('click', closeAllStatusMenus);
@@ -852,32 +852,67 @@ function renderList() {
     btnReview.textContent = hasReviewData ? t('btnReview') : t('btnRate');
     btnReview.addEventListener('click', () => openReviewPanel(bm));
 
-    const btnMerge = document.createElement('button');
-    btnMerge.type = 'button';
-    btnMerge.className = 'btn-small';
-    btnMerge.textContent = t('btnMerge');
-    btnMerge.addEventListener('click', () => openMergePanel(bm));
+    const moreWrapper = document.createElement('div');
+    moreWrapper.className = 'card-more-picker';
 
-    const btnDel = document.createElement('button');
-    btnDel.type = 'button';
-    btnDel.className = 'btn-small btn-danger';
-    btnDel.textContent = '✕';
-    btnDel.addEventListener('click', async () => {
-      const snapshot = JSON.parse(JSON.stringify(bm));
-      await deleteBookmark(bm.id);
-      await loadBookmarks();
-      showStatus(t('bookmarkDeleted').replace('{title}', bm.title), false, {
-        actionLabel: t('btnUndo'),
-        duration: 5500,
-        onAction: async () => {
-          await restoreBookmark(snapshot);
-          await loadBookmarks();
-          showStatus(t('bookmarkRestored').replace('{title}', snapshot.title));
-        },
+    const btnMore = document.createElement('button');
+    btnMore.type = 'button';
+    btnMore.className = 'btn-small btn-more';
+    btnMore.textContent = '···';
+    btnMore.title = 'Plus d’options';
+
+    btnMore.addEventListener('click', (e) => {
+      e.stopPropagation();
+
+      const existingMenu = moreWrapper.querySelector('.card-more-menu');
+      closeAllStatusMenus();
+      if (existingMenu) return;
+
+      const menu = document.createElement('div');
+      menu.className = 'card-more-menu';
+
+      const itemMerge = document.createElement('button');
+      itemMerge.type = 'button';
+      itemMerge.className = 'status-menu-item';
+      itemMerge.textContent = t('btnMerge');
+      itemMerge.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeAllStatusMenus();
+        openMergePanel(bm);
       });
+
+      const itemDel = document.createElement('button');
+      itemDel.type = 'button';
+      itemDel.className = 'status-menu-item is-danger';
+      itemDel.textContent = 'Supprimer';
+      itemDel.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        closeAllStatusMenus();
+        const snapshot = JSON.parse(JSON.stringify(bm));
+        await deleteBookmark(bm.id);
+        await loadBookmarks();
+        showStatus(t('bookmarkDeleted').replace('{title}', bm.title), false, {
+          actionLabel: t('btnUndo'),
+          duration: 5500,
+          onAction: async () => {
+            await restoreBookmark(snapshot);
+            await loadBookmarks();
+            showStatus(t('bookmarkRestored').replace('{title}', snapshot.title));
+          },
+        });
+      });
+
+      menu.append(itemMerge, itemDel);
+      moreWrapper.appendChild(menu);
+
+      const listTop = listEl ? listEl.getBoundingClientRect().top : 0;
+      if (menu.getBoundingClientRect().top < listTop + 4) {
+        menu.classList.add('card-more-menu--down');
+      }
     });
 
-    actions.append(btnResume, btnReview, btnMerge, btnDel);
+    moreWrapper.appendChild(btnMore);
+    actions.append(btnResume, btnReview, moreWrapper);
 
     
 
@@ -1723,6 +1758,21 @@ btnToggleSettings.addEventListener('click', async () => {
     settingsPanel.classList.remove('hidden');
   }
 });
+
+const settingsTabsEl = document.getElementById('settings-tabs');
+if (settingsTabsEl) {
+  settingsTabsEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-settings-tab]');
+    if (!btn) return;
+    const target = btn.dataset.settingsTab;
+    settingsTabsEl.querySelectorAll('.settings-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab === btn);
+    });
+    settingsPanel.querySelectorAll('[data-settings-pane]').forEach((pane) => {
+      pane.classList.toggle('hidden', pane.dataset.settingsPane !== target);
+    });
+  });
+}
 
 btnCloseSettings.addEventListener('click', () => {
   settingsPanel.classList.add('hidden');

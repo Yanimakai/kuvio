@@ -1703,3 +1703,23 @@ const EXTRA_UI_TRANSLATIONS = {
 for (const [lang, entries] of Object.entries(EXTRA_UI_TRANSLATIONS)) {
   if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
 }
+
+
+const SETTINGS_TABS_TRANSLATIONS = {
+  en: { settingsTabGeneral: 'General', settingsTabLibrary: 'Library', settingsTabSync: 'Sync', settingsTabReading: 'Reading' },
+  fr: { settingsTabGeneral: 'Général', settingsTabLibrary: 'Bibliothèque', settingsTabSync: 'Synchro', settingsTabReading: 'Lecture' },
+  zh: { settingsTabGeneral: '常规', settingsTabLibrary: '书架', settingsTabSync: '同步', settingsTabReading: '阅读' },
+  es: { settingsTabGeneral: 'General', settingsTabLibrary: 'Biblioteca', settingsTabSync: 'Sync', settingsTabReading: 'Lectura' },
+  ar: { settingsTabGeneral: 'عام', settingsTabLibrary: 'المكتبة', settingsTabSync: 'المزامنة', settingsTabReading: 'القراءة' },
+  pt: { settingsTabGeneral: 'Geral', settingsTabLibrary: 'Biblioteca', settingsTabSync: 'Sync', settingsTabReading: 'Leitura' },
+  id: { settingsTabGeneral: 'Umum', settingsTabLibrary: 'Pustaka', settingsTabSync: 'Sinkron', settingsTabReading: 'Baca' },
+  ja: { settingsTabGeneral: '一般', settingsTabLibrary: 'ライブラリ', settingsTabSync: '同期', settingsTabReading: '読書' },
+  ru: { settingsTabGeneral: 'Общие', settingsTabLibrary: 'Библиотека', settingsTabSync: 'Синхр.', settingsTabReading: 'Чтение' },
+  de: { settingsTabGeneral: 'Allgemein', settingsTabLibrary: 'Bibliothek', settingsTabSync: 'Sync', settingsTabReading: 'Lesen' },
+  it: { settingsTabGeneral: 'Generale', settingsTabLibrary: 'Libreria', settingsTabSync: 'Sync', settingsTabReading: 'Lettura' },
+};
+
+for (const [lang, entries] of Object.entries(SETTINGS_TABS_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+

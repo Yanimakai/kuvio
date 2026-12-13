@@ -1918,3 +1918,334 @@ button:disabled {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* ===== PARAMÈTRES PAR ONGLETS ===== */
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+
+.settings-tab {
+  padding: 6px 4px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-tab:hover {
+  color: #f8fafc;
+}
+
+.settings-tab.active {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
+.settings-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+
+.settings-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: 0.01em;
+}
+
+.settings-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.settings-field-row .settings-select {
+  width: 56%;
+  margin: 0;
+}
+
+/* Switches On/Off */
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 34px;
+  height: 19px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  transition: background 0.18s ease;
+}
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #f8fafc;
+  transition: transform 0.18s ease;
+}
+
+.toggle-input:checked + .toggle-switch {
+  background: #f59e0b;
+}
+
+.toggle-input:checked + .toggle-switch::after {
+  transform: translateX(15px);
+}
+
+/* Chips de catégories */
+.cat-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cat-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cat-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.cat-chip span {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: all 0.14s ease;
+}
+
+.cat-chip input:checked + span {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.tracker-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.danger-card {
+  border-color: rgba(239, 68, 68, 0.22);
+  background: rgba(239, 68, 68, 0.04);
+}
+
+.settings-credits {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #64748b;
+  text-align: center;
+}
+
+.settings-credits a {
+  color: #fbbf24;
+  text-decoration: none;
+}
+
+.settings-credits a:hover {
+  text-decoration: underline;
+}
+
+/* ===== DA ENCRE & AMBRE + HIÉRARCHIE DES CARTES ===== */
+body {
+  background: #0d0e12;
+  color: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accent ambre sur les actions principales et filtres actifs */
+.btn-resume,
+.btn-primary {
+  background: #f59e0b;
+  color: #0d0e12;
+  font-weight: 700;
+  border: none;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.btn-resume:hover,
+.btn-primary:hover {
+  background: #fbbf24;
+}
+
+.btn-resume:active,
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.chip.active {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: rgba(245, 158, 11, 0.6) !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
+}
+
+/* Cartes plus aérées et meilleure hiérarchie visuelle */
+.card {
+  background: #15171e;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 12px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.card:hover {
+  border-color: rgba(245, 158, 11, 0.25);
+  background: #181b23;
+}
+
+.card-layout {
+  gap: 12px;
+}
+
+.card-cover,
+.card-cover-placeholder {
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #f8fafc;
+}
+
+.card-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.card-badges {
+  margin-top: 6px;
+}
+
+.card-rating-row {
+  margin-top: 6px;
+}
+
+.card-actions {
+  margin-top: 10px;
+  gap: 6px;
+}
+
+.card-actions .btn-resume {
+  flex: 1;
+}
+
+/* Menu ··· sur les cartes */
+.card-more-picker {
+  position: relative;
+  display: inline-flex;
+}
+
+.btn-more {
+  min-width: 30px;
+  padding: 0 8px;
+  letter-spacing: 1px;
+  color: #94a3b8;
+}
+
+.btn-more:hover {
+  color: #f8fafc;
+}
+
+.card-more-menu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  right: 0;
+  z-index: 50;
+  min-width: 115px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #1c1f29;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.card-more-menu.card-more-menu--down {
+  bottom: auto;
+  top: calc(100% + 4px);
+}
+
+.status-menu-item.is-danger {
+  color: #f87171;
+}
+
+.status-menu-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.14);
+}
