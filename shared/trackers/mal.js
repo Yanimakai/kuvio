@@ -183,7 +183,8 @@ export async function syncBookmarkToMal(bookmark) {
   if (!kind) return { skipped: true, reason: 'unsupported_type' };
 
   const progress = Math.floor(Number(bookmark?.chapter) || 0);
-  if (progress <= 0) return { skipped: true, reason: 'no_progress' };
+  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning'].includes(bookmark?.status);
+  if (progress <= 0 && !hasExplicitStatus) return { skipped: true, reason: 'no_progress' };
 
   const cleanTitle = String(bookmark.title || '').replace(/\s*[·•].*$/, '').trim();
   const media = await searchMalMedia(cleanTitle, kind, token);
@@ -196,11 +197,32 @@ export async function syncBookmarkToMal(bookmark) {
     Boolean(bookmark.episodeCompleted) ||
     (bookmark.duration > 0 && bookmark.timestamp / bookmark.duration >= 0.9);
 
-  const isCompleted =
-    bookmark.status === 'completed' ||
-    (isFinishedOnMal && totalCount > 0 && progress >= totalCount && isEpisodeDone);
+  const isAutoCompleted =
+    !['on_hold', 'dropped', 'planning'].includes(bookmark.status) &&
+    isFinishedOnMal &&
+    totalCount > 0 &&
+    progress >= totalCount &&
+    isEpisodeDone;
 
-  const malStatus = isCompleted ? 'completed' : kind === 'anime' ? 'watching' : 'reading';
+  let malStatus;
+  let normalizedStatus;
+  if (bookmark.status === 'completed' || isAutoCompleted) {
+    malStatus = 'completed';
+    normalizedStatus = 'COMPLETED';
+  } else if (bookmark.status === 'on_hold') {
+    malStatus = 'on_hold';
+    normalizedStatus = 'PAUSED';
+  } else if (bookmark.status === 'dropped') {
+    malStatus = 'dropped';
+    normalizedStatus = 'DROPPED';
+  } else if (bookmark.status === 'planning') {
+    malStatus = kind === 'anime' ? 'plan_to_watch' : 'plan_to_read';
+    normalizedStatus = 'PLANNING';
+  } else {
+    malStatus = kind === 'anime' ? 'watching' : 'reading';
+    normalizedStatus = 'CURRENT';
+  }
+
   const score = extractMalScore(bookmark);
 
   const body = new URLSearchParams({ status: malStatus });
@@ -232,7 +254,7 @@ export async function syncBookmarkToMal(bookmark) {
   return {
     ok: true,
     malId: media.id,
-    status: isCompleted ? 'COMPLETED' : 'CURRENT',
+    status: normalizedStatus,
     entry,
   };
 }

@@ -138,7 +138,8 @@ export async function syncBookmarkToAniList(bookmark) {
   if (!mediaType) return { skipped: true, reason: 'unsupported_type' };
 
   const progress = Math.floor(Number(bookmark?.chapter) || 0);
-  if (progress <= 0) return { skipped: true, reason: 'no_progress' };
+  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning'].includes(bookmark?.status);
+  if (progress <= 0 && !hasExplicitStatus) return { skipped: true, reason: 'no_progress' };
 
   const cleanTitle = String(bookmark.title || '').replace(/\s*[·•].*$/, '').trim();
   const media = await fetchAniListMediaMeta(
@@ -151,14 +152,30 @@ export async function syncBookmarkToAniList(bookmark) {
   const totalCount = mediaType === 'ANIME' ? media.episodes : media.chapters;
   const isFinishedOnAniList = media.status === 'FINISHED';
   const isEpisodeDone =
-    !bookmark.timestamp || // Pas de marqueur vidéo en cours (ex: importé)
+    !bookmark.timestamp ||
+    Boolean(bookmark.episodeCompleted) ||
     (bookmark.duration > 0 && bookmark.timestamp / bookmark.duration >= 0.9);
 
-  const isCompleted =
-    bookmark.status === 'completed' ||
-    (isFinishedOnAniList && totalCount > 0 && progress >= totalCount && isEpisodeDone);
+  const isAutoCompleted =
+    !['on_hold', 'dropped', 'planning'].includes(bookmark.status) &&
+    isFinishedOnAniList &&
+    totalCount > 0 &&
+    progress >= totalCount &&
+    isEpisodeDone;
 
-  const status = isCompleted ? 'COMPLETED' : 'CURRENT';
+  let status;
+  if (bookmark.status === 'completed' || isAutoCompleted) {
+    status = 'COMPLETED';
+  } else if (bookmark.status === 'on_hold') {
+    status = 'PAUSED';
+  } else if (bookmark.status === 'dropped') {
+    status = 'DROPPED';
+  } else if (bookmark.status === 'planning') {
+    status = 'PLANNING';
+  } else {
+    status = 'CURRENT';
+  }
+
   const scoreRaw = extractScoreRaw(bookmark);
 
   const variables = {

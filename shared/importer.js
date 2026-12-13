@@ -5,7 +5,10 @@ import { normalizeTitleKey } from './sanitizer.js';
 function normalizeImportedStatus(rawStatus) {
   const val = String(rawStatus ?? '').trim().toLowerCase();
   if (val === '2' || val === 'completed') return 'completed';
-  if (val === '1' || val === 'watching' || val === 'reading' || val === 'current') return 'watching';
+  if (val === '1' || val === 'watching' || val === 'reading' || val === 'current' || val === 'repeating') return 'watching';
+  if (val === '3' || val === 'on-hold' || val === 'on_hold' || val === 'paused') return 'on_hold';
+  if (val === '4' || val === 'dropped') return 'dropped';
+  if (val === '6' || val === 'plan to watch' || val === 'plan to read' || val === 'planning') return 'planning';
   return null;
 }
 
@@ -199,6 +202,7 @@ export async function fetchAniListEntries(
           aliases,
           rating,
           review: String(entry.notes || '').trim().slice(0, 1000),
+          status: normalizeImportedStatus(entry.status),
         });
       }
     }
@@ -305,6 +309,7 @@ export async function fetchMalEntriesByUsername(
         aliases: [String(item.manga_title || '').trim(), String(item.manga_title_eng || '').trim()].filter(Boolean),
         rating: normalizeRating(item.score),
         review: '',
+        status: normalizeImportedStatus(item.status),
       });
     }
   }
@@ -345,8 +350,8 @@ export async function parseMalXmlFile(
 
   if (includeAnime) {
     for (const node of doc.querySelectorAll('anime')) {
-      const statusKey = mapMalXmlStatus(getXmlText(node, 'my_status'));
-      if (!activeStatuses[statusKey]) continue;
+      const myStatus = getXmlText(node, 'my_status');
+      const statusKey = mapMalXmlStatus(myStatus);
 
       const idNum = getXmlText(node, 'series_animedb_id');
       const title = getXmlText(node, 'series_title');
@@ -369,8 +374,8 @@ export async function parseMalXmlFile(
 
   if (includeManga) {
     for (const node of doc.querySelectorAll('manga')) {
-      const statusKey = mapMalXmlStatus(getXmlText(node, 'my_status'));
-      if (!activeStatuses[statusKey]) continue;
+      const myStatus = getXmlText(node, 'my_status');
+      const statusKey = mapMalXmlStatus(myStatus);
 
       const idNum = getXmlText(node, 'manga_mangadb_id');
       const title = getXmlText(node, 'manga_title');
@@ -386,6 +391,7 @@ export async function parseMalXmlFile(
         aliases: [title],
         rating: normalizeRating(getXmlText(node, 'my_score')),
         review: getXmlText(node, 'my_comments').slice(0, 1000),
+        status: normalizeImportedStatus(myStatus),
       });
     }
   }
@@ -611,6 +617,7 @@ export async function parseImdbCsvFile(
       rating,
       review: '',
       episodeDuration: Number.isFinite(runtime) && runtime > 0 ? Math.round(runtime) : null,
+      status: rating === null ? 'planning' : 'completed',
     });
   }
 
@@ -727,6 +734,7 @@ export async function fetchTraktEntriesByUsername(
       rating: ratingByTraktId.get(tid) ?? null,
       review: '',
       episodeDuration: runtime > 0 ? Math.round(runtime) : null,
+      status: statusKey === 'completed' ? 'completed' : 'watching',
     });
   }
 
@@ -753,6 +761,7 @@ export async function fetchTraktEntriesByUsername(
       rating: normalizeRating(r?.rating),
       review: '',
       episodeDuration: null,
+      status: 'completed',
     });
   }
 
@@ -786,6 +795,7 @@ export async function fetchTraktEntriesByUsername(
         rating: ratingByTraktId.get(tid) ?? null,
         review: '',
         episodeDuration: runtime > 0 ? Math.round(runtime) : null,
+        status: 'planning',
       });
     }
   }

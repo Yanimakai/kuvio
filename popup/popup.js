@@ -223,8 +223,8 @@ function updateSortOptions() {
   }
 
   options.push(
-    { value: 'status_watching', label: 'En cours d’abord' },
-    { value: 'status_completed', label: 'Complétés d’abord' },
+    { value: 'status_watching', label: t('sortStatusWatching') },
+    { value: 'status_completed', label: t('sortStatusCompleted') },
     { value: 'title_asc', label: t('sortTitle') }
   );
 
@@ -489,22 +489,26 @@ function formatEpisodePill(bm) {
   return { text: `Ch. ${bm.chapter}${pctSuffix}`, done: false };
 }
 
+function getStatusOptions() {
+  return [
+    { value: 'watching', label: t('statusWatching') },
+    { value: 'completed', label: t('statusCompleted') },
+    { value: 'on_hold', label: t('statusOnHold') },
+    { value: 'dropped', label: t('statusDropped') },
+    { value: 'planning', label: t('statusPlanning') },
+  ];
+}
+
 function getEffectiveStatus(bm) {
-  if (bm.status === 'completed') return 'completed';
-  if (bm.status === 'watching' || bm.timestamp > 0) return 'watching';
+  if (['watching', 'completed', 'on_hold', 'dropped', 'planning'].includes(bm.status)) {
+    return bm.status;
+  }
+  if (bm.timestamp > 0) return 'watching';
   return 'none';
 }
 
-const STATUS_OPTIONS = [
-  { value: 'watching', label: 'Watching' },
-  { value: 'completed', label: 'Completed' },
-  // Facile à étendre plus tard :
-  // { value: 'on_hold', label: 'On Hold' },
-  // { value: 'dropped', label: 'Dropped' },
-];
-
 function closeAllStatusMenus() {
-  document.querySelectorAll('.status-menu').forEach((menu) => menu.remove());
+  document.querySelectorAll('.status-menu, .chapter-menu').forEach((menu) => menu.remove());
 }
 
 document.addEventListener('click', closeAllStatusMenus);
@@ -516,8 +520,9 @@ function createStatusBadgeEl(bm) {
   const effective = getEffectiveStatus(bm);
   if (effective === 'none') return null;
 
+  const statusOptions = getStatusOptions();
   const currentOpt =
-    STATUS_OPTIONS.find((opt) => opt.value === effective) || STATUS_OPTIONS[0];
+    statusOptions.find((opt) => opt.value === effective) || statusOptions[0];
 
   const wrapper = document.createElement('div');
   wrapper.className = 'status-picker';
@@ -531,7 +536,6 @@ function createStatusBadgeEl(bm) {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
 
-    // Si le menu de cette carte est déjà ouvert, on le referme
     const existingMenu = wrapper.querySelector('.status-menu');
     closeAllStatusMenus();
     if (existingMenu) return;
@@ -539,7 +543,7 @@ function createStatusBadgeEl(bm) {
     const menu = document.createElement('div');
     menu.className = 'status-menu';
 
-    for (const opt of STATUS_OPTIONS) {
+    for (const opt of statusOptions) {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = `status-menu-item${opt.value === effective ? ' is-active' : ''}`;
@@ -563,9 +567,115 @@ function createStatusBadgeEl(bm) {
     }
 
     wrapper.appendChild(menu);
+
+    const listTop = listEl ? listEl.getBoundingClientRect().top : 0;
+    if (menu.getBoundingClientRect().top < listTop + 4) {
+      menu.classList.add('status-menu--down');
+    }
   });
 
   wrapper.appendChild(btn);
+  return wrapper;
+}
+
+function createChapterPillEl(bm) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'chapter-picker';
+
+  const pill = document.createElement('button');
+  pill.type = 'button';
+  pill.className = 'chapter-pill';
+  const pillInfo = formatEpisodePill(bm);
+  pill.textContent = pillInfo.text;
+  if (pillInfo.done) pill.classList.add('pill-completed');
+  pill.title = VIDEO_CATEGORIES.has(bm.type)
+    ? "Modifier l'épisode"
+    : 'Modifier le chapitre';
+
+  pill.addEventListener('click', (e) => {
+    e.stopPropagation();
+
+    const existingMenu = wrapper.querySelector('.chapter-menu');
+    closeAllStatusMenus();
+    if (existingMenu) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'chapter-menu';
+    menu.addEventListener('click', (ev) => ev.stopPropagation());
+
+    const btnMinus = document.createElement('button');
+    btnMinus.type = 'button';
+    btnMinus.className = 'chapter-menu-btn';
+    btnMinus.textContent = '−';
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.step = 'any';
+    input.className = 'chapter-menu-input';
+    input.value = String(Number(bm.chapter) || 0);
+
+    const btnPlus = document.createElement('button');
+    btnPlus.type = 'button';
+    btnPlus.className = 'chapter-menu-btn';
+    btnPlus.textContent = '+';
+
+    const btnOk = document.createElement('button');
+    btnOk.type = 'button';
+    btnOk.className = 'chapter-menu-btn chapter-menu-ok';
+    btnOk.textContent = '✓';
+
+    btnMinus.addEventListener('click', () => {
+      const cur = Number(input.value) || 0;
+      input.value = String(Math.max(0, Math.floor(cur) - 1));
+    });
+
+    btnPlus.addEventListener('click', () => {
+      const cur = Number(input.value) || 0;
+      input.value = String(Math.floor(cur) + 1);
+    });
+
+    const applyValue = async () => {
+      const nextVal = Number(input.value);
+      if (!Number.isFinite(nextVal) || nextVal < 0) return;
+      closeAllStatusMenus();
+      if (nextVal === (Number(bm.chapter) || 0)) return;
+
+      const nextStatus = bm.status === 'planning' && nextVal > 0 ? 'watching' : bm.status;
+      try {
+        const updated = await upsertBookmark({
+          ...bm,
+          chapter: nextVal,
+          timestamp: 0,
+          chapterProgress: 0,
+          episodeCompleted: false,
+          status: nextStatus,
+        });
+        Object.assign(bm, updated);
+        renderList();
+      } catch (err) {
+        showStatus(err?.message || 'Erreur lors de la mise à jour.', true);
+      }
+    };
+
+    btnOk.addEventListener('click', applyValue);
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') applyValue();
+    });
+
+    menu.append(btnMinus, input, btnPlus, btnOk);
+    wrapper.appendChild(menu);
+
+    const listTop = listEl ? listEl.getBoundingClientRect().top : 0;
+    if (menu.getBoundingClientRect().top < listTop + 4) {
+      menu.classList.add('chapter-menu--down');
+    }
+
+    input.focus();
+    input.select();
+  });
+
+  wrapper.appendChild(pill);
   return wrapper;
 }
 
@@ -629,8 +739,8 @@ function renderList() {
     if (activeSort === 'status_watching' || activeSort === 'status_completed') {
       const rank =
         activeSort === 'status_watching'
-          ? { watching: 0, completed: 1, none: 2 }
-          : { completed: 0, watching: 1, none: 2 };
+          ? { watching: 0, on_hold: 1, planning: 2, completed: 3, dropped: 4, none: 5 }
+          : { completed: 0, watching: 1, on_hold: 2, planning: 3, dropped: 4, none: 5 };
       const diff = rank[getEffectiveStatus(a)] - rank[getEffectiveStatus(b)];
       if (diff !== 0) return diff;
       return (b.updatedAt || 0) - (a.updatedAt || 0);
@@ -693,13 +803,7 @@ function renderList() {
     title.className = 'card-title';
     title.textContent = bm.title;
 
-    const pill = document.createElement('span');
-    pill.className = 'chapter-pill';
-    const pillInfo = formatEpisodePill(bm);
-    pill.textContent = pillInfo.text;
-    if (pillInfo.done) pill.classList.add('pill-completed');
-
-    top.append(title, pill);
+    top.append(title, createChapterPillEl(bm));
 
     const meta = document.createElement('div');
     meta.className = 'card-meta';
@@ -2554,21 +2658,22 @@ async function refreshAniListUI() {
     const res = await chrome.runtime.sendMessage({ type: 'ANILIST_GET_STATUS' });
     anilistConnected = Boolean(res?.ok && res?.connected);
     if (anilistConnected) {
-      anilistStatusText.textContent = `AniList : ${res.username || 'Connecté'}`;
-      btnAnilistToggle.textContent = 'Délier';
+      anilistStatusText.textContent = `AniList : ${res.username || 'OK'}`;
+      btnAnilistToggle.textContent = t('trackerUnlink');
       btnAnilistToggle.classList.add('btn-danger');
       anilistActionsRow?.classList.remove('hidden');
+      if (btnAnilistExport && !btnAnilistExport.disabled) {
+        btnAnilistExport.textContent = t('trackerExportAll').replace('{name}', 'AniList');
+      }
     } else {
-      anilistStatusText.textContent = 'AniList : non connecté';
-      btnAnilistToggle.textContent = 'Lier AniList';
+      anilistStatusText.textContent = t('trackerNotConnected').replace('{name}', 'AniList');
+      btnAnilistToggle.textContent = t('trackerLink').replace('{name}', 'AniList');
       btnAnilistToggle.classList.remove('btn-danger');
       anilistActionsRow?.classList.add('hidden');
     }
   } catch {
-    anilistStatusText.textContent = 'AniList : erreur';
+    anilistStatusText.textContent = `${t('cloudErrorPrefix')} AniList`;
   }
-
-  
 }
 
 btnAnilistToggle?.addEventListener('click', async () => {
@@ -2654,18 +2759,21 @@ async function refreshMalUI() {
     const res = await chrome.runtime.sendMessage({ type: 'MAL_GET_STATUS' });
     malConnected = Boolean(res?.ok && res?.connected);
     if (malConnected) {
-      malStatusText.textContent = `MAL : ${res.username || 'Connecté'}`;
-      btnMalToggle.textContent = 'Délier';
+      malStatusText.textContent = `MAL : ${res.username || 'OK'}`;
+      btnMalToggle.textContent = t('trackerUnlink');
       btnMalToggle.classList.add('btn-danger');
       malActionsRow?.classList.remove('hidden');
+      if (btnMalExport && !btnMalExport.disabled) {
+        btnMalExport.textContent = t('trackerExportAll').replace('{name}', 'MAL');
+      }
     } else {
-      malStatusText.textContent = 'MAL : non connecté';
-      btnMalToggle.textContent = 'Lier MAL';
+      malStatusText.textContent = t('trackerNotConnected').replace('{name}', 'MAL');
+      btnMalToggle.textContent = t('trackerLink').replace('{name}', 'MAL');
       btnMalToggle.classList.remove('btn-danger');
       malActionsRow?.classList.add('hidden');
     }
   } catch {
-    malStatusText.textContent = 'MAL : erreur';
+    malStatusText.textContent = `${t('cloudErrorPrefix')} MAL`;
   }
 }
 
@@ -2741,6 +2849,8 @@ async function initPopup() {
   appSettings = await getSettings();
   setLanguage(appSettings.language || 'en');
   applyTranslations();
+  refreshAniListUI();
+  refreshMalUI();
   applySettingsToUI();
   await loadBookmarks();
   await checkFirefoxHostPermissions();

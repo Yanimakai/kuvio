@@ -244,7 +244,7 @@
     </div>
 
     <div class="settings-section" id="trackers-section">
-      <div class="settings-section-title">Trackers externes</div>
+      <div class="settings-section-title" data-i18n="trackersTitle">External Trackers</div>
       <div class="cloud-user-row">
         <span id="anilist-status-text" class="cloud-sync-status">AniList : non connecté</span>
         <button type="button" id="btn-anilist-toggle" class="btn-small">Lier AniList</button>
@@ -477,10 +477,13 @@
   <section class="controls">
     <div class="search-row">
       <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search a title..." />
-      <select id="status-filter" class="sort-select" aria-label="Filtrer par statut">
-        <option value="all">Tous les statuts</option>
-        <option value="watching">Watching / Reading</option>
-        <option value="completed">Completed</option>
+      <select id="status-filter" class="sort-select" aria-label="Filter by status">
+        <option value="all" data-i18n="statusAll">All statuses</option>
+        <option value="watching" data-i18n="statusWatching">Watching</option>
+        <option value="completed" data-i18n="statusCompleted">Completed</option>
+        <option value="on_hold" data-i18n="statusOnHold">On Hold</option>
+        <option value="dropped" data-i18n="statusDropped">Dropped</option>
+        <option value="planning" data-i18n="statusPlanning">Plan to Watch</option>
       </select>
       <select id="sort-select" class="sort-select" aria-label="Sort by">
         <option value="recent" data-i18n="sortRecent">Recent</option>
