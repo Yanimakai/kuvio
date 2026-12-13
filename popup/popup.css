@@ -1328,8 +1328,9 @@ html[data-theme="light"] .btn-status-undo:hover {
 }
 
 .stats-mode-btn.active {
-  background: #0284c7;
-  color: #ffffff;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35);
 }
 
 .stats-mode-btn:disabled {
@@ -2036,11 +2037,13 @@ button:disabled {
 }
 
 .toggle-input:checked + .toggle-switch {
-  background: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
 }
 
 .toggle-input:checked + .toggle-switch::after {
   transform: translateX(15px);
+  background: #fbbf24;
 }
 
 /* Chips de catégories */
@@ -2116,10 +2119,32 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Accent ambre sur les actions principales et filtres actifs */
+
+
+#btn-toggle-manual:hover {
+  background: #262b38;
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+/* "Reprendre" sur les cartes : ambre teinté, doux et lisible */
+.card-actions .btn-resume {
+  background: rgba(245, 158, 11, 0.14);
+  color: #f5b841;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  font-weight: 600;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.card-actions .btn-resume:hover {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+/* Boutons d'action principale (Synchroniser, Enregistrer...) : ambre mat plus sobre */
 .btn-resume,
 .btn-primary {
-  background: #f59e0b;
+  background: #d99026;
   color: #0d0e12;
   font-weight: 700;
   border: none;
@@ -2128,8 +2153,113 @@ body {
 
 .btn-resume:hover,
 .btn-primary:hover {
-  background: #fbbf24;
+  background: #e5a13b;
 }
+
+.btn-resume:active,
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* Tous les boutons principaux (Reprendre, Synchroniser, PNG, Tier List...) : ambre teinté uniforme */
+.btn-resume,
+.btn-primary {
+  background: rgba(245, 158, 11, 0.14);
+  color: #f5b841;
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  font-weight: 600;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.btn-resume:hover,
+.btn-primary:hover {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.58);
+}
+
+.btn-resume:active,
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* 1. Transforme toutes les cases à cocher en chips cliquables (Stats, Tier List, Import...) */
+label:has(> input[type="checkbox"]):not(.settings-toggle-row):not(.cat-chip) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.14s ease;
+}
+
+label:has(> input[type="checkbox"]):not(.settings-toggle-row):not(.cat-chip) > input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-chip) {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+/* 1. Boutons du header (Ajouter, Stats, Tier List) : même style + même hover ambré */
+#btn-toggle-manual,
+.header-actions .btn-secondary,
+.btn-secondary {
+  background: #1e222d;
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-weight: 600;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+#btn-toggle-manual:hover,
+.header-actions .btn-secondary:hover,
+.btn-secondary:hover {
+  background: #262b38;
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+/* 2. Pilule d'épisode/chapitre alignée sur le gris-ardoise de "En cours" */
+.chapter-pill:not(.pill-completed) {
+  background: rgba(148, 163, 184, 0.12);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-weight: 700;
+}
+
+/* 3. Vert doux identique sur "Complété" et "Ep. 12 ✓" */
+.card .chapter-pill.pill-completed,
+.status-badge.status-completed {
+  background: rgba(52, 211, 153, 0.10) !important;
+  color: #6ee7b7 !important;
+  border: 1px solid rgba(52, 211, 153, 0.24) !important;
+}
+
+
+
+/* Harmonisation du temps passé dans Stats */
+#stats-watchtime,
+.stats-watchtime-value {
+  color: #fbbf24;
+}
+
+/* Pilule d'épisode/chapitre plus sobre (le vert reste pour .pill-completed) */
+
+
 
 .btn-resume:active,
 .btn-primary:active {
