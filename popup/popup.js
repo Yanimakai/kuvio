@@ -175,8 +175,12 @@ let appSettings = {
 // État local de l'interface
 let allBookmarks = [];
 let activeFilter = 'all';
+
+function saveSessionFilter(val) {
+  chrome.storage.session?.set({ mt_active_filter: val }).catch(() => {});
+}
+let activeSort = localStorage.getItem('mt_active_sort') || 'recent';
 let searchQuery = '';
-let activeSort = 'recent';
 let activeStatusFilter = 'all';
 let mergeSourceId = null;
 
@@ -282,6 +286,7 @@ function renderFilterBar() {
 
   if (!validKeys.has(activeFilter)) {
     activeFilter = 'all';
+    saveSessionFilter('all');
   }
 
   filterBar.replaceChildren();
@@ -1639,6 +1644,7 @@ searchInput.addEventListener('input', (e) => {
 
 sortSelect.addEventListener('change', (e) => {
   activeSort = e.target.value || 'recent';
+  localStorage.setItem('mt_active_sort', activeSort);
   renderList();
 });
 
@@ -1651,6 +1657,7 @@ filterBar.addEventListener('click', (e) => {
   const btn = e.target.closest('.chip');
   if (!btn) return;
   activeFilter = btn.dataset.type || 'all';
+  saveSessionFilter(activeFilter);
   filterBar.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
   btn.classList.add('active');
   updateSortOptions();
@@ -2313,6 +2320,7 @@ btnConfirmClearAll?.addEventListener('click', async () => {
   await clearAllBookmarks();
   closeClearAllPanel();
   activeFilter = 'all';
+  saveSessionFilter('all');
   searchQuery = '';
   if (searchInput) searchInput.value = '';
   renderFilterBar();
@@ -2901,6 +2909,10 @@ async function initPopup() {
   applyTranslations();
   refreshAniListUI();
   refreshMalUI();
+  const sessionData = await chrome.storage.session?.get('mt_active_filter').catch(() => null);
+  if (sessionData?.mt_active_filter) {
+    activeFilter = sessionData.mt_active_filter;
+  }
   applySettingsToUI();
   await loadBookmarks();
   await checkFirefoxHostPermissions();
