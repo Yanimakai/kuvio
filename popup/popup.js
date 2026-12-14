@@ -521,6 +521,16 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeAllStatusMenus();
 });
 
+function notifyTrackerSync(bookmark, options = {}) {
+  if (!bookmark?.id) return;
+  chrome.runtime
+    .sendMessage({
+      type: 'TRACKER_SYNC_BOOKMARK',
+      bookmark,
+      allowAutoComplete: options.allowAutoComplete !== false,
+    })
+    .catch(() => {});
+}
 function createStatusBadgeEl(bm) {
   const effective = getEffectiveStatus(bm);
   if (effective === 'none') return null;
@@ -560,8 +570,9 @@ function createStatusBadgeEl(bm) {
         if (opt.value === effective) return;
 
         try {
-          await upsertBookmark({ ...bm, status: opt.value });
-          bm.status = opt.value;
+          const updated = await upsertBookmark({ ...bm, status: opt.value });
+          Object.assign(bm, updated);
+          notifyTrackerSync(updated, { allowAutoComplete: false });
           renderList();
         } catch (err) {
           showStatus(err?.message || 'Erreur lors du changement de statut.', true);
@@ -584,6 +595,7 @@ function createStatusBadgeEl(bm) {
 }
 
 function createChapterPillEl(bm) {
+  
   const wrapper = document.createElement('div');
   wrapper.className = 'chapter-picker';
 
@@ -612,6 +624,8 @@ function createChapterPillEl(bm) {
     btnMinus.type = 'button';
     btnMinus.className = 'chapter-menu-btn';
     btnMinus.textContent = '−';
+
+    
 
     const input = document.createElement('input');
     input.type = 'number';
@@ -657,6 +671,7 @@ function createChapterPillEl(bm) {
           status: nextStatus,
         });
         Object.assign(bm, updated);
+        notifyTrackerSync(updated);
         renderList();
       } catch (err) {
         showStatus(err?.message || 'Erreur lors de la mise à jour.', true);
@@ -985,6 +1000,7 @@ manualForm.addEventListener('submit', async (e) => {
       type: manualType.value,
       url: manualUrl.value,
     });
+    notifyTrackerSync(saved);
     manualForm.reset();
     manualPanel.classList.add('hidden');
     showStatus('Bookmark saved!');
@@ -1185,6 +1201,7 @@ btnSaveReview.addEventListener('click', async () => {
       review: reviewText.value,
     });
     activeReviewBookmark = updated;
+    notifyTrackerSync(updated);
     showStatus('Rating & review saved!');
     await loadBookmarks();
 
@@ -1864,6 +1881,7 @@ settingLanguage.addEventListener('change', async () => {
   applyTranslations();
   refreshAuthUI();
   refreshAniListUI();
+  refreshTraktUI();
   applySettingsToUI();
   renderList();
   if (!statsPanel.classList.contains('hidden')) {
@@ -2901,6 +2919,102 @@ btnMalExport?.addEventListener('click', async () => {
   }
 });
 
+const traktStatusText = document.getElementById('trakt-status-text');
+const btnTraktToggle = document.getElementById('btn-trakt-toggle');
+const traktActionsRow = document.getElementById('trakt-actions-row');
+const btnTraktExport = document.getElementById('btn-trakt-export');
+let traktConnected = false;
+
+async function refreshTraktUI() {
+  if (!traktStatusText || !btnTraktToggle) return;
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'TRAKT_GET_STATUS' });
+    traktConnected = Boolean(res?.ok && res?.connected);
+    if (traktConnected) {
+      traktStatusText.textContent = `Trakt : ${res.username || 'OK'}`;
+      btnTraktToggle.textContent = t('trackerUnlink');
+      btnTraktToggle.classList.add('btn-danger');
+      traktActionsRow?.classList.remove('hidden');
+      if (btnTraktExport && !btnTraktExport.disabled) {
+        btnTraktExport.textContent = t('trackerExportAll').replace('{name}', 'Trakt');
+      }
+    } else {
+      traktStatusText.textContent = t('trackerNotConnected').replace('{name}', 'Trakt');
+      btnTraktToggle.textContent = t('trackerLink').replace('{name}', 'Trakt');
+      btnTraktToggle.classList.remove('btn-danger');
+      traktActionsRow?.classList.add('hidden');
+    }
+  } catch {
+    traktStatusText.textContent = `${t('cloudErrorPrefix')} Trakt`;
+  }
+}
+
+btnTraktToggle?.addEventListener('click', async () => {
+  btnTraktToggle.disabled = true;
+  try {
+    const type = traktConnected ? 'TRAKT_DISCONNECT' : 'TRAKT_CONNECT';
+    const res = await chrome.runtime.sendMessage({ type });
+    if (!res?.ok) {
+      showStatus(res?.error || 'Erreur Trakt', true);
+    } else {
+      showStatus(traktConnected ? 'Trakt délié.' : `Trakt lié (${res.username}) !`);
+    }
+    await refreshTraktUI();
+  } finally {
+    btnTraktToggle.disabled = false;
+  }
+});
+
+function renderTraktExportState(state) {
+  if (!btnTraktExport) return;
+  const isStale = state?.running && Date.now() - (state.updatedAt || 0) > 25000;
+
+  if (state?.running && !isStale) {
+    btnTraktExport.disabled = true;
+    btnTraktExport.textContent = `⏳ Export Trakt ${state.done || 0}/${state.total || '?'}...`;
+  } else if (isStale) {
+    btnTraktExport.disabled = false;
+    btnTraktExport.textContent = `▶ Reprendre l'export Trakt (${state.done || 0}/${state.total || '?'})`;
+  } else {
+    btnTraktExport.disabled = false;
+    btnTraktExport.textContent = t('trackerExportAll').replace('{name}', 'Trakt');
+  }
+}
+
+chrome.storage.local.get('trakt_export_state_v1').then((res) => {
+  if (res?.trakt_export_state_v1) renderTraktExportState(res.trakt_export_state_v1);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.trakt_export_state_v1) return;
+  const st = changes.trakt_export_state_v1.newValue;
+  renderTraktExportState(st);
+
+  if (st && !st.running) {
+    if (st.error) {
+      showStatus(st.error, true);
+    } else if (st.finishedAt) {
+      showStatus(
+        `Trakt : ${st.exported}/${st.total} exporté(s)` +
+          (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
+          (st.failed ? `, ${st.failed} échec(s)` : '') +
+          '.'
+      );
+    }
+  }
+});
+
+btnTraktExport?.addEventListener('click', async () => {
+  btnTraktExport.disabled = true;
+  btnTraktExport.textContent = '⏳ Démarrage...';
+  const res = await chrome.runtime.sendMessage({ type: 'TRAKT_EXPORT_ALL' });
+  if (!res?.ok) {
+    btnTraktExport.disabled = false;
+    btnTraktExport.textContent = t('trackerExportAll').replace('{name}', 'Trakt');
+    showStatus(res?.error || 'Erreur lors de l’export Trakt.', true);
+  }
+});
+
 // Initialisation
 async function initPopup() {
   populateLanguageSelect();
@@ -2922,6 +3036,7 @@ async function initPopup() {
   refreshAuthUI();
   refreshAniListUI();
   refreshMalUI();
+  refreshTraktUI();
   chrome.runtime.sendMessage({ type: 'SYNC_NOW' }).then((res) => {
     if (res?.ok && res.pulled > 0) loadBookmarks();
     refreshAuthUI();

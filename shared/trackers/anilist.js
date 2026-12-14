@@ -130,15 +130,17 @@ function extractScoreRaw(bookmark) {
   return raw <= 10 ? Math.round(raw * 10) : Math.min(100, Math.round(raw));
 }
 
-export async function syncBookmarkToAniList(bookmark) {
+export async function syncBookmarkToAniList(bookmark, { allowAutoComplete = true } = {}) {
   const auth = await getStoredAuth();
   if (!auth?.accessToken) return { skipped: true, reason: 'not_connected' };
 
   const mediaType = mapBookmarkToAniListType(bookmark?.type);
   if (!mediaType) return { skipped: true, reason: 'unsupported_type' };
 
+  
+
   const progress = Math.floor(Number(bookmark?.chapter) || 0);
-  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning'].includes(bookmark?.status);
+  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning', 'watching', 'reading',].includes(bookmark?.status);
   if (progress <= 0 && !hasExplicitStatus) return { skipped: true, reason: 'no_progress' };
 
   const cleanTitle = String(bookmark.title || '').replace(/\s*[·•].*$/, '').trim();
@@ -157,6 +159,7 @@ export async function syncBookmarkToAniList(bookmark) {
     (bookmark.duration > 0 && bookmark.timestamp / bookmark.duration >= 0.9);
 
   const isAutoCompleted =
+    allowAutoComplete &&
     !['on_hold', 'dropped', 'planning'].includes(bookmark.status) &&
     isFinishedOnAniList &&
     totalCount > 0 &&
@@ -176,14 +179,21 @@ export async function syncBookmarkToAniList(bookmark) {
     status = 'CURRENT';
   }
 
+
+
+
   const scoreRaw = extractScoreRaw(bookmark);
+
+  const wouldServerAutoComplete =
+    !allowAutoComplete && status === 'CURRENT' && totalCount > 0 && progress >= totalCount;
 
   const variables = {
     mediaId: media.id,
-    progress,
     status,
+    ...(progress > 0 && !wouldServerAutoComplete ? { progress } : {}),
     ...(scoreRaw !== undefined ? { scoreRaw } : {}),
   };
+
 
   const result = await gqlRequest(
     `mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus, $scoreRaw: Int) {

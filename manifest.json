@@ -24,7 +24,8 @@
     "https://api.trakt.tv/*",
     "https://supabase.com/",
     "https://myanimelist.net/*",
-    "https://api.myanimelist.net/*"
+    "https://api.myanimelist.net/*",
+    "https://*.chromiumapp.org/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js",

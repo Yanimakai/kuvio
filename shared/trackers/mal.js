@@ -175,7 +175,7 @@ async function searchMalMedia(title, kind, token) {
   return json?.data?.[0]?.node || null;
 }
 
-export async function syncBookmarkToMal(bookmark) {
+export async function syncBookmarkToMal(bookmark, { allowAutoComplete = true } = {}) {
   const token = await refreshMalTokenIfNeeded();
   if (!token) return { skipped: true, reason: 'not_connected' };
 
@@ -183,7 +183,7 @@ export async function syncBookmarkToMal(bookmark) {
   if (!kind) return { skipped: true, reason: 'unsupported_type' };
 
   const progress = Math.floor(Number(bookmark?.chapter) || 0);
-  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning'].includes(bookmark?.status);
+  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning', 'watching', 'reading',].includes(bookmark?.status);
   if (progress <= 0 && !hasExplicitStatus) return { skipped: true, reason: 'no_progress' };
 
   const cleanTitle = String(bookmark.title || '').replace(/\s*[·•].*$/, '').trim();
@@ -198,6 +198,7 @@ export async function syncBookmarkToMal(bookmark) {
     (bookmark.duration > 0 && bookmark.timestamp / bookmark.duration >= 0.9);
 
   const isAutoCompleted =
+    allowAutoComplete &&
     !['on_hold', 'dropped', 'planning'].includes(bookmark.status) &&
     isFinishedOnMal &&
     totalCount > 0 &&
@@ -226,10 +227,18 @@ export async function syncBookmarkToMal(bookmark) {
   const score = extractMalScore(bookmark);
 
   const body = new URLSearchParams({ status: malStatus });
-  if (kind === 'anime') {
-    body.set('num_watched_episodes', String(progress));
-  } else {
-    body.set('num_chapters_read', String(progress));
+  const wouldServerAutoComplete =
+    !allowAutoComplete &&
+    (malStatus === 'watching' || malStatus === 'reading') &&
+    totalCount > 0 &&
+    progress >= totalCount;
+
+  if (progress > 0 && !wouldServerAutoComplete) {
+    if (kind === 'anime') {
+      body.set('num_watched_episodes', String(progress));
+    } else {
+      body.set('num_chapters_read', String(progress));
+    }
   }
   if (score !== null) {
     body.set('score', String(score));
