@@ -1,4 +1,4 @@
-const TRAKT_CLIENT_ID = 'Za8A-9mIGjK3P-qAAhim4LxBQ73CZQqyu91TzBx5I1Q';
+export const TRAKT_CLIENT_ID = 'Za8A-9mIGjK3P-qAAhim4LxBQ73CZQqyu91TzBx5I1Q';
 const TRAKT_AUTH_STORAGE_KEY = 'trakt_auth_v1';
 export const TRAKT_EXPORT_STATE_KEY = 'trakt_export_state_v1';
 
@@ -60,7 +60,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
   }
 }
 
-async function refreshTraktTokenIfNeeded() {
+export async function refreshTraktTokenIfNeeded() {
   const auth = await getStoredAuth();
   if (!auth?.accessToken) return null;
 

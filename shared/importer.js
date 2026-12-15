@@ -1,5 +1,8 @@
 import { getAllBookmarks, updateBookmarkReview, upsertBookmark } from './storage.js';
 import { normalizeTitleKey } from './sanitizer.js';
+import { getValidAniListAuth } from './trackers/anilist.js';
+import { refreshMalTokenIfNeeded } from './trackers/mal.js';
+import { TRAKT_CLIENT_ID, refreshTraktTokenIfNeeded } from './trackers/trakt.js';
 
 
 function normalizeImportedStatus(rawStatus) {
@@ -8,7 +11,16 @@ function normalizeImportedStatus(rawStatus) {
   if (val === '1' || val === 'watching' || val === 'reading' || val === 'current' || val === 'repeating') return 'watching';
   if (val === '3' || val === 'on-hold' || val === 'on_hold' || val === 'paused') return 'on_hold';
   if (val === '4' || val === 'dropped') return 'dropped';
-  if (val === '6' || val === 'plan to watch' || val === 'plan to read' || val === 'planning') return 'planning';
+  if (
+    val === '6' ||
+    val === 'plan to watch' ||
+    val === 'plan to read' ||
+    val === 'plan_to_watch' ||
+    val === 'plan_to_read' ||
+    val === 'planning'
+  ) {
+    return 'planning';
+  }
   return null;
 }
 
@@ -18,7 +30,7 @@ const TRACKER_URL_RE = /^https?:\/\/(?:www\.)?(?:anilist\.co|myanimelist\.net|im
 const TRAKT_API = 'https://api.trakt.tv';
 // Optionnel : si tu crées une app gratuite sur trakt.tv/oauth/applications et colles ton Client ID ici,
 // tes utilisateurs n'auront même pas besoin de renseigner de clé API (juste leur pseudo).
-const DEFAULT_TRAKT_CLIENT_ID = '';
+const DEFAULT_TRAKT_CLIENT_ID = TRAKT_CLIENT_ID;
 
 const DEFAULT_STATUSES = {
   current: true,
@@ -73,8 +85,8 @@ function mapMalXmlStatus(raw) {
 }
 
 const ANILIST_LIST_QUERY = `
-  query ($userName: String, $type: MediaType) {
-    MediaListCollection(userName: $userName, type: $type) {
+  query ($userId: Int, $userName: String, $type: MediaType) {
+    MediaListCollection(userId: $userId, userName: $userName, type: $type) {
       lists {
         entries {
           status
@@ -106,10 +118,9 @@ const ANILIST_LIST_QUERY = `
 
 function mapAniListMediaType(listType, media) {
   if (listType === 'ANIME') return 'anime';
-  if (media?.format === 'NOVEL') return 'other';
+  if (media?.format === 'NOVEL') return 'ln';
   if (media?.countryOfOrigin === 'KR') return 'manhwa';
   if (media?.countryOfOrigin === 'CN' || media?.countryOfOrigin === 'TW') return 'manhua';
-  if (media?.format === 'NOVEL') return 'ln';
   return 'manga';
 }
 
@@ -117,7 +128,6 @@ function mapMalMangaType(rawType) {
   const t = String(rawType || '').toLowerCase();
   if (t.includes('manhwa')) return 'manhwa';
   if (t.includes('manhua')) return 'manhua';
-  if (t.includes('novel')) return 'other';
   if (t.includes('novel')) return 'ln';
   return 'manga';
 }
@@ -131,14 +141,15 @@ function normalizeRating(rawScore) {
 // =========================================================
 // 1. IMPORT ANILIST (par pseudo public)
 // =========================================================
-async function queryAniListCollection(userName, type) {
+async function queryAniListCollection({ userName = null, userId = null, type, accessToken = null }) {
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const variables = userId ? { userId: Number(userId), type } : { userName: userName.trim(), type };
   const res = await fetch(ANILIST_API, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      query: ANILIST_LIST_QUERY,
-      variables: { userName: userName.trim(), type },
-    }),
+    headers,
+    body: JSON.stringify({ query: ANILIST_LIST_QUERY, variables }),
   });
 
   const json = await res.json().catch(() => null);
@@ -166,7 +177,7 @@ export async function fetchAniListEntries(
 
   for (const listType of listTypes) {
     onStatus(`AniList (${listType.toLowerCase()})...`);
-    const lists = await queryAniListCollection(cleanUser, listType);
+    const lists = await queryAniListCollection({ userName: cleanUser, type: listType })
 
     for (const list of lists) {
       for (const entry of list.entries || []) {
@@ -201,6 +212,69 @@ export async function fetchAniListEntries(
           coverUrl: media.coverImage?.large || media.coverImage?.medium || null,
           aliases,
           rating,
+          review: String(entry.notes || '').trim().slice(0, 1000),
+          status: normalizeImportedStatus(entry.status),
+        });
+      }
+    }
+  }
+
+  return Array.from(collected.values());
+}
+
+export async function fetchConnectedAniListEntries(
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const auth = await getValidAniListAuth();
+  if (!auth?.accessToken) throw new Error('Connecte-toi d’abord à AniList.');
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const listTypes = [];
+  if (includeAnime) listTypes.push('ANIME');
+  if (includeManga) listTypes.push('MANGA');
+
+  const collected = new Map();
+
+  for (const listType of listTypes) {
+    onStatus(`AniList (${listType.toLowerCase()})...`);
+    const lists = await queryAniListCollection({
+      userId: auth.userId,
+      userName: auth.username,
+      type: listType,
+      accessToken: auth.accessToken,
+    });
+
+    for (const list of lists) {
+      for (const entry of list.entries || []) {
+        const media = entry.media;
+        if (!media?.id) continue;
+
+        const statusKey = mapAniListStatus(entry.status);
+        if (!activeStatuses[statusKey]) continue;
+
+        const dedupeKey = `${listType}:${media.id}`;
+        if (collected.has(dedupeKey)) continue;
+
+        const title = media.title?.english || media.title?.romaji || media.title?.native || 'Untitled';
+        const aliases = [
+          media.title?.romaji,
+          media.title?.english,
+          media.title?.native,
+          ...(media.synonyms || []),
+        ].filter(Boolean);
+
+        collected.set(dedupeKey, {
+          id: listType === 'ANIME' ? `anilist_anime_${media.id}` : `anilist_${media.id}`,
+          anilistId: media.id,
+          title,
+          chapter: Math.max(0, Number(entry.progress) || 0),
+          episodeDuration: listType === 'ANIME' && Number(media.duration) > 0 ? Number(media.duration) : null,
+          type: mapAniListMediaType(listType, media),
+          url: media.siteUrl || `https://anilist.co/${listType.toLowerCase()}/${media.id}`,
+          coverUrl: media.coverImage?.large || media.coverImage?.medium || null,
+          aliases,
+          rating: normalizeRating(entry.score),
           review: String(entry.notes || '').trim().slice(0, 1000),
           status: normalizeImportedStatus(entry.status),
         });
@@ -316,6 +390,100 @@ export async function fetchMalEntriesByUsername(
 
   return entries;
 
+}
+
+function mapMalV2Status(raw) {
+  switch (String(raw || '').toLowerCase()) {
+    case 'watching':
+    case 'reading':
+      return 'current';
+    case 'completed':
+      return 'completed';
+    case 'on_hold':
+      return 'onHold';
+    case 'dropped':
+      return 'dropped';
+    case 'plan_to_watch':
+    case 'plan_to_read':
+      return 'planning';
+    default:
+      return 'current';
+  }
+}
+
+export async function fetchConnectedMalEntries(
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const token = await refreshMalTokenIfNeeded();
+  if (!token) throw new Error('Connecte-toi d’abord à MyAnimeList.');
+
+  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
+  const entries = [];
+
+  const fetchKind = async (kind) => {
+    const fields =
+      kind === 'anime'
+        ? 'list_status,media_type,alternative_titles,average_episode_duration'
+        : 'list_status,media_type,alternative_titles';
+
+    let nextUrl = `https://api.myanimelist.net/v2/users/@me/${kind}list?fields=${encodeURIComponent(fields)}&limit=1000`;
+    let count = 0;
+
+    while (nextUrl) {
+      onStatus(`MyAnimeList (${kind}, ${count}...)`);
+      const res = await fetch(nextUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`Erreur API MAL (${res.status}).`);
+
+      const json = await res.json();
+      for (const row of json?.data || []) {
+        const node = row?.node;
+        const ls = row?.list_status;
+        if (!node?.id || !ls) continue;
+
+        const statusKey = mapMalV2Status(ls.status);
+        if (!activeStatuses[statusKey]) continue;
+
+        const alt = node.alternative_titles || {};
+        const title = String(alt.en || node.title || '').trim();
+        if (!title) continue;
+
+        const aliases = [node.title, alt.en, alt.ja, ...(alt.synonyms || [])].filter(Boolean);
+        const progress =
+          kind === 'anime'
+            ? Math.max(0, Number(ls.num_episodes_watched) || 0)
+            : Math.max(0, Number(ls.num_chapters_read) || 0);
+
+        entries.push({
+          id: `mal_${kind}_${node.id}`,
+          malId: node.id,
+          title,
+          chapter: progress,
+          episodeDuration:
+            kind === 'anime' && Number(node.average_episode_duration) > 0
+              ? Math.round(Number(node.average_episode_duration) / 60)
+              : null,
+          type: kind === 'anime' ? 'anime' : mapMalMangaType(node.media_type),
+          url: `https://myanimelist.net/${kind}/${node.id}`,
+          coverUrl: node.main_picture?.large || node.main_picture?.medium || null,
+          aliases,
+          rating: normalizeRating(ls.score),
+          review: '',
+          status: normalizeImportedStatus(ls.status),
+        });
+        count++;
+      }
+
+      nextUrl = json?.paging?.next || null;
+      if (nextUrl) await new Promise((r) => setTimeout(r, 250));
+    }
+  };
+
+  if (includeAnime) await fetchKind('anime');
+  if (includeManga) await fetchKind('manga');
+  return entries;
 }
 
 // =========================================================
@@ -628,17 +796,15 @@ export async function parseImdbCsvFile(
   return entries;
 }
 
-// =========================================================
-// 5. IMPORT TRAKT.TV (par pseudo public)
-// =========================================================
-async function fetchTraktEndpoint(path, clientId) {
-  const res = await fetch(`${TRAKT_API}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      'trakt-api-version': '2',
-      'trakt-api-key': clientId,
-    },
-  });
+async function fetchTraktEndpoint(path, clientId, accessToken = null) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'trakt-api-version': '2',
+    'trakt-api-key': clientId,
+  };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const res = await fetch(`${TRAKT_API}${path}`, { headers });
 
   if (res.status === 401 || res.status === 403) {
     throw new Error('Invalid Trakt Client ID or private Trakt profile.');
@@ -652,33 +818,28 @@ async function fetchTraktEndpoint(path, clientId) {
   return res.json();
 }
 
-export async function fetchTraktEntriesByUsername(
-  username,
-  clientIdInput,
-  { statuses = DEFAULT_STATUSES } = {},
-  onStatus = () => {}
-) {
-  const cleanUser = String(username || '').trim();
-  if (!cleanUser) throw new Error('Please enter a Trakt username.');
-
-  const clientId = String(clientIdInput || DEFAULT_TRAKT_CLIENT_ID || '').trim();
-  if (!clientId) {
-    throw new Error('Please enter a Trakt Client ID (free at trakt.tv/oauth/applications).');
-  }
-
+async function fetchTraktEntriesCore({
+  userSegment,
+  clientId,
+  accessToken = null,
+  statuses = DEFAULT_STATUSES,
+  onStatus = () => {},
+}) {
   const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
-  const encodedUser = encodeURIComponent(cleanUser);
 
   onStatus('Trakt (watched shows)...');
   const watchedList = await fetchTraktEndpoint(
-    `/users/${encodedUser}/watched/shows?extended=full`,
-    clientId
+    `/users/${userSegment}/watched/shows?extended=full`,
+    clientId,
+    accessToken
   );
 
   onStatus('Trakt (ratings)...');
-  const ratingsList = await fetchTraktEndpoint(`/users/${encodedUser}/ratings/shows`, clientId).catch(
-    () => []
-  );
+  const ratingsList = await fetchTraktEndpoint(
+    `/users/${userSegment}/ratings/shows`,
+    clientId,
+    accessToken
+  ).catch(() => []);
 
   const ratingByTraktId = new Map();
   for (const r of Array.isArray(ratingsList) ? ratingsList : []) {
@@ -694,27 +855,31 @@ export async function fetchTraktEntriesByUsername(
     const tid = show?.ids?.trakt;
     if (!show || !tid) continue;
 
-    let watchedEpisodes = 0;
+    let totalWatched = 0;
     let latestSeason = null;
+    let latestEpisode = 0;
 
     if (Array.isArray(item.seasons)) {
       for (const s of item.seasons) {
-        if (Number(s.number) <= 0) continue; // Ignore les spéciaux (Saison 0)
-        const epCount = Array.isArray(s.episodes) ? s.episodes.length : 0;
-        if (epCount > 0) {
-          watchedEpisodes += epCount;
-          if (latestSeason === null || Number(s.number) > latestSeason) {
-            latestSeason = Number(s.number);
+        const sNum = Number(s.number);
+        if (sNum <= 0) continue; // Ignore les spéciaux (Saison 0)
+        const eps = Array.isArray(s.episodes) ? s.episodes : [];
+        if (eps.length > 0) {
+          totalWatched += eps.length;
+          if (latestSeason === null || sNum > latestSeason) {
+            latestSeason = sNum;
+            latestEpisode = Math.max(...eps.map((e) => Number(e.number) || 0));
           }
         }
       }
     }
-    if (watchedEpisodes === 0) {
-      watchedEpisodes = Math.max(0, Number(item.plays) || 0);
+    if (totalWatched === 0) {
+      totalWatched = Math.max(0, Number(item.plays) || 0);
+      latestEpisode = totalWatched;
     }
 
     const aired = Number(show.aired_episodes) || 0;
-    const statusKey = aired > 0 && watchedEpisodes >= aired ? 'completed' : 'current';
+    const statusKey = aired > 0 && totalWatched >= aired ? 'completed' : 'current';
     if (!activeStatuses[statusKey]) continue;
 
     const imdbId = show.ids?.imdb || '';
@@ -724,8 +889,9 @@ export async function fetchTraktEntriesByUsername(
     collected.set(tid, {
       id: imdbId ? `imdb_${imdbId}` : `trakt_${tid}`,
       imdbId,
+      traktId: tid,
       title: show.title || 'Untitled',
-      chapter: watchedEpisodes,
+      chapter: latestEpisode,
       season: latestSeason,
       type: 'series',
       url: `https://trakt.tv/shows/${slug}`,
@@ -738,7 +904,6 @@ export async function fetchTraktEntriesByUsername(
     });
   }
 
-  // Séries notées mais pas encore marquées vues
   for (const r of Array.isArray(ratingsList) ? ratingsList : []) {
     const show = r?.show;
     const tid = show?.ids?.trakt;
@@ -751,6 +916,7 @@ export async function fetchTraktEntriesByUsername(
     collected.set(tid, {
       id: imdbId ? `imdb_${imdbId}` : `trakt_${tid}`,
       imdbId,
+      traktId: tid,
       title: show.title || 'Untitled',
       chapter: 0,
       season: null,
@@ -765,12 +931,12 @@ export async function fetchTraktEntriesByUsername(
     });
   }
 
-  // Watchlist Trakt (si "À voir" est coché)
   if (activeStatuses.planning) {
     onStatus('Trakt (watchlist)...');
     const watchlist = await fetchTraktEndpoint(
-      `/users/${encodedUser}/watchlist/shows?extended=full`,
-      clientId
+      `/users/${userSegment}/watchlist/shows?extended=full`,
+      clientId,
+      accessToken
     ).catch(() => []);
 
     for (const item of Array.isArray(watchlist) ? watchlist : []) {
@@ -785,6 +951,7 @@ export async function fetchTraktEntriesByUsername(
       collected.set(tid, {
         id: imdbId ? `imdb_${imdbId}` : `trakt_${tid}`,
         imdbId,
+        traktId: tid,
         title: show.title || 'Untitled',
         chapter: 0,
         season: null,
@@ -804,8 +971,45 @@ export async function fetchTraktEntriesByUsername(
   if (entries.length > 0) {
     await enrichSeriesWithTVMaze(entries, onStatus);
   }
-
   return entries;
+}
+
+export async function fetchTraktEntriesByUsername(
+  username,
+  clientIdInput,
+  { statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const cleanUser = String(username || '').trim();
+  if (!cleanUser) throw new Error('Please enter a Trakt username.');
+
+  const clientId = String(clientIdInput || DEFAULT_TRAKT_CLIENT_ID || '').trim();
+  if (!clientId) {
+    throw new Error('Missing Trakt Client ID.');
+  }
+
+  return fetchTraktEntriesCore({
+    userSegment: encodeURIComponent(cleanUser),
+    clientId,
+    statuses,
+    onStatus,
+  });
+}
+
+export async function fetchConnectedTraktEntries(
+  { statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const token = await refreshTraktTokenIfNeeded();
+  if (!token) throw new Error('Connecte-toi d’abord à Trakt.');
+
+  return fetchTraktEntriesCore({
+    userSegment: 'me',
+    clientId: DEFAULT_TRAKT_CLIENT_ID,
+    accessToken: token,
+    statuses,
+    onStatus,
+  });
 }
 
 
@@ -862,7 +1066,22 @@ export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
         existing?.rating !== null && existing?.rating !== undefined ? existing.rating : item.rating;
       const mergedReview = existing?.review || item.review || '';
 
+      let mergedSeason = existing?.season ?? item.season ?? null;
+      let mergedChapter = Math.max(Number(existing?.chapter) || 0, Number(item.chapter) || 0);
+      if (item.type === 'series' && item.season != null && existing?.season != null) {
+        if (Number(item.season) > Number(existing.season)) {
+          mergedSeason = Number(item.season);
+          mergedChapter = Number(item.chapter) || 0;
+        } else if (Number(item.season) < Number(existing.season)) {
+          mergedSeason = Number(existing.season);
+          mergedChapter = Number(existing.chapter) || 0;
+        }
+      }
+
       const payload = {
+        ...(existing?.anilistId || item.anilistId ? { anilistId: existing?.anilistId || item.anilistId } : {}),
+        ...(existing?.malId || item.malId ? { malId: existing?.malId || item.malId } : {}),
+        ...(existing?.traktId || item.traktId ? { traktId: existing?.traktId || item.traktId } : {}),
         id: existing ? existing.id : item.id,
         title: existing ? existing.title : item.title,
         chapter: Math.max(Number(existing?.chapter) || 0, Number(item.chapter) || 0),

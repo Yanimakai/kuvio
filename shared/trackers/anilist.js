@@ -102,6 +102,13 @@ export async function getAniListStatus() {
   };
 }
 
+export async function getValidAniListAuth() {
+  const auth = await getStoredAuth();
+  if (!auth?.accessToken) return null;
+  if (auth.expiresAt && Date.now() >= auth.expiresAt) return null;
+  return auth;
+}
+
 function mapBookmarkToAniListType(type) {
   const t = String(type || '').toLowerCase();
   if (t === 'anime') return 'ANIME';

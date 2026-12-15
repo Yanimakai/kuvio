@@ -3,6 +3,9 @@ import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
 import { STORAGE_KEYS } from '../shared/constants.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
+  fetchConnectedAniListEntries,
+  fetchConnectedMalEntries,
+  fetchConnectedTraktEntries,
   fetchAniListEntries,
   fetchMalEntriesByUsername,
   fetchTraktEntriesByUsername,
@@ -3014,6 +3017,54 @@ btnTraktExport?.addEventListener('click', async () => {
     showStatus(res?.error || 'Erreur lors de l’export Trakt.', true);
   }
 });
+
+const btnAniListImport = document.getElementById('btn-anilist-import');
+const btnMalImport = document.getElementById('btn-mal-import');
+const btnTraktImport = document.getElementById('btn-trakt-import');
+
+const FULL_IMPORT_STATUSES = {
+  current: true,
+  completed: true,
+  onHold: true,
+  dropped: true,
+  planning: true,
+};
+
+async function runConnectedTrackerImport(btn, fetcher, label) {
+  if (!btn) return;
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Import...';
+  try {
+    const entries = await fetcher({ statuses: FULL_IMPORT_STATUSES }, (msg) => {
+      btn.textContent = `⏳ ${msg}`;
+    });
+    if (!entries.length) {
+      showStatus(`${label} : aucune œuvre trouvée.`);
+      return;
+    }
+    const res = await importEntriesIntoStorage(entries, (msg) => {
+      btn.textContent = `⏳ Fusion ${msg}`;
+    });
+    await renderList();
+    showStatus(`${label} : ${res.added} ajoutée(s), ${res.updated} mise(s) à jour.`);
+  } catch (err) {
+    showStatus(err?.message || `Erreur import ${label}.`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+btnAniListImport?.addEventListener('click', () =>
+  runConnectedTrackerImport(btnAniListImport, fetchConnectedAniListEntries, 'AniList')
+);
+btnMalImport?.addEventListener('click', () =>
+  runConnectedTrackerImport(btnMalImport, fetchConnectedMalEntries, 'MyAnimeList')
+);
+btnTraktImport?.addEventListener('click', () =>
+  runConnectedTrackerImport(btnTraktImport, fetchConnectedTraktEntries, 'Trakt')
+);
 
 // Initialisation
 async function initPopup() {

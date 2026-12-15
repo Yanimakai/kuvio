@@ -32,7 +32,7 @@ export async function getMalStatus() {
   return { connected: true, username: auth.username || 'Connecté' };
 }
 
-async function refreshMalTokenIfNeeded() {
+export async function refreshMalTokenIfNeeded() {
   const auth = await getStoredAuth();
   if (!auth?.accessToken) return null;
 
