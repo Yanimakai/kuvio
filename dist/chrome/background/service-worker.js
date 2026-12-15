@@ -1,4 +1,25 @@
 import { normalizeTitleKey } from '../shared/sanitizer.js';
+import {
+  connectAniList,
+  disconnectAniList,
+  getAniListStatus,
+  syncBookmarkToAniList,
+  exportAllBookmarksToAniList,
+} from '../shared/trackers/anilist.js';
+import {
+  connectMal,
+  disconnectMal,
+  exportAllBookmarksToMal,
+  getMalStatus,
+  syncBookmarkToMal,
+} from '../shared/trackers/mal.js';
+import {
+  connectTrakt,
+  disconnectTrakt,
+  exportAllBookmarksToTrakt,
+  getTraktStatus,
+  syncBookmarkToTrakt,
+} from '../shared/trackers/trakt.js';
 import { getValidSession, signIn, signOut, signUp } from '../shared/supabase.js';
 import { getSyncMeta, isApplyingRemoteSync, syncNow } from '../shared/sync.js';
 import { resolveMediaWithAniList } from './anilist-api.js';
@@ -6,6 +27,7 @@ import {
   findBookmarkByTitle,
   getAllBookmarks,
   getSettings,
+  saveSettings,
   upsertBookmark,
   findBookmarkByVideoUrl,
 } from '../shared/storage.js';
@@ -15,6 +37,80 @@ const NOVEL_TYPES = ['ln'];
 const VIDEO_TYPES = ['anime', 'series'];
 const videoMetaCache = new Map();
 let videoUpdateQueue = Promise.resolve();
+const lastAniListSyncedChapter = new Map();
+const lastMalSyncedChapter = new Map();
+const lastTraktSyncedKey = new Map();
+
+function triggerAniListSync(bm, { allowAutoComplete = true } = {}) {
+  if (!bm?.id) return Promise.resolve();
+
+  const progress = Math.floor(Number(bm.chapter) || 0);
+  const season = Math.max(1, Math.floor(Number(bm.season) || 1));
+  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning', 'watching', 'reading',].includes(bm.status);
+  const hasRating = bm.rating !== null && bm.rating !== undefined && Number(bm.rating) > 0;
+
+  if (progress <= 0 && !hasExplicitStatus && !hasRating) return Promise.resolve();
+
+  const baseSig = `${season}|${progress}|${bm.status || ''}|${bm.rating ?? ''}`;
+  const animeSig = `${baseSig}|${bm.episodeCompleted ? 1 : 0}|${allowAutoComplete ? 1 : 0}`;
+  const tasks = [];
+
+  // --- AniList ---
+  if (lastAniListSyncedChapter.get(bm.id) !== animeSig) {
+    lastAniListSyncedChapter.set(bm.id, animeSig);
+
+    const payload = {
+      ...bm,
+      anilistId: bm.anilistId || extractAniListId(bm),
+    };
+
+    tasks.push(
+      syncBookmarkToAniList(payload, { allowAutoComplete })
+        .then(async (res) => {
+          if (res?.ok && res.status === 'COMPLETED' && bm.status !== 'completed') {
+            await upsertBookmark({ ...bm, status: 'completed' });
+          }
+        })
+        .catch((err) => {
+          lastAniListSyncedChapter.delete(bm.id);
+          console.warn('[AniList sync] erreur :', err?.message);
+        })
+    );
+  }
+
+  // --- MyAnimeList ---
+  if (lastMalSyncedChapter.get(bm.id) !== animeSig) {
+    lastMalSyncedChapter.set(bm.id, animeSig);
+
+    tasks.push(
+      syncBookmarkToMal(bm, { allowAutoComplete })
+        .then(async (res) => {
+          if (res?.ok && res.status === 'COMPLETED' && bm.status !== 'completed') {
+            await upsertBookmark({ ...bm, status: 'completed' });
+          }
+        })
+        .catch((err) => {
+          lastMalSyncedChapter.delete(bm.id);
+          console.warn('[MAL sync] erreur :', err?.message);
+        })
+    );
+  }
+
+  // --- Trakt (séries uniquement) ---
+  if (bm.type === 'series' && lastTraktSyncedKey.get(bm.id) !== baseSig) {
+    lastTraktSyncedKey.set(bm.id, baseSig);
+
+    tasks.push(
+      syncBookmarkToTrakt(bm).catch((err) => {
+        lastTraktSyncedKey.delete(bm.id);
+        console.warn('[Trakt sync] erreur :', err?.message);
+      })
+    );
+  }
+
+  return Promise.allSettled(tasks);
+}
+
 
 async function syncSidePanelBehavior() {
   if (!chrome.sidePanel?.setPanelBehavior) return;
@@ -321,8 +417,10 @@ async function handlePageDetected(payload) {
         aliases: [title, ...(resolvedLn?.aliases || [])],
         coverUrl: existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null,
       });
+      triggerAniListSync(updated);
       return { status: 'updated', bookmark: updated };
     }
+    
 
     const resolved = await resolveMediaWithAniList(existing.title);
     const finalType = resolved?.mediaType || existing.type || type;
@@ -428,6 +526,8 @@ async function processVideoProgress(payload) {
     }
   }
 
+  
+
   if (!existing || !data.coverUrl) {
     let meta = null;
 
@@ -466,7 +566,20 @@ async function processVideoProgress(payload) {
     data.id = `video_${data.type}_${slug}`;
   }
 
+  const isVideoFinished =
+    Number(data.duration) > 0 && Number(data.timestamp) / Number(data.duration) >= 0.90;
+
+  data.episodeCompleted = isVideoFinished;
+
+  // Passe automatiquement en "watching" si l'œuvre n'a pas encore de statut
+  if (!existing?.status) {
+    data.status = 'watching';
+  }
+
   const saved = await upsertBookmark(data);
+
+
+  triggerAniListSync(saved);
   console.info(
     '[Manga Tracker] Vidéo enregistrée :',
     saved.title,
@@ -475,6 +588,8 @@ async function processVideoProgress(payload) {
     `${saved.timestamp}s`,
     saved.coverUrl ? '(affiche OK)' : '(sans affiche)'
   );
+
+  
   return saved;
 }
 
@@ -771,6 +886,137 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
+
+  if (message?.type === 'SET_SIDE_PANEL') {
+    const enabled = Boolean(message.enabled);
+    saveSettings({ openInSidePanel: enabled })
+      .then(async () => {
+        if (chrome.sidePanel?.setPanelBehavior) {
+          await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: enabled });
+        }
+        sendResponse({ ok: true, enabled });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+    }
+
+  if (message?.type === 'ANILIST_GET_STATUS') {
+    getAniListStatus()
+      .then((status) => sendResponse({ ok: true, ...status }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'ANILIST_CONNECT') {
+    connectAniList()
+      .then((auth) => sendResponse({ ok: true, connected: true, username: auth.username }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'ANILIST_DISCONNECT') {
+    disconnectAniList()
+      .then(() => sendResponse({ ok: true, connected: false }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'ANILIST_EXPORT_ALL') {
+    getAllBookmarks()
+      .then((bookmarks) => {
+        exportAllBookmarksToAniList(bookmarks).catch((err) => {
+          console.warn('[AniList export] erreur :', err?.message);
+          chrome.storage.local.set({
+            anilist_export_state_v1: { running: false, error: err?.message || 'Erreur export' },
+          });
+        });
+        sendResponse({ ok: true, started: true });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Erreur export AniList' }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_GET_STATUS') {
+    getMalStatus()
+      .then((status) => sendResponse({ ok: true, ...status }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_CONNECT') {
+    connectMal()
+      .then((auth) => sendResponse({ ok: true, connected: true, username: auth.username }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_DISCONNECT') {
+    disconnectMal()
+      .then(() => sendResponse({ ok: true, connected: false }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'MAL_EXPORT_ALL') {
+    getAllBookmarks()
+      .then((bookmarks) => {
+        exportAllBookmarksToMal(bookmarks).catch((err) => {
+          console.warn('[MAL export] erreur :', err?.message);
+          chrome.storage.local.set({
+            mal_export_state_v1: { running: false, error: err?.message || 'Erreur export MAL' },
+          });
+        });
+        sendResponse({ ok: true, started: true });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Erreur export MAL' }));
+    return true;
+  }
+
+  if (message?.type === 'TRAKT_GET_STATUS') {
+    getTraktStatus()
+      .then((status) => sendResponse({ ok: true, ...status }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'TRAKT_CONNECT') {
+    connectTrakt()
+      .then((auth) => sendResponse({ ok: true, connected: true, username: auth.username }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'TRAKT_DISCONNECT') {
+    disconnectTrakt()
+      .then(() => sendResponse({ ok: true, connected: false }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'TRAKT_EXPORT_ALL') {
+    getAllBookmarks()
+      .then((bookmarks) => {
+        exportAllBookmarksToTrakt(bookmarks).catch((err) => {
+          console.warn('[Trakt export] erreur :', err?.message);
+          chrome.storage.local.set({
+            trakt_export_state_v1: { running: false, error: err?.message || 'Erreur export Trakt' },
+          });
+        });
+        sendResponse({ ok: true, started: true });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Erreur export Trakt' }));
+    return true;
+  }
+
+  if (message?.type === 'TRACKER_SYNC_BOOKMARK' && message.bookmark) {
+    triggerAniListSync(message.bookmark, {
+      allowAutoComplete: message.allowAutoComplete !== false,
+    })
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
   if (message?.type === 'AUTH_GET_STATUS') {
     Promise.all([getValidSession(), getSyncMeta()])
       .then(([session, meta]) =>
@@ -839,7 +1085,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.action === 'PAGE_DETECTED' && message.payload) {
     handlePageDetected(message.payload)
-      .then((result) => sendResponse({ ok: true, ...result }))
+      .then((result) => {
+        if (result?.bookmark && result.status !== 'needs_confirmation') {
+          triggerAniListSync(result.bookmark);
+        }
+        sendResponse({ ok: true, ...result });
+      })
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
@@ -861,12 +1112,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message?.action === 'CHAPTER_PROGRESS_UPDATE' && message.payload) {
-    handleChapterProgress(message.payload)
-      .then((result) => sendResponse({ ok: true, ...result }))
-      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+  if (message?.action === 'CONFIRM_UPDATE' && message.payload) {
+    handleConfirmUpdate(message.payload)
+      .then((result) => {
+        if (result?.bookmark) triggerAniListSync(result.bookmark);
+        sendResponse({ ok: true, ...result });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
+
+  
 
   return false;
 });

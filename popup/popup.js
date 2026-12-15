@@ -997,7 +997,7 @@ btnCancelManual.addEventListener('click', () => {
 manualForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    await upsertBookmark({
+    const saved = await upsertBookmark({
       title: manualTitle.value,
       chapter: manualChapter.value,
       type: manualType.value,
@@ -3046,7 +3046,7 @@ async function runConnectedTrackerImport(btn, fetcher, label) {
     const res = await importEntriesIntoStorage(entries, (msg) => {
       btn.textContent = `⏳ Fusion ${msg}`;
     });
-    await renderList();
+    await loadBookmarks();
     showStatus(`${label} : ${res.added} ajoutée(s), ${res.updated} mise(s) à jour.`);
   } catch (err) {
     showStatus(err?.message || `Erreur import ${label}.`, true);

@@ -14,7 +14,7 @@ export const LANGUAGES = [
 
 export const TRANSLATIONS = {
   en: {
-    cloudTitle: '☁️ Account & Cloud Sync',
+    cloudTitle: ' Account & Cloud Sync',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Password (6+ chars)',
     cloudSignIn: 'Sign in',
@@ -31,7 +31,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Account created! Check your email to confirm.',
     cloudSignedOutMsg: 'Signed out.',
     cloudSyncedStats: 'Synced ({pushed} sent, {pulled} received).',
-    searchPlaceholder: 'Search a title...',
+    searchPlaceholder: 'Search',
     filterAll: 'All',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -141,7 +141,7 @@ export const TRANSLATIONS = {
   },
 
   fr: {
-    cloudTitle: '☁️ Compte & Synchro Cloud',
+    cloudTitle: ' Compte & Synchro Cloud',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Mot de passe (6+ car.)',
     cloudSignIn: 'Connexion',
@@ -158,7 +158,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Compte créé ! Vérifie tes emails pour confirmer.',
     cloudSignedOutMsg: 'Déconnecté.',
     cloudSyncedStats: 'Synchronisé ({pushed} envoyé(s), {pulled} reçu(s)).',
-    searchPlaceholder: 'Rechercher un titre...',
+    searchPlaceholder: 'Rechercher',
     filterAll: 'Tous',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -268,7 +268,7 @@ export const TRANSLATIONS = {
   },
 
   zh: {
-    cloudTitle: '☁️ 账号与云端同步',
+    cloudTitle: ' 账号与云端同步',
     cloudEmailPlaceholder: '邮箱',
     cloudPasswordPlaceholder: '密码（至少6位）',
     cloudSignIn: '登录',
@@ -285,7 +285,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: '账号已创建！请查收验证邮件。',
     cloudSignedOutMsg: '已退出登录。',
     cloudSyncedStats: '同步完成（上传 {pushed}，下载 {pulled}）。',
-    searchPlaceholder: '搜索标题...',
+    searchPlaceholder: '搜索',
     filterAll: '全部',
     catManga: '日漫',
     catManhwa: '韩漫',
@@ -395,7 +395,7 @@ export const TRANSLATIONS = {
   },
 
   es: {
-    cloudTitle: '☁️ Cuenta y Sincronización',
+    cloudTitle: ' Cuenta y Sincronización',
     cloudEmailPlaceholder: 'Correo electrónico',
     cloudPasswordPlaceholder: 'Contraseña (6+ car.)',
     cloudSignIn: 'Iniciar sesión',
@@ -412,7 +412,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: '¡Cuenta creada! Revisa tu correo para confirmar.',
     cloudSignedOutMsg: 'Sesión cerrada.',
     cloudSyncedStats: 'Sincronizado ({pushed} enviados, {pulled} recibidos).',
-    searchPlaceholder: 'Buscar un título...',
+    searchPlaceholder: 'Buscar',
     filterAll: 'Todos',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -522,7 +522,7 @@ export const TRANSLATIONS = {
   },
 
   ar: {
-    cloudTitle: '☁️ الحساب والمزامنة السحابية',
+    cloudTitle: ' الحساب والمزامنة السحابية',
     cloudEmailPlaceholder: 'البريد الإلكتروني',
     cloudPasswordPlaceholder: 'كلمة المرور (6+ أحرف)',
     cloudSignIn: 'تسجيل الدخول',
@@ -539,7 +539,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'تم إنشاء الحساب! تحقق من بريدك للتأكيد.',
     cloudSignedOutMsg: 'تم تسجيل الخروج.',
     cloudSyncedStats: 'تمت المزامنة (إرسال {pushed}، استلام {pulled}).',
-    searchPlaceholder: 'ابحث عن عنوان...',
+    searchPlaceholder: 'بحث',
     filterAll: 'الكل',
     catManga: 'مانجا',
     catManhwa: 'مانهوا',
@@ -649,7 +649,7 @@ export const TRANSLATIONS = {
   },
 
   pt: {
-    cloudTitle: '☁️ Conta e Sincronização',
+    cloudTitle: ' Conta e Sincronização',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Senha (6+ car.)',
     cloudSignIn: 'Entrar',
@@ -666,7 +666,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Conta criada! Verifique seu email para confirmar.',
     cloudSignedOutMsg: 'Desconectado.',
     cloudSyncedStats: 'Sincronizado ({pushed} enviados, {pulled} recebidos).',
-    searchPlaceholder: 'Pesquisar um título...',
+    searchPlaceholder: 'Pesquisar',
     filterAll: 'Todos',
     catManga: 'Mangá',
     catManhwa: 'Manhwa',
@@ -776,7 +776,7 @@ export const TRANSLATIONS = {
   },
 
   id: {
-    cloudTitle: '☁️ Akun & Sinkronisasi Cloud',
+    cloudTitle: ' Akun & Sinkronisasi Cloud',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Kata sandi (6+ kar.)',
     cloudSignIn: 'Masuk',
@@ -793,7 +793,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Akun dibuat! Cek email untuk konfirmasi.',
     cloudSignedOutMsg: 'Berhasil keluar.',
     cloudSyncedStats: 'Tersinkronisasi ({pushed} dikirim, {pulled} diterima).',
-    searchPlaceholder: 'Cari judul...',
+    searchPlaceholder: 'Cari',
     filterAll: 'Semua',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -903,7 +903,7 @@ export const TRANSLATIONS = {
   },
 
   ja: {
-    cloudTitle: '☁️ アカウントとクラウド同期',
+    cloudTitle: ' アカウントとクラウド同期',
     cloudEmailPlaceholder: 'メールアドレス',
     cloudPasswordPlaceholder: 'パスワード（6文字以上）',
     cloudSignIn: 'ログイン',
@@ -920,7 +920,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'アカウントを作成しました！メールを確認してください。',
     cloudSignedOutMsg: 'ログアウトしました。',
     cloudSyncedStats: '同期完了（送信 {pushed}、受信 {pulled}）。',
-    searchPlaceholder: 'タイトルを検索...',
+    searchPlaceholder: '検索',
     filterAll: 'すべて',
     catManga: '漫画',
     catManhwa: 'マンファ',
@@ -1030,7 +1030,7 @@ export const TRANSLATIONS = {
   },
 
   ru: {
-    cloudTitle: '☁️ Аккаунт и Облако',
+    cloudTitle: ' Аккаунт и Облако',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Пароль (6+ симв.)',
     cloudSignIn: 'Войти',
@@ -1047,7 +1047,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Аккаунт создан! Подтвердите email.',
     cloudSignedOutMsg: 'Вы вышли из аккаунта.',
     cloudSyncedStats: 'Синхронизировано (отправлено: {pushed}, получено: {pulled}).',
-    searchPlaceholder: 'Поиск по названию...',
+    searchPlaceholder: 'Поиск',
     filterAll: 'Все',
     catManga: 'Манга',
     catManhwa: 'Манхва',
@@ -1157,7 +1157,7 @@ export const TRANSLATIONS = {
   },
 
   de: {
-    cloudTitle: '☁️ Konto & Cloud-Sync',
+    cloudTitle: ' Konto & Cloud-Sync',
     cloudEmailPlaceholder: 'E-Mail',
     cloudPasswordPlaceholder: 'Passwort (6+ Zeichen)',
     cloudSignIn: 'Anmelden',
@@ -1174,7 +1174,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Konto erstellt! Bestätige deine E-Mail.',
     cloudSignedOutMsg: 'Abgemeldet.',
     cloudSyncedStats: 'Synchronisiert ({pushed} gesendet, {pulled} empfangen).',
-    searchPlaceholder: 'Titel suchen...',
+    searchPlaceholder: 'Suchen',
     filterAll: 'Alle',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -1284,7 +1284,7 @@ export const TRANSLATIONS = {
   },
 
   it: {
-    cloudTitle: '☁️ Account e Sync Cloud',
+    cloudTitle: ' Account e Sync Cloud',
     cloudEmailPlaceholder: 'Email',
     cloudPasswordPlaceholder: 'Password (6+ car.)',
     cloudSignIn: 'Accedi',
@@ -1301,7 +1301,7 @@ export const TRANSLATIONS = {
     cloudConfirmEmailMsg: 'Account creato! Controlla la tua email per confermare.',
     cloudSignedOutMsg: 'Disconnesso.',
     cloudSyncedStats: 'Sincronizzato ({pushed} inviati, {pulled} ricevuti).',
-    searchPlaceholder: 'Cerca un titolo...',
+    searchPlaceholder: 'Cerca',
     filterAll: 'Tutti',
     catManga: 'Manga',
     catManhwa: 'Manhwa',
@@ -1455,6 +1455,271 @@ const RELEASE_BADGE_TRANSLATIONS = {
   it: { releaseEpShort: 'Ep.', releaseOut: 'disp.', releaseNewEp: 'Nuovo ep. disponibile', releaseInDays: 'tra {d}g', releaseToday: 'oggi' },
 };
 
+const TIERLIST_ADVANCED_TRANSLATIONS = {
+  en: {
+    tierlistAdvanced: '⚙ Advanced settings',
+    tierlistReset: 'Reset',
+    tierlistHint: 'Define each tier from highest to lowest (minimum rating included, out of 10).',
+    tierlistAddTier: 'Add tier',
+  },
+  fr: {
+    tierlistAdvanced: '⚙ Paramètres avancés',
+    tierlistReset: 'Réinitialiser',
+    tierlistHint: 'Définis chaque palier du plus haut au plus bas (note minimale incluse, sur 10).',
+    tierlistAddTier: 'Ajouter un palier',
+  },
+  zh: {
+    tierlistAdvanced: '⚙ 高级设置',
+    tierlistReset: '重置',
+    tierlistHint: '从高到低定义每个等级（包含最低分，满分10分）。',
+    tierlistAddTier: '添加等级',
+  },
+  es: {
+    tierlistAdvanced: '⚙ Ajustes avanzados',
+    tierlistReset: 'Restablecer',
+    tierlistHint: 'Define cada nivel de mayor a menor (nota mínima incluida, sobre 10).',
+    tierlistAddTier: 'Añadir nivel',
+  },
+  ar: {
+    tierlistAdvanced: '⚙ إعدادات متقدمة',
+    tierlistReset: 'إعادة تعيين',
+    tierlistHint: 'حدّد كل مستوى من الأعلى إلى الأدنى (يشمل الحد الأدنى للتقييم، من 10).',
+    tierlistAddTier: 'إضافة مستوى',
+  },
+  pt: {
+    tierlistAdvanced: '⚙ Configurações avançadas',
+    tierlistReset: 'Redefinir',
+    tierlistHint: 'Defina cada nível do maior para o menor (nota mínima incluída, de 0 a 10).',
+    tierlistAddTier: 'Adicionar nível',
+  },
+  id: {
+    tierlistAdvanced: '⚙ Pengaturan lanjutan',
+    tierlistReset: 'Reset',
+    tierlistHint: 'Tentukan setiap tier dari tertinggi ke terendah (nilai minimum termasuk, dari 10).',
+    tierlistAddTier: 'Tambah tier',
+  },
+  ja: {
+    tierlistAdvanced: '⚙ 詳細設定',
+    tierlistReset: 'リセット',
+    tierlistHint: '各ティアを高い順に定義します（最低評価を含む、10点満点）。',
+    tierlistAddTier: 'ティアを追加',
+  },
+  ru: {
+    tierlistAdvanced: '⚙ Расширенные настройки',
+    tierlistReset: 'Сбросить',
+    tierlistHint: 'Задайте каждый тир от высшего к низшему (минимальная оценка включительно, из 10).',
+    tierlistAddTier: 'Добавить тир',
+  },
+  de: {
+    tierlistAdvanced: '⚙ Erweiterte Einstellungen',
+    tierlistReset: 'Zurücksetzen',
+    tierlistHint: 'Definiere jede Stufe von oben nach unten (Mindestbewertung inklusive, von 10).',
+    tierlistAddTier: 'Stufe hinzufügen',
+  },
+  it: {
+    tierlistAdvanced: '⚙ Impostazioni avanzate',
+    tierlistReset: 'Ripristina',
+    tierlistHint: 'Definisci ogni livello dal più alto al più basso (voto minimo incluso, su 10).',
+    tierlistAddTier: 'Aggiungi livello',
+  },
+};
+
 for (const [lang, entries] of Object.entries(RELEASE_BADGE_TRANSLATIONS)) {
   if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
 }
+
+for (const [lang, entries] of Object.entries(TIERLIST_ADVANCED_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+
+const EXTRA_UI_TRANSLATIONS = {
+  en: {
+    trackersTitle: 'External Trackers',
+    trackerNotConnected: '{name}: not connected',
+    trackerLink: 'Link {name}',
+    trackerUnlink: 'Unlink',
+    trackerExportAll: ' Export all to {name}',
+    statusAll: 'All statuses',
+    statusWatching: 'Watching',
+    statusCompleted: 'Completed',
+    statusOnHold: 'On Hold',
+    statusDropped: 'Dropped',
+    statusPlanning: 'Plan to Watch',
+    sortStatusWatching: 'Watching first',
+    sortStatusCompleted: 'Completed first',
+  },
+  fr: {
+    trackersTitle: 'Trackers externes',
+    trackerNotConnected: '{name} : non connecté',
+    trackerLink: 'Lier {name}',
+    trackerUnlink: 'Délier',
+    trackerExportAll: 'Tout exporter vers {name}',
+    statusAll: 'Tous les statuts',
+    statusWatching: 'En cours',
+    statusCompleted: 'Complété',
+    statusOnHold: 'En pause',
+    statusDropped: 'Abandonné',
+    statusPlanning: 'À voir / lire',
+    sortStatusWatching: 'En cours d’abord',
+    sortStatusCompleted: 'Complétés d’abord',
+  },
+  zh: {
+    trackersTitle: '外部追踪平台',
+    trackerNotConnected: '{name}：未连接',
+    trackerLink: '绑定 {name}',
+    trackerUnlink: '解绑',
+    trackerExportAll: '全部导出到 {name}',
+    statusAll: '全部状态',
+    statusWatching: '在看 / 在读',
+    statusCompleted: '已完成',
+    statusOnHold: '搁置',
+    statusDropped: '已放弃',
+    statusPlanning: '想看 / 想读',
+    sortStatusWatching: '在看优先',
+    sortStatusCompleted: '已完成优先',
+  },
+  es: {
+    trackersTitle: 'Trackers externos',
+    trackerNotConnected: '{name}: no conectado',
+    trackerLink: 'Vincular {name}',
+    trackerUnlink: 'Desvincular',
+    trackerExportAll: 'Exportar todo a {name}',
+    statusAll: 'Todos los estados',
+    statusWatching: 'Viendo',
+    statusCompleted: 'Completado',
+    statusOnHold: 'En pausa',
+    statusDropped: 'Abandonado',
+    statusPlanning: 'Por ver',
+    sortStatusWatching: 'En curso primero',
+    sortStatusCompleted: 'Completados primero',
+  },
+  ar: {
+    trackersTitle: 'المتتبعات الخارجية',
+    trackerNotConnected: '{name}: غير متصل',
+    trackerLink: 'ربط {name}',
+    trackerUnlink: 'إلغاء الربط',
+    trackerExportAll: 'تصدير الكل إلى {name}',
+    statusAll: 'كل الحالات',
+    statusWatching: 'أشاهد',
+    statusCompleted: 'مكتمل',
+    statusOnHold: 'متوقف',
+    statusDropped: 'متروك',
+    statusPlanning: 'أخطط للمشاهدة',
+    sortStatusWatching: 'قيد المشاهدة أولاً',
+    sortStatusCompleted: 'المكتملة أولاً',
+  },
+  pt: {
+    trackersTitle: 'Trackers externos',
+    trackerNotConnected: '{name}: não conectado',
+    trackerLink: 'Vincular {name}',
+    trackerUnlink: 'Desvincular',
+    trackerExportAll: 'Exportar tudo para {name}',
+    statusAll: 'Todos os status',
+    statusWatching: 'Assistindo',
+    statusCompleted: 'Concluído',
+    statusOnHold: 'Em pausa',
+    statusDropped: 'Abandonado',
+    statusPlanning: 'Planejado',
+    sortStatusWatching: 'Em andamento primeiro',
+    sortStatusCompleted: 'Concluídos primeiro',
+  },
+  id: {
+    trackersTitle: 'Tracker Eksternal',
+    trackerNotConnected: '{name}: belum terhubung',
+    trackerLink: 'Hubungkan {name}',
+    trackerUnlink: 'Putuskan',
+    trackerExportAll: 'Ekspor semua ke {name}',
+    statusAll: 'Semua status',
+    statusWatching: 'Ditonton',
+    statusCompleted: 'Selesai',
+    statusOnHold: 'Ditunda',
+    statusDropped: 'Dihentikan',
+    statusPlanning: 'Rencana',
+    sortStatusWatching: 'Sedang ditonton dulu',
+    sortStatusCompleted: 'Selesai dulu',
+  },
+  ja: {
+    trackersTitle: '外部トラッカー',
+    trackerNotConnected: '{name}: 未接続',
+    trackerLink: '{name} を連携',
+    trackerUnlink: '連携解除',
+    trackerExportAll: '{name} にすべてエクスポート',
+    statusAll: 'すべてのステータス',
+    statusWatching: '視聴中',
+    statusCompleted: '完了',
+    statusOnHold: '一時停止',
+    statusDropped: '中止',
+    statusPlanning: '見たい',
+    sortStatusWatching: '視聴中を先に',
+    sortStatusCompleted: '完了を先に',
+  },
+  ru: {
+    trackersTitle: 'Внешние трекеры',
+    trackerNotConnected: '{name}: не подключено',
+    trackerLink: 'Привязать {name}',
+    trackerUnlink: 'Отвязать',
+    trackerExportAll: 'Экспортировать всё в {name}',
+    statusAll: 'Все статусы',
+    statusWatching: 'Смотрю',
+    statusCompleted: 'Завершено',
+    statusOnHold: 'Отложено',
+    statusDropped: 'Брошено',
+    statusPlanning: 'В планах',
+    sortStatusWatching: 'Сначала в процессе',
+    sortStatusCompleted: 'Сначала завершённые',
+  },
+  de: {
+    trackersTitle: 'Externe Tracker',
+    trackerNotConnected: '{name}: nicht verbunden',
+    trackerLink: '{name} verknüpfen',
+    trackerUnlink: 'Trennen',
+    trackerExportAll: 'Alles nach {name} exportieren',
+    statusAll: 'Alle Status',
+    statusWatching: 'Laufend',
+    statusCompleted: 'Abgeschlossen',
+    statusOnHold: 'Pausiert',
+    statusDropped: 'Abgebrochen',
+    statusPlanning: 'Geplant',
+    sortStatusWatching: 'Laufend zuerst',
+    sortStatusCompleted: 'Abgeschlossen zuerst',
+  },
+  it: {
+    trackersTitle: 'Tracker esterni',
+    trackerNotConnected: '{name}: non connesso',
+    trackerLink: 'Collega {name}',
+    trackerUnlink: 'Scollega',
+    trackerExportAll: 'Esporta tutto su {name}',
+    statusAll: 'Tutti gli stati',
+    statusWatching: 'In corso',
+    statusCompleted: 'Completato',
+    statusOnHold: 'In pausa',
+    statusDropped: 'Abbandonato',
+    statusPlanning: 'Da vedere',
+    sortStatusWatching: 'Prima in corso',
+    sortStatusCompleted: 'Prima completati',
+  },
+};
+
+for (const [lang, entries] of Object.entries(EXTRA_UI_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+
+
+const SETTINGS_TABS_TRANSLATIONS = {
+  en: { settingsTabGeneral: 'General', settingsTabLibrary: 'Library', settingsTabSync: 'Sync', settingsTabReading: 'Reading' },
+  fr: { settingsTabGeneral: 'Général', settingsTabLibrary: 'Bibliothèque', settingsTabSync: 'Synchro', settingsTabReading: 'Lecture' },
+  zh: { settingsTabGeneral: '常规', settingsTabLibrary: '书架', settingsTabSync: '同步', settingsTabReading: '阅读' },
+  es: { settingsTabGeneral: 'General', settingsTabLibrary: 'Biblioteca', settingsTabSync: 'Sync', settingsTabReading: 'Lectura' },
+  ar: { settingsTabGeneral: 'عام', settingsTabLibrary: 'المكتبة', settingsTabSync: 'المزامنة', settingsTabReading: 'القراءة' },
+  pt: { settingsTabGeneral: 'Geral', settingsTabLibrary: 'Biblioteca', settingsTabSync: 'Sync', settingsTabReading: 'Leitura' },
+  id: { settingsTabGeneral: 'Umum', settingsTabLibrary: 'Pustaka', settingsTabSync: 'Sinkron', settingsTabReading: 'Baca' },
+  ja: { settingsTabGeneral: '一般', settingsTabLibrary: 'ライブラリ', settingsTabSync: '同期', settingsTabReading: '読書' },
+  ru: { settingsTabGeneral: 'Общие', settingsTabLibrary: 'Библиотека', settingsTabSync: 'Синхр.', settingsTabReading: 'Чтение' },
+  de: { settingsTabGeneral: 'Allgemein', settingsTabLibrary: 'Bibliothek', settingsTabSync: 'Sync', settingsTabReading: 'Lesen' },
+  it: { settingsTabGeneral: 'Generale', settingsTabLibrary: 'Libreria', settingsTabSync: 'Sync', settingsTabReading: 'Lettura' },
+};
+
+for (const [lang, entries] of Object.entries(SETTINGS_TABS_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+
