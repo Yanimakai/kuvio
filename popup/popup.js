@@ -45,6 +45,7 @@ import {
   generateProfileCardBlob,
   generateRecommendationCardBlob,
 } from '../shared/social.js';
+import { USER_PROFILES } from '../shared/constants.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchConnectedAniListEntries,
@@ -58,9 +59,9 @@ import {
   parseMalXmlFile,
 } from '../shared/importer.js';
 
-const CATEGORY_ORDER = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'ln', 'other'];
-const READING_CATEGORIES = new Set(['manga', 'manhwa', 'manhua', 'ln']);
-const VIDEO_CATEGORIES = new Set(['anime', 'series']);
+const CATEGORY_ORDER = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'book', 'ln', 'youtube', 'other'];
+const READING_CATEGORIES = new Set(['manga', 'manhwa', 'manhua', 'ln', 'book']);
+const VIDEO_CATEGORIES = new Set(['anime', 'series', 'movie', 'youtube']);
 const COMMA_DECIMAL_LANGS = new Set(['fr', 'es', 'pt', 'de', 'it', 'ru', 'id']);
 const CATEGORY_I18N_KEY = {
   manga: 'catManga',
@@ -68,8 +69,18 @@ const CATEGORY_I18N_KEY = {
   manhua: 'catManhua',
   anime: 'catAnime',
   series: 'catSeries',
+  movie: 'catMovie',
+  book: 'catBook',
   ln: 'catLn',
+  youtube: 'catYoutube',
   other: 'catOther',
+};
+
+const PROFILE_NAME_KEY = {
+  otaku: 'profileOtaku',
+  cine: 'profileCine',
+  reader: 'profileReader',
+  all: 'profileAll',
 };
 
 // Éléments DOM
@@ -668,6 +679,46 @@ function formatTimecode(seconds) {
 function formatEpisodePill(bm) {
   const isVideo = VIDEO_CATEGORIES.has(bm.type);
   const lang = getLanguage();
+
+  // Films : affiche "Vu ✓" ou le timecode (jamais "Ép. 1")
+  if (bm.type === 'movie') {
+    const totalSec = Number(bm.duration) > 0 ? Number(bm.duration) : 0;
+    const isMovieDone =
+      Boolean(bm.episodeCompleted) ||
+      bm.status === 'completed' ||
+      (totalSec > 0 && Number(bm.timestamp) / totalSec >= 0.9);
+    if (isMovieDone) {
+      return { text: `${t('unitWatched')} ✓`, done: true };
+    }
+    if (bm.timestamp > 10) {
+      const durPart = totalSec > 60 ? ` / ${formatTimecode(totalSec)}` : '';
+      return { text: `${formatTimecode(bm.timestamp)}${durPart}`, done: false };
+    }
+    return { text: t('unitMovie'), done: false };
+  }
+
+  // YouTube : playlist (#N · mm:ss) ou vidéo longue (mm:ss / hh:mm:ss)
+  if (bm.type === 'youtube') {
+    const isPlaylist = String(bm.id || '').startsWith('yt_pl_') || Number(bm.chapter) > 1;
+    const totalSec = Number(bm.duration) > 0 ? Number(bm.duration) : 0;
+    const isDone =
+      Boolean(bm.episodeCompleted) ||
+      bm.status === 'completed' ||
+      (totalSec > 0 && Number(bm.timestamp) / totalSec >= 0.9);
+    if (isPlaylist) {
+      const base = `${t('unitVideoShort')} ${bm.chapter || 1}`;
+      if (isDone) return { text: `${base} ✓`, done: true };
+      if (bm.timestamp > 10) return { text: `${base} · ${formatTimecode(bm.timestamp)}`, done: false };
+      return { text: base, done: false };
+    }
+    if (isDone) return { text: `${t('unitWatched')} ✓`, done: true };
+    if (bm.timestamp > 10) {
+      const durPart = totalSec > 60 ? ` / ${formatTimecode(totalSec)}` : '';
+      return { text: `${formatTimecode(bm.timestamp)}${durPart}`, done: false };
+    }
+    return { text: t('catYoutube'), done: false };
+  }
+
   if (isVideo) {
     const seasonPrefix = bm.season ? `S${bm.season} ` : '';
     const epBase = lang === 'zh' ? `第${bm.chapter}集` : `${t('unitEpShort')} ${bm.chapter}`;
@@ -694,7 +745,7 @@ function formatEpisodePill(bm) {
     return { text: epLabel, done: false };
   }
 
-  // Mangas / Manhwas / LN
+  // Mangas / Manhwas / Livres / LN
   const chBase = lang === 'zh' ? `第${bm.chapter}话` : `${t('unitChShort')} ${bm.chapter}`;
   const pct = Math.max(0, Math.min(100, Math.round(Number(bm.chapterProgress) || 0)));
   const displayPct = pct >= 95 ? 100 : pct;
@@ -1372,7 +1423,9 @@ function renderList() {
   listEl.appendChild(fragment);
 }
 
+const welcomePanel = document.getElementById('welcome-panel');
 const ALL_PANELS = [
+  welcomePanel,
   manualPanel,
   discoverPanel,
   bridgePanel,
@@ -3746,15 +3799,18 @@ btnSaveReview.addEventListener('click', async () => {
 });
 
 // --- Statistiques (Lecture vs Vidéo + filtres + temps passé) ---
-const STATS_READING_ORDER = ['manga', 'manhwa', 'manhua', 'ln', 'other'];
-const STATS_VIDEO_ORDER = ['anime', 'series'];
+const STATS_READING_ORDER = ['manga', 'manhwa', 'manhua', 'ln', 'book', 'other'];
+const STATS_VIDEO_ORDER = ['anime', 'series', 'movie', 'youtube'];
 const STATS_CATEGORY_COLORS = {
   manga: '#60a5fa',
   manhwa: '#34d399',
   manhua: '#a78bfa',
   ln: '#f5b841',
+  book: '#14b8a6',
   anime: '#f472b6',
   series: '#fb923c',
+  movie: '#f43f5e',
+  youtube: '#ef4444',
   other: '#8b93a7',
 };
 
@@ -3847,6 +3903,33 @@ function computeVideoWatchTime(items) {
   let isApprox = false;
 
   for (const bm of items) {
+    if (bm.type === 'movie') {
+      const durMin = Number(bm.duration) >= 120 ? Math.round(Number(bm.duration) / 60) : 0;
+      const isDone = Boolean(bm.episodeCompleted) || bm.status === 'completed';
+      if (isDone) {
+        totalMinutes += durMin || 110;
+        if (!durMin) isApprox = true;
+      } else if (Number(bm.timestamp) >= 60) {
+        totalMinutes += Math.round(Number(bm.timestamp) / 60);
+      }
+      continue;
+    }
+
+    if (bm.type === 'youtube') {
+      const durMin = Number(bm.duration) >= 120 ? Math.round(Number(bm.duration) / 60) : 0;
+      const idx = Math.max(0, Number(bm.chapter) || 0);
+      const isPlaylist = String(bm.id || '').startsWith('yt_pl_') || idx > 1;
+      if (isPlaylist && idx > 1) {
+        totalMinutes += (idx - 1) * (durMin || 20) + Math.round((Number(bm.timestamp) || 0) / 60);
+        if (!durMin) isApprox = true;
+      } else if (Number(bm.timestamp) >= 60) {
+        totalMinutes += Math.round(Number(bm.timestamp) / 60);
+      } else if (bm.status === 'completed' && durMin > 0) {
+        totalMinutes += durMin;
+      }
+      continue;
+    }
+
     const episodes = Math.max(0, Number(bm.chapter) || 0);
     let minsPerEp = Number(bm.episodeDuration) || 0;
 
@@ -4519,6 +4602,7 @@ function applySettingsToUI() {
   settingsCategories.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
     cb.checked = enabled.includes(cb.value);
   });
+  syncProfileCardsHighlight();
   settingResumeScroll.checked = appSettings.resumeScrollEnabled;
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
   if (settingCinemaMode) settingCinemaMode.checked = appSettings.cinemaModeEnabled !== false;
@@ -4590,11 +4674,100 @@ settingsCategories.addEventListener('change', async () => {
   }
 
   const nextMerged = pruneMergedCategories(checked, appSettings.mergedCategories);
-  appSettings = await saveSettings({ enabledCategories: checked, mergedCategories: nextMerged });
+  appSettings = await saveSettings({
+    enabledCategories: checked,
+    mergedCategories: nextMerged,
+    userProfile: detectMatchingProfileId(checked),
+    onboardingDone: true,
+  });
   applySettingsToUI();
   renderList();
   showStatus(t('settingsSaved'));
 });
+
+// --- Profils rapides & Onboarding Studio (Ouverture Grand Public) ---
+const welcomeProfilesGrid = document.getElementById('welcome-profiles-grid');
+const btnWelcomeCustom = document.getElementById('btn-welcome-custom');
+const settingsProfilesGrid = document.getElementById('settings-profiles-grid');
+
+document.getElementById('manual-type')?.addEventListener('change', (e) => {
+  const chInput = document.getElementById('manual-chapter');
+  if (chInput && e.target.value === 'movie' && !chInput.value) {
+    chInput.value = '1';
+  }
+});
+
+function detectMatchingProfileId(enabledCats) {
+  const set = new Set(enabledCats || []);
+  for (const prof of USER_PROFILES) {
+    if (prof.categories.length === set.size && prof.categories.every((c) => set.has(c))) {
+      return prof.id;
+    }
+  }
+  return '';
+}
+
+function syncProfileCardsHighlight() {
+  const matchedId = detectMatchingProfileId(appSettings.enabledCategories);
+  document.querySelectorAll('.profile-card[data-profile-id]').forEach((card) => {
+    card.classList.toggle('is-active', card.dataset.profileId === matchedId);
+  });
+}
+
+async function applyQuickProfile(profileId, { closeWelcome = false } = {}) {
+  const prof = USER_PROFILES.find((p) => p.id === profileId);
+  if (!prof) return;
+  const nextCategories = [...prof.categories];
+  const nextMerged = pruneMergedCategories(nextCategories, appSettings.mergedCategories);
+  appSettings = await saveSettings({
+    enabledCategories: nextCategories,
+    mergedCategories: nextMerged,
+    userProfile: prof.id,
+    onboardingDone: true,
+  });
+  if (closeWelcome) welcomePanel?.classList.add('hidden');
+  applySettingsToUI();
+  renderList();
+  const label = t(PROFILE_NAME_KEY[prof.id] || 'profileOtaku');
+  showStatus(t('profileAppliedToast').replace('{name}', label));
+}
+
+function bindProfilesGrid(gridEl, closeWelcome = false) {
+  gridEl?.addEventListener('click', (e) => {
+    const card = e.target.closest('.profile-card[data-profile-id]');
+    if (!card) return;
+    applyQuickProfile(card.dataset.profileId, { closeWelcome });
+  });
+}
+
+bindProfilesGrid(welcomeProfilesGrid, true);
+bindProfilesGrid(settingsProfilesGrid, false);
+
+btnWelcomeCustom?.addEventListener('click', async () => {
+  welcomePanel?.classList.add('hidden');
+  appSettings = await saveSettings({ onboardingDone: true });
+  closeAllPanels();
+  applySettingsToUI();
+  settingsPanel.classList.remove('hidden');
+  // Ouvre directement l'onglet Bibliothèque pour cocher ses catégories
+  settingsTabsEl?.querySelectorAll('.settings-tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.settingsTab === 'library');
+  });
+  settingsPanel?.querySelectorAll('[data-settings-pane]').forEach((pane) => {
+    pane.classList.toggle('hidden', pane.dataset.settingsPane !== 'library');
+  });
+});
+
+function maybeShowFirstTimeWelcome() {
+  if (!welcomePanel) return;
+  // Zéro gêne pour les utilisateurs existants qui ont déjà des œuvres
+  if (allBookmarks.length > 0 || appSettings.onboardingDone) {
+    welcomePanel.classList.add('hidden');
+    return;
+  }
+  syncProfileCardsHighlight();
+  welcomePanel.classList.remove('hidden');
+}
 
 mergeCatA?.addEventListener('change', syncMergeSelectB);
 
@@ -6117,6 +6290,7 @@ async function initPopup() {
   customBridgesCache = await loadCustomBridgesMap();
   activityLogCache = await getActivityLog();
   await loadBookmarks();
+  maybeShowFirstTimeWelcome();
   await checkFirefoxHostPermissions();
   await detectAndApplySidePanelMode();
   applyTabModeOnInit();

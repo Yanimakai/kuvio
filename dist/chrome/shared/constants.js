@@ -15,11 +15,33 @@ export const MEDIA_TYPES = Object.freeze({
   MANHUA: 'manhua',
   ANIME: 'anime',
   SERIES: 'series',
+  MOVIE: 'movie',
+  BOOK: 'book',
   LN: 'ln',
+  YOUTUBE: 'youtube',
   OTHER: 'other',
 });
 
 export const VALID_MEDIA_TYPES = new Set(Object.values(MEDIA_TYPES));
+
+export const USER_PROFILES = Object.freeze([
+  {
+    id: 'otaku',
+    categories: ['manga', 'manhwa', 'manhua', 'anime', 'ln'],
+  },
+  {
+    id: 'cine',
+    categories: ['movie', 'series', 'anime'],
+  },
+  {
+    id: 'reader',
+    categories: ['book', 'manga', 'manhwa', 'ln'],
+  },
+  {
+    id: 'all',
+    categories: ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'book', 'ln', 'youtube', 'other'],
+  },
+]);
 
 export const LIMITS = Object.freeze({
   MAX_TITLE_LENGTH: 200,

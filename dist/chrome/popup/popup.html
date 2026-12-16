@@ -99,6 +99,46 @@
     </div>
   </div>
 
+  <section id="welcome-panel" class="panel welcome-panel hidden">
+    <div class="welcome-hero">
+      <h2 class="welcome-title" data-i18n="welcomeTitle">What do you follow?</h2>
+      <p class="welcome-sub" data-i18n="welcomeSub">Pick a profile to tailor your tabs. You can change or customize categories anytime.</p>
+    </div>
+    <div id="welcome-profiles-grid" class="profiles-grid">
+      <button type="button" class="profile-card" data-profile-id="otaku">
+        <span class="profile-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <span class="profile-card-name" data-i18n="profileOtaku">Manga &amp; Anime</span>
+        <span class="profile-card-desc" data-i18n="profileOtakuDesc">Manga, Webtoon, Anime, LN</span>
+      </button>
+      <button type="button" class="profile-card" data-profile-id="cine">
+        <span class="profile-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 12h20"/></svg>
+        </span>
+        <span class="profile-card-name" data-i18n="profileCine">Movies &amp; Series</span>
+        <span class="profile-card-desc" data-i18n="profileCineDesc">Movies, TV Series, Anime</span>
+      </button>
+      <button type="button" class="profile-card" data-profile-id="reader">
+        <span class="profile-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </span>
+        <span class="profile-card-name" data-i18n="profileReader">Books &amp; Comics</span>
+        <span class="profile-card-desc" data-i18n="profileReaderDesc">Books, Wattpad, Comics, Manga</span>
+      </button>
+      <button type="button" class="profile-card" data-profile-id="all">
+        <span class="profile-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </span>
+        <span class="profile-card-name" data-i18n="profileAll">All-in-One</span>
+        <span class="profile-card-desc" data-i18n="profileAllDesc">Everything + YouTube playlists</span>
+      </button>
+    </div>
+    <div class="welcome-footer">
+      <button id="btn-welcome-custom" class="btn-secondary btn-small" type="button" data-i18n="welcomeCustomize">Customize categories</button>
+    </div>
+  </section>
+
   <section id="manual-panel" class="panel hidden">
     <h2 class="panel-title" data-i18n="manualHeading">Manual Add</h2>
     <form id="manual-form">
@@ -117,10 +157,13 @@
             <option value="manga" data-i18n="catManga">Manga</option>
             <option value="manhwa" data-i18n="catManhwa">Manhwa</option>
             <option value="manhua" data-i18n="catManhua">Manhua</option>
-            <option value="other" data-i18n="catOther">Other</option>
             <option value="anime" data-i18n="catAnime">Anime</option>
             <option value="series" data-i18n="catSeries">Series</option>
+            <option value="movie" data-i18n="catMovie">Movies</option>
+            <option value="book" data-i18n="catBook">Books / Comics</option>
             <option value="ln" data-i18n="catLn">Light Novel</option>
+            <option value="youtube" data-i18n="catYoutube">YouTube</option>
+            <option value="other" data-i18n="catOther">Other</option>
           </select>
         </div>
       </div>
@@ -178,8 +221,11 @@
             <option value="manhwa" data-i18n="catManhwa">Manhwa</option>
             <option value="manhua" data-i18n="catManhua">Manhua</option>
             <option value="ln" data-i18n="catLn">Light Novel</option>
+            <option value="book" data-i18n="catBook">Books / Comics</option>
             <option value="anime" data-i18n="catAnime">Anime</option>
             <option value="series" data-i18n="catSeries">Series</option>
+            <option value="movie" data-i18n="catMovie">Movies</option>
+            <option value="youtube" data-i18n="catYoutube">YouTube</option>
             <option value="other" data-i18n="catOther">Other</option>
           </select>
         </div>
@@ -573,10 +619,13 @@
         <label class="tl-check"><input type="checkbox" value="manga" checked /> <span data-i18n="catManga">Manga</span></label>
         <label class="tl-check"><input type="checkbox" value="manhwa" checked /> <span data-i18n="catManhwa">Manhwa</span></label>
         <label class="tl-check"><input type="checkbox" value="manhua" checked /> <span data-i18n="catManhua">Manhua</span></label>
-        <label class="tl-check"><input type="checkbox" value="other" /> <span data-i18n="catOther">Other</span></label>
+        <label class="tl-check"><input type="checkbox" value="ln" checked /> <span data-i18n="catLn">Light Novel</span></label>
+        <label class="tl-check"><input type="checkbox" value="book" checked /> <span data-i18n="catBook">Books / Comics</span></label>
         <label class="tl-check"><input type="checkbox" value="anime" checked /> <span data-i18n="catAnime">Anime</span></label>
         <label class="tl-check"><input type="checkbox" value="series" checked /> <span data-i18n="catSeries">Series</span></label>
-        <label class="tl-check"><input type="checkbox" value="ln" checked /> <span data-i18n="catLn">Light Novel</span></label>
+        <label class="tl-check"><input type="checkbox" value="movie" checked /> <span data-i18n="catMovie">Movies</span></label>
+        <label class="tl-check"><input type="checkbox" value="youtube" /> <span data-i18n="catYoutube">YouTube</span></label>
+        <label class="tl-check"><input type="checkbox" value="other" /> <span data-i18n="catOther">Other</span></label>
       </div>
     </div>
 
@@ -647,6 +696,29 @@
     <!-- ONGLET 2 : BIBLIOTHÈQUE -->
     <div class="settings-pane hidden" data-settings-pane="library">
       <div class="settings-card">
+        <h3 class="settings-card-title" data-i18n="settingsProfilesTitle">Quick profile</h3>
+        <p class="tl-hint" data-i18n="settingsProfilesHint">Apply a preset in 1 click, then fine-tune any category below.</p>
+        <div id="settings-profiles-grid" class="profiles-grid profiles-grid--compact">
+          <button type="button" class="profile-card" data-profile-id="otaku">
+            <span class="profile-card-name" data-i18n="profileOtaku">Manga &amp; Anime</span>
+            <span class="profile-card-desc" data-i18n="profileOtakuDesc">Manga, Webtoon, Anime, LN</span>
+          </button>
+          <button type="button" class="profile-card" data-profile-id="cine">
+            <span class="profile-card-name" data-i18n="profileCine">Movies &amp; Series</span>
+            <span class="profile-card-desc" data-i18n="profileCineDesc">Movies, TV Series, Anime</span>
+          </button>
+          <button type="button" class="profile-card" data-profile-id="reader">
+            <span class="profile-card-name" data-i18n="profileReader">Books &amp; Comics</span>
+            <span class="profile-card-desc" data-i18n="profileReaderDesc">Books, Wattpad, Comics, Manga</span>
+          </button>
+          <button type="button" class="profile-card" data-profile-id="all">
+            <span class="profile-card-name" data-i18n="profileAll">All-in-One</span>
+            <span class="profile-card-desc" data-i18n="profileAllDesc">Everything + YouTube playlists</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-card">
         <h3 class="settings-card-title" data-i18n="settingsCategories">Tracked categories</h3>
         <p class="tl-hint" data-i18n="settingsCategoriesHint">Unchecked categories are hidden and ignored by auto-detection.</p>
         <div id="settings-categories" class="cat-chips-grid">
@@ -654,8 +726,11 @@
           <label class="cat-chip"><input type="checkbox" value="manhwa" checked /><span data-i18n="catManhwa">Manhwa</span></label>
           <label class="cat-chip"><input type="checkbox" value="manhua" checked /><span data-i18n="catManhua">Manhua</span></label>
           <label class="cat-chip"><input type="checkbox" value="ln" checked /><span data-i18n="catLn">Light Novel</span></label>
+          <label class="cat-chip"><input type="checkbox" value="book" /><span data-i18n="catBook">Books / Comics</span></label>
           <label class="cat-chip"><input type="checkbox" value="anime" checked /><span data-i18n="catAnime">Anime</span></label>
           <label class="cat-chip"><input type="checkbox" value="series" checked /><span data-i18n="catSeries">Series</span></label>
+          <label class="cat-chip"><input type="checkbox" value="movie" /><span data-i18n="catMovie">Movies</span></label>
+          <label class="cat-chip"><input type="checkbox" value="youtube" /><span data-i18n="catYoutube">YouTube</span></label>
           <label class="cat-chip"><input type="checkbox" value="other" checked /><span data-i18n="catOther">Other</span></label>
         </div>
       </div>

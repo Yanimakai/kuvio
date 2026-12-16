@@ -326,6 +326,117 @@
       },
     },
     {
+      name: 'wattpad',
+      match: (host) => host.includes('wattpad.com'),
+      extract: () => {
+        if (!/^\/\d+-/i.test(window.location.pathname)) return { ignored: true };
+        const storyLink = document.querySelector(
+          '.story-info__title, header .title a, a.on-navigate[href*="/story/"], .toc-header h2'
+        );
+        const partHeading = document.querySelector('h1.h2, header h1, h1');
+        let title = cleanText(storyLink?.textContent || '');
+        const partText = cleanText(partHeading?.textContent || '');
+
+        if (!title) {
+          const doc = document.title.replace(/\s*[-|–—]\s*wattpad.*$/i, '');
+          const parts = doc.split(/\s*[-|–—]\s*/).map(cleanText).filter(Boolean);
+          title = parts[0] || '';
+        }
+
+        let chapter = extractChapterFromString(partText) ?? extractChapterFromString(document.title);
+        if (chapter === null) {
+          // Tente de lire la position de la partie dans le sommaire Wattpad
+          const activeIdx = Array.from(document.querySelectorAll('.table-of-contents li, .story-parts li'))
+            .findIndex((li) => li.classList.contains('active') || li.querySelector('[aria-current="page"]'));
+          chapter = activeIdx >= 0 ? activeIdx + 1 : 1;
+        }
+
+        if (title) {
+          return {
+            title,
+            chapter,
+            type: 'book',
+            coverUrl: extractPageCoverUrl(),
+            source: 'rule:wattpad',
+          };
+        }
+        return { ignored: true };
+      },
+    },
+    {
+      name: 'ao3',
+      match: (host) => host.includes('archiveofourown.org'),
+      extract: () => {
+        if (!/^\/works\/\d+/i.test(window.location.pathname)) return { ignored: true };
+        const titleEl = document.querySelector('h2.title.heading, .preface h2.title');
+        const chapEl = document.querySelector('#chapters h3.title, .chapter .title');
+        const statsChap = document.querySelector('dd.chapters');
+        const title = cleanText(titleEl?.textContent || '');
+
+        let chapter = extractChapterFromString(chapEl?.textContent || '');
+        if (chapter === null && statsChap) {
+          const m = (statsChap.textContent || '').trim().match(/^(\d+)\s*\//);
+          if (m) chapter = parseChapterNumber(m[1]);
+        }
+        if (chapter === null) chapter = 1;
+
+        if (title) {
+          return {
+            title,
+            chapter,
+            type: 'book',
+            coverUrl: extractPageCoverUrl(),
+            source: 'rule:ao3',
+          };
+        }
+        return { ignored: true };
+      },
+    },
+    {
+      name: 'fanfiction',
+      match: (host) => host.includes('fanfiction.net') || host.includes('fictionpress.com'),
+      extract: () => {
+        const m = window.location.pathname.match(/^\/s\/\d+\/(\d+)/i);
+        if (!m) return { ignored: true };
+        const chapter = parseChapterNumber(m[1]);
+        const titleEl = document.querySelector('#profile_top b.xcontrast_txt, b.xcontrast_txt');
+        const title = cleanText(titleEl?.textContent || '');
+        if (title && chapter !== null) {
+          return {
+            title,
+            chapter,
+            type: 'book',
+            coverUrl: extractPageCoverUrl(),
+            source: 'rule:fanfiction',
+          };
+        }
+        return { ignored: true };
+      },
+    },
+    {
+      name: 'comics-bd',
+      match: (host) => /(?:^|\.)(readcomiconline\.|tapas\.io|izneo\.com|getcomics\.)/i.test(host),
+      extract: () => {
+        const path = window.location.pathname;
+        if (!/(episode|issue|chapter|chapitre|comic|read|ep)/i.test(path + window.location.search)) {
+          return { ignored: true };
+        }
+        const raw = document.title || '';
+        const chapter = extractChapterFromString(raw) ?? extractChapterFromString(path);
+        const title = extractTitleFromString(raw);
+        if (title && chapter !== null) {
+          return {
+            title,
+            chapter,
+            type: 'book',
+            coverUrl: extractPageCoverUrl(),
+            source: 'rule:comics',
+          };
+        }
+        return null;
+      },
+    },
+    {
       name: 'mangaplaza',
       match: (host) => host.includes('mangaplaza.com'),
       extract: () => {

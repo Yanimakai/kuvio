@@ -36,7 +36,8 @@ import {
 
 const COMIC_TYPES = ['manga', 'manhwa', 'manhua', 'other'];
 const NOVEL_TYPES = ['ln'];
-const VIDEO_TYPES = ['anime', 'series'];
+const BOOK_TYPES = ['book'];
+const VIDEO_TYPES = ['anime', 'series', 'movie', 'youtube'];
 const MAX_VIDEO_META_CACHE = 300;
 const videoMetaCache = new Map();
 let videoUpdateQueue = Promise.resolve();
@@ -474,7 +475,8 @@ async function handlePageDetected(payload) {
 
   const settings = await getSettings();
   const isLightNovel = type === 'ln';
-  const lookupTypes = isLightNovel ? NOVEL_TYPES : COMIC_TYPES;
+  const isBook = type === 'book';
+  const lookupTypes = isBook ? BOOK_TYPES : (isLightNovel ? NOVEL_TYPES : COMIC_TYPES);
   const existing = await findBookmarkByTitle(title, lookupTypes);
 
   if (existing) {
@@ -486,6 +488,31 @@ async function handlePageDetected(payload) {
         status: 'needs_confirmation',
         bookmark: existing,
       };
+    }
+
+    if (isBook) {
+      if (!settings.enabledCategories.includes('book')) {
+        return { status: 'ignored_category' };
+      }
+
+      const updated = await upsertBookmark({
+        id: existing.id,
+        title: existing.title,
+        chapter,
+        url,
+        type: 'book',
+        aliases: [title],
+        coverUrl: existing.customCover
+          ? existing.coverUrl
+          : (existing.coverUrl || pageCoverUrl || null),
+      });
+      await recordReadingActivity({
+        bookmarkId: updated.id,
+        type: 'book',
+        previousChapter: existing.chapter,
+        newChapter: updated.chapter,
+      });
+      return { status: 'updated', bookmark: updated };
     }
 
     if (isLightNovel) {
@@ -543,6 +570,35 @@ async function handlePageDetected(payload) {
       newChapter: updated.chapter,
     });
     return { status: 'updated', bookmark: updated };
+  }
+
+  // Nouvelle entrée Livre / BD / Comics / Fanfiction (Wattpad, AO3, Goodreads, etc.)
+  if (isBook) {
+    if (!settings.enabledCategories.includes('book')) {
+      return { status: 'ignored_category' };
+    }
+
+    const slug = normalizeTitleKey(title) || 'unknown';
+    const bookmark = await upsertBookmark({
+      id: `book_${slug}`,
+      title,
+      chapter,
+      url,
+      type: 'book',
+      aliases: [title],
+      coverUrl: pageCoverUrl || null,
+    });
+    await recordReadingActivity({
+      bookmarkId: bookmark.id,
+      type: 'book',
+      previousChapter: null,
+      newChapter: bookmark.chapter,
+    });
+
+    return {
+      status: 'created_local',
+      bookmark,
+    };
   }
 
   // Nouvelle entrée Light Novel / Web Novel
@@ -631,10 +687,24 @@ async function handleConfirmUpdate(payload) {
 }
 
 async function processVideoProgress(payload) {
+  const settings = await getSettings();
   const data = { ...payload };
+  if (data.type && !settings.enabledCategories.includes(data.type)) {
+    return null;
+  }
+
+  const allMap = data.id ? await getAllBookmarks() : null;
+  const scopedTypes =
+    data.type === 'youtube'
+      ? ['youtube']
+      : data.type === 'movie'
+        ? ['movie']
+        : ['anime', 'series'];
+
   const existing =
-    (await findBookmarkByTitle(data.title, VIDEO_TYPES)) ||
-    (await findBookmarkByVideoUrl(data.url, data.title, VIDEO_TYPES));
+    (data.id && allMap?.[data.id]) ||
+    (await findBookmarkByTitle(data.title, scopedTypes)) ||
+    (await findBookmarkByVideoUrl(data.url, data.title, scopedTypes));
 
   const isLegacyFallback = Boolean(existing && !existing.coverUrl && existing.type === 'series');
 
@@ -644,13 +714,15 @@ async function processVideoProgress(payload) {
     if (!isLegacyFallback) {
       data.title = existing.title;
       data.type = existing.type;
-      data.coverUrl = existing.coverUrl || null;
+      data.coverUrl = existing.customCover
+        ? existing.coverUrl
+        : (existing.coverUrl || payload.coverUrl || null);
     }
   }
 
-  
+  const skipExternalTvLookup = data.type === 'movie' || data.type === 'youtube';
 
-  if (!existing || (!data.coverUrl && !existing.customCover)) {
+  if (!skipExternalTvLookup && (!existing || (!data.coverUrl && !existing.customCover))) {
     let meta = null;
 
     if (data.type === 'anime') {
@@ -693,8 +765,10 @@ async function processVideoProgress(payload) {
 
   data.episodeCompleted = isVideoFinished;
 
-  // Passe automatiquement en "watching" si l'œuvre n'a pas encore de statut
-  if (!existing?.status) {
+  // Passe automatiquement en "completed" pour un film terminé, sinon "watching" si nouveau
+  if (data.type === 'movie' && isVideoFinished) {
+    data.status = 'completed';
+  } else if (!existing?.status) {
     data.status = 'watching';
   }
 

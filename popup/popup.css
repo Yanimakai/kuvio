@@ -3875,3 +3875,112 @@ html[data-theme="light"] .affinity-tier {
   background: rgba(248, 113, 113, 0.16);
   border-color: rgba(248, 113, 113, 0.65);
 }
+
+/* ==========================================================================
+   Profils rapides & Onboarding Studio (Ouverture Grand Public)
+   ========================================================================== */
+
+.welcome-panel {
+  border-color: var(--accent-border);
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-1) 100%);
+}
+
+.welcome-hero {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.welcome-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.welcome-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.profiles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.profiles-grid--compact {
+  gap: 6px;
+}
+
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 10px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.profiles-grid--compact .profile-card {
+  padding: 8px 9px;
+}
+
+.profile-card:hover {
+  background: var(--surface-2);
+  border-color: var(--accent-border-hover);
+  transform: translateY(-1px);
+}
+
+.profile-card.is-active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.profile-card-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-bg);
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+
+.profile-card-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.profile-card-name {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.profile-card.is-active .profile-card-name {
+  color: var(--accent-bright);
+}
+
+.profile-card-desc {
+  font-size: 10px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.welcome-footer {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}

@@ -25,7 +25,7 @@ function normalizeImportedStatus(rawStatus) {
 }
 
 const ANILIST_API = 'https://graphql.anilist.co';
-const VIDEO_TYPES = new Set(['anime', 'series']);
+const VIDEO_TYPES = new Set(['anime', 'series', 'movie', 'youtube']);
 const TRACKER_URL_RE = /^https?:\/\/(?:www\.)?(?:anilist\.co|myanimelist\.net|imdb\.com|trakt\.tv)\//i;
 const TRAKT_API = 'https://api.trakt.tv';
 // Optionnel : si tu crées une app gratuite sur trakt.tv/oauth/applications et colles ton Client ID ici,
@@ -728,12 +728,15 @@ export async function parseImdbCsvFile(
 
   const entries = [];
 
+  const seriesEntries = [];
+
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     const rawType = (r[idxType] || '').toLowerCase().replace(/\s+/g, '');
 
-    // Ne garde que les séries et mini-séries TV (ignore films, épisodes isolés, jeux vidéo)
-    if (rawType && !['tvseries', 'tvminiseries'].includes(rawType)) {
+    const isMovie = ['movie', 'tvmovie', 'video'].includes(rawType);
+    const isSeries = !rawType || ['tvseries', 'tvminiseries'].includes(rawType);
+    if (!isMovie && !isSeries) {
       continue;
     }
 
@@ -750,13 +753,14 @@ export async function parseImdbCsvFile(
     const origTitle = idxOrigTitle >= 0 ? (r[idxOrigTitle] || '').trim() : '';
     const runtime = idxRuntime >= 0 ? Number(r[idxRuntime]) : 0;
     const rawUrl = idxUrl >= 0 ? (r[idxUrl] || '').trim() : '';
+    const validRuntime = Number.isFinite(runtime) && runtime > 0 ? Math.round(runtime) : null;
 
-    entries.push({
+    const entry = {
       id: imdbId ? `imdb_${imdbId}` : undefined,
       imdbId,
       title,
-      chapter: 0,
-      type: 'series',
+      chapter: isMovie ? (rating === null ? 0 : 1) : 0,
+      type: isMovie ? 'movie' : 'series',
       url:
         rawUrl ||
         (imdbId ? `https://www.imdb.com/title/${imdbId}/` : 'https://www.imdb.com'),
@@ -764,13 +768,16 @@ export async function parseImdbCsvFile(
       aliases: [title, origTitle].filter(Boolean),
       rating,
       review: '',
-      episodeDuration: Number.isFinite(runtime) && runtime > 0 ? Math.round(runtime) : null,
+      episodeDuration: validRuntime,
+      duration: isMovie && validRuntime ? validRuntime * 60 : 0,
       status: rating === null ? 'planning' : 'completed',
-    });
+    };
+    entries.push(entry);
+    if (!isMovie) seriesEntries.push(entry);
   }
 
-  if (entries.length > 0) {
-    await enrichSeriesWithTVMaze(entries, onStatus);
+  if (seriesEntries.length > 0) {
+    await enrichSeriesWithTVMaze(seriesEntries, onStatus);
   }
 
   return entries;

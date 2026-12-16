@@ -7,7 +7,8 @@
   const TOP_INTERVAL_MS = 2500;
   const JUMP_THRESHOLD_SEC = 120; // Seuil anti-missclick : 2 min (évite les faux positifs sur les openings)
   const JUMP_GUARD_MS = 12000;    // Durée d'affichage de la pilule anti-missclick
-  const IGNORED_HOSTS = /(youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
+  const IGNORED_HOSTS = /(twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
+  let youtubeTrackingEnabled = false;
 
   const VIDEO_I18N = {
     en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here' },
@@ -32,12 +33,17 @@
   chrome.storage.local.get('settings_v1').then((res) => {
     const lang = res?.settings_v1?.language;
     if (lang && VIDEO_I18N[lang]) currentVideoLang = lang;
+    const cats = res?.settings_v1?.enabledCategories;
+    youtubeTrackingEnabled = Array.isArray(cats) && cats.includes('youtube');
   }).catch(() => {});
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.settings_v1?.newValue?.language) {
-      const lang = changes.settings_v1.newValue.language;
-      if (VIDEO_I18N[lang]) currentVideoLang = lang;
+    if (area === 'local' && changes.settings_v1?.newValue) {
+      const next = changes.settings_v1.newValue;
+      if (next.language && VIDEO_I18N[next.language]) currentVideoLang = next.language;
+      if (Array.isArray(next.enabledCategories)) {
+        youtubeTrackingEnabled = next.enabledCategories.includes('youtube');
+      }
     }
   });
 
@@ -578,6 +584,17 @@ function cleanVideoTitle(raw) {
           type: 'series',
         };
       }
+      // Détection Film Netflix (durée >= 45 min sans numéro d'épisode)
+      const nfVid = findMainVideo();
+      if (showTitle && nfVid && nfVid.duration >= 2700) {
+        return {
+          title: showTitle,
+          season: null,
+          episode: 1,
+          type: 'movie',
+          coverUrl: document.querySelector('meta[property="og:image"]')?.content || null,
+        };
+      }
       return null;
     }
 
@@ -650,6 +667,16 @@ function cleanVideoTitle(raw) {
           type: 'series',
         };
       }
+      const dpVid = findMainVideo();
+      if (showTitle && dpVid && dpVid.duration >= 2700) {
+        return {
+          title: showTitle,
+          season: null,
+          episode: 1,
+          type: 'movie',
+          coverUrl: document.querySelector('meta[property="og:image"]')?.content || null,
+        };
+      }
       return null;
     }
 
@@ -686,6 +713,76 @@ function cleanVideoTitle(raw) {
           type: 'series',
         };
       }
+      const pvVid = findMainVideo();
+      if (showTitle && pvVid && pvVid.duration >= 2700) {
+        return {
+          title: showTitle,
+          season: null,
+          episode: 1,
+          type: 'movie',
+          coverUrl: document.querySelector('meta[property="og:image"]')?.content || null,
+        };
+      }
+      return null;
+    }
+
+    // 5. YOUTUBE (opt-in uniquement : Playlists ou vidéos longues >= 15 min, jamais Shorts)
+    if (host.includes('youtube.com') || host.includes('youtu.be')) {
+      if (!youtubeTrackingEnabled) return null;
+      if (!/^\/watch$/i.test(path)) return null;
+
+      const params = new URLSearchParams(window.location.search);
+      const vidId = params.get('v');
+      if (!vidId) return null;
+
+      const listId = params.get('list');
+      const isValidPlaylist = Boolean(listId && !/^(RD|LL|LM)/i.test(listId));
+      const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(vidId)}/hqdefault.jpg`;
+
+      const videoHeading = document.querySelector(
+        'ytd-watch-metadata h1 yt-formatted-string, h1.ytd-watch-metadata, #title h1'
+      );
+      const cleanYtTitle = (videoHeading?.textContent || document.title || '')
+        .replace(/^\(\d+\)\s*/, '')
+        .replace(/\s*-\s*YouTube$/i, '')
+        .trim();
+
+      if (isValidPlaylist) {
+        const plTitleEl = document.querySelector(
+          'ytd-playlist-panel-renderer .title a, ytd-playlist-panel-renderer h3.title, #playlist h3 a'
+        );
+        const plTitle = (plTitleEl?.textContent || '').trim() || cleanYtTitle;
+        let idx = Number(params.get('index')) || 0;
+        if (!idx) {
+          const idxTxt = (document.querySelector('ytd-playlist-panel-renderer .index-message')?.textContent || '').trim();
+          const m = idxTxt.match(/^(\d+)\s*\//);
+          if (m) idx = Number(m[1]);
+        }
+        if (plTitle) {
+          return {
+            id: `yt_pl_${listId}`,
+            title: plTitle,
+            season: null,
+            episode: idx > 0 ? idx : 1,
+            type: 'youtube',
+            coverUrl: thumbUrl,
+          };
+        }
+        return null;
+      }
+
+      // Vidéo seule : uniquement vidéos longues >= 15 minutes (podcasts, docu, cours, replays)
+      const ytVid = findMainVideo();
+      if (cleanYtTitle && ytVid && ytVid.duration >= 900) {
+        return {
+          id: `yt_vid_${vidId}`,
+          title: cleanYtTitle,
+          season: null,
+          episode: 1,
+          type: 'youtube',
+          coverUrl: thumbUrl,
+        };
+      }
       return null;
     }
 
@@ -695,6 +792,7 @@ function cleanVideoTitle(raw) {
   function detectEpisodeInfo() {
     const platformMatch = detectMajorPlatformEpisode();
     if (platformMatch) return platformMatch;
+    if (/(youtube\.com|youtu\.be)/i.test(window.location.hostname)) return null;
 
     const url = window.location.href;
     const rawTitle = document.title || '';
@@ -943,6 +1041,7 @@ function cleanVideoTitle(raw) {
         {
           type: 'VIDEO_PROGRESS_UPDATE',
           payload: {
+            ...(episodeInfo.id ? { id: episodeInfo.id } : {}),
             title: episodeInfo.title,
             chapter: episodeInfo.episode,
             season: episodeInfo.season,
@@ -950,6 +1049,7 @@ function cleanVideoTitle(raw) {
             url: window.location.href,
             timestamp: current,
             duration,
+            ...(episodeInfo.coverUrl ? { coverUrl: episodeInfo.coverUrl } : {}),
           },
         },
         () => void chrome.runtime.lastError
