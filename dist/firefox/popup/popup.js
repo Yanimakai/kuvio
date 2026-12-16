@@ -794,10 +794,27 @@ function renderList() {
   if (filtered.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent =
+
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('class', 'empty-state-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.6');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const path = document.createElementNS(svgNs, 'path');
+    path.setAttribute('d', 'M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4z');
+    svg.appendChild(path);
+
+    const msg = document.createElement('span');
+    msg.textContent =
       allBookmarks.length === 0
         ? t('emptyNoBookmarks')
         : t('emptyNoResults');
+
+    empty.append(svg, msg);
     listEl.appendChild(empty);
     return;
   }
@@ -857,14 +874,39 @@ function renderList() {
 
     const statusBadge = createStatusBadgeEl(bm);
     const releaseBadge = createReleaseBadgeElement(bm);
+    const hasRating = bm.rating !== null && bm.rating !== undefined;
+    const effectiveStatus = getEffectiveStatus(bm);
+
+    if (releaseBadge?.classList.contains('release-badge--available')) {
+      card.classList.add('card--releasing');
+    } else if (effectiveStatus === 'completed') {
+      card.classList.add('card--completed');
+    } else if (effectiveStatus === 'watching') {
+      card.classList.add('card--watching');
+    }
 
     content.append(top, meta);
 
-    if (statusBadge || releaseBadge) {
+    if (statusBadge || releaseBadge || hasRating) {
       const badgesRow = document.createElement('div');
       badgesRow.className = 'card-badges';
       if (statusBadge) badgesRow.appendChild(statusBadge);
       if (releaseBadge) badgesRow.appendChild(releaseBadge);
+
+      if (hasRating) {
+        const ratingRow = document.createElement('div');
+        ratingRow.className =
+          statusBadge || releaseBadge ? 'card-rating-row card-rating-inline' : 'card-rating-row';
+
+        const stars = createStarsElement(bm.rating);
+        const score = document.createElement('span');
+        score.className = 'card-rating-value';
+        score.textContent = formatRating(bm.rating);
+
+        ratingRow.append(stars, score);
+        badgesRow.appendChild(ratingRow);
+      }
+
       content.appendChild(badgesRow);
     }
 
@@ -953,21 +995,6 @@ function renderList() {
     moreWrapper.appendChild(btnMore);
     actions.append(btnResume, btnReview, moreWrapper);
 
-    
-
-    if (bm.rating !== null && bm.rating !== undefined) {
-      const ratingRow = document.createElement('div');
-      ratingRow.className = 'card-rating-row';
-
-      const stars = createStarsElement(bm.rating);
-      const score = document.createElement('span');
-      score.className = 'card-rating-value';
-      score.textContent = `${formatRating(bm.rating)} / 10`;
-
-      ratingRow.append(stars, score);
-      content.appendChild(ratingRow);
-    }
-
     content.appendChild(actions);
     layout.appendChild(content);
     card.appendChild(layout);
@@ -976,13 +1003,40 @@ function renderList() {
   listEl.appendChild(fragment);
 }
 
+const ALL_PANELS = [
+  manualPanel,
+  mergePanel,
+  reviewPanel,
+  statsPanel,
+  tierlistPanel,
+  settingsPanel,
+  importPanel,
+  clearAllPanel,
+];
+
+function syncHeaderActiveState() {
+  const isVisible = (el) => Boolean(el && !el.classList.contains('hidden'));
+  btnToggleManual?.classList.toggle('is-active', isVisible(manualPanel));
+  btnToggleStats?.classList.toggle('is-active', isVisible(statsPanel));
+  btnToggleTierlist?.classList.toggle('is-active', isVisible(tierlistPanel));
+  btnToggleSettings?.classList.toggle(
+    'is-active',
+    isVisible(settingsPanel) || isVisible(importPanel) || isVisible(clearAllPanel)
+  );
+}
+
+const panelActiveObserver = new MutationObserver(syncHeaderActiveState);
+for (const panel of ALL_PANELS) {
+  if (panel) panelActiveObserver.observe(panel, { attributes: true, attributeFilter: ['class'] });
+}
+
 function closeAllPanels(exceptPanel = null) {
-  const panels = [manualPanel, mergePanel, reviewPanel, statsPanel, tierlistPanel, settingsPanel, importPanel, clearAllPanel];
-  for (const panel of panels) {
+  for (const panel of ALL_PANELS) {
     if (panel && panel !== exceptPanel) {
       panel.classList.add('hidden');
     }
   }
+  syncHeaderActiveState();
 }
 
 // --- Ajout manuel ---
@@ -1264,13 +1318,13 @@ btnSaveReview.addEventListener('click', async () => {
 const STATS_READING_ORDER = ['manga', 'manhwa', 'manhua', 'ln', 'other'];
 const STATS_VIDEO_ORDER = ['anime', 'series'];
 const STATS_CATEGORY_COLORS = {
-  manga: '#38bdf8',
+  manga: '#60a5fa',
   manhwa: '#34d399',
   manhua: '#a78bfa',
-  ln: '#fbbf24',
+  ln: '#f5b841',
   anime: '#f472b6',
   series: '#fb923c',
-  other: '#94a3b8',
+  other: '#8b93a7',
 };
 
 let statsMode = 'reading';
@@ -1477,7 +1531,27 @@ function renderStats() {
 
       const lbl = document.createElement('span');
       lbl.className = 'stats-watchtime-label';
-      lbl.textContent = `⏱ ${t('statsWatchTime')}`;
+
+      const svgNs = 'http://www.w3.org/2000/svg';
+      const clockSvg = document.createElementNS(svgNs, 'svg');
+      clockSvg.setAttribute('class', 'watchtime-icon');
+      clockSvg.setAttribute('viewBox', '0 0 24 24');
+      clockSvg.setAttribute('fill', 'none');
+      clockSvg.setAttribute('stroke', 'currentColor');
+      clockSvg.setAttribute('stroke-width', '2');
+      clockSvg.setAttribute('stroke-linecap', 'round');
+      clockSvg.setAttribute('stroke-linejoin', 'round');
+      const circle = document.createElementNS(svgNs, 'circle');
+      circle.setAttribute('cx', '12');
+      circle.setAttribute('cy', '12');
+      circle.setAttribute('r', '9');
+      const hands = document.createElementNS(svgNs, 'path');
+      hands.setAttribute('d', 'M12 7v5l3 2');
+      clockSvg.append(circle, hands);
+
+      const lblText = document.createElement('span');
+      lblText.textContent = t('statsWatchTime');
+      lbl.append(clockSvg, lblText);
 
       const val = document.createElement('span');
       val.className = 'stats-watchtime-value';
@@ -1711,6 +1785,17 @@ statusFilterSelect?.addEventListener('change', (e) => {
   activeStatusFilter = e.target.value || 'all';
   renderList();
 });
+
+filterBar.addEventListener(
+  'wheel',
+  (e) => {
+    if (filterBar.scrollWidth > filterBar.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      filterBar.scrollLeft += e.deltaY;
+    }
+  },
+  { passive: false }
+);
 
 filterBar.addEventListener('click', (e) => {
   const btn = e.target.closest('.chip');
@@ -2017,15 +2102,15 @@ async function generateStatsCardBlob() {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#0b0c10';
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#f4f4f6';
   ctx.font = 'bold 22px "Segoe UI", sans-serif';
   ctx.textBaseline = 'top';
   ctx.fillText(isVideoMode ? t('statsVideoTitle') : t('statsReadingTitle'), pad, 24);
 
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#8b93a7';
   ctx.font = '13px "Segoe UI", sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(new Date().toLocaleDateString(locale), W - pad, 30);
@@ -2036,20 +2121,20 @@ async function generateStatsCardBlob() {
   const kpiW = (W - pad * 2 - kpiGap * 2) / 3;
   const kpiH = 84;
   const kpis = [
-    { value: String(totalWorks), label: t('statsWorks').toUpperCase(), color: '#f8fafc' },
+    { value: String(totalWorks), label: t('statsWorks').toUpperCase(), color: '#f4f4f6' },
     {
       value: totalUnits.toLocaleString(locale),
       label: (isVideoMode ? t('statsEpisodes') : t('statsChapters')).toUpperCase(),
-      color: '#38bdf8',
+      color: '#f5b841',
     },
-    { value: avgRating === '—' ? '—' : `${avgRating}/10`, label: t('statsAverage').toUpperCase(), color: '#fbbf24' },
+    { value: avgRating === '—' ? '—' : `${avgRating}/10`, label: t('statsAverage').toUpperCase(), color: '#fcd34d' },
   ];
 
   kpis.forEach((k, i) => {
     const x = pad + i * (kpiW + kpiGap);
-    ctx.fillStyle = '#1e293b';
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#14161d';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(x, kpiY, kpiW, kpiH, 10);
     ctx.fill();
@@ -2061,7 +2146,7 @@ async function generateStatsCardBlob() {
     ctx.textBaseline = 'middle';
     ctx.fillText(k.value, x + kpiW / 2, kpiY + 34);
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#6f7585';
     ctx.font = '600 11px "Segoe UI", sans-serif';
     ctx.fillText(k.label, x + kpiW / 2, kpiY + 62);
   });
@@ -2072,20 +2157,20 @@ async function generateStatsCardBlob() {
 
   // Bandeau temps de visionnage en mode Vidéo
   if (isVideoMode && watchTimeInfo) {
-    ctx.fillStyle = '#1e293b';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.fillStyle = '#14161d';
+    ctx.strokeStyle = 'rgba(245, 166, 35, 0.36)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(pad, y, barW, 38, 9);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#a8adb9';
     ctx.font = '700 11px "Segoe UI", sans-serif';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`⏱ ${t('statsWatchTime').toUpperCase()}`, pad + 14, y + 19);
+    ctx.fillText(t('statsWatchTime').toUpperCase(), pad + 14, y + 19);
 
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#f5b841';
     ctx.font = 'bold 15px "Segoe UI", sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(formatWatchTime(watchTimeInfo.totalMinutes, watchTimeInfo.isApprox), W - pad - 14, y + 19);
@@ -2096,7 +2181,7 @@ async function generateStatsCardBlob() {
     y += 14;
   }
 
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#6f7585';
   ctx.font = '700 11px "Segoe UI", sans-serif';
   ctx.textBaseline = 'top';
   ctx.fillText(t('statsBreakdown').toUpperCase(), pad, y);
@@ -2106,16 +2191,16 @@ async function generateStatsCardBlob() {
     const count = items.filter((bm) => bm.type === cat.key).length;
     const pct = totalWorks > 0 ? Math.round((count / totalWorks) * 100) : 0;
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = '#f4f4f6';
     ctx.font = '600 13px "Segoe UI", sans-serif';
     ctx.fillText(cat.label, pad, y);
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#8b93a7';
     ctx.textAlign = 'right';
     ctx.fillText(`${count} (${pct}%)`, W - pad, y);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#1b1e27';
     ctx.beginPath();
     ctx.roundRect(pad, y + 20, barW, 8, 4);
     ctx.fill();
@@ -2132,21 +2217,21 @@ async function generateStatsCardBlob() {
 
   if (top3.length > 0) {
     y += 10;
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#6f7585';
     ctx.font = '700 11px "Segoe UI", sans-serif';
     ctx.fillText(t('statsTopRated').toUpperCase(), pad, y);
     y += 22;
 
     top3.forEach((bm, idx) => {
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#334155';
+      ctx.fillStyle = '#14161d';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(pad, y, barW, 34, 8);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#f4f4f6';
       ctx.font = '600 13px "Segoe UI", sans-serif';
       ctx.textBaseline = 'middle';
       const titleText = `${idx + 1}. ${bm.title}`;
@@ -2884,6 +2969,7 @@ btnAuthSignOut?.addEventListener('click', async () => {
 });
 
 const anilistStatusText = document.getElementById('anilist-status-text');
+const anilistDot = document.getElementById('anilist-dot');
 const btnAnilistToggle = document.getElementById('btn-anilist-toggle');
 const anilistActionsRow = document.getElementById('anilist-actions-row');
 const btnAnilistExport = document.getElementById('btn-anilist-export');
@@ -2894,6 +2980,7 @@ async function refreshAniListUI() {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'ANILIST_GET_STATUS' });
     anilistConnected = Boolean(res?.ok && res?.connected);
+    anilistDot?.classList.toggle('is-connected', anilistConnected);
     if (anilistConnected) {
       anilistStatusText.textContent = `AniList : ${res.username || 'OK'}`;
       btnAnilistToggle.textContent = t('trackerUnlink');
@@ -2972,6 +3059,7 @@ btnAnilistExport?.addEventListener('click', async () => {
 });
 
 const malStatusText = document.getElementById('mal-status-text');
+const malDot = document.getElementById('mal-dot');
 const btnMalToggle = document.getElementById('btn-mal-toggle');
 const malActionsRow = document.getElementById('mal-actions-row');
 const btnMalExport = document.getElementById('btn-mal-export');
@@ -2982,6 +3070,7 @@ async function refreshMalUI() {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'MAL_GET_STATUS' });
     malConnected = Boolean(res?.ok && res?.connected);
+    malDot?.classList.toggle('is-connected', malConnected);
     if (malConnected) {
       malStatusText.textContent = `MAL : ${res.username || 'OK'}`;
       btnMalToggle.textContent = t('trackerUnlink');
@@ -3059,6 +3148,7 @@ btnMalExport?.addEventListener('click', async () => {
 });
 
 const traktStatusText = document.getElementById('trakt-status-text');
+const traktDot = document.getElementById('trakt-dot');
 const btnTraktToggle = document.getElementById('btn-trakt-toggle');
 const traktActionsRow = document.getElementById('trakt-actions-row');
 const btnTraktExport = document.getElementById('btn-trakt-export');
@@ -3069,6 +3159,7 @@ async function refreshTraktUI() {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'TRAKT_GET_STATUS' });
     traktConnected = Boolean(res?.ok && res?.connected);
+    traktDot?.classList.toggle('is-connected', traktConnected);
     if (traktConnected) {
       traktStatusText.textContent = `Trakt : ${res.username || 'OK'}`;
       btnTraktToggle.textContent = t('trackerUnlink');
