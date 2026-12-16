@@ -1,5 +1,6 @@
 $exclude = @(
   'dist',
+  'docs',
   'node_modules',
   '.git',
   '.gitignore',
