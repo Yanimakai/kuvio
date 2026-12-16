@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=7';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=8';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=7';
+} from '../../data/universe-engine.js?v=8';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,8 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=7';
-import { getLang } from '../i18n.js?v=7';
+} from '../../data/pool-engine.js?v=8';
+import { getLang } from '../i18n.js?v=8';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
 const SAVE_PREFIX = 'kuvio_daily_state_v6_';
@@ -117,8 +117,10 @@ const DTEXT = {
     hlScoreUnit: 'sur 10',
     hlVsPrompt: 'a-t-il PLUS ou MOINS ?',
     hlOverTitle: 'Fin de la série !',
+    hlDailyOverTitle: 'Défi du jour terminé (1 essai)',
     hlOverDesc: (s, b) => `Tu as enchaîné ${s} bonne${s > 1 ? 's' : ''} réponse${s > 1 ? 's' : ''} (Record : ${b}).`,
     hlReplay: 'Rejouer',
+    hlPlayEndless: '♾️ Continuer en Infini',
     hlShare: 'Copier mon score',
     nextDailyIn: 'Prochain défi dans',
     srcAnilistPh: 'Pseudo AniList (ex. Alex, Nao...)',
@@ -224,8 +226,10 @@ const DTEXT = {
     hlScoreUnit: 'out of 10',
     hlVsPrompt: 'HIGHER or LOWER?',
     hlOverTitle: 'Streak Over!',
+    hlDailyOverTitle: 'Daily Run Complete (1 Try)',
     hlOverDesc: (s, b) => `You scored ${s} in a row (Personal Best: ${b}).`,
     hlReplay: 'Play Again',
+    hlPlayEndless: '♾️ Play Endless',
     hlShare: 'Copy Score',
     nextDailyIn: 'Next puzzle in',
     srcAnilistPh: 'AniList username (e.g. Alex, Nao...)',
@@ -692,18 +696,61 @@ export function createDailyController(showToast) {
     render();
   }
 
-  // --- Higher or Lower State ---
+  // --- Higher or Lower State (Daily 1-try locked + Endless unlimited) ---
   function initHL(reset = false) {
     const items = getActiveWorkPool();
     if (items.length < 2) return null;
-    const key = `hl_${effectivePackId()}_${hlMetric}`;
-    if (!reset && hlState && hlState.key === key) return hlState;
-    const pool = [...items];
+    const { key: dayKey } = getUtcDateInfo();
+    const bestKey = `hl_${effectivePackId()}_${hlMetric}`;
+    const stateKey = runType === 'daily' ? `daily_${bestKey}_${dayKey}` : `inf_${bestKey}`;
+    if (!reset && hlState && hlState.stateKey === stateKey) return hlState;
+
+    if (runType === 'daily') {
+      try {
+        const raw = localStorage.getItem(SAVE_PREFIX + stateKey);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && saved.over) {
+            hlState = {
+              stateKey,
+              key: bestKey,
+              pool: [],
+              cursor: 0,
+              left: { title: saved.leftTitle || '?', color: '#1e293b', members: 0, score: 0 },
+              right: { title: saved.rightTitle || '?', color: '#1e293b', members: 0, score: 0 },
+              savedLeftVal: saved.leftVal,
+              savedRightVal: saved.rightVal,
+              streak: Number(saved.streak) || 0,
+              best: Math.max(Number(saved.streak) || 0, getBestScore(bestKey)),
+              phase: 'over',
+              result: 'wrong',
+              isDaily: true
+            };
+            return hlState;
+          }
+        }
+      } catch {}
+    }
+
+    const pool = [...items].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const rng = runType === 'daily' ? mulberry32(hashSeed(`kuvio:hl:v8:${bestKey}:${dayKey}`)) : Math.random;
     for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rng() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    hlState = { key, pool, cursor: 1, left: pool[0], right: pool[1], streak: 0, best: getBestScore(key), phase: 'ask', result: null };
+    hlState = {
+      stateKey,
+      key: bestKey,
+      pool,
+      cursor: 1,
+      left: pool[0],
+      right: pool[1],
+      streak: 0,
+      best: getBestScore(bestKey),
+      phase: 'ask',
+      result: null,
+      isDaily: runType === 'daily'
+    };
     return hlState;
   }
 
@@ -1114,15 +1161,23 @@ export function createDailyController(showToast) {
     const leftUrl = getCachedCover(st.left), rightUrl = getCachedCover(st.right);
 
     if (st.phase === 'over') {
+      const dispLeft = st.savedLeftVal || leftVal;
+      const dispRight = st.savedRightVal || rightVal;
       return `
         <div class="hl-gameover">
-          <span class="kicker"><span class="kicker-dot"></span>${dt('hlOverTitle')}</span>
+          <span class="kicker"><span class="kicker-dot"></span>${st.isDaily ? dt('hlDailyOverTitle') : dt('hlOverTitle')}</span>
           <div class="hl-gameover-score">${st.streak}</div>
           <p style="color:var(--text-secondary);font-size:0.95rem;">${dt('hlOverDesc', st.streak, st.best)}</p>
-          <p style="margin-top:10px;font-size:0.85rem;color:var(--text-muted);">${st.left.title} (${leftVal}) vs ${st.right.title} (<strong style="color:var(--amber-300)">${rightVal}</strong>)</p>
+          <p style="margin-top:10px;font-size:0.85rem;color:var(--text-muted);">${st.left.title} (${dispLeft}) vs ${st.right.title} (<strong style="color:var(--amber-300)">${dispRight}</strong>)</p>
+          ${st.isDaily ? `<p style="margin-top:8px;font-size:0.82rem;color:var(--text-muted);">${dt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdownToMidnightUtc()}</strong></p>` : ''}
           <div style="margin-top:24px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-            <button type="button" class="btn btn-amber-solid" data-hl-replay>${dt('hlReplay')}</button>
-            <button type="button" class="btn btn-surface" data-daily-share>${dt('hlShare')}</button>
+            ${
+              st.isDaily
+                ? `<button type="button" class="btn btn-amber-solid" data-daily-share>${dt('hlShare')}</button>
+                   <button type="button" class="btn btn-surface" data-daily-run="practice">${dt('hlPlayEndless')}</button>`
+                : `<button type="button" class="btn btn-amber-solid" data-hl-replay>${dt('hlReplay')}</button>
+                   <button type="button" class="btn btn-surface" data-daily-share>${dt('hlShare')}</button>`
+            }
           </div>
         </div>
       `;
@@ -1190,6 +1245,17 @@ export function createDailyController(showToast) {
         render();
       }, 950);
     } else {
+      if (st.isDaily) {
+        const isMembers = hlMetric === 'members';
+        const lVal = isMembers ? formatNumber(st.left.members) : st.left.score.toFixed(1);
+        const rVal = isMembers ? formatNumber(st.right.members) : st.right.score.toFixed(1);
+        try {
+          localStorage.setItem(
+            SAVE_PREFIX + st.stateKey,
+            JSON.stringify({ over: true, streak: st.streak, leftTitle: st.left.title, rightTitle: st.right.title, leftVal: lVal, rightVal: rVal })
+          );
+        } catch {}
+      }
       render();
       setTimeout(() => { if (hlState === st) { st.phase = 'over'; render(); } }, 1050);
     }
@@ -1376,26 +1442,21 @@ export function createDailyController(showToast) {
 
           ${renderPersonalBar()}
 
-          ${
-            mode !== 'hl'
-              ? `
-            <div class="daily-subbar">
-              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-                <div class="daily-run-toggle">
-                  <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">📅 ${dt('runDaily')} #${dayNum}</button>
-                  <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">♾️ ${dt('runPractice')}</button>
-                </div>
-                ${showPoolToggle && curPoolStatus ? `
-                  <div class="daily-run-toggle">
-                    <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">🎲 ${dt('pool70', curPoolStatus.count)}</button>
-                    <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">🔥 ${dt('poolFull', curPoolStatus.count)}</button>
-                  </div>` : ''}
-                ${curPoolStatus?.loading ? `<span class="pool-info-chip">⏳ ${dt('poolLoading', curPoolStatus.count)}</span>` : ''}
+          <div class="daily-subbar">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+              <div class="daily-run-toggle">
+                <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">📅 ${dt('runDaily')} #${dayNum}</button>
+                <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">♾️ ${dt('runPractice')}</button>
               </div>
-              ${runType === 'practice' && isGuessMode ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>↻ ${dt('newRound')}</button>` : ''}
-            </div>`
-              : ''
-          }
+              ${showPoolToggle && curPoolStatus ? `
+                <div class="daily-run-toggle">
+                  <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">🎲 ${dt('pool70', curPoolStatus.count)}</button>
+                  <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">🔥 ${dt('poolFull', curPoolStatus.count)}</button>
+                </div>` : ''}
+              ${curPoolStatus?.loading ? `<span class="pool-info-chip">⏳ ${dt('poolLoading', curPoolStatus.count)}</span>` : ''}
+            </div>
+            ${runType === 'practice' && isGuessMode ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>↻ ${dt('newRound')}</button>` : ''}
+          </div>
 
           ${
             mode === 'universe' ? renderUniverseMode(sess)
@@ -1580,7 +1641,7 @@ export function createDailyController(showToast) {
         runType = runBtn.getAttribute('data-daily-run');
         if (runType === 'daily') customUniverseId = null;
         searchQuery = '';
-        tlState = null; ngState = null;
+        tlState = null; ngState = null; hlState = null;
         if (mode === 'universe') ensureActiveUniverse().then(render);
         else render();
         return;

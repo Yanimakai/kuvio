@@ -19,10 +19,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=7" />
-  <link rel="stylesheet" href="./css/base.css?v=7" />
-  <link rel="stylesheet" href="./css/home.css?v=7" />
-  <link rel="stylesheet" href="./css/daily.css?v=7" />
+  <link rel="stylesheet" href="./css/tokens.css?v=8" />
+  <link rel="stylesheet" href="./css/base.css?v=8" />
+  <link rel="stylesheet" href="./css/home.css?v=8" />
+  <link rel="stylesheet" href="./css/daily.css?v=8" />
+  <link rel="stylesheet" href="./css/match.css?v=8" />
+  <link rel="stylesheet" href="./css/bridge.css?v=8" />
 </head>
 <body>
   <div class="studio-backdrop" aria-hidden="true"></div>
@@ -221,19 +223,19 @@
                     <span class="bento-icon" aria-hidden="true">
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                     </span>
-                    <span class="badge badge-amber" data-i18n="cardMatchBadge">Phase 3 · À deux par lien</span>
+                    <span class="badge badge-green" data-i18n="cardMatchBadge">Disponible · À deux par lien</span>
                   </div>
                   <h3 data-i18n="cardMatchTitle">Match Soirée</h3>
-                  <p data-i18n="cardMatchDesc">Fini les 40 minutes à chercher un film ou un animé. Swipe 15 affiches HD, envoie le lien sur WhatsApp ou Discord et découvrez instantanément vos matchs.</p>
+                  <p data-i18n="cardMatchDesc">Fini les 40 minutes à chercher un film ou un animé. Swipe 16 affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone et découvrez instantanément vos matchs.</p>
                 </div>
                 <div>
                   <div class="bento-tags" style="margin-bottom:14px;">
                     <span class="badge">Swipe HD</span>
-                    <span class="badge">0 Compte</span>
-                    <span class="badge">Lien WhatsApp / Discord</span>
+                    <span class="badge">Mode Canapé</span>
+                    <span class="badge">Roue du destin</span>
                   </div>
                   <div class="bento-foot">
-                    <span data-i18n="cardMatchCta">Voir le concept →</span>
+                    <span data-i18n="cardMatchCta">Lancer un Match Soirée →</span>
                   </div>
                 </div>
               </button>
@@ -245,7 +247,7 @@
                     <span class="bento-icon" aria-hidden="true">
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                     </span>
-                    <span class="badge" data-i18n="cardBridgeBadge">Phase 3 · Sans spoiler</span>
+                    <span class="badge badge-green" data-i18n="cardBridgeBadge">Disponible · 75+ vérifiés</span>
                   </div>
                   <h3 data-i18n="cardBridgeTitle">Où reprendre ?</h3>
                   <p data-i18n="cardBridgeDesc">Tu viens de finir une saison d'animé ? Trouve instantanément le chapitre manga exact, le tome physique et le volume Light Novel pour continuer l'histoire.</p>
@@ -498,7 +500,13 @@
       <!-- KUVIO DAILY VIEW (Phase 2) -->
       <div id="route-daily" class="route-view"></div>
 
-      <!-- MODULE STAGE VIEW (Mounted by SPA Router for Phases 3-5) -->
+      <!-- MATCH SOIRÉE VIEW (Phase 3A) -->
+      <div id="route-match" class="route-view"></div>
+
+      <!-- WHERE TO CONTINUE BRIDGE VIEW (Phase 3B) -->
+      <div id="route-bridge" class="route-view"></div>
+
+      <!-- MODULE STAGE VIEW (Mounted by SPA Router for Phases 4-5) -->
       <div id="route-module-stage" class="route-view"></div>
     </main>
 
@@ -577,6 +585,6 @@
 
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=7"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </body>
 </html>

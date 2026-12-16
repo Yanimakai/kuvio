@@ -58,15 +58,15 @@ export const STRINGS = {
     cardDailyDesc: '5 mini-jeux quotidiens : Perso du Jour (50+ univers ou ta liste), Timeline, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD.',
     cardDailyCta: 'Lancer le défi du jour →',
 
-    cardMatchBadge: 'Phase 3 · À deux par lien',
+    cardMatchBadge: 'Disponible · À deux par lien',
     cardMatchTitle: 'Match Soirée',
-    cardMatchDesc: 'Fini les 40 minutes à chercher un film ou un animé. Swipe 15 affiches HD, envoie le lien sur WhatsApp ou Discord et découvrez instantanément vos matchs.',
-    cardMatchCta: 'Voir le concept →',
+    cardMatchDesc: 'Fini les 40 minutes à chercher un film ou un animé. Swipe 16 affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone et découvrez instantanément vos matchs.',
+    cardMatchCta: 'Lancer un Match Soirée →',
 
-    cardBridgeBadge: 'Phase 3 · Sans spoiler',
+    cardBridgeBadge: 'Disponible · 75+ vérifiés',
     cardBridgeTitle: 'Où reprendre ?',
     cardBridgeDesc: 'Tu viens de finir une saison d\'animé ? Trouve instantanément le chapitre manga exact, le tome physique et le volume Light Novel pour continuer l\'histoire.',
-    cardBridgeCta: 'Ouvrir le pont →',
+    cardBridgeCta: 'Chercher un animé →',
 
     cardAffinityBadge: 'Phase 4 · Social & Stats',
     cardAffinityTitle: 'Duel d\'Affinité & Profil DNA',
@@ -203,15 +203,15 @@ export const STRINGS = {
     cardDailyDesc: '5 daily mini-games: Character of the Day (50+ universes or your own list), Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal.',
     cardDailyCta: 'Play today\'s challenge →',
 
-    cardMatchBadge: 'Phase 3 · 2-Player Link',
+    cardMatchBadge: 'Live · 2-Player Link',
     cardMatchTitle: 'Movie Night Match',
-    cardMatchDesc: 'End the 40-minute scroll debate. Swipe 15 HD posters, send a short link over WhatsApp or Discord, and instantly see every title you both said yes to.',
-    cardMatchCta: 'See how it works →',
+    cardMatchDesc: 'End the 40-minute scroll debate. Swipe 16 HD posters, send a short link over WhatsApp or use Couch Mode, and instantly see every title you both said yes to.',
+    cardMatchCta: 'Start Movie Match →',
 
-    cardBridgeBadge: 'Phase 3 · Spoiler-Free',
+    cardBridgeBadge: 'Live · 75+ Verified',
     cardBridgeTitle: 'Where to Continue?',
     cardBridgeDesc: 'Just finished an anime season? Look up the exact manga chapter, tankobon volume, light novel volume and next season status with a clean shareable link.',
-    cardBridgeCta: 'Open the bridge →',
+    cardBridgeCta: 'Look up an anime →',
 
     cardAffinityBadge: 'Phase 4 · Social & DNA',
     cardAffinityTitle: 'Friend Affinity & Taste DNA',

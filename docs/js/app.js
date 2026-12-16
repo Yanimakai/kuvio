@@ -1,9 +1,11 @@
 // Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=7';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=7';
-import { initDemoWidget } from './demo-widget.js?v=7';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=7';
-import { createDailyController } from './modules/daily.js?v=7';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=8';
+import { initLang, setLang, applyTranslations } from './i18n.js?v=8';
+import { initDemoWidget } from './demo-widget.js?v=8';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=8';
+import { createDailyController } from './modules/daily.js?v=8';
+import { createMatchController } from './modules/match.js?v=8';
+import { createBridgeController } from './modules/bridge.js?v=8';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
@@ -106,7 +108,11 @@ function bootstrap() {
 
   const rerenderDemo = initDemoWidget(showToast);
   const dailyController = createDailyController(showToast);
+  const matchController = createMatchController(showToast);
+  const bridgeController = createBridgeController(showToast);
   registerRouteHook('daily', () => dailyController.mount());
+  registerRouteHook('match', () => matchController.mount());
+  registerRouteHook('bridge', () => bridgeController.mount());
 
   initShowcase();
   initFaq();
@@ -119,8 +125,10 @@ function bootstrap() {
       applyTranslations();
       rerenderDemo();
       dailyController.rerender();
+      matchController.rerender();
+      bridgeController.rerender();
       const route = parseRoute();
-      if (route !== 'home' && route !== 'daily') renderRoute(route);
+      if (!['home', 'daily', 'match', 'bridge'].includes(route)) renderRoute(route);
     });
   });
 

@@ -1,7 +1,8 @@
 // Kuvio Studio Web — Hash SPA Router (wired for Phases 1–5)
-import { getLang, STAGE_MODULES, t } from './i18n.js?v=7';
+import { getLang, STAGE_MODULES, t } from './i18n.js?v=8';
 
 const VALID_ROUTES = ['home', 'daily', 'match', 'bridge', 'affinity', 'studio', 'tools'];
+const DEDICATED_VIEWS = ['home', 'daily', 'match', 'bridge'];
 const routeHooks = new Map();
 
 export function registerRouteHook(route, handler) {
@@ -9,9 +10,15 @@ export function registerRouteHook(route, handler) {
 }
 
 export function parseRoute() {
-  const raw = (window.location.hash || '').replace(/^#\/?/, '').split('/')[0].toLowerCase();
+  const raw = (window.location.hash || '').replace(/^#\/?/, '').split(/[/?]/)[0].toLowerCase();
   if (!raw || !VALID_ROUTES.includes(raw)) return 'home';
   return raw;
+}
+
+export function getHashParams() {
+  const hash = window.location.hash || '';
+  const qIdx = hash.indexOf('?');
+  return new URLSearchParams(qIdx >= 0 ? hash.slice(qIdx + 1) : '');
 }
 
 export function navigateTo(route) {
@@ -55,19 +62,14 @@ export function renderStageView(route) {
 }
 
 export function renderRoute(route = parseRoute()) {
-  const homeEl = document.getElementById('route-home');
-  const dailyEl = document.getElementById('route-daily');
   const stageEl = document.getElementById('route-module-stage');
-
-  homeEl?.classList.remove('active');
-  dailyEl?.classList.remove('active');
+  DEDICATED_VIEWS.forEach((v) => document.getElementById(`route-${v}`)?.classList.remove('active'));
   stageEl?.classList.remove('active');
 
-  if (route === 'home') {
-    homeEl?.classList.add('active');
-  } else if (route === 'daily' && dailyEl) {
-    dailyEl.classList.add('active');
-    const hook = routeHooks.get('daily');
+  const dedicatedEl = DEDICATED_VIEWS.includes(route) ? document.getElementById(`route-${route}`) : null;
+  if (dedicatedEl) {
+    dedicatedEl.classList.add('active');
+    const hook = routeHooks.get(route);
     if (hook) hook();
   } else {
     renderStageView(route);
