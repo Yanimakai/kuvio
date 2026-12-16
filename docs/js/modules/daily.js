@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=6';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=7';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=6';
+} from '../../data/universe-engine.js?v=7';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,8 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=6';
-import { getLang } from '../i18n.js?v=6';
+} from '../../data/pool-engine.js?v=7';
+import { getLang } from '../i18n.js?v=7';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
 const SAVE_PREFIX = 'kuvio_daily_state_v6_';
@@ -89,6 +89,8 @@ const DTEXT = {
     tilesClear: 'Affiche révélée !',
     uniToday: 'Univers du jour',
     uniPick: 'Univers :',
+    uniDailyLocked: '🔒 Univers fixé du jour',
+    uniGoEndless: '♾️ Choisir un autre univers',
     uniLoading: 'Chargement des 25 personnages depuis AniList...',
     uniErr: 'Impossible de charger les personnages de cet univers pour le moment.',
     uniPersonalEmpty: 'Importe d\'abord une liste AniList ou MAL XML dans « Ma Liste » pour tirer un univers de ta propre bibliothèque !',
@@ -194,6 +196,8 @@ const DTEXT = {
     tilesClear: 'Cover revealed!',
     uniToday: 'Today\'s Universe',
     uniPick: 'Universe:',
+    uniDailyLocked: '🔒 Daily universe locked',
+    uniGoEndless: '♾️ Pick another universe',
     uniLoading: 'Loading top 25 characters from AniList...',
     uniErr: 'Could not load characters for this universe right now.',
     uniPersonalEmpty: 'Import an AniList or MAL XML list in "My List" first to pick a universe from your own library!',
@@ -386,15 +390,33 @@ function renderCharThumb(ch, cls) {
 
 function getRevealedTileIndices(targetId, wrongCount, finished) {
   if (finished) return new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  // Deterministic order of 12 tiles starting with interesting interior tiles first!
-  const order = [4, 7, 1, 10, 3, 8, 5, 6, 2, 9, 0, 11];
-  const rng = mulberry32(hashSeed(`kuvio:tiles:${targetId}`));
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  const rng = mulberry32(hashSeed(`kuvio:tiles:v7:${targetId}`));
+  const shuffle = (arr) => {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+  // Reveal middle artwork slices first so top/bottom title logos don't spoil turn 1
+  const middle = shuffle([3, 4, 5, 6, 7, 8]);
+  const edges = shuffle([0, 1, 2, 9, 10, 11]);
+  const order = [...middle.slice(0, 4), ...shuffle([...middle.slice(4), ...edges])];
   const count = Math.min(12, 2 + wrongCount * 2);
   return new Set(order.slice(0, count));
+}
+
+function getCoverTileFilter(wrongCount, finished) {
+  if (finished || wrongCount >= 5) return { filter: 'none', scale: '1' };
+  const steps = [
+    { filter: 'blur(4.6px) saturate(0.55) contrast(1.08)', scale: '1.06' },
+    { filter: 'blur(3.3px) saturate(0.68) contrast(1.05)', scale: '1.05' },
+    { filter: 'blur(2.2px) saturate(0.8) contrast(1.03)', scale: '1.04' },
+    { filter: 'blur(1.3px) saturate(0.9)', scale: '1.02' },
+    { filter: 'blur(0.6px) saturate(0.96)', scale: '1.01' }
+  ];
+  return steps[Math.min(wrongCount, steps.length - 1)];
 }
 
 export function createDailyController(showToast) {
@@ -450,7 +472,7 @@ export function createDailyController(showToast) {
   function getSelectedUniverse() {
     const list = getUniverseListForPack();
     if (!list.length) return null;
-    if (customUniverseId) {
+    if (runType === 'practice' && customUniverseId) {
       const found = list.find((u) => String(u.anilistId) === String(customUniverseId));
       if (found) return found;
     }
@@ -960,10 +982,15 @@ export function createDailyController(showToast) {
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-          <select id="universe-select" class="universe-select" aria-label="Choose universe">
-            ${list.map((u) => `<option value="${u.anilistId}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${u.title}</option>`).join('')}
-          </select>
-          <button type="button" class="btn btn-surface btn-sm" data-uni-random>🎲 ${dt('randomUniverse')}</button>
+          ${
+            runType === 'daily'
+              ? `<span class="badge badge-amber">${dt('uniDailyLocked')}</span>
+                 <button type="button" class="btn btn-ghost btn-sm" data-daily-run="practice">${dt('uniGoEndless')}</button>`
+              : `<select id="universe-select" class="universe-select" aria-label="Choose universe">
+                   ${list.map((u) => `<option value="${u.anilistId}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${u.title}</option>`).join('')}
+                 </select>
+                 <button type="button" class="btn btn-surface btn-sm" data-uni-random>🎲 ${dt('randomUniverse')}</button>`
+          }
         </div>
       </div>
 
@@ -1255,6 +1282,7 @@ export function createDailyController(showToast) {
     const wrongCount = sess.guesses.filter((g) => g.id !== sess.target.id).length;
     const finished = sess.won || sess.gaveUp;
     const revealed = getRevealedTileIndices(sess.target.id, wrongCount, finished);
+    const tileFx = getCoverTileFilter(wrongCount, finished);
     const coverUrl = getCachedCover(sess.target);
     const opts = !finished ? getFilteredOptions(sess) : [];
     const lang = getLang();
@@ -1270,7 +1298,7 @@ export function createDailyController(showToast) {
       ${finished ? renderVictoryBanner(sess) : ''}
       <div class="cover-arena">
         <div class="cover-frame" style="background:${sess.target.color || '#1e293b'}">
-          ${coverUrl ? `<img src="${coverUrl}" alt="Mystery Cover" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2rem;">?</div>`}
+          ${coverUrl ? `<img src="${coverUrl}" alt="Mystery Cover" style="filter:${tileFx.filter};transform:scale(${tileFx.scale});" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2rem;">?</div>`}
           <div class="cover-tiles-grid">
             ${Array.from({ length: 12 }, (_, idx) => `<div class="cover-tile ${revealed.has(idx) ? 'revealed' : ''}">${idx + 1}</div>`).join('')}
           </div>

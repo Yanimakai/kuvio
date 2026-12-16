@@ -1163,6 +1163,7 @@
   object-fit: cover;
   user-select: none;
   -webkit-user-drag: none;
+  transition: filter 0.45s var(--ease-studio), transform 0.45s var(--ease-studio);
 }
 
 .cover-tiles-grid {
