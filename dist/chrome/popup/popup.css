@@ -1989,10 +1989,22 @@ button:disabled {
   transition: all 0.14s ease;
 }
 
+.cat-chip:hover span {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
 .cat-chip input:checked + span {
   color: #fbbf24;
   background: rgba(245, 158, 11, 0.15);
   border-color: rgba(245, 158, 11, 0.4);
+}
+
+.cat-chip:hover input:checked + span {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(245, 158, 11, 0.62);
 }
 
 .tracker-divider {
@@ -2086,10 +2098,22 @@ label:has(> input[type="checkbox"]):not(.settings-toggle-row):not(.cat-chip) > i
   pointer-events: none;
 }
 
+label:has(> input[type="checkbox"]):not(.settings-toggle-row):not(.cat-chip):hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
 label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-chip) {
   color: #fbbf24;
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(245, 158, 11, 0.38);
+}
+
+label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-chip):hover {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(245, 158, 11, 0.62);
 }
 
 /* 1. Boutons du header (Ajouter, Stats, Tier List) : même style + même hover ambré */
@@ -2133,10 +2157,22 @@ label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-c
   color: #fbbf24;
 }
 
+.chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
 .chip.active {
   background: rgba(245, 158, 11, 0.16);
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.45);
+}
+
+.chip.active:hover {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.65);
 }
 
 input:focus,
@@ -2481,11 +2517,25 @@ html[data-theme="light"] label:has(> input[type="checkbox"]):not(.settings-toggl
   border-color: #cbd5e1;
 }
 
+html[data-theme="light"] .cat-chip:hover span,
+html[data-theme="light"] label:has(> input[type="checkbox"]):not(.settings-toggle-row):not(.cat-chip):hover {
+  color: #0f172a;
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
 html[data-theme="light"] .cat-chip input:checked + span,
 html[data-theme="light"] label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-chip) {
   color: #0369a1;
   background: #e0f2fe;
   border-color: #0284c7;
+}
+
+html[data-theme="light"] .cat-chip:hover input:checked + span,
+html[data-theme="light"] label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-chip):hover {
+  color: #0c4a6e;
+  background: #bae6fd;
+  border-color: #0369a1;
 }
 
 html[data-theme="light"] .tracker-divider {
