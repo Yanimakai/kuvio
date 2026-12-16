@@ -64,6 +64,28 @@ async function saveToAliasCache(key, value) {
   await chrome.storage.local.set({ [STORAGE_KEYS.ALIAS_CACHE]: cache });
 }
 
+function isCloseMangaTitleMatch(queryTitle, candidates) {
+  const qKey = normalizeTitleKey(queryTitle);
+  if (!qKey) return false;
+  const qWords = qKey.split(' ').filter((w) => w.length >= 2);
+  if (qWords.length === 0) return false;
+
+  for (const raw of candidates) {
+    const cKey = normalizeTitleKey(raw);
+    if (!cKey) continue;
+    if (cKey === qKey) return true;
+    if (qKey.length >= 4 && (cKey.includes(qKey) || qKey.includes(cKey))) return true;
+
+    const cWords = new Set(cKey.split(' ').filter((w) => w.length >= 2));
+    if (cWords.size === 0) continue;
+    const overlap = qWords.filter((w) => cWords.has(w)).length;
+    if (overlap / qWords.length >= 0.6 && overlap / cWords.size >= 0.4) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Interroge AniList pour unifier le titre, récupérer la couverture et le type exact (Manga/Manhwa/Manhua).
  */
@@ -112,13 +134,19 @@ export async function resolveMediaWithAniList(rawTitle) {
       return null;
     }
 
-    const rawAliases = [
+    const officialTitles = [
       media.title?.english,
       media.title?.romaji,
       media.title?.native,
       ...(Array.isArray(media.synonyms) ? media.synonyms : []),
-      cleanTitle,
-    ];
+    ].filter(Boolean);
+
+    if (!isCloseMangaTitleMatch(cleanTitle, officialTitles)) {
+      await saveToAliasCache(cacheKey, { notFound: true });
+      return null;
+    }
+
+    const rawAliases = [...officialTitles, cleanTitle];
 
     const aliases = Array.from(
       new Set(rawAliases.map((t) => sanitizeText(t)).filter(Boolean))

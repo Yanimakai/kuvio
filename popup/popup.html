@@ -325,6 +325,11 @@
 
     <!-- ONGLET 1 : CALENDRIER DES SORTIES PERSONNALISÉ -->
     <div id="discover-pane-calendar" class="discover-pane">
+      <div id="calendar-type-filter" class="calendar-type-filter">
+        <button type="button" class="chip active" data-cal-type="all" data-i18n="filterAll">All</button>
+        <button type="button" class="chip" data-cal-type="anime" data-i18n="catAnime">Anime</button>
+        <button type="button" class="chip" data-cal-type="series" data-i18n="catSeries">Series</button>
+      </div>
       <div id="calendar-day-strip" class="calendar-day-strip"></div>
       <div id="calendar-list" class="calendar-list"></div>
     </div>
@@ -644,6 +649,11 @@
         <label class="settings-toggle-row">
           <span data-i18n="settingsAutoScroll">Hands-free auto-scroll (Alt + S)</span>
           <input id="setting-auto-scroll" type="checkbox" class="toggle-input" checked />
+          <span class="toggle-switch"></span>
+        </label>
+        <label class="settings-toggle-row">
+          <span data-i18n="settingsCinemaMode">Cinema &amp; Ambient mode (Alt + C)</span>
+          <input id="setting-cinema-mode" type="checkbox" class="toggle-input" checked />
           <span class="toggle-switch"></span>
         </label>
       </div>

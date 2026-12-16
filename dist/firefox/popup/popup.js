@@ -136,6 +136,7 @@ const btnDiscoverTabCalendar = document.getElementById('btn-discover-tab-calenda
 const btnDiscoverTabSeasonal = document.getElementById('btn-discover-tab-seasonal');
 const discoverPaneCalendar = document.getElementById('discover-pane-calendar');
 const discoverPaneSeasonal = document.getElementById('discover-pane-seasonal');
+const calendarTypeFilterEl = document.getElementById('calendar-type-filter');
 const calendarDayStrip = document.getElementById('calendar-day-strip');
 const calendarListEl = document.getElementById('calendar-list');
 const btnSeasonCurrent = document.getElementById('btn-season-current');
@@ -185,6 +186,7 @@ const btnCloseSettings = document.getElementById('btn-close-settings');
 const settingsCategories = document.getElementById('settings-categories');
 const settingResumeScroll = document.getElementById('setting-resume-scroll');
 const settingAutoScroll = document.getElementById('setting-auto-scroll');
+const settingCinemaMode = document.getElementById('setting-cinema-mode');
 const settingLanguage = document.getElementById('setting-language');
 const settingTheme = document.getElementById('setting-theme');
 const btnOpenImport = document.getElementById('btn-open-import');
@@ -252,6 +254,7 @@ let appSettings = {
   mergedCategories: [],
   resumeScrollEnabled: true,
   autoScrollEnabled: true,
+  cinemaModeEnabled: true,
   language: 'en',
   theme: 'dark',
 };
@@ -1723,13 +1726,51 @@ folderCreateForm?.addEventListener('submit', async (e) => {
 });
 
 // --- Calendrier des sorties & Découverte saisonnière (0 €) ---
+const SEEN_RELEASES_KEY = 'seen_releases_v1';
+let seenReleasesMap = {};
 let activeDiscoverTab = 'calendar';
+let selectedCalendarType = 'all'; // 'all' | 'anime' | 'series'
 let selectedCalendarDay = 'all'; // 'all' ou 0..6 (0 = Lundi, 6 = Dimanche)
 let selectedSeasonSlot = 'current'; // 'current' | 'next'
 let selectedDiscoverGenre = null;
 let selectedDiscoverStatus = 'all';
 let cachedTasteProfile = null;
 let cachedSeasonalMap = new Map();
+
+async function loadSeenReleases() {
+  try {
+    const res = await chrome.storage.local.get(SEEN_RELEASES_KEY);
+    seenReleasesMap = res?.[SEEN_RELEASES_KEY] && typeof res[SEEN_RELEASES_KEY] === 'object'
+      ? { ...res[SEEN_RELEASES_KEY] }
+      : {};
+  } catch {
+    seenReleasesMap = {};
+  }
+}
+
+async function markReleasesSeen(pairs) {
+  let changed = false;
+  for (const [bmId, epNum] of pairs) {
+    const num = Number(epNum) || 0;
+    if (bmId && num > (Number(seenReleasesMap[bmId]) || 0)) {
+      seenReleasesMap[bmId] = num;
+      changed = true;
+    }
+  }
+  if (changed) {
+    await chrome.storage.local.set({ [SEEN_RELEASES_KEY]: seenReleasesMap }).catch(() => {});
+  }
+  updateDiscoverLiveDot();
+}
+
+function isReleaseUnseen(bm, info) {
+  if (!bm || !info || !info.isReleasing) return false;
+  const latestAired = Number(info.latestAiredEpisode) || 0;
+  const currentEp = Number(bm.chapter) || 0;
+  if (latestAired <= currentEp) return false;
+  const seenEp = Number(seenReleasesMap[bm.id]) || 0;
+  return latestAired > seenEp;
+}
 
 function getIsoWeekdayIndex(dateObj) {
   // Convertit Date.getDay() (0=Dim..6=Sam) en 0=Lun..6=Dim
@@ -1748,15 +1789,14 @@ function getSeasonLabel(seasonObj) {
 
 function updateDiscoverLiveDot() {
   if (!discoverAvailDot) return;
-  const hasAvailable = allBookmarks.some((bm) => {
+  const enabled = appSettings.enabledCategories || [];
+  const hasUnseen = allBookmarks.some((bm) => {
     if (bm.type !== 'anime' && bm.type !== 'series') return false;
+    if (enabled.length > 0 && !enabled.includes(bm.type)) return false;
     if (bm.status === 'completed' || bm.status === 'dropped') return false;
-    const info = releaseCache[bm.id];
-    if (!info || !info.isReleasing) return false;
-    const latestAired = Number(info.latestAiredEpisode) || 0;
-    return latestAired > (Number(bm.chapter) || 0);
+    return isReleaseUnseen(bm, releaseCache[bm.id]);
   });
-  discoverAvailDot.classList.toggle('hidden', !hasAvailable);
+  discoverAvailDot.classList.toggle('hidden', !hasUnseen);
 }
 
 function formatLocalTimeHHMM(ts, locale) {
@@ -1800,7 +1840,7 @@ function formatSeasonItemSchedule(item, locale) {
       dayLabel = '';
     }
     const timeStr = formatLocalTimeHHMM(item.nextAirDate, locale);
-    const epStr = t('unitEpShort').replace('{n}', String(item.nextEpisode));
+    const epStr = t('discoverEpNum').replace('{n}', String(item.nextEpisode));
     return `${dayLabel} ${timeStr} · ${epStr}`;
   }
   if (item.startDate?.year) {
@@ -1849,6 +1889,22 @@ function getCalendarWeekdayNames(locale) {
 function renderCalendarPane() {
   if (!calendarDayStrip || !calendarListEl) return;
   const locale = appSettings.language || 'en';
+  const enabled = appSettings.enabledCategories || [];
+  const hasAnimeEnabled = enabled.includes('anime');
+  const hasSeriesEnabled = enabled.includes('series');
+
+  // Affiche le filtre Animé / Séries uniquement si les deux catégories sont activées
+  if (calendarTypeFilterEl) {
+    const showTypeFilter = hasAnimeEnabled && hasSeriesEnabled;
+    calendarTypeFilterEl.classList.toggle('hidden', !showTypeFilter);
+    if (!showTypeFilter) {
+      selectedCalendarType = hasAnimeEnabled ? 'anime' : (hasSeriesEnabled ? 'series' : 'all');
+    }
+    calendarTypeFilterEl.querySelectorAll('[data-cal-type]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.calType === selectedCalendarType);
+    });
+  }
+
   const todayIdx = getIsoWeekdayIndex(new Date());
   const weekdays = getCalendarWeekdayNames(locale);
 
@@ -1857,6 +1913,8 @@ function renderCalendarPane() {
 
   for (const bm of allBookmarks) {
     if (bm.type !== 'anime' && bm.type !== 'series') continue;
+    if (enabled.length > 0 && !enabled.includes(bm.type)) continue;
+    if (selectedCalendarType !== 'all' && bm.type !== selectedCalendarType) continue;
     if (bm.status === 'completed' || bm.status === 'dropped') continue;
     const info = releaseCache[bm.id];
     if (!info || !info.isReleasing) continue;
@@ -1864,9 +1922,10 @@ function renderCalendarPane() {
     const currentEp = Number(bm.chapter) || 0;
     const latestAired = Number(info.latestAiredEpisode) || 0;
     const hasNewAvailable = latestAired > currentEp;
+    const unseen = isReleaseUnseen(bm, info);
 
     if (hasNewAvailable) {
-      availableNow.push({ bm, info, latestAired });
+      availableNow.push({ bm, info, latestAired, unseen });
     }
 
     if (info.nextAirDate && info.nextEpisode) {
@@ -1879,11 +1938,14 @@ function renderCalendarPane() {
         airDate,
         minutesOfDay,
         hasNewAvailable,
+        unseen,
         latestAired,
       });
     }
   }
 
+  // Non-vus en vert en premier, puis déjà vus en neutre
+  availableNow.sort((a, b) => Number(b.unseen) - Number(a.unseen));
   for (const list of buckets) {
     list.sort((a, b) => a.minutesOfDay - b.minutesOfDay);
   }
@@ -1926,13 +1988,27 @@ function renderCalendarPane() {
   // Rendu de la liste calendrier
   calendarListEl.replaceChildren();
 
-  const createCalCard = ({ bm, info, isAvailableBanner = false, latestAired = 0 }) => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = `cal-card${isAvailableBanner ? ' is-available' : ''}`;
-    card.addEventListener('click', () => {
+  const createCalCard = ({ bm, info, isAvailableBanner = false, latestAired = 0, unseen = false }) => {
+    const card = document.createElement('div');
+    card.className = `cal-card${isAvailableBanner && unseen ? ' is-available' : ''}`;
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+
+    const openAndAck = async () => {
+      if (isAvailableBanner && unseen) {
+        await markReleasesSeen([[bm.id, latestAired]]);
+        renderCalendarPane();
+      }
       const safeUrl = sanitizeUrl(bm.url);
       if (safeUrl) chrome.tabs.create({ url: safeUrl });
+    };
+
+    card.addEventListener('click', openAndAck);
+    card.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openAndAck();
+      }
     });
 
     const safeCover = sanitizeCoverUrl(bm.coverUrl);
@@ -1963,13 +2039,22 @@ function renderCalendarPane() {
     const epNum = isAvailableBanner ? latestAired : info.nextEpisode;
     const epPill = document.createElement('span');
     epPill.className = 'cal-ep-pill';
-    epPill.textContent = t('unitEpShort').replace('{n}', String(epNum));
+    epPill.textContent = t('discoverEpNum').replace('{n}', String(epNum));
     meta.appendChild(epPill);
 
     if (isAvailableBanner) {
-      const avail = document.createElement('span');
-      avail.className = 'cal-avail-badge';
+      const avail = document.createElement('button');
+      avail.type = 'button';
+      avail.className = `cal-avail-badge${unseen ? '' : ' is-seen'}`;
       avail.textContent = t('discoverAvailableNow');
+      if (unseen) {
+        avail.title = t('calendarMarkSeenTooltip');
+        avail.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          await markReleasesSeen([[bm.id, latestAired]]);
+          renderCalendarPane();
+        });
+      }
       meta.appendChild(avail);
     } else if (info.nextAirDate) {
       const timeSpan = document.createElement('span');
@@ -1988,10 +2073,28 @@ function renderCalendarPane() {
   };
 
   if (selectedCalendarDay === 'all' && availableNow.length > 0) {
+    const unseenItems = availableNow.filter((it) => it.unseen);
+    const headerRow = document.createElement('div');
+    headerRow.className = 'cal-group-row';
+
     const h = document.createElement('h4');
-    h.className = 'cal-group-title is-today';
+    h.className = `cal-group-title${unseenItems.length > 0 ? ' is-today' : ''}`;
     h.textContent = t('discoverAvailableGroup');
-    calendarListEl.appendChild(h);
+    headerRow.appendChild(h);
+
+    if (unseenItems.length > 0) {
+      const btnAllSeen = document.createElement('button');
+      btnAllSeen.type = 'button';
+      btnAllSeen.className = 'cal-mark-seen-btn';
+      btnAllSeen.textContent = t('calendarMarkAllSeen');
+      btnAllSeen.addEventListener('click', async () => {
+        await markReleasesSeen(unseenItems.map((it) => [it.bm.id, it.latestAired]));
+        renderCalendarPane();
+      });
+      headerRow.appendChild(btnAllSeen);
+    }
+
+    calendarListEl.appendChild(headerRow);
     for (const item of availableNow) {
       calendarListEl.appendChild(
         createCalCard({
@@ -1999,6 +2102,7 @@ function renderCalendarPane() {
           info: item.info,
           isAvailableBanner: true,
           latestAired: item.latestAired,
+          unseen: item.unseen,
         })
       );
     }
@@ -2300,6 +2404,13 @@ btnToggleDiscover?.addEventListener('click', () => {
 
 btnCloseDiscover?.addEventListener('click', () => {
   discoverPanel?.classList.add('hidden');
+});
+
+calendarTypeFilterEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-cal-type]');
+  if (!btn) return;
+  selectedCalendarType = btn.dataset.calType || 'all';
+  renderCalendarPane();
 });
 
 btnDiscoverTabCalendar?.addEventListener('click', () => switchDiscoverTab('calendar'));
@@ -3396,6 +3507,7 @@ function applySettingsToUI() {
   });
   settingResumeScroll.checked = appSettings.resumeScrollEnabled;
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
+  if (settingCinemaMode) settingCinemaMode.checked = appSettings.cinemaModeEnabled !== false;
   settingLanguage.value = appSettings.language || 'en';
   if (settingTheme) {
     settingTheme.value =
@@ -3511,6 +3623,11 @@ settingResumeScroll.addEventListener('change', async () => {
 
 settingAutoScroll.addEventListener('change', async () => {
   appSettings = await saveSettings({ autoScrollEnabled: settingAutoScroll.checked });
+  showStatus(t('settingsSaved'));
+});
+
+settingCinemaMode?.addEventListener('change', async () => {
+  appSettings = await saveSettings({ cinemaModeEnabled: settingCinemaMode.checked });
   showStatus(t('settingsSaved'));
 });
 
@@ -4947,6 +5064,7 @@ async function initPopup() {
     activeFilter = sessionData.mt_active_filter;
   }
   applySettingsToUI();
+  await loadSeenReleases();
   activityLogCache = await getActivityLog();
   await loadBookmarks();
   await checkFirefoxHostPermissions();

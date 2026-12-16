@@ -73,14 +73,14 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        background: rgba(15, 23, 42, 0.88);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(51, 65, 85, 0.9);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        background: rgba(11, 12, 16, 0.90);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
         border-radius: 999px;
-        padding: 5px 8px;
+        padding: 4px 6px;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        color: #f8fafc;
+        color: #f4f4f6;
         opacity: 0.45;
         transition: opacity 0.2s ease, border-color 0.2s ease;
         user-select: none;
@@ -90,7 +90,7 @@
         opacity: 1;
       }
       .mt-dock.active {
-        border-color: rgba(56, 189, 248, 0.75);
+        border-color: rgba(245, 184, 65, 0.65);
       }
       .mt-btn {
         all: unset;
@@ -106,8 +106,8 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #f8fafc;
-        background: rgba(51, 65, 85, 0.75);
+        color: #d4d7e0;
+        background: rgba(255, 255, 255, 0.07);
         transition: background 0.15s ease, transform 0.1s ease;
       }
       .mt-btn svg {
@@ -116,7 +116,8 @@
         display: block;
       }
       .mt-btn:hover {
-        background: rgba(71, 85, 105, 0.95);
+        background: rgba(255, 255, 255, 0.15);
+        color: #ffffff;
       }
       .mt-btn:active {
         transform: scale(0.92);

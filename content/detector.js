@@ -17,13 +17,24 @@
     /\[[^\]]*\]|\([^)]*(vf|fr|eng|scan|raw|novel|ln|wn)[^)]*\)/gi,
   ];
 
-  // Capture les chapitres/épisodes (ex: Chapitre 355, Ch. 12.5, Ep 4, S02E03, #42)
-  const CHAPTER_PATTERNS = [
+  // Sites explicitement non-lecteurs (stats gaming, dev, réseaux sociaux, utilitaires)
+  const IGNORED_NON_READER_HOSTS =
+    /(?:^|\.)(deeplol\.gg|op\.gg|u\.gg|leagueofgraphs\.com|porofessor\.gg|mobalytics\.gg|blitz\.gg|tracker\.gg|lolalytics\.com|dpm\.lol|riotgames\.com|leagueoflegends\.com|github\.com|gitlab\.com|stackoverflow\.com|reddit\.com|discord\.com|twitter\.com|x\.com|youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|linkedin\.com|wikipedia\.org|google\.|bing\.com|duckduckgo\.com|notion\.so|figma\.com|canva\.com|mail\.google\.com|outlook\.|amazon\.|ebay\.|netflix\.com|disneyplus\.com|primevideo\.com|steampowered\.com|store\.steampowered\.com)$/i;
+
+  const EXPLICIT_CHAPTER_PATTERNS = [
     /\b(?:chapitre|chapter|chap\.?|ch\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\b(?:épisode|episode|ep\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\bS\d{1,2}E(\d{1,4})\b/i,
+  ];
+
+  // Capture les chapitres/épisodes (le motif "#42" n'est autorisé que sur une vraie page de lecture)
+  const CHAPTER_PATTERNS = [
+    ...EXPLICIT_CHAPTER_PATTERNS,
     /#\s*(\d+(?:[.,]\d{1,2})?)\b/,
   ];
+
+  const READING_HINT_RE =
+    /\b(manga|manhwa|manhua|webtoon|webtoons|scan|scans|chapitre|chapter|light[\s-]?novel|web[\s-]?novel|wuxia|xianxia|comic|comics|tome|lecture)\b/i;
 
   const EXCLUDED_TEXT_ANCESTORS =
     'header, nav, footer, aside, form, [role="navigation"], [class*="comment" i], [id*="comment" i], [class*="sidebar" i], [class*="footer" i]';
@@ -44,9 +55,10 @@
     return Math.round(num * 100) / 100;
   }
 
-  function extractChapterFromString(text) {
+  function extractChapterFromString(text, allowHashPattern = false) {
     if (!text) return null;
-    for (const regex of CHAPTER_PATTERNS) {
+    const patterns = allowHashPattern ? CHAPTER_PATTERNS : EXPLICIT_CHAPTER_PATTERNS;
+    for (const regex of patterns) {
       const match = text.match(regex);
       if (match && match[1]) {
         const chapter = parseChapterNumber(match[1]);
@@ -54,6 +66,16 @@
       }
     }
     return null;
+  }
+
+  function hasReadingPageSignals() {
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    if (NOVEL_HOST_RE.test(host)) return true;
+    if (READING_HINT_RE.test(`${host} ${path} ${document.title}`)) return true;
+    if (getReaderImageCount() >= 3) return true;
+    if (hasNovelTextBody()) return true;
+    return false;
   }
 
   function extractTitleFromString(text) {
@@ -342,7 +364,7 @@
     ].filter(Boolean);
 
     for (const raw of candidates) {
-      const chapter = extractChapterFromString(raw);
+      const chapter = extractChapterFromString(raw, false);
       if (chapter !== null) {
         const title = extractTitleFromString(raw);
         if (title.length >= 2) {
@@ -434,6 +456,11 @@
   // --- 6. Orchestrateur de la cascade ---
 
   function runDetection() {
+    const host = window.location.hostname.toLowerCase();
+    if (IGNORED_NON_READER_HOSTS.test(host)) {
+      return null;
+    }
+
     const path = window.location.pathname;
     if (
       !/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(path) &&
@@ -447,11 +474,10 @@
     const siteResult = detectBySiteRule();
     if (siteResult?.ignored) return null;
 
-    const result =
-      siteResult ||
-      detectByMetadata() ||
-      detectByDOM() ||
-      detectByUrl();
+    let result = siteResult;
+    if (!result && hasReadingPageSignals()) {
+      result = detectByMetadata() || detectByDOM() || detectByUrl();
+    }
 
     if (!result) return null;
 

@@ -313,6 +313,8 @@ export async function getSettings() {
       typeof merged.resumeScrollEnabled === 'boolean' ? merged.resumeScrollEnabled : true,
     autoScrollEnabled:
       typeof merged.autoScrollEnabled === 'boolean' ? merged.autoScrollEnabled : true,
+    cinemaModeEnabled:
+      typeof merged.cinemaModeEnabled === 'boolean' ? merged.cinemaModeEnabled : true,
     language: typeof merged.language === 'string' ? merged.language : 'en',
     theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',

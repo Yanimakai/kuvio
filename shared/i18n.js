@@ -3219,7 +3219,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Spring',
     seasonSummer: 'Summer',
     seasonFall: 'Fall',
-    unitEpShort: 'Ep. {n}',
+    discoverEpNum: 'Ep. {n}',
     releaseInDaysHours: 'in {d}d {h}h',
     releaseInHours: 'in {h}h',
     discoverInHoursMin: 'in {h}h {m}m',
@@ -3254,7 +3254,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Printemps',
     seasonSummer: 'Été',
     seasonFall: 'Automne',
-    unitEpShort: 'Ép. {n}',
+    discoverEpNum: 'Ép. {n}',
     releaseInDaysHours: 'dans {d}j {h}h',
     releaseInHours: 'dans {h}h',
     discoverInHoursMin: 'dans {h}h {m}m',
@@ -3289,7 +3289,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: '春季',
     seasonSummer: '夏季',
     seasonFall: '秋季',
-    unitEpShort: '第 {n} 集',
+    discoverEpNum: '第 {n} 集',
     releaseInDaysHours: '{d}天 {h}小时后',
     releaseInHours: '{h}小时后',
     discoverInHoursMin: '{h}小时 {m}分后',
@@ -3324,7 +3324,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Primavera',
     seasonSummer: 'Verano',
     seasonFall: 'Otoño',
-    unitEpShort: 'Ep. {n}',
+    discoverEpNum: 'Ep. {n}',
     releaseInDaysHours: 'en {d}d {h}h',
     releaseInHours: 'en {h}h',
     discoverInHoursMin: 'en {h}h {m}m',
@@ -3359,7 +3359,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'ربيع',
     seasonSummer: 'صيف',
     seasonFall: 'خريف',
-    unitEpShort: 'حلقة {n}',
+    discoverEpNum: 'حلقة {n}',
     releaseInDaysHours: 'خلال {d} ي {h} س',
     releaseInHours: 'خلال {h} س',
     discoverInHoursMin: 'خلال {h} س {m} د',
@@ -3394,7 +3394,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Primavera',
     seasonSummer: 'Verão',
     seasonFall: 'Outono',
-    unitEpShort: 'Ep. {n}',
+    discoverEpNum: 'Ep. {n}',
     releaseInDaysHours: 'em {d}d {h}h',
     releaseInHours: 'em {h}h',
     discoverInHoursMin: 'em {h}h {m}m',
@@ -3429,7 +3429,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Musim Semi',
     seasonSummer: 'Musim Panas',
     seasonFall: 'Musim Gugur',
-    unitEpShort: 'Ep. {n}',
+    discoverEpNum: 'Ep. {n}',
     releaseInDaysHours: '{d}h {h}j lagi',
     releaseInHours: '{h} jam lagi',
     discoverInHoursMin: '{h}j {m}m lagi',
@@ -3464,7 +3464,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: '春',
     seasonSummer: '夏',
     seasonFall: '秋',
-    unitEpShort: '第{n}話',
+    discoverEpNum: '第{n}話',
     releaseInDaysHours: 'あと{d}日{h}時間',
     releaseInHours: 'あと{h}時間',
     discoverInHoursMin: 'あと{h}時間{m}分',
@@ -3499,7 +3499,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Весна',
     seasonSummer: 'Лето',
     seasonFall: 'Осень',
-    unitEpShort: 'Эп. {n}',
+    discoverEpNum: 'Эп. {n}',
     releaseInDaysHours: 'через {d}д {h}ч',
     releaseInHours: 'через {h}ч',
     discoverInHoursMin: 'через {h}ч {m}м',
@@ -3534,7 +3534,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Frühling',
     seasonSummer: 'Sommer',
     seasonFall: 'Herbst',
-    unitEpShort: 'Ep. {n}',
+    discoverEpNum: 'Ep. {n}',
     releaseInDaysHours: 'in {d}T {h}Std',
     releaseInHours: 'in {h}Std',
     discoverInHoursMin: 'in {h}Std {m}Min',
@@ -3569,7 +3569,7 @@ const DISCOVER_TRANSLATIONS = {
     seasonSpring: 'Primavera',
     seasonSummer: 'Estate',
     seasonFall: 'Autunno',
-    unitEpShort: 'Ep. {n}',
+    discoverEpNum: 'Ep. {n}',
     releaseInDaysHours: 'tra {d}g {h}h',
     releaseInHours: 'tra {h}h',
     discoverInHoursMin: 'tra {h}h {m}m',
@@ -3593,6 +3593,68 @@ const DISCOVER_TRANSLATIONS = {
 };
 
 for (const [lang, entries] of Object.entries(DISCOVER_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+
+const CINEMA_AND_SEEN_TRANSLATIONS = {
+  en: {
+    calendarMarkAllSeen: 'Mark all seen',
+    calendarMarkSeenTooltip: 'Click to mark as seen',
+    settingsCinemaMode: 'Cinema & Ambient mode (Alt + C)',
+  },
+  fr: {
+    calendarMarkAllSeen: 'Tout marquer vu',
+    calendarMarkSeenTooltip: 'Cliquer pour marquer comme vu',
+    settingsCinemaMode: 'Mode Cinéma & Ambiance (Alt + C)',
+  },
+  zh: {
+    calendarMarkAllSeen: '全部标为已读',
+    calendarMarkSeenTooltip: '点击标为已看提醒',
+    settingsCinemaMode: '影院氛围模式 (Alt + C)',
+  },
+  es: {
+    calendarMarkAllSeen: 'Marcar todo visto',
+    calendarMarkSeenTooltip: 'Haz clic para marcar como visto',
+    settingsCinemaMode: 'Modo Cine y Ambiente (Alt + C)',
+  },
+  ar: {
+    calendarMarkAllSeen: 'تحديد الكل كمقروء',
+    calendarMarkSeenTooltip: 'انقر لإزالة التمييز',
+    settingsCinemaMode: 'وضع السينما والخلفية (Alt + C)',
+  },
+  pt: {
+    calendarMarkAllSeen: 'Marcar tudo como visto',
+    calendarMarkSeenTooltip: 'Clique para marcar como visto',
+    settingsCinemaMode: 'Modo Cinema e Ambiente (Alt + C)',
+  },
+  id: {
+    calendarMarkAllSeen: 'Tandai semua dilihat',
+    calendarMarkSeenTooltip: 'Klik untuk menandai sudah dilihat',
+    settingsCinemaMode: 'Mode Bioskop & Ambilight (Alt + C)',
+  },
+  ja: {
+    calendarMarkAllSeen: 'すべて既読にする',
+    calendarMarkSeenTooltip: 'クリックして既読にする',
+    settingsCinemaMode: 'シネマ＆アンビエントモード (Alt + C)',
+  },
+  ru: {
+    calendarMarkAllSeen: 'Отметить всё просмотренным',
+    calendarMarkSeenTooltip: 'Нажмите, чтобы убрать отметку',
+    settingsCinemaMode: 'Режим кино и подсветка (Alt + C)',
+  },
+  de: {
+    calendarMarkAllSeen: 'Alle als gesehen markieren',
+    calendarMarkSeenTooltip: 'Klicken, um als gesehen zu markieren',
+    settingsCinemaMode: 'Kino- & Ambilight-Modus (Alt + C)',
+  },
+  it: {
+    calendarMarkAllSeen: 'Segna tutto come visto',
+    calendarMarkSeenTooltip: 'Clicca per segnare come visto',
+    settingsCinemaMode: 'Modalità Cinema e Ambilight (Alt + C)',
+  },
+};
+
+for (const [lang, entries] of Object.entries(CINEMA_AND_SEEN_TRANSLATIONS)) {
   if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
 }
 

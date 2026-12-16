@@ -2802,6 +2802,42 @@ html[data-theme="light"] .activity-bar-fill.is-record {
   gap: 10px;
 }
 
+/* Calendar type filter (All / Anime / Series) */
+.calendar-type-filter {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cal-group-row .cal-group-title {
+  margin: 0;
+}
+
+.cal-mark-seen-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.cal-mark-seen-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
 /* Calendar 7-day strip */
 .calendar-day-strip {
   display: grid;
@@ -2977,6 +3013,19 @@ html[data-theme="light"] .activity-bar-fill.is-record {
   background: var(--success-bg);
   color: var(--success-text);
   border: 1px solid var(--success-border);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cal-avail-badge:hover {
+  filter: brightness(1.08);
+}
+
+.cal-avail-badge.is-seen {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+  cursor: default;
 }
 
 /* Seasonal Discovery */

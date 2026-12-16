@@ -38,7 +38,8 @@
         "content/tracker.js",
         "content/detector.js",
         "content/resume-scroll.js",
-        "content/auto-scroll.js"
+        "content/auto-scroll.js",
+        "content/cinema-mode.js"
       ],
       "run_at": "document_idle"
     },
