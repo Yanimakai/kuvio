@@ -45,7 +45,7 @@ Kuvio **never** sells, rents, or shares your personal data with third parties, d
 
 ## 7. Contact
 For any privacy question or request, please open an issue on the project repository:
-https://github.com/Yanimakai/manga-tracker
+https://github.com/Yanimakai/kuvio
 
 ---
 
@@ -77,4 +77,4 @@ Kuvio ne vend, ne loue et ne partage aucune donnée personnelle à des tiers ou 
 Tu peux exporter tes données en JSON, délier tes trackers ou supprimer l'intégralité de tes favoris à tout moment depuis les **Paramètres**. Désinstaller l'extension supprime toutes les données locales associées.
 
 ## 7. Contact
-Pour toute question relative à la confidentialité : https://github.com/Yanimakai/manga-tracker
+Pour toute question relative à la confidentialité : https://github.com/Yanimakai/kuvio
