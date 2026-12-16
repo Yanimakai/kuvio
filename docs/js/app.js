@@ -1,8 +1,9 @@
 // Kuvio Studio Web — Main Application Bootstrap
 import { KUVIO_CONFIG, detectBrowser } from './config.js';
-import { initLang, setLang, applyTranslations, t } from './i18n.js';
+import { initLang, setLang, applyTranslations } from './i18n.js';
 import { initDemoWidget } from './demo-widget.js';
-import { parseRoute, navigateTo, renderRoute } from './router.js';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js';
+import { createDailyController } from './modules/daily.js';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
@@ -46,27 +47,6 @@ function handleInstallClick(targetFamily) {
     window.open(url, '_blank', 'noopener,noreferrer');
   } else {
     openReviewModal();
-  }
-}
-
-function updateBrowserAwareCtas() {
-  const browser = detectBrowser();
-  const primaryHeroLabel = document.getElementById('hero-primary-cta-label');
-  const altLink = document.getElementById('hero-alt-store-link');
-  const altTrigger = document.getElementById('hero-alt-store-trigger');
-
-  if (primaryHeroLabel) {
-    primaryHeroLabel.textContent =
-      browser.family === 'firefox' ? t('heroCtaFirefox') : t('heroCtaChrome');
-  }
-  if (altLink && altTrigger) {
-    if (browser.family === 'firefox') {
-      altLink.textContent = t('heroAlsoChrome');
-      altTrigger.setAttribute('data-install-trigger', 'chrome');
-    } else {
-      altLink.textContent = t('heroAlsoFirefox');
-      altTrigger.setAttribute('data-install-trigger', 'firefox');
-    }
   }
 }
 
@@ -123,9 +103,11 @@ function initScrollReveal() {
 function bootstrap() {
   initLang();
   applyTranslations();
-  updateBrowserAwareCtas();
 
   const rerenderDemo = initDemoWidget(showToast);
+  const dailyController = createDailyController(showToast);
+  registerRouteHook('daily', () => dailyController.mount());
+
   initShowcase();
   initFaq();
   initScrollReveal();
@@ -135,10 +117,10 @@ function bootstrap() {
     btn.addEventListener('click', () => {
       setLang(btn.getAttribute('data-lang-btn'));
       applyTranslations();
-      updateBrowserAwareCtas();
       rerenderDemo();
+      dailyController.rerender();
       const route = parseRoute();
-      if (route !== 'home') renderRoute(route);
+      if (route !== 'home' && route !== 'daily') renderRoute(route);
     });
   });
 

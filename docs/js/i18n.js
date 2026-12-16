@@ -16,6 +16,7 @@ export const STRINGS = {
     heroLead: 'Kuvio mémorise tes chapitres de manga et webtoon, tes épisodes d\'animé et séries, tes films, livres et playlists YouTube en arrière-plan. Reprise exacte au scroll ou à la seconde, Mode Cinéma, agenda des sorties et jeux quotidiens gratuits.',
     heroCtaChrome: 'Installer sur Chrome / Edge',
     heroCtaFirefox: 'Installer sur Firefox / Android',
+    heroPlayDaily: 'Jouer à Kuvio Daily (gratuit) →',
     heroCtaHub: 'Explorer les jeux & outils',
     heroAlsoFirefox: 'Aussi disponible sur Firefox & Android',
     heroAlsoChrome: 'Aussi disponible sur Chrome, Edge & Brave',
@@ -52,10 +53,10 @@ export const STRINGS = {
     hubTitle2: 'utiles même sans l\'extension.',
     hubSub: 'Joue au défi quotidien, décide quoi regarder en 30 secondes avec tes amis, retrouve le chapitre exact après un animé ou compare vos goûts. Zéro pub, zéro inscription.',
 
-    cardDailyBadge: 'Phase 2 · Jeu Quotidien',
+    cardDailyBadge: 'Disponible · Jouer maintenant',
     cardDailyTitle: 'Kuvio Daily',
     cardDailyDesc: 'Défi quotidien façon Loldle (indices progressifs, colonnes vert/orange), Cover floutée et mode infini « Plus ou Moins » sur le nombre de membres et notes.',
-    cardDailyCta: 'Découvrir les modes →',
+    cardDailyCta: 'Lancer le défi du jour →',
 
     cardMatchBadge: 'Phase 3 · À deux par lien',
     cardMatchTitle: 'Match Soirée',
@@ -160,6 +161,7 @@ export const STRINGS = {
     heroLead: 'Kuvio quietly tracks your manga and webtoon chapters, anime and TV episodes, movies, books and YouTube playlists. Exact scroll and timestamp resume, Cinema Mode, personal release calendar and free daily web games.',
     heroCtaChrome: 'Install for Chrome / Edge',
     heroCtaFirefox: 'Install for Firefox / Android',
+    heroPlayDaily: 'Play Kuvio Daily (free) →',
     heroCtaHub: 'Explore games & tools',
     heroAlsoFirefox: 'Also available on Firefox & Android',
     heroAlsoChrome: 'Also available on Chrome, Edge & Brave',
@@ -196,10 +198,10 @@ export const STRINGS = {
     hubTitle2: 'built to use right in the browser.',
     hubSub: 'Play the daily guessing game, settle movie night with a friend in 30 seconds, find the exact manga chapter after any anime season or compare tastes. Zero ads, zero sign-up.',
 
-    cardDailyBadge: 'Phase 2 · Daily Game',
+    cardDailyBadge: 'Live · Play now',
     cardDailyTitle: 'Kuvio Daily',
     cardDailyDesc: 'Loldle-style daily guessing game with progressive clues and color tiles, Blur Cover Reveal, plus an endless Higher or Lower duel on community members and ratings.',
-    cardDailyCta: 'Preview game modes →',
+    cardDailyCta: 'Play today\'s challenge →',
 
     cardMatchBadge: 'Phase 3 · 2-Player Link',
     cardMatchTitle: 'Movie Night Match',

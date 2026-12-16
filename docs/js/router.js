@@ -2,6 +2,11 @@
 import { getLang, STAGE_MODULES, t } from './i18n.js';
 
 const VALID_ROUTES = ['home', 'daily', 'match', 'bridge', 'affinity', 'studio', 'tools'];
+const routeHooks = new Map();
+
+export function registerRouteHook(route, handler) {
+  routeHooks.set(route, handler);
+}
 
 export function parseRoute() {
   const raw = (window.location.hash || '').replace(/^#\/?/, '').split('/')[0].toLowerCase();
@@ -40,7 +45,7 @@ export function renderStageView(route) {
             ${copy.items.map((item) => `<li><span class="module-stage-bullet"></span><span>${item}</span></li>`).join('')}
           </ul>
           <div class="module-stage-actions">
-            <button type="button" class="btn btn-amber" data-install-trigger="primary">${t('stageNotifyCta')}</button>
+            <button type="button" class="btn btn-amber" data-install-trigger="chrome">${t('stageNotifyCta')}</button>
             <button type="button" class="btn btn-surface" data-route="home">${t('stageBackHome')}</button>
           </div>
         </div>
@@ -51,13 +56,20 @@ export function renderStageView(route) {
 
 export function renderRoute(route = parseRoute()) {
   const homeEl = document.getElementById('route-home');
+  const dailyEl = document.getElementById('route-daily');
   const stageEl = document.getElementById('route-module-stage');
+
+  homeEl?.classList.remove('active');
+  dailyEl?.classList.remove('active');
+  stageEl?.classList.remove('active');
 
   if (route === 'home') {
     homeEl?.classList.add('active');
-    stageEl?.classList.remove('active');
+  } else if (route === 'daily' && dailyEl) {
+    dailyEl.classList.add('active');
+    const hook = routeHooks.get('daily');
+    if (hook) hook();
   } else {
-    homeEl?.classList.remove('active');
     renderStageView(route);
     stageEl?.classList.add('active');
   }
