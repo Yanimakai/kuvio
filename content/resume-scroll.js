@@ -23,6 +23,20 @@
     it: 'Riprendi da dove avevi lasciato',
   };
 
+  const CLOSE_LABELS = {
+    en: 'Close',
+    fr: 'Fermer',
+    zh: '关闭',
+    es: 'Cerrar',
+    ar: 'إغلاق',
+    pt: 'Fechar',
+    id: 'Tutup',
+    ja: '閉じる',
+    ru: 'Закрыть',
+    de: 'Schließen',
+    it: 'Chiudi',
+  };
+
   const NOVEL_CONTAINER_SELECTORS = [
     '#chr-content',
     '#chapter-content',
@@ -567,7 +581,7 @@
     const btnClose = document.createElement('button');
     btnClose.className = 'mt-btn-close';
     btnClose.type = 'button';
-    btnClose.title = 'Close';
+    btnClose.title = CLOSE_LABELS[lang] || CLOSE_LABELS.en;
     btnClose.textContent = '✕';
     btnClose.addEventListener('click', removeResumePill);
 

@@ -28,6 +28,7 @@ import {
 const CATEGORY_ORDER = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'ln', 'other'];
 const READING_CATEGORIES = new Set(['manga', 'manhwa', 'manhua', 'ln']);
 const VIDEO_CATEGORIES = new Set(['anime', 'series']);
+const COMMA_DECIMAL_LANGS = new Set(['fr', 'es', 'pt', 'de', 'it', 'ru', 'id']);
 const CATEGORY_I18N_KEY = {
   manga: 'catManga',
   manhwa: 'catManhwa',
@@ -453,12 +454,12 @@ function showStatus(text, isError = false, options = {}) {
 function formatRelativeDate(timestamp) {
   if (!timestamp) return '';
   const diffMin = Math.floor((Date.now() - timestamp) / 60000);
-  if (diffMin < 1) return "À l'instant";
-  if (diffMin < 60) return `Il y a ${diffMin} min`;
+  if (diffMin < 1) return t('relJustNow');
+  if (diffMin < 60) return t('relMinutesAgo').replace('{n}', String(diffMin));
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `Il y a ${diffHours} h`;
+  if (diffHours < 24) return t('relHoursAgo').replace('{n}', String(diffHours));
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `Il y a ${diffDays} j`;
+  if (diffDays < 30) return t('relDaysAgo').replace('{n}', String(diffDays));
   return new Date(timestamp).toLocaleDateString(appSettings.language || 'en');
 }
 
@@ -473,9 +474,11 @@ function formatTimecode(seconds) {
 
 function formatEpisodePill(bm) {
   const isVideo = VIDEO_CATEGORIES.has(bm.type);
+  const lang = getLanguage();
   if (isVideo) {
     const seasonPrefix = bm.season ? `S${bm.season} ` : '';
-    const epLabel = `${seasonPrefix}Ep. ${bm.chapter}`;
+    const epBase = lang === 'zh' ? `第${bm.chapter}集` : `${t('unitEpShort')} ${bm.chapter}`;
+    const epLabel = `${seasonPrefix}${epBase}`;
 
     const totalSec =
       Number(bm.duration) > 0
@@ -499,13 +502,14 @@ function formatEpisodePill(bm) {
   }
 
   // Mangas / Manhwas / LN
+  const chBase = lang === 'zh' ? `第${bm.chapter}话` : `${t('unitChShort')} ${bm.chapter}`;
   const pct = Math.max(0, Math.min(100, Math.round(Number(bm.chapterProgress) || 0)));
   const displayPct = pct >= 95 ? 100 : pct;
   if (displayPct >= 100 || bm.status === 'completed') {
-    return { text: `Ch. ${bm.chapter} ✓`, done: true };
+    return { text: `${chBase} ✓`, done: true };
   }
   const pctSuffix = displayPct >= 5 ? ` · ${displayPct}%` : '';
-  return { text: `Ch. ${bm.chapter}${pctSuffix}`, done: false };
+  return { text: `${chBase}${pctSuffix}`, done: false };
 }
 
 function getStatusOptions() {
@@ -560,7 +564,7 @@ function createStatusBadgeEl(bm) {
   btn.type = 'button';
   btn.className = `status-badge status-${currentOpt.value}`;
   btn.textContent = currentOpt.label;
-  btn.title = 'Changer le statut';
+  btn.title = t('tooltipChangeStatus');
 
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -589,7 +593,7 @@ function createStatusBadgeEl(bm) {
           notifyTrackerSync(updated, { allowAutoComplete: false });
           renderList();
         } catch (err) {
-          showStatus(err?.message || 'Erreur lors du changement de statut.', true);
+          showStatus(err?.message || t('errStatusUpdate'), true);
         }
       });
 
@@ -620,8 +624,8 @@ function createChapterPillEl(bm) {
   pill.textContent = pillInfo.text;
   if (pillInfo.done) pill.classList.add('pill-completed');
   pill.title = VIDEO_CATEGORIES.has(bm.type)
-    ? "Modifier l'épisode"
-    : 'Modifier le chapitre';
+    ? t('tooltipEditEpisode')
+    : t('tooltipEditChapter');
 
   pill.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -688,7 +692,7 @@ function createChapterPillEl(bm) {
         notifyTrackerSync(updated);
         renderList();
       } catch (err) {
-        showStatus(err?.message || 'Erreur lors de la mise à jour.', true);
+        showStatus(err?.message || t('errUpdate'), true);
       }
     };
 
@@ -792,8 +796,8 @@ function renderList() {
     empty.className = 'empty-state';
     empty.textContent =
       allBookmarks.length === 0
-        ? 'No bookmarks yet. Read a chapter or click "+ Add".'
-        : 'No results found.';
+        ? t('emptyNoBookmarks')
+        : t('emptyNoResults');
     listEl.appendChild(empty);
     return;
   }
@@ -844,7 +848,7 @@ function renderList() {
     meta.className = 'card-meta';
 
     const siteSpan = document.createElement('span');
-    siteSpan.textContent = `${getCategoryLabel(bm.type).toUpperCase()} · ${bm.domain || 'site'}`;
+    siteSpan.textContent = `${getCategoryLabel(bm.type).toUpperCase()} · ${bm.domain || t('metaSiteFallback')}`;
 
     const dateSpan = document.createElement('span');
     dateSpan.textContent = formatRelativeDate(bm.updatedAt);
@@ -876,7 +880,7 @@ function renderList() {
       if (safeUrl) {
         chrome.tabs.create({ url: safeUrl });
       } else {
-        showStatus('URL invalide ou bloquée par sécurité.', true);
+        showStatus(t('errInvalidUrl'), true);
       }
     });
 
@@ -894,7 +898,7 @@ function renderList() {
     btnMore.type = 'button';
     btnMore.className = 'btn-small btn-more';
     btnMore.textContent = '···';
-    btnMore.title = 'Plus d’options';
+    btnMore.title = t('tooltipMoreOptions');
 
     btnMore.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -919,7 +923,7 @@ function renderList() {
       const itemDel = document.createElement('button');
       itemDel.type = 'button';
       itemDel.className = 'status-menu-item is-danger';
-      itemDel.textContent = 'Supprimer';
+      itemDel.textContent = t('btnDelete');
       itemDel.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         closeAllStatusMenus();
@@ -1019,29 +1023,33 @@ manualForm.addEventListener('submit', async (e) => {
     notifyTrackerSync(saved);
     manualForm.reset();
     manualPanel.classList.add('hidden');
-    showStatus('Bookmark saved!');
+    showStatus(t('msgBookmarkSaved'));
     await loadBookmarks();
   } catch (err) {
-    showStatus(err.message || 'Error while saving.', true);
+    showStatus(err.message || t('errSave'), true);
   }
 });
 
 // --- Fusion manuelle de bookmarks ---
 function openMergePanel(sourceBookmark) {
   if (allBookmarks.length < 2) {
-    showStatus('You need at least 2 bookmarks to merge.', true);
+    showStatus(t('mergeNeedTwo'), true);
     return;
   }
   closeAllPanels();
   mergeSourceId = sourceBookmark.id;
-  mergeInfo.textContent = `Aliases from "${sourceBookmark.title}" will be added to the target (highest chapter is kept).`;
+  mergeInfo.textContent = t('mergeInfoText').replace('{title}', sourceBookmark.title);
 
   mergeTarget.replaceChildren();
   for (const bm of allBookmarks) {
     if (bm.id === sourceBookmark.id) continue;
     const opt = document.createElement('option');
     opt.value = bm.id;
-    opt.textContent = `${bm.title} (${VIDEO_CATEGORIES.has(bm.type) ? 'Ep.' : 'Ch.'} ${bm.chapter})`;
+    const unit = VIDEO_CATEGORIES.has(bm.type) ? t('unitEpShort') : t('unitChShort');
+    const prog = getLanguage() === 'zh'
+      ? `第${bm.chapter}${VIDEO_CATEGORIES.has(bm.type) ? '集' : '话'}`
+      : `${unit} ${bm.chapter}`;
+    opt.textContent = `${bm.title} (${prog})`;
     mergeTarget.appendChild(opt);
   }
 
@@ -1094,13 +1102,13 @@ btnConfirmMerge.addEventListener('click', async () => {
   await deleteBookmark(source.id);
   mergeSourceId = null;
   mergePanel.classList.add('hidden');
-  showStatus(`Merged into "${target.title}".`);
+  showStatus(t('mergeSuccess').replace('{title}', target.title));
   await loadBookmarks();
 });
 
 // --- Notes et avis (sur 10 avec étoiles proportionnelles) ---
 function formatRating(rating) {
-  return appSettings.language === 'fr' ? String(rating).replace('.', ',') : String(rating);
+  return COMMA_DECIMAL_LANGS.has(appSettings.language) ? String(rating).replace('.', ',') : String(rating);
 }
 
 function createStarsElement(rating) {
@@ -1150,7 +1158,7 @@ function showReviewViewMode(bm) {
   } else {
     const emptyRating = document.createElement('span');
     emptyRating.className = 'review-view-empty';
-    emptyRating.textContent = 'No rating yet';
+    emptyRating.textContent = t('reviewNoRating');
     reviewViewRating.appendChild(emptyRating);
   }
 
@@ -1158,7 +1166,7 @@ function showReviewViewMode(bm) {
     reviewViewText.textContent = bm.review;
     reviewViewText.classList.remove('review-view-empty');
   } else {
-    reviewViewText.textContent = 'No review saved.';
+    reviewViewText.textContent = t('reviewNoReview');
     reviewViewText.classList.add('review-view-empty');
   }
 
@@ -1236,7 +1244,7 @@ btnSaveReview.addEventListener('click', async () => {
     });
     activeReviewBookmark = updated;
     notifyTrackerSync(updated);
-    showStatus('Rating & review saved!');
+    showStatus(t('reviewSaved'));
     await loadBookmarks();
 
     const hasData =
@@ -1248,7 +1256,7 @@ btnSaveReview.addEventListener('click', async () => {
       reviewPanel.classList.add('hidden');
     }
   } catch (err) {
-    showStatus(err.message || 'Error while saving.', true);
+    showStatus(err.message || t('errSave'), true);
   }
 });
 
@@ -1390,7 +1398,7 @@ function formatWatchTime(totalMinutes, isApprox) {
   }
 
   const days = (totalMinutes / 1440).toFixed(1);
-  const formattedDays = locale === 'fr' ? days.replace('.', ',') : days;
+  const formattedDays = COMMA_DECIMAL_LANGS.has(locale) ? days.replace('.', ',') : days;
   return `${prefix}${totalHours.toLocaleString(locale)} h (${formattedDays} ${t('statsDaysShort')})`;
 }
 
@@ -1591,7 +1599,7 @@ function renderTierEditor() {
     nameInput.className = 'tl-tier-name';
     nameInput.maxLength = 20;
     nameInput.value = tier.name;
-    nameInput.placeholder = 'Tier name';
+    nameInput.placeholder = t('tierNamePlaceholder');
     nameInput.addEventListener('input', (e) => {
       customTiers[index].name = e.target.value;
     });
@@ -1654,7 +1662,7 @@ btnTlReset.addEventListener('click', () => {
 });
 
 btnTlAddTier.addEventListener('click', () => {
-  customTiers.push({ name: 'New', min: 0, color: '#64748b' });
+  customTiers.push({ name: t('tierNewName'), min: 0, color: '#64748b' });
   renderTierEditor();
 });
 
@@ -1730,7 +1738,7 @@ btnExport.addEventListener('click', async () => {
   a.download = `manga-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(blobUrl);
-  showStatus('JSON backup downloaded.');
+  showStatus(t('msgBackupDownloaded'));
 });
 
 btnImport.addEventListener('click', () => fileImport.click());
@@ -1764,10 +1772,10 @@ fileImport.addEventListener('change', async (e) => {
       await saveBookmarksMap(nextMap, touchedIds);
     }
 
-    showStatus(`${importedCount} bookmark(s) imported.`);
+    showStatus(t('msgJsonImported').replace('{count}', String(importedCount)));
     await loadBookmarks();
   } catch {
-    showStatus('Invalid JSON file.', true);
+    showStatus(t('errInvalidJson'), true);
   } finally {
     fileImport.value = '';
   }
@@ -1813,8 +1821,14 @@ function applySettingsToUI() {
   settingResumeScroll.checked = appSettings.resumeScrollEnabled;
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
   settingLanguage.value = appSettings.language || 'en';
-  const effectiveTheme = resolveEffectiveTheme(appSettings.theme);
-  if (settingTheme) settingTheme.value = effectiveTheme;
+  if (settingTheme) {
+    settingTheme.value =
+      appSettings.theme === 'system' || appSettings.theme === 'auto'
+        ? 'auto'
+        : appSettings.theme === 'light'
+          ? 'light'
+          : 'dark';
+  }
   applyTheme(appSettings.theme);
 
   tlCategories.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
@@ -1953,7 +1967,9 @@ settingLanguage.addEventListener('change', async () => {
 });
 
 settingTheme?.addEventListener('change', async () => {
-  const nextTheme = settingTheme.value === 'light' ? 'light' : 'dark';
+  const nextTheme = ['light', 'dark', 'auto'].includes(settingTheme.value)
+    ? settingTheme.value
+    : 'dark';
   appSettings = await saveSettings({ theme: nextTheme });
   applyTheme(nextTheme);
   showStatus(t('settingsSaved'));
@@ -2170,9 +2186,9 @@ btnStatsDownload.addEventListener('click', async () => {
     a.download = `stats-manga-${new Date().toISOString().slice(0, 10)}.png`;
     a.click();
     URL.revokeObjectURL(url);
-    showStatus('Stats card downloaded!');
+    showStatus(t('statsDownloaded'));
   } catch {
-    showStatus('Could not generate card.', true);
+    showStatus(t('statsGenerateErr'), true);
   }
 });
 
@@ -2180,9 +2196,9 @@ btnStatsCopy.addEventListener('click', async () => {
   try {
     const blob = await generateStatsCardBlob();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    showStatus('Stats copied! Press Ctrl + V to share.');
+    showStatus(t('statsCopied'));
   } catch {
-    showStatus('Copy blocked — use "PNG".', true);
+    showStatus(t('statsCopyErr'), true);
   }
 });
 
@@ -2199,11 +2215,11 @@ btnStatsShare.addEventListener('click', async () => {
       });
     } else {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      showStatus('Image copied to clipboard (Ctrl + V)!');
+      showStatus(t('statsShareFallback'));
     }
   } catch (err) {
     if (err?.name !== 'AbortError') {
-      showStatus('Share cancelled or unavailable.', true);
+      showStatus(t('statsShareErr'), true);
     }
   }
 });
@@ -2275,7 +2291,7 @@ btnRunImport?.addEventListener('click', async () => {
 
   btnRunImport.disabled = true;
   importProgress.classList.remove('hidden');
-  importProgress.textContent = 'Connecting...';
+  importProgress.textContent = t('importConnecting');
 
   try {
     let entries = [];
@@ -2323,20 +2339,26 @@ btnRunImport?.addEventListener('click', async () => {
     if (entries.length === 0) {
       importProgress.textContent = '';
       importProgress.classList.add('hidden');
-      showStatus('No entries found to import.', true);
+      showStatus(t('importNoEntries'), true);
       return;
     }
 
-    importProgress.textContent = `Importing ${entries.length} titles...`;
+    importProgress.textContent = t('importImportingCount').replace('{count}', String(entries.length));
     const result = await importEntriesIntoStorage(entries, onStatus);
 
     await loadBookmarks();
-    importProgress.textContent = `Done: +${result.added} added, ${result.updated} updated.`;
-    showStatus(`Import complete: +${result.added} added, ${result.updated} updated!`);
+    importProgress.textContent = t('importDoneShort')
+      .replace('{added}', String(result.added))
+      .replace('{updated}', String(result.updated));
+    showStatus(
+      t('importDoneToast')
+        .replace('{added}', String(result.added))
+        .replace('{updated}', String(result.updated))
+    );
   } catch (err) {
     importProgress.textContent = '';
     importProgress.classList.add('hidden');
-    showStatus(err?.message || 'Import failed.', true);
+    showStatus(err?.message || t('importFailed'), true);
   } finally {
     btnRunImport.disabled = false;
   }
@@ -2540,6 +2562,18 @@ settingSidePanel?.addEventListener('change', async () => {
   }
 });
 
+function formatTrackerExportSummary(name, st) {
+  const parts = [
+    t('trackerExportDone')
+      .replace('{name}', name)
+      .replace('{exported}', String(st.exported || 0))
+      .replace('{total}', String(st.total || 0)),
+  ];
+  if (st.skipped) parts.push(t('trackerExportSkipped').replace('{n}', String(st.skipped)));
+  if (st.failed) parts.push(t('trackerExportFailed').replace('{n}', String(st.failed)));
+  return parts.join(', ') + '.';
+}
+
 // Rafraîchit l'interface en direct quand le stockage local change (bookmarks, paramètres, exports trackers)
 let liveRefreshTimer = null;
 chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -2560,12 +2594,23 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     if (settingSidePanel) settingSidePanel.checked = Boolean(next.openInSidePanel);
     if (next.theme && next.theme !== prevTheme) {
       applyTheme(next.theme);
-      if (settingTheme) settingTheme.value = resolveEffectiveTheme(next.theme);
+      if (settingTheme) {
+        settingTheme.value =
+          next.theme === 'system' || next.theme === 'auto'
+            ? 'auto'
+            : next.theme === 'light'
+              ? 'light'
+              : 'dark';
+      }
     }
     if (next.language && next.language !== prevLang) {
       setLanguage(next.language);
       applyTranslations();
       applySettingsToUI();
+      refreshAuthUI();
+      refreshAniListUI();
+      refreshMalUI();
+      refreshTraktUI();
       renderList();
     }
   }
@@ -2577,12 +2622,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       if (st.error) {
         showStatus(st.error, true);
       } else if (st.finishedAt) {
-        showStatus(
-          `AniList : ${st.exported}/${st.total} exporté(s)` +
-            (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
-            (st.failed ? `, ${st.failed} échec(s)` : '') +
-            '.'
-        );
+        showStatus(formatTrackerExportSummary('AniList', st));
       }
     }
   }
@@ -2594,12 +2634,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       if (st.error) {
         showStatus(st.error, true);
       } else if (st.finishedAt) {
-        showStatus(
-          `MAL : ${st.exported}/${st.total} exporté(s)` +
-            (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
-            (st.failed ? `, ${st.failed} échec(s)` : '') +
-            '.'
-        );
+        showStatus(formatTrackerExportSummary('MAL', st));
       }
     }
   }
@@ -2611,12 +2646,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       if (st.error) {
         showStatus(st.error, true);
       } else if (st.finishedAt) {
-        showStatus(
-          `Trakt : ${st.exported}/${st.total} exporté(s)` +
-            (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
-            (st.failed ? `, ${st.failed} échec(s)` : '') +
-            '.'
-        );
+        showStatus(formatTrackerExportSummary('Trakt', st));
       }
     }
   }
@@ -2812,16 +2842,16 @@ btnAuthSignUp?.addEventListener('click', async () => {
 btnSyncNow?.addEventListener('click', async () => {
   setAuthBusy(true);
   const originalText = btnSyncNow.textContent;
-  btnSyncNow.textContent = '⏳ Synchro...';
+  btnSyncNow.textContent = t('cloudSyncing');
 
   try {
     const res = await chrome.runtime.sendMessage({ type: 'SYNC_NOW', full: true });
     if (!res?.ok) {
-      btnSyncNow.textContent = '⚠ Erreur';
-      showStatus(res?.error || 'Sync failed.', true);
+      btnSyncNow.textContent = t('cloudSyncErrShort');
+      showStatus(res?.error || t('cloudErrorPrefix'), true);
     } else {
       await loadBookmarks();
-      btnSyncNow.textContent = '✓ À jour';
+      btnSyncNow.textContent = t('cloudUpToDate');
       showStatus(
         t('cloudSyncedStats')
           .replace('{pushed}', String(res.pushed || 0))
@@ -2830,8 +2860,8 @@ btnSyncNow?.addEventListener('click', async () => {
     }
     await refreshAuthUI();
   } catch (err) {
-    btnSyncNow.textContent = '⚠ Erreur';
-    showStatus(err?.message || 'Sync failed.', true);
+    btnSyncNow.textContent = t('cloudSyncErrShort');
+    showStatus(err?.message || t('cloudErrorPrefix'), true);
   } finally {
     setTimeout(() => {
       btnSyncNow.textContent = originalText;
@@ -2889,9 +2919,13 @@ btnAnilistToggle?.addEventListener('click', async () => {
     const type = anilistConnected ? 'ANILIST_DISCONNECT' : 'ANILIST_CONNECT';
     const res = await chrome.runtime.sendMessage({ type });
     if (!res?.ok) {
-      showStatus(res?.error || 'Erreur AniList', true);
+      showStatus(res?.error || t('trackerConnectErr').replace('{name}', 'AniList'), true);
     } else {
-      showStatus(anilistConnected ? 'AniList délié.' : `AniList lié (${res.username}) !`);
+      showStatus(
+        anilistConnected
+          ? t('trackerUnlinked').replace('{name}', 'AniList')
+          : t('trackerLinked').replace('{name}', 'AniList').replace('{username}', res.username || 'OK')
+      );
     }
     await refreshAniListUI();
   } finally {
@@ -2905,10 +2939,16 @@ function renderAniListExportState(state) {
 
   if (state?.running && !isStale) {
     btnAnilistExport.disabled = true;
-    btnAnilistExport.textContent = `⏳ Export ${state.done || 0}/${state.total || '?'}...`;
+    btnAnilistExport.textContent = t('trackerExporting')
+      .replace('{name}', 'AniList')
+      .replace('{done}', String(state.done || 0))
+      .replace('{total}', String(state.total || '?'));
   } else if (isStale) {
     btnAnilistExport.disabled = false;
-    btnAnilistExport.textContent = `▶ Reprendre l'export AniList (${state.done || 0}/${state.total || '?'})`;
+    btnAnilistExport.textContent = t('trackerExportResume')
+      .replace('{name}', 'AniList')
+      .replace('{done}', String(state.done || 0))
+      .replace('{total}', String(state.total || '?'));
   } else {
     btnAnilistExport.disabled = false;
     btnAnilistExport.textContent = t('trackerExportAll').replace('{name}', 'AniList');
@@ -2920,15 +2960,14 @@ chrome.storage.local.get('anilist_export_state_v1').then((res) => {
   if (res?.anilist_export_state_v1) renderAniListExportState(res.anilist_export_state_v1);
 });
 
-
 btnAnilistExport?.addEventListener('click', async () => {
   btnAnilistExport.disabled = true;
-  btnAnilistExport.textContent = '⏳ Démarrage...';
+  btnAnilistExport.textContent = t('trackerExportStarting');
   const res = await chrome.runtime.sendMessage({ type: 'ANILIST_EXPORT_ALL' });
   if (!res?.ok) {
     btnAnilistExport.disabled = false;
-    btnAnilistExport.textContent = '📤 Tout exporter vers AniList';
-    showStatus(res?.error || 'Erreur lors de l’export AniList.', true);
+    btnAnilistExport.textContent = t('trackerExportAll').replace('{name}', 'AniList');
+    showStatus(res?.error || t('trackerExportErr').replace('{name}', 'AniList'), true);
   }
 });
 
@@ -2968,9 +3007,13 @@ btnMalToggle?.addEventListener('click', async () => {
     const type = malConnected ? 'MAL_DISCONNECT' : 'MAL_CONNECT';
     const res = await chrome.runtime.sendMessage({ type });
     if (!res?.ok) {
-      showStatus(res?.error || 'Erreur MyAnimeList', true);
+      showStatus(res?.error || t('trackerConnectErr').replace('{name}', 'MyAnimeList'), true);
     } else {
-      showStatus(malConnected ? 'MAL délié.' : `MAL lié (${res.username}) !`);
+      showStatus(
+        malConnected
+          ? t('trackerUnlinked').replace('{name}', 'MAL')
+          : t('trackerLinked').replace('{name}', 'MAL').replace('{username}', res.username || 'OK')
+      );
     }
     await refreshMalUI();
   } finally {
@@ -2984,13 +3027,19 @@ function renderMalExportState(state) {
 
   if (state?.running && !isStale) {
     btnMalExport.disabled = true;
-    btnMalExport.textContent = `⏳ Export MAL ${state.done || 0}/${state.total || '?'}...`;
+    btnMalExport.textContent = t('trackerExporting')
+      .replace('{name}', 'MAL')
+      .replace('{done}', String(state.done || 0))
+      .replace('{total}', String(state.total || '?'));
   } else if (isStale) {
     btnMalExport.disabled = false;
-    btnMalExport.textContent = `▶ Reprendre l'export MAL (${state.done || 0}/${state.total || '?'})`;
+    btnMalExport.textContent = t('trackerExportResume')
+      .replace('{name}', 'MAL')
+      .replace('{done}', String(state.done || 0))
+      .replace('{total}', String(state.total || '?'));
   } else {
     btnMalExport.disabled = false;
-    btnMalExport.textContent = '📤 Tout exporter vers MAL';
+    btnMalExport.textContent = t('trackerExportAll').replace('{name}', 'MAL');
   }
 }
 
@@ -3000,12 +3049,12 @@ chrome.storage.local.get('mal_export_state_v1').then((res) => {
 
 btnMalExport?.addEventListener('click', async () => {
   btnMalExport.disabled = true;
-  btnMalExport.textContent = '⏳ Démarrage...';
+  btnMalExport.textContent = t('trackerExportStarting');
   const res = await chrome.runtime.sendMessage({ type: 'MAL_EXPORT_ALL' });
   if (!res?.ok) {
     btnMalExport.disabled = false;
-    btnMalExport.textContent = '📤 Tout exporter vers MAL';
-    showStatus(res?.error || 'Erreur lors de l’export MAL.', true);
+    btnMalExport.textContent = t('trackerExportAll').replace('{name}', 'MAL');
+    showStatus(res?.error || t('trackerExportErr').replace('{name}', 'MAL'), true);
   }
 });
 
@@ -3045,9 +3094,13 @@ btnTraktToggle?.addEventListener('click', async () => {
     const type = traktConnected ? 'TRAKT_DISCONNECT' : 'TRAKT_CONNECT';
     const res = await chrome.runtime.sendMessage({ type });
     if (!res?.ok) {
-      showStatus(res?.error || 'Erreur Trakt', true);
+      showStatus(res?.error || t('trackerConnectErr').replace('{name}', 'Trakt'), true);
     } else {
-      showStatus(traktConnected ? 'Trakt délié.' : `Trakt lié (${res.username}) !`);
+      showStatus(
+        traktConnected
+          ? t('trackerUnlinked').replace('{name}', 'Trakt')
+          : t('trackerLinked').replace('{name}', 'Trakt').replace('{username}', res.username || 'OK')
+      );
     }
     await refreshTraktUI();
   } finally {
@@ -3061,10 +3114,16 @@ function renderTraktExportState(state) {
 
   if (state?.running && !isStale) {
     btnTraktExport.disabled = true;
-    btnTraktExport.textContent = `⏳ Export Trakt ${state.done || 0}/${state.total || '?'}...`;
+    btnTraktExport.textContent = t('trackerExporting')
+      .replace('{name}', 'Trakt')
+      .replace('{done}', String(state.done || 0))
+      .replace('{total}', String(state.total || '?'));
   } else if (isStale) {
     btnTraktExport.disabled = false;
-    btnTraktExport.textContent = `▶ Reprendre l'export Trakt (${state.done || 0}/${state.total || '?'})`;
+    btnTraktExport.textContent = t('trackerExportResume')
+      .replace('{name}', 'Trakt')
+      .replace('{done}', String(state.done || 0))
+      .replace('{total}', String(state.total || '?'));
   } else {
     btnTraktExport.disabled = false;
     btnTraktExport.textContent = t('trackerExportAll').replace('{name}', 'Trakt');
@@ -3077,12 +3136,12 @@ chrome.storage.local.get('trakt_export_state_v1').then((res) => {
 
 btnTraktExport?.addEventListener('click', async () => {
   btnTraktExport.disabled = true;
-  btnTraktExport.textContent = '⏳ Démarrage...';
+  btnTraktExport.textContent = t('trackerExportStarting');
   const res = await chrome.runtime.sendMessage({ type: 'TRAKT_EXPORT_ALL' });
   if (!res?.ok) {
     btnTraktExport.disabled = false;
     btnTraktExport.textContent = t('trackerExportAll').replace('{name}', 'Trakt');
-    showStatus(res?.error || 'Erreur lors de l’export Trakt.', true);
+    showStatus(res?.error || t('trackerExportErr').replace('{name}', 'Trakt'), true);
   }
 });
 
@@ -3100,27 +3159,31 @@ const FULL_IMPORT_STATUSES = {
 
 async function runConnectedTrackerImport(btn, fetcher, label) {
   if (!btn) return;
-  const originalText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ Import...';
+  btn.textContent = t('trackerImporting');
   try {
     const entries = await fetcher({ statuses: FULL_IMPORT_STATUSES }, (msg) => {
       btn.textContent = `⏳ ${msg}`;
     });
     if (!entries.length) {
-      showStatus(`${label} : aucune œuvre trouvée.`);
+      showStatus(t('trackerImportEmpty').replace('{name}', label));
       return;
     }
     const res = await importEntriesIntoStorage(entries, (msg) => {
-      btn.textContent = `⏳ Fusion ${msg}`;
+      btn.textContent = t('trackerImportMerging').replace('{progress}', msg);
     });
     await loadBookmarks();
-    showStatus(`${label} : ${res.added} ajoutée(s), ${res.updated} mise(s) à jour.`);
+    showStatus(
+      t('trackerImportDone')
+        .replace('{name}', label)
+        .replace('{added}', String(res.added))
+        .replace('{updated}', String(res.updated))
+    );
   } catch (err) {
-    showStatus(err?.message || `Erreur import ${label}.`, true);
+    showStatus(err?.message || t('trackerImportErr').replace('{name}', label), true);
   } finally {
     btn.disabled = false;
-    btn.textContent = originalText;
+    btn.textContent = t('trackerImport');
   }
 }
 

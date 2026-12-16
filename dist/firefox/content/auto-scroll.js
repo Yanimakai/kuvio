@@ -4,6 +4,21 @@
   const SPEED_STORAGE_KEY = 'autoscroll_speed_v1';
   // Vitesses en pixels par seconde (du niveau 1 très lent au niveau 10 rapide)
   const SPEEDS_PX_PER_SEC = [0, 35, 60, 90, 125, 165, 215, 275, 350, 440, 560];
+  const AUTOSCROLL_I18N = {
+    en: { play: 'Auto-scroll (Alt + S)', slower: 'Slower (Alt + ↓)', faster: 'Faster (Alt + ↑)' },
+    fr: { play: 'Défilement auto (Alt + S)', slower: 'Ralentir (Alt + ↓)', faster: 'Accélérer (Alt + ↑)' },
+    zh: { play: '自动滚动 (Alt + S)', slower: '减速 (Alt + ↓)', faster: '加速 (Alt + ↑)' },
+    es: { play: 'Desplazamiento auto (Alt + S)', slower: 'Más lento (Alt + ↓)', faster: 'Más rápido (Alt + ↑)' },
+    ar: { play: 'التمرير التلقائي (Alt + S)', slower: 'أبطأ (Alt + ↓)', faster: 'أسرع (Alt + ↑)' },
+    pt: { play: 'Rolagem automática (Alt + S)', slower: 'Mais lento (Alt + ↓)', faster: 'Mais rápido (Alt + ↑)' },
+    id: { play: 'Gulir otomatis (Alt + S)', slower: 'Perlambat (Alt + ↓)', faster: 'Percepat (Alt + ↑)' },
+    ja: { play: '自動スクロール (Alt + S)', slower: '遅くする (Alt + ↓)', faster: '速くする (Alt + ↑)' },
+    ru: { play: 'Автопрокрутка (Alt + S)', slower: 'Медленнее (Alt + ↓)', faster: 'Быстрее (Alt + ↑)' },
+    de: { play: 'Auto-Scroll (Alt + S)', slower: 'Langsamer (Alt + ↓)', faster: 'Schneller (Alt + ↑)' },
+    it: { play: 'Scorrimento auto (Alt + S)', slower: 'Più lento (Alt + ↓)', faster: 'Più veloce (Alt + ↑)' },
+  };
+
+  let currentLang = 'en';
 
   let isScrolling = false;
   let speedLevel = 3;
@@ -166,10 +181,12 @@
       return svg;
     };
 
+    const labels = AUTOSCROLL_I18N[currentLang] || AUTOSCROLL_I18N.en;
+
     const btnPlay = document.createElement('button');
     btnPlay.type = 'button';
     btnPlay.className = 'mt-btn mt-btn-play';
-    btnPlay.title = 'Auto-scroll (Alt + S)';
+    btnPlay.title = labels.play;
     btnPlay.appendChild(createSvgIcon('play'));
 
     const controls = document.createElement('div');
@@ -178,7 +195,7 @@
     const btnSlower = document.createElement('button');
     btnSlower.type = 'button';
     btnSlower.className = 'mt-btn';
-    btnSlower.title = 'Ralentir (Alt + ↓)';
+    btnSlower.title = labels.slower;
     btnSlower.appendChild(createSvgIcon('minus'));
 
     const speedLabel = document.createElement('span');
@@ -188,7 +205,7 @@
     const btnFaster = document.createElement('button');
     btnFaster.type = 'button';
     btnFaster.className = 'mt-btn';
-    btnFaster.title = 'Accélérer (Alt + ↑)';
+    btnFaster.title = labels.faster;
     btnFaster.appendChild(createSvgIcon('plus'));
 
     const updateUI = () => {
@@ -291,6 +308,9 @@
     try {
       const data = await chrome.storage.local.get(['settings_v1', SPEED_STORAGE_KEY]);
       if (data.settings_v1 && data.settings_v1.autoScrollEnabled === false) return;
+      if (data.settings_v1?.language && AUTOSCROLL_I18N[data.settings_v1.language]) {
+        currentLang = data.settings_v1.language;
+      }
 
       if (Number.isInteger(data[SPEED_STORAGE_KEY]) && data[SPEED_STORAGE_KEY] >= 1 && data[SPEED_STORAGE_KEY] <= 10) {
         speedLevel = data[SPEED_STORAGE_KEY];

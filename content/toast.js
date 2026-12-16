@@ -8,6 +8,33 @@
   const ROOT_ID = 'manga-tracker-toast-host';
   const AUTO_DISMISS_MS = 20000;
 
+  const TOAST_I18N = {
+    en: { header: 'Chapter jump detected', body: '{title}: jump from ch. {cur} to ch. {next}?', ignore: 'Ignore', confirm: 'Update' },
+    fr: { header: 'Saut de chapitre détecté', body: '{title} : passer du ch. {cur} au ch. {next} ?', ignore: 'Ignorer', confirm: 'Mettre à jour' },
+    zh: { header: '检测到章节跳转', body: '{title}：要从第 {cur} 话跳转到第 {next} 话吗？', ignore: '忽略', confirm: '更新' },
+    es: { header: 'Salto de capítulo detectado', body: '{title}: ¿pasar del cap. {cur} al cap. {next}?', ignore: 'Ignorar', confirm: 'Actualizar' },
+    ar: { header: 'تم اكتشاف قفزة في الفصول', body: '{title}: هل تريد الانتقال من الفصل {cur} إلى الفصل {next}؟', ignore: 'تجاهل', confirm: 'تحديث' },
+    pt: { header: 'Salto de capítulo detectado', body: '{title}: ir do cap. {cur} para o cap. {next}?', ignore: 'Ignorar', confirm: 'Atualizar' },
+    id: { header: 'Lompatan bab terdeteksi', body: '{title}: pindah dari bab {cur} ke bab {next}?', ignore: 'Abaikan', confirm: 'Perbarui' },
+    ja: { header: 'チャプターの飛びを検出', body: '{title}：第{cur}話から第{next}話に更新しますか？', ignore: '無視', confirm: '更新する' },
+    ru: { header: 'Обнаружен скачок глав', body: '{title}: перейти с гл. {cur} на гл. {next}?', ignore: 'Пропустить', confirm: 'Обновить' },
+    de: { header: 'Kapitelsprung erkannt', body: '{title}: von Kap. {cur} zu Kap. {next} wechseln?', ignore: 'Ignorieren', confirm: 'Aktualisieren' },
+    it: { header: 'Salto di capitolo rilevato', body: '{title}: passare dal cap. {cur} al cap. {next}?', ignore: 'Ignora', confirm: 'Aggiorna' },
+  };
+
+  let currentLang = 'en';
+  chrome.storage?.local?.get('settings_v1').then((res) => {
+    const lang = res?.settings_v1?.language;
+    if (lang && TOAST_I18N[lang]) currentLang = lang;
+  }).catch(() => {});
+
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && changes.settings_v1?.newValue?.language) {
+      const lang = changes.settings_v1.newValue.language;
+      if (TOAST_I18N[lang]) currentLang = lang;
+    }
+  });
+
   let currentHost = null;
   let dismissTimer = null;
 
@@ -90,16 +117,22 @@
       }
     `;
 
+    const copy = TOAST_I18N[currentLang] || TOAST_I18N.en;
+
     const card = document.createElement('div');
     card.className = 'card';
+    if (currentLang === 'ar') card.dir = 'rtl';
 
     const header = document.createElement('div');
     header.className = 'header';
-    header.textContent = 'Saut de chapitre détecté';
+    header.textContent = copy.header;
 
     const body = document.createElement('div');
     body.className = 'body';
-    body.textContent = `${title} : passer du ch. ${currentChapter} au ch. ${newChapter} ?`;
+    body.textContent = copy.body
+      .replace('{title}', title)
+      .replace('{cur}', String(currentChapter))
+      .replace('{next}', String(newChapter));
 
     const actions = document.createElement('div');
     actions.className = 'actions';
@@ -107,7 +140,7 @@
     const btnIgnore = document.createElement('button');
     btnIgnore.type = 'button';
     btnIgnore.className = 'btn-ignore';
-    btnIgnore.textContent = 'Ignorer';
+    btnIgnore.textContent = copy.ignore;
     btnIgnore.addEventListener('click', () => {
       removeToast();
       if (typeof onIgnore === 'function') onIgnore();
@@ -116,7 +149,7 @@
     const btnConfirm = document.createElement('button');
     btnConfirm.type = 'button';
     btnConfirm.className = 'btn-confirm';
-    btnConfirm.textContent = 'Mettre à jour';
+    btnConfirm.textContent = copy.confirm;
     btnConfirm.addEventListener('click', () => {
       removeToast();
       if (typeof onConfirm === 'function') onConfirm();

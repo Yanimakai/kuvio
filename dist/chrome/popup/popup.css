@@ -31,43 +31,6 @@ body {
   display: none !important;
 }
 
-/* Header */
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.brand h1 {
-  font-size: 15px;
-  margin: 0;
-  font-weight: 700;
-}
-
-.badge {
-  background: var(--border);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 999px;
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* Buttons */
 button {
   font-family: inherit;
@@ -759,49 +722,13 @@ textarea:focus {
   color: var(--muted);
 }
 
-/* En-tête sur 2 lignes */
-header.header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.header-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.header-brand h1 {
-  margin: 0;
-  white-space: nowrap;
-}
-
-.header-utils {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.header-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.header-actions button {
-  white-space: nowrap;
-  padding: 6px 8px;
-  font-size: 12px;
-  text-align: center;
+.badge {
+  background: var(--border);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 /* En-tête sur 2 lignes, centré et aligné avec les cartes */
@@ -984,14 +911,6 @@ body:has(.panel:not(.hidden)) .panel:not(.hidden) {
   color: #94a3b8;
   font-weight: 700;
   font-size: 13px;
-}
-
-.breakdown-fill.type-anime {
-  background: #f472b6;
-}
-
-.breakdown-fill.type-series {
-  background: #fb923c;
 }
 
 /* === Thème Clair === */
@@ -1518,7 +1437,7 @@ html[data-theme="light"] body:not(.tab-mode):not(.sidepanel-mode)::after {
 
 /* Arrondis plus doux + bordures plus fines sur les cartes et panneaux */
 .panel,
-.bookmark-card,
+.card,
 .kpi-card {
   border-radius: 12px;
   border-color: rgba(148, 163, 184, 0.16);
@@ -1526,7 +1445,7 @@ html[data-theme="light"] body:not(.tab-mode):not(.sidepanel-mode)::after {
 }
 
 html[data-theme="light"] .panel,
-html[data-theme="light"] .bookmark-card,
+html[data-theme="light"] .card,
 html[data-theme="light"] .kpi-card {
   border-color: rgba(15, 23, 42, 0.09);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
@@ -1555,9 +1474,9 @@ body.sidepanel-mode {
 }
 
 .release-badge--available {
-  background: rgba(16, 185, 129, 0.16);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
 .release-badge--upcoming {
@@ -1567,9 +1486,9 @@ body.sidepanel-mode {
 }
 
 html[data-theme="light"] .release-badge--available {
-  background: rgba(5, 150, 105, 0.12);
-  color: #047857;
-  border-color: rgba(5, 150, 105, 0.28);
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #f59e0b;
 }
 
 html[data-theme="light"] .release-badge--upcoming {
@@ -1696,17 +1615,10 @@ html[data-theme="light"] .cloud-input {
   border: 1px solid rgba(148, 163, 184, 0.22);
 }
 
-/* Nouvel épisode dispo : Ambre (distinct du vert "Terminé") */
-.release-badge--available {
-  background: rgba(251, 191, 36, 0.14) !important;
-  color: #fbbf24 !important;
-  border: 1px solid rgba(251, 191, 36, 0.35) !important;
-}
-
 .pill-completed {
-  background: rgba(34, 197, 94, 0.18) !important;
-  color: #4ade80 !important;
-  border-color: rgba(34, 197, 94, 0.4) !important;
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.4);
 }
 
 button {
@@ -1752,13 +1664,11 @@ button:disabled {
 }
 
 .card-actions button,
-.bookmark-actions button,
 .btn-resume {
   white-space: nowrap;
 }
 
-.card-actions,
-.bookmark-actions {
+.card-actions {
   align-items: center;
 }
 
@@ -2127,43 +2037,10 @@ body {
   color: #fbbf24;
 }
 
-/* "Reprendre" sur les cartes : ambre teinté, doux et lisible */
-.card-actions .btn-resume {
-  background: rgba(245, 158, 11, 0.14);
-  color: #f5b841;
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  font-weight: 600;
-  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
-}
-
-.card-actions .btn-resume:hover {
-  background: rgba(245, 158, 11, 0.24);
-  border-color: rgba(245, 158, 11, 0.55);
-}
-
-/* Boutons d'action principale (Synchroniser, Enregistrer...) : ambre mat plus sobre */
-.btn-resume,
-.btn-primary {
-  background: #d99026;
-  color: #0d0e12;
-  font-weight: 700;
-  border: none;
-  transition: background 0.14s ease, transform 0.08s ease;
-}
-
-.btn-resume:hover,
-.btn-primary:hover {
-  background: #e5a13b;
-}
-
-.btn-resume:active,
-.btn-primary:active {
-  transform: scale(0.98);
-}
-
 /* Tous les boutons principaux (Reprendre, Synchroniser, PNG, Tier List...) : ambre teinté uniforme */
 .btn-resume,
-.btn-primary {
+.btn-primary,
+.card-actions .btn-resume {
   background: rgba(245, 158, 11, 0.14);
   color: #f5b841;
   border: 1px solid rgba(245, 158, 11, 0.34);
@@ -2172,7 +2049,8 @@ body {
 }
 
 .btn-resume:hover,
-.btn-primary:hover {
+.btn-primary:hover,
+.card-actions .btn-resume:hover {
   background: rgba(245, 158, 11, 0.24);
   border-color: rgba(245, 158, 11, 0.58);
 }
@@ -2244,26 +2122,15 @@ label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-c
 /* 3. Vert doux identique sur "Complété" et "Ep. 12 ✓" */
 .card .chapter-pill.pill-completed,
 .status-badge.status-completed {
-  background: rgba(52, 211, 153, 0.10) !important;
-  color: #6ee7b7 !important;
-  border: 1px solid rgba(52, 211, 153, 0.24) !important;
+  background: rgba(52, 211, 153, 0.10);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.24);
 }
-
-
 
 /* Harmonisation du temps passé dans Stats */
 #stats-watchtime,
 .stats-watchtime-value {
   color: #fbbf24;
-}
-
-/* Pilule d'épisode/chapitre plus sobre (le vert reste pour .pill-completed) */
-
-
-
-.btn-resume:active,
-.btn-primary:active {
-  transform: scale(0.98);
 }
 
 .chip.active {
@@ -2378,4 +2245,271 @@ textarea:focus {
 
 .status-menu-item.is-danger:hover {
   background: rgba(239, 68, 68, 0.14);
+}
+
+/* ===== CORRECTIFS COMPLETS DU THÈME CLAIR (DA MODERNE) ===== */
+html[data-theme="light"] body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .card {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme="light"] .card:hover {
+  background: #f8fafc;
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+html[data-theme="light"] .card-title {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .card-meta {
+  color: #475569;
+}
+
+html[data-theme="light"] .card-cover,
+html[data-theme="light"] .card-cover-placeholder {
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="light"] #btn-toggle-manual,
+html[data-theme="light"] .header-actions .btn-secondary,
+html[data-theme="light"] .btn-secondary {
+  background: #e2e8f0;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+html[data-theme="light"] #btn-toggle-manual:hover,
+html[data-theme="light"] .header-actions .btn-secondary:hover,
+html[data-theme="light"] .btn-secondary:hover {
+  background: #dbeafe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+html[data-theme="light"] .btn-resume,
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .card-actions .btn-resume {
+  background: #0284c7;
+  color: #ffffff;
+  border: 1px solid #0284c7;
+}
+
+html[data-theme="light"] .btn-resume:hover,
+html[data-theme="light"] .btn-primary:hover,
+html[data-theme="light"] .card-actions .btn-resume:hover {
+  background: #0369a1;
+  border-color: #0369a1;
+}
+
+html[data-theme="light"] .chip.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+html[data-theme="light"] input:focus,
+html[data-theme="light"] select:focus,
+html[data-theme="light"] textarea:focus {
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+}
+
+html[data-theme="light"] .chapter-pill:not(.pill-completed) {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+html[data-theme="light"] .card .chapter-pill.pill-completed,
+html[data-theme="light"] .status-badge.status-completed {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+html[data-theme="light"] .status-badge.status-watching {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .status-on_hold {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fcd34d;
+}
+
+html[data-theme="light"] .status-dropped {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+html[data-theme="light"] .status-planning {
+  background: #f3e8ff;
+  color: #7e22ce;
+  border-color: #d8b4fe;
+}
+
+html[data-theme="light"] .status-menu,
+html[data-theme="light"] .chapter-menu,
+html[data-theme="light"] .card-more-menu {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="light"] .status-menu-item {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .status-menu-item:hover {
+  background: #f1f5f9;
+}
+
+html[data-theme="light"] .status-menu-item.is-active {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+html[data-theme="light"] .status-menu-item.is-danger {
+  color: #dc2626;
+}
+
+html[data-theme="light"] .status-menu-item.is-danger:hover {
+  background: #fee2e2;
+}
+
+html[data-theme="light"] .chapter-menu-btn {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .chapter-menu-btn:hover {
+  background: #cbd5e1;
+}
+
+html[data-theme="light"] .chapter-menu-ok {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .chapter-menu-ok:hover {
+  background: #0369a1;
+}
+
+html[data-theme="light"] .chapter-menu-input {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .btn-more {
+  color: #475569;
+}
+
+html[data-theme="light"] .btn-more:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .settings-tabs {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .settings-tab {
+  color: #475569;
+}
+
+html[data-theme="light"] .settings-tab:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .settings-tab.active {
+  background: #ffffff;
+  color: #0369a1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), inset 0 0 0 1px rgba(2, 132, 199, 0.25);
+}
+
+html[data-theme="light"] .settings-card {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .settings-card.danger-card {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+html[data-theme="light"] .settings-card-title {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .settings-field-row,
+html[data-theme="light"] .settings-toggle-row {
+  color: #334155;
+}
+
+html[data-theme="light"] .toggle-switch {
+  background: #cbd5e1;
+}
+
+html[data-theme="light"] .toggle-switch::after {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+
+html[data-theme="light"] .toggle-input:checked + .toggle-switch {
+  background: #0284c7;
+  box-shadow: none;
+}
+
+html[data-theme="light"] .toggle-input:checked + .toggle-switch::after {
+  background: #ffffff;
+}
+
+html[data-theme="light"] .cat-chip span,
+html[data-theme="light"] label:has(> input[type="checkbox"]):not(.settings-toggle-row):not(.cat-chip) {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .cat-chip input:checked + span,
+html[data-theme="light"] label:has(> input[type="checkbox"]:checked):not(.settings-toggle-row):not(.cat-chip) {
+  color: #0369a1;
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
+html[data-theme="light"] .tracker-divider {
+  background: #e2e8f0;
+}
+
+html[data-theme="light"] .cloud-sync-status {
+  color: #475569;
+  opacity: 1;
+}
+
+html[data-theme="light"] .cloud-plan-badge {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #7dd3fc;
+}
+
+html[data-theme="light"] .cloud-plan-badge.pro {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fcd34d;
+}
+
+html[data-theme="light"] #stats-watchtime,
+html[data-theme="light"] .stats-watchtime-value {
+  color: #0369a1;
 }

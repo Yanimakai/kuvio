@@ -10,15 +10,15 @@
   <header class="header">
     <div class="header-top">
       <div class="header-left">
-        <button id="btn-toggle-settings" class="btn-icon" type="button" title="Settings">⚙</button>
+        <button id="btn-toggle-settings" class="btn-icon" type="button" title="Settings" data-i18n-title="tooltipSettings">⚙</button>
       </div>
       <div class="header-brand">
         <h1>Manga Tracker</h1>
         <span id="count-badge" class="badge">0</span>
       </div>
       <div class="header-utils">
-        <button id="btn-export" class="btn-icon" type="button" title="Export JSON">↓</button>
-        <button id="btn-import" class="btn-icon" type="button" title="Import JSON">↑</button>
+        <button id="btn-export" class="btn-icon" type="button" title="Export JSON" data-i18n-title="tooltipExportJson">↓</button>
+        <button id="btn-import" class="btn-icon" type="button" title="Import JSON" data-i18n-title="tooltipImportJson">↑</button>
         <input id="file-import" type="file" accept="application/json" class="hidden" />
       </div>
     </div>
@@ -37,19 +37,19 @@
   </div>
 
   <section id="manual-panel" class="panel hidden">
-    <h2 class="panel-title">Manual Add</h2>
+    <h2 class="panel-title" data-i18n="manualHeading">Manual Add</h2>
     <form id="manual-form">
       <div class="field">
-        <label for="manual-title">Title</label>
-        <input id="manual-title" type="text" required maxlength="200" placeholder="e.g. Eleceed" />
+        <label for="manual-title" data-i18n="manualFieldTitle">Title</label>
+        <input id="manual-title" type="text" required maxlength="200" placeholder="e.g. Eleceed" data-i18n-placeholder="manualTitlePlaceholder" />
       </div>
       <div class="row">
         <div class="field">
-          <label for="manual-chapter">Chapter</label>
-          <input id="manual-chapter" type="number" step="0.01" min="0" required placeholder="e.g. 355" />
+          <label for="manual-chapter" data-i18n="manualFieldChapter">Chapter / Episode</label>
+          <input id="manual-chapter" type="number" step="0.01" min="0" required placeholder="e.g. 355" data-i18n-placeholder="manualChapterPlaceholder" />
         </div>
         <div class="field">
-          <label for="manual-type">Type</label>
+          <label for="manual-type" data-i18n="manualFieldType">Type</label>
           <select id="manual-type">
             <option value="manga" data-i18n="catManga">Manga</option>
             <option value="manhwa" data-i18n="catManhwa">Manhwa</option>
@@ -62,7 +62,7 @@
         </div>
       </div>
       <div class="field">
-        <label for="manual-url">Page URL</label>
+        <label for="manual-url" data-i18n="manualFieldUrl">Page URL</label>
         <input id="manual-url" type="url" required placeholder="https://..." />
       </div>
       <div class="panel-actions">
@@ -73,10 +73,10 @@
   </section>
 
   <section id="merge-panel" class="panel hidden">
-    <h2 class="panel-title">Merge Bookmark</h2>
+    <h2 class="panel-title" data-i18n="mergeHeading">Merge Bookmark</h2>
     <p id="merge-info" class="merge-info"></p>
     <div class="field">
-      <label for="merge-target">Merge into:</label>
+      <label for="merge-target" data-i18n="mergeIntoLabel">Merge into:</label>
       <select id="merge-target"></select>
     </div>
     <div class="panel-actions">
@@ -86,7 +86,7 @@
   </section>
 
   <section id="review-panel" class="panel hidden">
-    <h2 id="review-target-title" class="panel-title">Review</h2>
+    <h2 id="review-target-title" class="panel-title" data-i18n="reviewHeading">Review</h2>
 
     <!-- Mode Lecture -->
     <div id="review-view-mode" class="hidden">
@@ -94,14 +94,14 @@
       <div id="review-view-text" class="review-full-text"></div>
       <div class="panel-actions">
         <button id="btn-close-review" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
-        <button id="btn-edit-review" class="btn-primary" type="button">Edit</button>
+        <button id="btn-edit-review" class="btn-primary" type="button" data-i18n="btnEdit">Edit</button>
       </div>
     </div>
 
     <!-- Mode Édition -->
     <div id="review-edit-mode" class="hidden">
       <div class="field">
-        <label for="rating-input">Rating (out of 10)</label>
+        <label for="rating-input" data-i18n="reviewRatingLabel">Rating (out of 10)</label>
         <div class="rating-input-row">
           <input
             id="rating-input"
@@ -111,15 +111,16 @@
             max="10"
             step="0.1"
             placeholder="e.g. 9.4"
+            data-i18n-placeholder="reviewRatingPlaceholder"
           />
           <span class="rating-max">/ 10</span>
           <div id="rating-live-stars" class="stars-preview"></div>
-          <button id="btn-clear-rating" class="btn-secondary" type="button">Clear</button>
+          <button id="btn-clear-rating" class="btn-secondary" type="button" data-i18n="btnClear">Clear</button>
         </div>
       </div>
       <div class="field">
         <div class="label-row">
-          <label for="review-text">Personal review</label>
+          <label for="review-text" data-i18n="reviewTextLabel">Personal review</label>
           <span id="review-count" class="char-count">0 / 1000</span>
         </div>
         <textarea
@@ -127,6 +128,7 @@
           rows="4"
           maxlength="1000"
           placeholder="Your thoughts, favorite arc, a note for later..."
+          data-i18n-placeholder="reviewTextPlaceholder"
         ></textarea>
       </div>
       <div class="panel-actions">
@@ -205,7 +207,7 @@
     </div>
 
     <div class="panel-actions">
-      <button id="btn-generate-tierlist" class="btn-primary" type="button" data-i18n="btnTierlist">Generate Tier List</button>
+      <button id="btn-generate-tierlist" class="btn-primary" type="button" data-i18n="btnGenerateTierlist">Generate Tier List</button>
     </div>
   </section>
 
@@ -234,6 +236,7 @@
           <select id="setting-theme" class="settings-select">
             <option value="dark" data-i18n="themeDark">Dark</option>
             <option value="light" data-i18n="themeLight">Light</option>
+            <option value="auto" data-i18n="themeAuto">System</option>
           </select>
         </div>
         <label id="setting-sidepanel-row" class="settings-toggle-row hidden">
@@ -250,7 +253,7 @@
       </div>
 
       <p class="settings-credits">
-        Metadata: <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>
+        <span data-i18n="settingsCreditsPrefix">Metadata:</span> <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>
         &amp;
         <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVMaze</a>
       </p>
@@ -326,12 +329,12 @@
 
         <div class="tracker-item">
           <div class="cloud-user-row">
-            <span id="anilist-status-text" class="cloud-sync-status">AniList : non connecté</span>
-            <button type="button" id="btn-anilist-toggle" class="btn-small">Lier AniList</button>
+            <span id="anilist-status-text" class="cloud-sync-status">AniList</span>
+            <button type="button" id="btn-anilist-toggle" class="btn-small">AniList</button>
           </div>
           <div id="anilist-actions-row" class="cloud-btn-row hidden" style="margin-top: 8px;">
-            <button type="button" id="btn-anilist-import" class="btn-small">Importer</button>
-            <button type="button" id="btn-anilist-export" class="btn-resume">Tout exporter vers AniList</button>
+            <button type="button" id="btn-anilist-import" class="btn-small" data-i18n="trackerImport">Import</button>
+            <button type="button" id="btn-anilist-export" class="btn-resume">Export</button>
           </div>
         </div>
 
@@ -339,29 +342,27 @@
 
         <div class="tracker-item">
           <div class="cloud-user-row">
-            <span id="mal-status-text" class="cloud-sync-status">MAL : non connecté</span>
-            <button type="button" id="btn-mal-toggle" class="btn-small">Lier MAL</button>
+            <span id="mal-status-text" class="cloud-sync-status">MAL</span>
+            <button type="button" id="btn-mal-toggle" class="btn-small">MAL</button>
           </div>
           <div id="mal-actions-row" class="cloud-btn-row hidden" style="margin-top: 8px;">
-            <button type="button" id="btn-mal-import" class="btn-small">Importer</button>
-            <button type="button" id="btn-mal-export" class="btn-resume">Tout exporter vers MAL</button>
+            <button type="button" id="btn-mal-import" class="btn-small" data-i18n="trackerImport">Import</button>
+            <button type="button" id="btn-mal-export" class="btn-resume">Export</button>
           </div>
         </div>
-      
 
+        <div class="tracker-divider"></div>
 
-      <div class="tracker-divider"></div>
-
-      <div class="tracker-item">
-        <div class="cloud-user-row">
-          <span id="trakt-status-text" class="cloud-sync-status">Trakt : non connecté</span>
-          <button type="button" id="btn-trakt-toggle" class="btn-small">Lier Trakt</button>
+        <div class="tracker-item">
+          <div class="cloud-user-row">
+            <span id="trakt-status-text" class="cloud-sync-status">Trakt</span>
+            <button type="button" id="btn-trakt-toggle" class="btn-small">Trakt</button>
+          </div>
+          <div id="trakt-actions-row" class="cloud-btn-row hidden" style="margin-top: 8px;">
+            <button type="button" id="btn-trakt-import" class="btn-small" data-i18n="trackerImport">Import</button>
+            <button type="button" id="btn-trakt-export" class="btn-resume">Export</button>
+          </div>
         </div>
-        <div id="trakt-actions-row" class="cloud-btn-row hidden" style="margin-top: 8px;">
-          <button type="button" id="btn-trakt-import" class="btn-small">Importer</button>
-          <button type="button" id="btn-trakt-export" class="btn-resume">Tout exporter vers Trakt</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -399,22 +400,22 @@
     <div class="field">
       <label for="import-source" data-i18n="importSource">Source</label>
       <select id="import-source" class="settings-select">
-        <option value="anilist">AniList (Username)</option>
-        <option value="mal_user">MyAnimeList (Username)</option>
-        <option value="mal_xml">MyAnimeList (.xml / .xml.gz)</option>
-        <option value="imdb_csv">IMDb (CSV Export)</option>
-        <option value="trakt_user">Trakt.tv (Username)</option>
+        <option value="anilist" data-i18n="importSourceAnilist">AniList (Username)</option>
+        <option value="mal_user" data-i18n="importSourceMalUser">MyAnimeList (Username)</option>
+        <option value="mal_xml" data-i18n="importSourceMalXml">MyAnimeList (.xml / .xml.gz)</option>
+        <option value="imdb_csv" data-i18n="importSourceImdbCsv">IMDb (CSV Export)</option>
+        <option value="trakt_user" data-i18n="importSourceTraktUser">Trakt.tv (Username)</option>
       </select>
     </div>
 
     <div id="import-username-field" class="field">
       <label for="import-username" data-i18n="importUsername">Username</label>
-      <input id="import-username" type="text" maxlength="80" placeholder="e.g. username" />
+      <input id="import-username" type="text" maxlength="80" placeholder="e.g. username" data-i18n-placeholder="importUsernamePlaceholder" />
     </div>
 
     <div id="import-trakt-client-field" class="field hidden">
       <label for="import-trakt-client" data-i18n="importTraktClientId">Trakt Client ID</label>
-      <input id="import-trakt-client" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="64-character Client ID" />
+      <input id="import-trakt-client" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="64-character Client ID" data-i18n-placeholder="importTraktClientPlaceholder" />
       <p class="tl-hint" style="margin-top: 4px;" data-i18n="importTraktHint">
         Get a free Client ID at trakt.tv/oauth/applications (saved automatically).
       </p>
@@ -442,7 +443,7 @@
         </label>
         <label class="tl-check">
           <input id="import-inc-manga" type="checkbox" checked />
-          <span data-i18n="catManga">Manga</span> / Manhwa / Manhua
+          <span data-i18n="catManga">Manga</span> / <span data-i18n="catManhwa">Manhwa</span> / <span data-i18n="catManhua">Manhua</span>
         </label>
       </div>
     </div>
@@ -508,15 +509,15 @@
   <section class="controls">
     <div class="search-row">
       <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search a title..." />
-      <select id="status-filter" class="sort-select" aria-label="Filter by status">
+      <select id="status-filter" class="sort-select" aria-label="Filter by status" data-i18n-aria="statusFilterAria">
         <option value="all" data-i18n="statusAll">All statuses</option>
-        <option value="watching" data-i18n="statusWatching">Watching</option>
+        <option value="watching" data-i18n="statusWatching">In progress</option>
         <option value="completed" data-i18n="statusCompleted">Completed</option>
         <option value="on_hold" data-i18n="statusOnHold">On Hold</option>
         <option value="dropped" data-i18n="statusDropped">Dropped</option>
-        <option value="planning" data-i18n="statusPlanning">Plan to Watch</option>
+        <option value="planning" data-i18n="statusPlanning">Planned</option>
       </select>
-      <select id="sort-select" class="sort-select" aria-label="Sort by">
+      <select id="sort-select" class="sort-select" aria-label="Sort by" data-i18n-aria="sortSelectAria">
         <option value="recent" data-i18n="sortRecent">Recent</option>
         <option value="rating_desc" data-i18n="sortRating">Best rated</option>
         <option value="rating_asc">Rating ↑</option>
