@@ -6,7 +6,10 @@ const TYPE_TO_CODE = {
   manhua: 'u',
   anime: 'a',
   series: 's',
+  movie: 'f',
+  book: 'b',
   ln: 'l',
+  youtube: 'y',
   other: 'o',
 };
 
@@ -72,6 +75,7 @@ export function buildLocalProfileSnapshot({
   for (const bm of bookmarks) {
     const num = Number(bm.chapter) || 0;
     if (bm.type === 'anime' || bm.type === 'series') totalEpisodes += num;
+    else if (bm.type === 'movie' || bm.type === 'youtube') totalEpisodes += num > 0 ? num : 0;
     else totalChapters += num;
   }
 

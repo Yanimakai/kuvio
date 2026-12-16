@@ -23,6 +23,7 @@
     "https://m.media-amazon.com/*",
     "https://openlibrary.org/*",
     "https://covers.openlibrary.org/*",
+    "https://i.ytimg.com/*",
     "https://myanimelist.net/*",
     "https://cdn.myanimelist.net/*",
     "https://api.myanimelist.net/*",

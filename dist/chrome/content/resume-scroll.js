@@ -7,7 +7,7 @@
   const CHAPTER_END_PERCENT = 0.95;
 
   const CHAPTER_URL_RE =
-    /(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter)/i;
+    /(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter|\/works\/\d+|\/s\/\d+\/\d+|wattpad\.com\/\d+-)/i;
 
   const RESUME_LABELS = {
     en: 'Continue where you left off',

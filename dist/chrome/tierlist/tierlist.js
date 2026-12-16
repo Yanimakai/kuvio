@@ -18,8 +18,11 @@ const CATEGORY_I18N_KEY = {
   manhwa: 'catManhwa',
   manhua: 'catManhua',
   ln: 'catLn',
+  book: 'catBook',
   anime: 'catAnime',
   series: 'catSeries',
+  movie: 'catMovie',
+  youtube: 'catYoutube',
   other: 'catOther',
 };
 

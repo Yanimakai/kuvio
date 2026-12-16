@@ -2838,7 +2838,8 @@ async function renderBridgePanel(bm, { force = false } = {}) {
     btnMu.className = 'btn-secondary btn-small';
     btnMu.textContent = `${t('bridgeCheckMangaUpdates')} ↗`;
     btnMu.addEventListener('click', () => {
-      chrome.tabs.create({ url: data.mangaUpdatesUrl });
+      const safe = sanitizeUrl(data.mangaUpdatesUrl);
+      if (safe) chrome.tabs.create({ url: safe });
     });
     emptyBox.append(msg, btnMu);
     bridgeContentEl.appendChild(emptyBox);
@@ -3047,7 +3048,8 @@ async function renderBridgePanel(bm, { force = false } = {}) {
     btnMu.textContent = 'MU ↗';
     btnMu.title = t('bridgeCheckMangaUpdates');
     btnMu.addEventListener('click', () => {
-      chrome.tabs.create({ url: src.mangaUpdatesUrl });
+      const safe = sanitizeUrl(src.mangaUpdatesUrl);
+      if (safe) chrome.tabs.create({ url: safe });
     });
 
     actionsRow.append(btnTransfer, btnAni, btnMu);

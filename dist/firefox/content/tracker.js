@@ -103,12 +103,30 @@
         submitDetection(detection);
       };
 
-      // Déclencheur 1 : Temps minimum passé sur l'onglet actif
-      const timerId = setTimeout(() => {
+      // Déclencheur 1 : Temps minimum passé sur l'onglet actif (gère aussi les onglets ouverts en arrière-plan)
+      let timerId = null;
+      const startReadTimer = () => {
+        if (timerId !== null || committed) return;
+        if (document.visibilityState !== 'visible') return;
+        timerId = setTimeout(() => {
+          timerId = null;
+          if (document.visibilityState === 'visible') {
+            commit();
+          }
+        }, settings.minReadTimeSeconds * 1000);
+      };
+
+      const onVisibilityChange = () => {
         if (document.visibilityState === 'visible') {
-          commit();
+          startReadTimer();
+        } else if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
         }
-      }, settings.minReadTimeSeconds * 1000);
+      };
+
+      startReadTimer();
+      document.addEventListener('visibilitychange', onVisibilityChange);
 
       // Déclencheur 2 : Scroll suffisant sur la page
       const onScroll = () => {
@@ -120,7 +138,8 @@
       window.addEventListener('scroll', onScroll, { passive: true });
 
       activeCleanup = () => {
-        clearTimeout(timerId);
+        if (timerId !== null) clearTimeout(timerId);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('scroll', onScroll);
       };
     });

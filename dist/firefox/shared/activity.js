@@ -232,7 +232,7 @@ export function recordVideoActivity({
     if (deltaSec > 0 || shouldCountEpisode) {
       const dateKey = getLocalDateKey();
       const bucket = ensureDayBucket(log, dateKey);
-      const safeType = type === 'anime' ? 'anime' : 'series';
+      const safeType = ['anime', 'series', 'movie', 'youtube'].includes(type) ? type : 'series';
 
       if (deltaSec > 0) {
         bucket.watchSeconds += deltaSec;

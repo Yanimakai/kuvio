@@ -34,9 +34,13 @@
     });
   }
 
+  const IGNORED_HOSTS =
+    /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.)/i;
+
   function isLikelyChapterPage() {
+    if (IGNORED_HOSTS.test(window.location.hostname)) return false;
     const url = window.location.href.toLowerCase();
-    if (/(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/)/i.test(url)) {
+    if (/(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/works\/\d+|\/s\/\d+\/\d+)/i.test(url)) {
       return true;
     }
     return getReaderImages().length >= 3;

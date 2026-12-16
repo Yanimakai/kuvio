@@ -139,7 +139,8 @@ function stopPlayback() {
   broadcastState();
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender?.id !== chrome.runtime.id) return false;
   if (message?.target !== 'offscreen-audio') return false;
 
   if (message.type === 'AUDIO_PLAY') {
