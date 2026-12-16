@@ -24,6 +24,12 @@ import {
   mergeImportedActivityLog,
   recordReadingActivity,
 } from '../shared/activity.js';
+import {
+  fetchSeasonalAnime,
+  getCurrentAndNextSeason,
+  getOrBuildTasteProfile,
+  rankSeasonalForUser,
+} from '../shared/discover.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchConnectedAniListEntries,
@@ -121,6 +127,24 @@ const btnSaveReview = document.getElementById('btn-save-review');
 let activeReviewBookmark = null;
 
 const btnToggleManual = document.getElementById('btn-toggle-manual');
+const btnToggleDiscover = document.getElementById('btn-toggle-discover');
+const discoverAvailDot = document.getElementById('discover-avail-dot');
+const discoverPanel = document.getElementById('discover-panel');
+const btnCloseDiscover = document.getElementById('btn-close-discover');
+const btnDiscoverRefresh = document.getElementById('btn-discover-refresh');
+const btnDiscoverTabCalendar = document.getElementById('btn-discover-tab-calendar');
+const btnDiscoverTabSeasonal = document.getElementById('btn-discover-tab-seasonal');
+const discoverPaneCalendar = document.getElementById('discover-pane-calendar');
+const discoverPaneSeasonal = document.getElementById('discover-pane-seasonal');
+const calendarDayStrip = document.getElementById('calendar-day-strip');
+const calendarListEl = document.getElementById('calendar-list');
+const btnSeasonCurrent = document.getElementById('btn-season-current');
+const btnSeasonNext = document.getElementById('btn-season-next');
+const discoverStatusFilter = document.getElementById('discover-status-filter');
+const discoverTasteBox = document.getElementById('discover-taste-box');
+const discoverTasteChips = document.getElementById('discover-taste-chips');
+const discoverTipEl = document.getElementById('discover-tip');
+const discoverListEl = document.getElementById('discover-list');
 const btnCancelManual = document.getElementById('btn-cancel-manual');
 const btnCancelMerge = document.getElementById('btn-cancel-merge');
 const btnConfirmMerge = document.getElementById('btn-confirm-merge');
@@ -853,10 +877,15 @@ async function loadBookmarks() {
   const enabled = appSettings.enabledCategories || [];
   const visibleCount = allBookmarks.filter((bm) => enabled.includes(bm.type)).length;
   countBadge.textContent = String(visibleCount);
+  updateDiscoverLiveDot();
   renderFolderBar();
   renderList();
   if (!statsPanel.classList.contains('hidden')) {
     renderStats();
+  }
+  if (discoverPanel && !discoverPanel.classList.contains('hidden')) {
+    if (activeDiscoverTab === 'calendar') renderCalendarPane();
+    else renderDiscoverCards();
   }
   if (foldersPanel && !foldersPanel.classList.contains('hidden')) {
     renderFoldersManager();
@@ -1256,6 +1285,7 @@ function renderList() {
 
 const ALL_PANELS = [
   manualPanel,
+  discoverPanel,
   editPanel,
   foldersPanel,
   mergePanel,
@@ -1270,6 +1300,7 @@ const ALL_PANELS = [
 function syncHeaderActiveState() {
   const isVisible = (el) => Boolean(el && !el.classList.contains('hidden'));
   btnToggleManual?.classList.toggle('is-active', isVisible(manualPanel));
+  btnToggleDiscover?.classList.toggle('is-active', isVisible(discoverPanel));
   btnToggleStats?.classList.toggle('is-active', isVisible(statsPanel));
   btnToggleTierlist?.classList.toggle('is-active', isVisible(tierlistPanel));
   btnToggleFolders?.classList.toggle('is-active', isVisible(foldersPanel));
@@ -1689,6 +1720,629 @@ folderCreateForm?.addEventListener('submit', async (e) => {
   renderFoldersManager();
   renderFolderBar();
   showStatus(t('folderCreated'));
+});
+
+// --- Calendrier des sorties & Découverte saisonnière (0 €) ---
+let activeDiscoverTab = 'calendar';
+let selectedCalendarDay = 'all'; // 'all' ou 0..6 (0 = Lundi, 6 = Dimanche)
+let selectedSeasonSlot = 'current'; // 'current' | 'next'
+let selectedDiscoverGenre = null;
+let selectedDiscoverStatus = 'all';
+let cachedTasteProfile = null;
+let cachedSeasonalMap = new Map();
+
+function getIsoWeekdayIndex(dateObj) {
+  // Convertit Date.getDay() (0=Dim..6=Sam) en 0=Lun..6=Dim
+  return (dateObj.getDay() + 6) % 7;
+}
+
+function getSeasonLabel(seasonObj) {
+  const keyMap = {
+    WINTER: 'seasonWinter',
+    SPRING: 'seasonSpring',
+    SUMMER: 'seasonSummer',
+    FALL: 'seasonFall',
+  };
+  return `${t(keyMap[seasonObj.season] || 'seasonWinter')} ${seasonObj.year}`;
+}
+
+function updateDiscoverLiveDot() {
+  if (!discoverAvailDot) return;
+  const hasAvailable = allBookmarks.some((bm) => {
+    if (bm.type !== 'anime' && bm.type !== 'series') return false;
+    if (bm.status === 'completed' || bm.status === 'dropped') return false;
+    const info = releaseCache[bm.id];
+    if (!info || !info.isReleasing) return false;
+    const latestAired = Number(info.latestAiredEpisode) || 0;
+    return latestAired > (Number(bm.chapter) || 0);
+  });
+  discoverAvailDot.classList.toggle('hidden', !hasAvailable);
+}
+
+function formatLocalTimeHHMM(ts, locale) {
+  try {
+    return new Intl.DateTimeFormat(locale || 'en', { hour: '2-digit', minute: '2-digit' }).format(
+      new Date(ts)
+    );
+  } catch {
+    return '';
+  }
+}
+
+function formatCalendarCountdown(airTs) {
+  const diffMs = airTs - Date.now();
+  if (diffMs <= 0) return t('discoverSoon');
+  const mins = Math.floor(diffMs / 60000);
+  const hours = Math.floor(mins / 60);
+  const days = Math.floor(hours / 24);
+  if (days >= 1) {
+    const remH = hours % 24;
+    return remH > 0
+      ? t('releaseInDaysHours').replace('{d}', String(days)).replace('{h}', String(remH))
+      : t('releaseInDays').replace('{d}', String(days));
+  }
+  if (hours >= 1) {
+    const remM = mins % 60;
+    return remM > 0
+      ? t('discoverInHoursMin').replace('{h}', String(hours)).replace('{m}', String(remM))
+      : t('releaseInHours').replace('{h}', String(hours));
+  }
+  return t('discoverInMin').replace('{m}', String(Math.max(1, mins)));
+}
+
+function formatSeasonItemSchedule(item, locale) {
+  if (item.nextAirDate && item.nextEpisode) {
+    const d = new Date(item.nextAirDate);
+    let dayLabel = '';
+    try {
+      dayLabel = new Intl.DateTimeFormat(locale || 'en', { weekday: 'short' }).format(d);
+    } catch {
+      dayLabel = '';
+    }
+    const timeStr = formatLocalTimeHHMM(item.nextAirDate, locale);
+    const epStr = t('unitEpShort').replace('{n}', String(item.nextEpisode));
+    return `${dayLabel} ${timeStr} · ${epStr}`;
+  }
+  if (item.startDate?.year) {
+    const { year, month, day } = item.startDate;
+    if (month && day) {
+      try {
+        const formatted = new Intl.DateTimeFormat(locale || 'en', {
+          day: 'numeric',
+          month: 'short',
+        }).format(new Date(year, month - 1, day));
+        return t('discoverStartsOn').replace('{date}', formatted);
+      } catch {
+        // fallback below
+      }
+    }
+    if (month) {
+      try {
+        const formatted = new Intl.DateTimeFormat(locale || 'en', { month: 'short', year: 'numeric' }).format(
+          new Date(year, month - 1, 1)
+        );
+        return t('discoverStartsOn').replace('{date}', formatted);
+      } catch {
+        // fallback below
+      }
+    }
+    return t('discoverStartsOn').replace('{date}', String(year));
+  }
+  return '';
+}
+
+function getCalendarWeekdayNames(locale) {
+  // 2024-01-01 est un lundi
+  const shortFmt = new Intl.DateTimeFormat(locale || 'en', { weekday: 'short' });
+  const longFmt = new Intl.DateTimeFormat(locale || 'en', { weekday: 'long' });
+  const names = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(2024, 0, 1 + i);
+    names.push({
+      short: shortFmt.format(d).replace(/\.$/, '').slice(0, 3),
+      long: longFmt.format(d),
+    });
+  }
+  return names;
+}
+
+function renderCalendarPane() {
+  if (!calendarDayStrip || !calendarListEl) return;
+  const locale = appSettings.language || 'en';
+  const todayIdx = getIsoWeekdayIndex(new Date());
+  const weekdays = getCalendarWeekdayNames(locale);
+
+  const buckets = Array.from({ length: 7 }, () => []);
+  const availableNow = [];
+
+  for (const bm of allBookmarks) {
+    if (bm.type !== 'anime' && bm.type !== 'series') continue;
+    if (bm.status === 'completed' || bm.status === 'dropped') continue;
+    const info = releaseCache[bm.id];
+    if (!info || !info.isReleasing) continue;
+
+    const currentEp = Number(bm.chapter) || 0;
+    const latestAired = Number(info.latestAiredEpisode) || 0;
+    const hasNewAvailable = latestAired > currentEp;
+
+    if (hasNewAvailable) {
+      availableNow.push({ bm, info, latestAired });
+    }
+
+    if (info.nextAirDate && info.nextEpisode) {
+      const airDate = new Date(info.nextAirDate);
+      const dayIdx = getIsoWeekdayIndex(airDate);
+      const minutesOfDay = airDate.getHours() * 60 + airDate.getMinutes();
+      buckets[dayIdx].push({
+        bm,
+        info,
+        airDate,
+        minutesOfDay,
+        hasNewAvailable,
+        latestAired,
+      });
+    }
+  }
+
+  for (const list of buckets) {
+    list.sort((a, b) => a.minutesOfDay - b.minutesOfDay);
+  }
+
+  const totalScheduled = buckets.reduce((sum, b) => sum + b.length, 0);
+
+  // Barre des jours : Tout + Lun..Dim
+  calendarDayStrip.replaceChildren();
+  const makeDayBtn = (val, label, count, isToday = false) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = [
+      'cal-day-btn',
+      selectedCalendarDay === val ? 'active' : '',
+      isToday ? 'is-today' : '',
+      count > 0 ? 'has-items' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const lbl = document.createElement('span');
+    lbl.textContent = label;
+    const cnt = document.createElement('span');
+    cnt.className = 'cal-day-count';
+    cnt.textContent = String(count);
+
+    btn.append(lbl, cnt);
+    btn.addEventListener('click', () => {
+      selectedCalendarDay = val;
+      renderCalendarPane();
+    });
+    return btn;
+  };
+
+  calendarDayStrip.appendChild(makeDayBtn('all', t('filterAll'), totalScheduled, false));
+  for (let i = 0; i < 7; i++) {
+    calendarDayStrip.appendChild(makeDayBtn(i, weekdays[i].short, buckets[i].length, i === todayIdx));
+  }
+
+  // Rendu de la liste calendrier
+  calendarListEl.replaceChildren();
+
+  const createCalCard = ({ bm, info, isAvailableBanner = false, latestAired = 0 }) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `cal-card${isAvailableBanner ? ' is-available' : ''}`;
+    card.addEventListener('click', () => {
+      const safeUrl = sanitizeUrl(bm.url);
+      if (safeUrl) chrome.tabs.create({ url: safeUrl });
+    });
+
+    const safeCover = sanitizeCoverUrl(bm.coverUrl);
+    if (safeCover) {
+      const img = document.createElement('img');
+      img.className = 'cal-cover';
+      img.src = safeCover;
+      img.alt = bm.title;
+      img.referrerPolicy = 'no-referrer';
+      card.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.className = 'cal-cover-ph';
+      ph.textContent = (bm.title || '?').slice(0, 2).toUpperCase();
+      card.appendChild(ph);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'cal-body';
+
+    const title = document.createElement('div');
+    title.className = 'cal-title';
+    title.textContent = bm.title;
+
+    const meta = document.createElement('div');
+    meta.className = 'cal-meta';
+
+    const epNum = isAvailableBanner ? latestAired : info.nextEpisode;
+    const epPill = document.createElement('span');
+    epPill.className = 'cal-ep-pill';
+    epPill.textContent = t('unitEpShort').replace('{n}', String(epNum));
+    meta.appendChild(epPill);
+
+    if (isAvailableBanner) {
+      const avail = document.createElement('span');
+      avail.className = 'cal-avail-badge';
+      avail.textContent = t('discoverAvailableNow');
+      meta.appendChild(avail);
+    } else if (info.nextAirDate) {
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'cal-time-badge';
+      timeSpan.textContent = formatLocalTimeHHMM(info.nextAirDate, locale);
+
+      const cdSpan = document.createElement('span');
+      cdSpan.textContent = `· ${formatCalendarCountdown(info.nextAirDate)}`;
+
+      meta.append(timeSpan, cdSpan);
+    }
+
+    body.append(title, meta);
+    card.appendChild(body);
+    return card;
+  };
+
+  if (selectedCalendarDay === 'all' && availableNow.length > 0) {
+    const h = document.createElement('h4');
+    h.className = 'cal-group-title is-today';
+    h.textContent = t('discoverAvailableGroup');
+    calendarListEl.appendChild(h);
+    for (const item of availableNow) {
+      calendarListEl.appendChild(
+        createCalCard({
+          bm: item.bm,
+          info: item.info,
+          isAvailableBanner: true,
+          latestAired: item.latestAired,
+        })
+      );
+    }
+  }
+
+  // Ordre des jours en partant d'aujourd'hui si 'all', sinon uniquement le jour choisi
+  const dayOrder =
+    selectedCalendarDay === 'all'
+      ? Array.from({ length: 7 }, (_, offset) => (todayIdx + offset) % 7)
+      : [selectedCalendarDay];
+
+  let renderedCount = selectedCalendarDay === 'all' ? availableNow.length : 0;
+
+  for (const dayIdx of dayOrder) {
+    const entries = buckets[dayIdx];
+    if (entries.length === 0) continue;
+    renderedCount += entries.length;
+
+    const heading = document.createElement('h4');
+    heading.className = `cal-group-title${dayIdx === todayIdx ? ' is-today' : ''}`;
+    const label = weekdays[dayIdx].long;
+    heading.textContent =
+      dayIdx === todayIdx ? `${t('statsToday')} · ${label}` : label;
+    calendarListEl.appendChild(heading);
+
+    for (const entry of entries) {
+      calendarListEl.appendChild(createCalCard({ bm: entry.bm, info: entry.info }));
+    }
+  }
+
+  if (renderedCount === 0) {
+    const box = document.createElement('div');
+    box.className = 'discover-empty-box';
+    const msg = document.createElement('span');
+    msg.textContent =
+      selectedCalendarDay === 'all'
+        ? t('calendarEmptyAll')
+        : t('calendarEmptyDay');
+    box.appendChild(msg);
+
+    if (selectedCalendarDay === 'all') {
+      const btnExplore = document.createElement('button');
+      btnExplore.type = 'button';
+      btnExplore.className = 'btn-primary btn-small';
+      btnExplore.textContent = t('calendarExploreSeasonBtn');
+      btnExplore.addEventListener('click', () => switchDiscoverTab('seasonal'));
+      box.appendChild(btnExplore);
+    }
+    calendarListEl.appendChild(box);
+  }
+}
+
+function updateSeasonButtonsLabels() {
+  const { current, next } = getCurrentAndNextSeason();
+  if (btnSeasonCurrent) {
+    btnSeasonCurrent.textContent = getSeasonLabel(current);
+    btnSeasonCurrent.classList.toggle('active', selectedSeasonSlot === 'current');
+  }
+  if (btnSeasonNext) {
+    btnSeasonNext.textContent = getSeasonLabel(next);
+    btnSeasonNext.classList.toggle('active', selectedSeasonSlot === 'next');
+  }
+}
+
+function renderTasteDnaBar() {
+  if (!discoverTasteBox || !discoverTasteChips) return;
+  const topGenres = cachedTasteProfile?.topGenres || [];
+  if (topGenres.length === 0) {
+    discoverTasteBox.classList.add('hidden');
+    return;
+  }
+
+  discoverTasteBox.classList.remove('hidden');
+  discoverTasteChips.replaceChildren();
+
+  for (const g of topGenres.slice(0, 6)) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `taste-chip${selectedDiscoverGenre === g.name ? ' active' : ''}`;
+    chip.textContent = g.name;
+    chip.addEventListener('click', () => {
+      selectedDiscoverGenre = selectedDiscoverGenre === g.name ? null : g.name;
+      renderTasteDnaBar();
+      renderDiscoverCards();
+    });
+    discoverTasteChips.appendChild(chip);
+  }
+}
+
+function renderDiscoverCards() {
+  if (!discoverListEl) return;
+  const locale = appSettings.language || 'en';
+  const seasons = getCurrentAndNextSeason();
+  const targetSeason = selectedSeasonSlot === 'next' ? seasons.next : seasons.current;
+  const seasonKey = `${targetSeason.season}_${targetSeason.year}`;
+  const rawItems = cachedSeasonalMap.get(seasonKey);
+
+  if (!rawItems) return;
+
+  if (discoverTipEl) {
+    const needsRatings = cachedTasteProfile && !cachedTasteProfile.hasRatings;
+    discoverTipEl.textContent = t('discoverRateTip');
+    discoverTipEl.classList.toggle('hidden', !needsRatings);
+  }
+
+  const ranked = rankSeasonalForUser(rawItems, allBookmarks, cachedTasteProfile, {
+    genreFilter: selectedDiscoverGenre,
+    statusFilter: selectedDiscoverStatus,
+  });
+
+  discoverListEl.replaceChildren();
+
+  if (ranked.length === 0) {
+    const box = document.createElement('div');
+    box.className = 'discover-empty-box';
+    box.textContent = t('discoverEmptyResults');
+    discoverListEl.appendChild(box);
+    return;
+  }
+
+  for (const item of ranked.slice(0, 30)) {
+    const card = document.createElement('div');
+    card.className = 'discover-card';
+
+    if (item.coverUrl) {
+      const img = document.createElement('img');
+      img.className = 'discover-cover';
+      img.src = item.coverUrl;
+      img.alt = item.title;
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      card.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.className = 'cal-cover-ph';
+      ph.style.width = '52px';
+      ph.style.height = '76px';
+      ph.textContent = item.title.slice(0, 2).toUpperCase();
+      card.appendChild(ph);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'discover-body';
+
+    const top = document.createElement('div');
+    top.className = 'discover-top';
+
+    const title = document.createElement('div');
+    title.className = 'discover-title';
+    title.textContent = item.title;
+    top.appendChild(title);
+
+    if (item.matchPercent !== null) {
+      const matchPill = document.createElement('span');
+      matchPill.className = 'discover-match-pill';
+      matchPill.textContent = `${item.matchPercent}%`;
+      matchPill.title = t('discoverMatchTooltip');
+      top.appendChild(matchPill);
+    }
+    body.appendChild(top);
+
+    const scheduleStr = formatSeasonItemSchedule(item, locale);
+    if (scheduleStr) {
+      const schedEl = document.createElement('div');
+      schedEl.className = 'discover-schedule';
+      schedEl.textContent = scheduleStr;
+      body.appendChild(schedEl);
+    }
+
+    if (item.reasons?.length > 0) {
+      const reasonsRow = document.createElement('div');
+      reasonsRow.className = 'discover-reasons';
+      for (const r of item.reasons.slice(0, 3)) {
+        const tag = document.createElement('span');
+        tag.className = 'discover-reason-tag';
+        tag.textContent = r;
+        reasonsRow.appendChild(tag);
+      }
+      body.appendChild(reasonsRow);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'discover-card-actions';
+
+    const btnPlan = document.createElement('button');
+    btnPlan.type = 'button';
+    if (item.alreadyInLib) {
+      btnPlan.className = 'btn-small btn-plan is-planned';
+      btnPlan.textContent = `✓ ${t('discoverInLibrary')}`;
+      btnPlan.disabled = true;
+    } else {
+      btnPlan.className = 'btn-primary btn-plan';
+      btnPlan.textContent = `+ ${t('discoverPlanBtn')}`;
+      btnPlan.addEventListener('click', async () => {
+        btnPlan.disabled = true;
+        try {
+          const saved = await upsertBookmark({
+            id: `anilist_anime_${item.id}`,
+            anilistId: item.id,
+            title: item.title,
+            chapter: 0,
+            type: 'anime',
+            status: 'planning',
+            url: item.siteUrl,
+            coverUrl: item.coverUrl,
+            aliases: item.allTitles,
+            episodeDuration: item.duration || null,
+          });
+          notifyTrackerSync(saved, { allowAutoComplete: false });
+          await loadBookmarks();
+          loadReleaseCacheAndRefresh();
+          showStatus(t('discoverPlannedToast').replace('{title}', item.title));
+        } catch (err) {
+          btnPlan.disabled = false;
+          showStatus(err?.message || t('errSave'), true);
+        }
+      });
+    }
+
+    const btnExt = document.createElement('button');
+    btnExt.type = 'button';
+    btnExt.className = 'btn-small btn-ext';
+    btnExt.textContent = 'AniList ↗';
+    btnExt.addEventListener('click', () => {
+      const safe = sanitizeUrl(item.siteUrl);
+      if (safe) chrome.tabs.create({ url: safe });
+    });
+
+    actions.append(btnPlan, btnExt);
+    body.appendChild(actions);
+    card.appendChild(body);
+    discoverListEl.appendChild(card);
+  }
+}
+
+async function loadAndRenderSeasonalPane({ force = false } = {}) {
+  if (!discoverListEl) return;
+  updateSeasonButtonsLabels();
+  const seasons = getCurrentAndNextSeason();
+  const targetSeason = selectedSeasonSlot === 'next' ? seasons.next : seasons.current;
+  const seasonKey = `${targetSeason.season}_${targetSeason.year}`;
+
+  if (!force && cachedTasteProfile && cachedSeasonalMap.has(seasonKey)) {
+    renderTasteDnaBar();
+    renderDiscoverCards();
+    return;
+  }
+
+  discoverListEl.replaceChildren();
+  const loading = document.createElement('div');
+  loading.className = 'discover-empty-box';
+  loading.textContent = t('discoverLoading');
+  discoverListEl.appendChild(loading);
+  btnDiscoverRefresh?.classList.add('is-spinning');
+
+  try {
+    const [profile, seasonalItems] = await Promise.all([
+      getOrBuildTasteProfile(allBookmarks, { force }),
+      fetchSeasonalAnime(targetSeason.season, targetSeason.year, { force }),
+    ]);
+    cachedTasteProfile = profile;
+    cachedSeasonalMap.set(seasonKey, seasonalItems);
+    renderTasteDnaBar();
+    renderDiscoverCards();
+  } catch (err) {
+    discoverListEl.replaceChildren();
+    const errBox = document.createElement('div');
+    errBox.className = 'discover-empty-box';
+    errBox.textContent = err?.message || t('discoverLoadError');
+    discoverListEl.appendChild(errBox);
+  } finally {
+    btnDiscoverRefresh?.classList.remove('is-spinning');
+  }
+}
+
+function switchDiscoverTab(tab) {
+  activeDiscoverTab = tab === 'seasonal' ? 'seasonal' : 'calendar';
+  const isCal = activeDiscoverTab === 'calendar';
+  btnDiscoverTabCalendar?.classList.toggle('active', isCal);
+  btnDiscoverTabSeasonal?.classList.toggle('active', !isCal);
+  discoverPaneCalendar?.classList.toggle('hidden', !isCal);
+  discoverPaneSeasonal?.classList.toggle('hidden', isCal);
+
+  if (isCal) {
+    renderCalendarPane();
+  } else {
+    loadAndRenderSeasonalPane({ force: false });
+  }
+}
+
+btnToggleDiscover?.addEventListener('click', () => {
+  const isOpening = discoverPanel.classList.contains('hidden');
+  closeAllPanels();
+  if (!isOpening) return;
+  updateSeasonButtonsLabels();
+  discoverPanel.classList.remove('hidden');
+  switchDiscoverTab(activeDiscoverTab);
+});
+
+btnCloseDiscover?.addEventListener('click', () => {
+  discoverPanel?.classList.add('hidden');
+});
+
+btnDiscoverTabCalendar?.addEventListener('click', () => switchDiscoverTab('calendar'));
+btnDiscoverTabSeasonal?.addEventListener('click', () => switchDiscoverTab('seasonal'));
+
+btnSeasonCurrent?.addEventListener('click', () => {
+  if (selectedSeasonSlot === 'current') return;
+  selectedSeasonSlot = 'current';
+  selectedDiscoverGenre = null;
+  loadAndRenderSeasonalPane({ force: false });
+});
+
+btnSeasonNext?.addEventListener('click', () => {
+  if (selectedSeasonSlot === 'next') return;
+  selectedSeasonSlot = 'next';
+  selectedDiscoverGenre = null;
+  loadAndRenderSeasonalPane({ force: false });
+});
+
+discoverStatusFilter?.addEventListener('change', (e) => {
+  selectedDiscoverStatus = e.target.value || 'all';
+  renderDiscoverCards();
+});
+
+btnDiscoverRefresh?.addEventListener('click', async () => {
+  if (activeDiscoverTab === 'calendar') {
+    btnDiscoverRefresh.classList.add('is-spinning');
+    try {
+      const reply = await chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE', force: true });
+      if (reply?.ok && reply.cache) {
+        releaseCache = reply.cache;
+        updateDiscoverLiveDot();
+        renderList();
+        renderCalendarPane();
+      }
+    } catch {
+      // Silencieux
+    } finally {
+      btnDiscoverRefresh.classList.remove('is-spinning');
+    }
+  } else {
+    await loadAndRenderSeasonalPane({ force: true });
+  }
 });
 
 // --- Ajout manuel ---
@@ -3729,14 +4383,22 @@ async function loadReleaseCacheAndRefresh() {
   const res = await chrome.storage.local.get('release_cache_v1');
   if (res?.release_cache_v1 && typeof res.release_cache_v1 === 'object') {
     releaseCache = res.release_cache_v1;
+    updateDiscoverLiveDot();
     renderList();
+    if (discoverPanel && !discoverPanel.classList.contains('hidden') && activeDiscoverTab === 'calendar') {
+      renderCalendarPane();
+    }
   }
 
   try {
     const reply = await chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE' });
     if (reply?.ok && reply.cache) {
       releaseCache = reply.cache;
+      updateDiscoverLiveDot();
       renderList();
+      if (discoverPanel && !discoverPanel.classList.contains('hidden') && activeDiscoverTab === 'calendar') {
+        renderCalendarPane();
+      }
     }
   } catch {
     // Ignore si le service worker est inactif
