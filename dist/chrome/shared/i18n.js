@@ -2796,6 +2796,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Folder created!',
     folderDeleted: 'Folder deleted.',
     errFolderLimit: 'Maximum 30 folders reached.',
+    folderRemoveTooltip: 'Remove from "{name}"',
+    folderRemovedFromCard: 'Removed from "{name}".',
   },
   fr: {
     editHeading: "Modifier l'œuvre",
@@ -2820,6 +2822,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Dossier créé !',
     folderDeleted: 'Dossier supprimé.',
     errFolderLimit: 'Limite de 30 dossiers atteinte.',
+    folderRemoveTooltip: 'Retirer du dossier « {name} »',
+    folderRemovedFromCard: 'Retiré du dossier « {name} ».',
   },
   zh: {
     editHeading: '编辑作品',
@@ -2844,6 +2848,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: '文件夹已创建！',
     folderDeleted: '文件夹已删除。',
     errFolderLimit: '最多只能创建 30 个文件夹。',
+    folderRemoveTooltip: '从“{name}”移除',
+    folderRemovedFromCard: '已从“{name}”移除。',
   },
   es: {
     editHeading: 'Editar título',
@@ -2868,6 +2874,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: '¡Carpeta creada!',
     folderDeleted: 'Carpeta eliminada.',
     errFolderLimit: 'Límite máximo de 30 carpetas alcanzado.',
+    folderRemoveTooltip: 'Quitar de «{name}»',
+    folderRemovedFromCard: 'Quitado de «{name}».',
   },
   ar: {
     editHeading: 'تعديل العمل',
@@ -2892,6 +2900,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'تم إنشاء المجلد!',
     folderDeleted: 'تم حذف المجلد.',
     errFolderLimit: 'تم الوصول إلى الحد الأقصى (30 مجلداً).',
+    folderRemoveTooltip: 'إزالة من «{name}»',
+    folderRemovedFromCard: 'تمت الإزالة من «{name}».',
   },
   pt: {
     editHeading: 'Editar obra',
@@ -2916,6 +2926,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Pasta criada!',
     folderDeleted: 'Pasta excluída.',
     errFolderLimit: 'Limite máximo de 30 pastas atingido.',
+    folderRemoveTooltip: 'Remover de "{name}"',
+    folderRemovedFromCard: 'Removido de "{name}".',
   },
   id: {
     editHeading: 'Edit Judul',
@@ -2940,6 +2952,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Folder dibuat!',
     folderDeleted: 'Folder dihapus.',
     errFolderLimit: 'Batas maksimal 30 folder tercapai.',
+    folderRemoveTooltip: 'Hapus dari "{name}"',
+    folderRemovedFromCard: 'Dihapus dari "{name}".',
   },
   ja: {
     editHeading: '作品を編集',
@@ -2964,6 +2978,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'フォルダを作成しました！',
     folderDeleted: 'フォルダを削除しました。',
     errFolderLimit: 'フォルダは最大30個まで作成できます。',
+    folderRemoveTooltip: '「{name}」から外す',
+    folderRemovedFromCard: '「{name}」から外しました。',
   },
   ru: {
     editHeading: 'Редактировать',
@@ -2988,6 +3004,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Папка создана!',
     folderDeleted: 'Папка удалена.',
     errFolderLimit: 'Достигнут лимит в 30 папок.',
+    folderRemoveTooltip: 'Убрать из «{name}»',
+    folderRemovedFromCard: 'Убрано из «{name}».',
   },
   de: {
     editHeading: 'Eintrag bearbeiten',
@@ -3012,6 +3030,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Ordner erstellt!',
     folderDeleted: 'Ordner gelöscht.',
     errFolderLimit: 'Maximal 30 Ordner erlaubt.',
+    folderRemoveTooltip: 'Aus „{name}“ entfernen',
+    folderRemovedFromCard: 'Aus „{name}“ entfernt.',
   },
   it: {
     editHeading: 'Modifica titolo',
@@ -3036,6 +3056,8 @@ const EDIT_AND_FOLDERS_TRANSLATIONS = {
     folderCreated: 'Cartella creata!',
     folderDeleted: 'Cartella eliminata.',
     errFolderLimit: 'Limite massimo di 30 cartelle raggiunto.',
+    folderRemoveTooltip: 'Rimuovi da «{name}»',
+    folderRemovedFromCard: 'Rimosso da «{name}».',
   },
 };
 

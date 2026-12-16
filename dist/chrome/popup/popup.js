@@ -1017,16 +1017,47 @@ function renderList() {
       if (statusBadge) badgesRow.appendChild(statusBadge);
       if (releaseBadge) badgesRow.appendChild(releaseBadge);
 
-      for (const folder of bmFolders.slice(0, 2)) {
-        const tag = document.createElement('span');
+      for (const folder of bmFolders.slice(0, 3)) {
+        const tag = document.createElement('button');
+        tag.type = 'button';
         tag.className = 'card-folder-tag';
-        tag.title = folder.name;
+        tag.title = t('folderRemoveTooltip').replace('{name}', folder.name);
+
         const dot = document.createElement('span');
         dot.className = 'folder-dot';
         dot.style.background = folder.color || '#f5b841';
+
         const txt = document.createElement('span');
+        txt.className = 'card-folder-tag-label';
         txt.textContent = folder.name;
-        tag.append(dot, txt);
+
+        const xIcon = document.createElement('span');
+        xIcon.className = 'card-folder-tag-x';
+        xIcon.setAttribute('aria-hidden', 'true');
+        xIcon.textContent = '×';
+
+        tag.append(dot, txt, xIcon);
+        tag.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          const prevFolders = Array.isArray(bm.folders) ? [...bm.folders] : [];
+          const nextFolders = prevFolders.filter((id) => id !== folder.id);
+          try {
+            const updated = await upsertBookmark({ ...bm, folders: nextFolders });
+            Object.assign(bm, updated);
+            await loadBookmarks();
+            showStatus(t('folderRemovedFromCard').replace('{name}', folder.name), false, {
+              actionLabel: t('btnUndo'),
+              duration: 4500,
+              onAction: async () => {
+                const restored = await upsertBookmark({ ...bm, folders: prevFolders });
+                Object.assign(bm, restored);
+                await loadBookmarks();
+              },
+            });
+          } catch (err) {
+            showStatus(err?.message || t('errUpdate'), true);
+          }
+        });
         badgesRow.appendChild(tag);
       }
 
