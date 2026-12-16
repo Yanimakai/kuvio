@@ -26,19 +26,45 @@ export function isApplyingRemoteSync() {
 
 export async function recordBookmarkTombstone(id) {
   if (!id) return;
+  await recordBookmarkTombstones([id]);
+}
+
+export async function recordBookmarkTombstones(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return;
   const res = await chrome.storage.local.get(TOMBSTONES_KEY);
   const map = res?.[TOMBSTONES_KEY] || {};
-  map[id] = Date.now();
-  await chrome.storage.local.set({ [TOMBSTONES_KEY]: map });
+  const now = Date.now();
+  let changed = false;
+  for (const id of ids) {
+    if (!id) continue;
+    map[id] = now;
+    changed = true;
+  }
+  if (changed) {
+    await chrome.storage.local.set({ [TOMBSTONES_KEY]: map });
+  }
 }
 
 export async function clearBookmarkTombstone(id) {
   if (!id) return;
+  await clearBookmarkTombstones([id]);
+}
+
+export async function clearBookmarkTombstones(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return;
   const res = await chrome.storage.local.get(TOMBSTONES_KEY);
   const map = res?.[TOMBSTONES_KEY];
-  if (!map || !map[id]) return;
-  delete map[id];
-  await chrome.storage.local.set({ [TOMBSTONES_KEY]: map });
+  if (!map) return;
+  let changed = false;
+  for (const id of ids) {
+    if (id && map[id]) {
+      delete map[id];
+      changed = true;
+    }
+  }
+  if (changed) {
+    await chrome.storage.local.set({ [TOMBSTONES_KEY]: map });
+  }
 }
 
 export async function getSyncMeta() {

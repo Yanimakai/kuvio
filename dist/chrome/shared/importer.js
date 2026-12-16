@@ -1,4 +1,4 @@
-import { getAllBookmarks, updateBookmarkReview, upsertBookmark } from './storage.js';
+import { getAllBookmarks, prepareBookmark, saveBookmarksMap } from './storage.js';
 import { normalizeTitleKey } from './sanitizer.js';
 import { getValidAniListAuth } from './trackers/anilist.js';
 import { refreshMalTokenIfNeeded } from './trackers/mal.js';
@@ -160,75 +160,15 @@ async function queryAniListCollection({ userName = null, userId = null, type, ac
   return json?.data?.MediaListCollection?.lists || [];
 }
 
-export async function fetchAniListEntries(
-  username,
-  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
-  onStatus = () => {}
-) {
-  const cleanUser = String(username || '').trim();
-  if (!cleanUser) throw new Error('Please enter an AniList username.');
-
-  const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
-  const listTypes = [];
-  if (includeAnime) listTypes.push('ANIME');
-  if (includeManga) listTypes.push('MANGA');
-
-  const collected = new Map();
-
-  for (const listType of listTypes) {
-    onStatus(`AniList (${listType.toLowerCase()})...`);
-    const lists = await queryAniListCollection({ userName: cleanUser, type: listType })
-
-    for (const list of lists) {
-      for (const entry of list.entries || []) {
-        const media = entry.media;
-        if (!media?.id) continue;
-
-        const statusKey = mapAniListStatus(entry.status);
-        if (!activeStatuses[statusKey]) continue;
-
-        const dedupeKey = `${listType}:${media.id}`;
-        if (collected.has(dedupeKey)) continue;
-
-        const rating = normalizeRating(entry.score);
-        const title = media.title?.english || media.title?.romaji || media.title?.native || 'Untitled';
-        const aliases = [
-          media.title?.romaji,
-          media.title?.english,
-          media.title?.native,
-          ...(media.synonyms || []),
-        ].filter(Boolean);
-
-        const type = mapAniListMediaType(listType, media);
-        const id = listType === 'ANIME' ? `anilist_anime_${media.id}` : `anilist_${media.id}`;
-
-        collected.set(dedupeKey, {
-          id,
-          title,
-          chapter: Math.max(0, Number(entry.progress) || 0),
-          episodeDuration: listType === 'ANIME' && Number(media.duration) > 0 ? Number(media.duration) : null,
-          type,
-          url: media.siteUrl || `https://anilist.co/${listType.toLowerCase()}/${media.id}`,
-          coverUrl: media.coverImage?.large || media.coverImage?.medium || null,
-          aliases,
-          rating,
-          review: String(entry.notes || '').trim().slice(0, 1000),
-          status: normalizeImportedStatus(entry.status),
-        });
-      }
-    }
-  }
-
-  return Array.from(collected.values());
-}
-
-export async function fetchConnectedAniListEntries(
-  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
-  onStatus = () => {}
-) {
-  const auth = await getValidAniListAuth();
-  if (!auth?.accessToken) throw new Error('Connecte-toi d’abord à AniList.');
-
+async function fetchAniListEntriesCore({
+  userName = null,
+  userId = null,
+  accessToken = null,
+  includeAnime = true,
+  includeManga = true,
+  statuses = DEFAULT_STATUSES,
+  onStatus = () => {},
+}) {
   const activeStatuses = { ...DEFAULT_STATUSES, ...statuses };
   const listTypes = [];
   if (includeAnime) listTypes.push('ANIME');
@@ -239,10 +179,10 @@ export async function fetchConnectedAniListEntries(
   for (const listType of listTypes) {
     onStatus(`AniList (${listType.toLowerCase()})...`);
     const lists = await queryAniListCollection({
-      userId: auth.userId,
-      userName: auth.username,
+      userId,
+      userName,
       type: listType,
-      accessToken: auth.accessToken,
+      accessToken,
     });
 
     for (const list of lists) {
@@ -283,6 +223,41 @@ export async function fetchConnectedAniListEntries(
   }
 
   return Array.from(collected.values());
+}
+
+export async function fetchAniListEntries(
+  username,
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const cleanUser = String(username || '').trim();
+  if (!cleanUser) throw new Error('Please enter an AniList username.');
+
+  return fetchAniListEntriesCore({
+    userName: cleanUser,
+    includeAnime,
+    includeManga,
+    statuses,
+    onStatus,
+  });
+}
+
+export async function fetchConnectedAniListEntries(
+  { includeAnime = true, includeManga = true, statuses = DEFAULT_STATUSES } = {},
+  onStatus = () => {}
+) {
+  const auth = await getValidAniListAuth();
+  if (!auth?.accessToken) throw new Error('Connecte-toi d’abord à AniList.');
+
+  return fetchAniListEntriesCore({
+    userId: auth.userId,
+    userName: auth.username,
+    accessToken: auth.accessToken,
+    includeAnime,
+    includeManga,
+    statuses,
+    onStatus,
+  });
 }
 
 // =========================================================
@@ -520,6 +495,7 @@ export async function parseMalXmlFile(
     for (const node of doc.querySelectorAll('anime')) {
       const myStatus = getXmlText(node, 'my_status');
       const statusKey = mapMalXmlStatus(myStatus);
+      if (!activeStatuses[statusKey]) continue;
 
       const idNum = getXmlText(node, 'series_animedb_id');
       const title = getXmlText(node, 'series_title');
@@ -527,6 +503,7 @@ export async function parseMalXmlFile(
 
       entries.push({
         id: idNum ? `mal_anime_${idNum}` : undefined,
+        malId: idNum ? Number(idNum) : undefined,
         title,
         chapter: Math.max(0, Number(getXmlText(node, 'my_watched_episodes')) || 0),
         type: 'anime',
@@ -544,16 +521,19 @@ export async function parseMalXmlFile(
     for (const node of doc.querySelectorAll('manga')) {
       const myStatus = getXmlText(node, 'my_status');
       const statusKey = mapMalXmlStatus(myStatus);
+      if (!activeStatuses[statusKey]) continue;
 
       const idNum = getXmlText(node, 'manga_mangadb_id');
       const title = getXmlText(node, 'manga_title');
       if (!title) continue;
+      const rawMangaType = getXmlText(node, 'manga_type');
 
       entries.push({
         id: idNum ? `mal_manga_${idNum}` : undefined,
+        malId: idNum ? Number(idNum) : undefined,
         title,
         chapter: Math.max(0, Number(getXmlText(node, 'my_read_chapters')) || 0),
-        type: 'manga',
+        type: rawMangaType ? mapMalMangaType(rawMangaType) : 'manga',
         url: idNum ? `https://myanimelist.net/manga/${idNum}` : 'https://myanimelist.net',
         coverUrl: null,
         aliases: [title],
@@ -1018,6 +998,8 @@ export async function fetchConnectedTraktEntries(
 // =========================================================
 export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
   const existingDict = await getAllBookmarks();
+  const nextBookmarks = { ...existingDict };
+  const touchedIds = [];
   const byId = new Map();
   const byScopeAndTitle = new Map();
 
@@ -1032,7 +1014,7 @@ export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
     }
   };
 
-  Object.values(existingDict).forEach(indexBookmark);
+  Object.values(nextBookmarks).forEach(indexBookmark);
 
   let added = 0;
   let updated = 0;
@@ -1084,30 +1066,21 @@ export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
         ...(existing?.traktId || item.traktId ? { traktId: existing?.traktId || item.traktId } : {}),
         id: existing ? existing.id : item.id,
         title: existing ? existing.title : item.title,
-        chapter: Math.max(Number(existing?.chapter) || 0, Number(item.chapter) || 0),
+        chapter: mergedChapter,
         type: existing ? existing.type : item.type,
         url: keepExistingUrl ? existing.url : item.url,
         coverUrl: existing?.coverUrl || item.coverUrl || null,
         aliases: [...(existing?.aliases || []), item.title, ...(item.aliases || [])],
         rating: mergedRating,
         review: mergedReview,
-        season: existing?.season ?? item.season ?? null,
+        season: mergedSeason,
         episodeDuration: existing?.episodeDuration || item.episodeDuration || null,
         status: item.status ?? existing?.status ?? null,
       };
 
-      const saved = await upsertBookmark(payload);
-
-      // Filet de sécurité si upsertBookmark n'a pas persisté la note/avis
-      if (
-        (mergedRating !== null && mergedRating !== undefined && saved.rating == null) ||
-        (mergedReview && !saved.review)
-      ) {
-        await updateBookmarkReview(saved.id, {
-          rating: mergedRating ?? '',
-          review: mergedReview,
-        });
-      }
+      const saved = prepareBookmark(payload, existing);
+      nextBookmarks[saved.id] = saved;
+      touchedIds.push(saved.id);
 
       indexBookmark(saved);
       if (existing) updated++;
@@ -1115,6 +1088,10 @@ export async function importEntriesIntoStorage(entries, onStatus = () => {}) {
     } catch {
       skipped++;
     }
+  }
+
+  if (touchedIds.length > 0) {
+    await saveBookmarksMap(nextBookmarks, touchedIds);
   }
 
   return { added, updated, skipped, total: entries.length };

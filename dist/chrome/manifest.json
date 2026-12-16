@@ -21,10 +21,9 @@
     "https://static.tvmaze.com/*",
     "https://myanimelist.net/*",
     "https://cdn.myanimelist.net/*",
-    "https://api.trakt.tv/*",
-    "https://supabase.com/",
-    "https://myanimelist.net/*",
     "https://api.myanimelist.net/*",
+    "https://api.trakt.tv/*",
+    "https://uhbznqglzxlhladzzzzl.supabase.co/*",
     "https://*.chromiumapp.org/*"
   ],
   "background": {

@@ -2,6 +2,7 @@
   'use strict';
 
   const VIDEO_RESUME_KEY = 'video_resume_v1';
+  const MAX_VIDEO_RESUMES = 150;
   const IFRAME_INTERVAL_MS = 3000;
   const TOP_INTERVAL_MS = 2500;
   const JUMP_THRESHOLD_SEC = 120; // Seuil anti-missclick : 2 min (évite les faux positifs sur les openings)
@@ -507,7 +508,13 @@ function cleanVideoTitle(raw) {
   function detectEpisodeInfo() {
     const url = window.location.href;
     const rawTitle = document.title || '';
-    const combined = `${rawTitle} ${decodeURIComponent(url)}`;
+    let decodedUrl = url;
+    try {
+      decodedUrl = decodeURIComponent(url);
+    } catch {
+      decodedUrl = url;
+    }
+    const combined = `${rawTitle} ${decodedUrl}`;
 
     if (/\/scan(?:s)?(?:\/|$)/i.test(window.location.pathname)) return null;
 
@@ -729,22 +736,34 @@ function cleanVideoTitle(raw) {
       if (Array.isArray(enabled) && !enabled.includes(episodeInfo.type)) return;
 
       const res = await chrome.storage.local.get(VIDEO_RESUME_KEY);
-      const map = res[VIDEO_RESUME_KEY] || {};
+      const map = res[VIDEO_RESUME_KEY] && typeof res[VIDEO_RESUME_KEY] === 'object' ? res[VIDEO_RESUME_KEY] : {};
       map[getEpisodeStorageKey(episodeInfo)] = { timestamp: current, duration, updatedAt: now };
+
+      const keys = Object.keys(map);
+      if (keys.length > MAX_VIDEO_RESUMES) {
+        keys
+          .sort((a, b) => (map[a]?.updatedAt || 0) - (map[b]?.updatedAt || 0))
+          .slice(0, keys.length - MAX_VIDEO_RESUMES)
+          .forEach((oldKey) => delete map[oldKey]);
+      }
+
       await chrome.storage.local.set({ [VIDEO_RESUME_KEY]: map });
 
-      chrome.runtime.sendMessage({
-        type: 'VIDEO_PROGRESS_UPDATE',
-        payload: {
-          title: episodeInfo.title,
-          chapter: episodeInfo.episode,
-          season: episodeInfo.season,
-          type: episodeInfo.type,
-          url: window.location.href,
-          timestamp: current,
-          duration,
+      chrome.runtime.sendMessage(
+        {
+          type: 'VIDEO_PROGRESS_UPDATE',
+          payload: {
+            title: episodeInfo.title,
+            chapter: episodeInfo.episode,
+            season: episodeInfo.season,
+            type: episodeInfo.type,
+            url: window.location.href,
+            timestamp: current,
+            duration,
+          },
         },
-      });
+        () => void chrome.runtime.lastError
+      );
     } catch {
       // Silencieux
     }

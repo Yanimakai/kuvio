@@ -12,6 +12,9 @@ export const MEDIA_TYPES = Object.freeze({
   MANGA: 'manga',
   MANHWA: 'manhwa',
   MANHUA: 'manhua',
+  ANIME: 'anime',
+  SERIES: 'series',
+  LN: 'ln',
   OTHER: 'other',
 });
 

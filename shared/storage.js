@@ -1,5 +1,10 @@
-import { DEFAULT_SETTINGS, LIMITS, STORAGE_KEYS } from './constants.js';
-import { clearBookmarkTombstone, recordBookmarkTombstone } from './sync.js';
+import { DEFAULT_SETTINGS, LIMITS, STORAGE_KEYS, VALID_MEDIA_TYPES } from './constants.js';
+import {
+  clearBookmarkTombstone,
+  clearBookmarkTombstones,
+  recordBookmarkTombstone,
+  recordBookmarkTombstones,
+} from './sync.js';
 import {
   extractDomain,
   normalizeTitleKey,
@@ -23,10 +28,16 @@ export async function getAllBookmarks() {
   return bookmarks && typeof bookmarks === 'object' ? bookmarks : {};
 }
 
+function parseOptionalPositiveInt(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) && num > 0 ? Math.floor(num) : null;
+}
+
 /**
- * Crée ou met à jour un bookmark après validation stricte de tous les champs.
+ * Construit et valide un objet bookmark normalisé sans écrire en storage.
  */
-export async function upsertBookmark(input) {
+export function prepareBookmark(input, existing = null) {
   const title = sanitizeText(input?.title);
   const chapter = sanitizeChapter(input?.chapter);
   const url = sanitizeUrl(input?.url);
@@ -35,23 +46,20 @@ export async function upsertBookmark(input) {
   if (chapter === null) throw new Error('Numéro de chapitre invalide.');
   if (!url) throw new Error('URL invalide ou non sécurisée.');
 
-  const bookmarks = await getAllBookmarks();
-  const id = sanitizeText(input?.id, 100) || `local_${crypto.randomUUID()}`;
-  const existing = bookmarks[id];
+  const id = sanitizeText(input?.id, 100) || existing?.id || `local_${crypto.randomUUID()}`;
 
-  // Valide le type en autorisant aussi anime et series
-  const ALLOWED_TYPES = ['manga', 'manhwa', 'manhua', 'anime', 'ln', 'series', 'other'];
-  const type = ALLOWED_TYPES.includes(input?.type)
+  const type = VALID_MEDIA_TYPES.has(input?.type)
     ? input.type
     : existing?.type || sanitizeMediaType(input?.type) || 'other';
 
-  // Fusionne et dédoublonne les alias existants et nouveaux
+  // Fusionne, dédoublonne et plafonne les alias
   const aliasSet = new Set(existing?.aliases ?? []);
   aliasSet.add(title);
   if (Array.isArray(input?.aliases)) {
     for (const rawAlias of input.aliases) {
       const cleanAlias = sanitizeText(rawAlias);
       if (cleanAlias) aliasSet.add(cleanAlias);
+      if (aliasSet.size >= LIMITS.MAX_ALIASES_PER_BOOKMARK) break;
     }
   }
 
@@ -69,18 +77,22 @@ export async function upsertBookmark(input) {
     chapterProgress = rawPct >= 95 ? 100 : rawPct;
   }
 
+  const anilistId = parseOptionalPositiveInt(input?.anilistId) ?? parseOptionalPositiveInt(existing?.anilistId);
+  const malId = parseOptionalPositiveInt(input?.malId) ?? parseOptionalPositiveInt(existing?.malId);
+  const traktId = parseOptionalPositiveInt(input?.traktId) ?? parseOptionalPositiveInt(existing?.traktId);
+
   const now = Date.now();
-  const bookmark = {
+  return {
     id,
     title,
     chapter,
     url,
     domain: extractDomain(url),
     type,
-    aliases: Array.from(aliasSet),
+    aliases: Array.from(aliasSet).slice(0, LIMITS.MAX_ALIASES_PER_BOOKMARK),
     coverUrl: sanitizeUrl(input?.coverUrl) || existing?.coverUrl || null,
-    rating: input?.rating !== undefined ? input.rating : (existing?.rating ?? null),
-    review: input?.review !== undefined ? input.review : (existing?.review ?? ''),
+    rating: input?.rating !== undefined ? sanitizeRating(input.rating) : (existing?.rating ?? null),
+    review: input?.review !== undefined ? sanitizeReview(input.review) : (existing?.review ?? ''),
     season: input?.season ?? existing?.season ?? null,
     timestamp: Number.isFinite(Number(input?.timestamp))
       ? Math.floor(Number(input.timestamp))
@@ -98,11 +110,34 @@ export async function upsertBookmark(input) {
       typeof input?.episodeCompleted === 'boolean'
         ? input.episodeCompleted
         : (existing?.episodeCompleted ?? false),
+    ...(anilistId ? { anilistId } : {}),
+    ...(malId ? { malId } : {}),
+    ...(traktId ? { traktId } : {}),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
+}
 
-  bookmarks[id] = bookmark;
+/**
+ * Enregistre un dictionnaire complet de bookmarks en une seule écriture atomique.
+ */
+export async function saveBookmarksMap(bookmarksMap, clearedTombstoneIds = []) {
+  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarksMap });
+  if (clearedTombstoneIds.length > 0) {
+    await clearBookmarkTombstones(clearedTombstoneIds);
+  }
+}
+
+/**
+ * Crée ou met à jour un bookmark après validation stricte de tous les champs.
+ */
+export async function upsertBookmark(input) {
+  const bookmarks = await getAllBookmarks();
+  const cleanId = sanitizeText(input?.id, 100);
+  const existing = cleanId ? bookmarks[cleanId] : null;
+  const bookmark = prepareBookmark(input, existing);
+
+  bookmarks[bookmark.id] = bookmark;
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
 
   await clearBookmarkTombstone(bookmark.id);
@@ -122,7 +157,7 @@ export async function deleteBookmark(id) {
 
   delete bookmarks[cleanId];
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
-  await recordBookmarkTombstone(id);
+  await recordBookmarkTombstone(cleanId);
   return true;
 }
 
@@ -195,6 +230,7 @@ export async function updateBookmarkReview(id, { rating, review }) {
     ...existing,
     rating: sanitizeRating(rating),
     review: sanitizeReview(review),
+    updatedAt: Date.now(),
   };
 
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
@@ -245,8 +281,7 @@ export async function getSettings() {
     autoScrollEnabled:
       typeof merged.autoScrollEnabled === 'boolean' ? merged.autoScrollEnabled : true,
     language: typeof merged.language === 'string' ? merged.language : 'en',
-    language: typeof merged.language === 'string' ? merged.language : 'en',
-    theme: merged.theme === 'light' ? 'light' : 'dark',
+    theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',
     openInSidePanel: Boolean(merged.openInSidePanel),
   };
@@ -263,7 +298,12 @@ export async function saveSettings(partial) {
 }
 
 export async function clearAllBookmarks() {
+  const existing = await getAllBookmarks();
+  const ids = Object.keys(existing);
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: {} });
+  if (ids.length > 0) {
+    await recordBookmarkTombstones(ids);
+  }
 }
 
 export async function restoreBookmark(bookmark) {

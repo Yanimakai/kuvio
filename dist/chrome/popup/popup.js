@@ -1,4 +1,15 @@
-import { clearAllBookmarks, deleteBookmark, getAllBookmarks, getSettings, saveSettings, restoreBookmark, updateBookmarkReview, upsertBookmark } from '../shared/storage.js';
+import {
+  clearAllBookmarks,
+  deleteBookmark,
+  getAllBookmarks,
+  getSettings,
+  prepareBookmark,
+  restoreBookmark,
+  saveBookmarksMap,
+  saveSettings,
+  updateBookmarkReview,
+  upsertBookmark,
+} from '../shared/storage.js';
 import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
 import { STORAGE_KEYS } from '../shared/constants.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
@@ -787,6 +798,7 @@ function renderList() {
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   for (const bm of filtered) {
     const card = document.createElement('article');
     card.className = 'card';
@@ -955,8 +967,9 @@ function renderList() {
     content.appendChild(actions);
     layout.appendChild(content);
     card.appendChild(layout);
-    listEl.appendChild(card);
+    fragment.appendChild(card);
   }
+  listEl.appendChild(fragment);
 }
 
 function closeAllPanels(exceptPanel = null) {
@@ -997,7 +1010,7 @@ btnCancelManual.addEventListener('click', () => {
 manualForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    await upsertBookmark({
+    const saved = await upsertBookmark({
       title: manualTitle.value,
       chapter: manualChapter.value,
       type: manualType.value,
@@ -1048,16 +1061,34 @@ btnConfirmMerge.addEventListener('click', async () => {
   const target = allBookmarks.find((b) => b.id === targetId);
   if (!source || !target) return;
 
-  const keepSourceProgress = source.chapter > target.chapter;
+  const sourceSeason = Number(source.season) || 0;
+  const targetSeason = Number(target.season) || 0;
+  const keepSourceProgress =
+    target.type === 'series' && sourceSeason !== targetSeason
+      ? sourceSeason > targetSeason
+      : (Number(source.chapter) || 0) > (Number(target.chapter) || 0);
+
+  const progressHolder = keepSourceProgress ? source : target;
   await upsertBookmark({
     id: target.id,
     title: target.title,
-    chapter: keepSourceProgress ? source.chapter : target.chapter,
+    chapter: progressHolder.chapter,
+    season: progressHolder.season ?? target.season ?? source.season ?? null,
     url: keepSourceProgress ? source.url : target.url,
     type: target.type,
+    coverUrl: target.coverUrl || source.coverUrl || null,
     aliases: [...(target.aliases || []), source.title, ...(source.aliases || [])],
     rating: target.rating ?? source.rating ?? null,
     review: target.review || source.review || '',
+    status: target.status ?? source.status ?? null,
+    episodeDuration: target.episodeDuration || source.episodeDuration || null,
+    timestamp: progressHolder.timestamp ?? 0,
+    duration: progressHolder.duration ?? 0,
+    episodeCompleted: Boolean(progressHolder.episodeCompleted),
+    chapterProgress: progressHolder.chapterProgress ?? 0,
+    ...(target.anilistId || source.anilistId ? { anilistId: target.anilistId || source.anilistId } : {}),
+    ...(target.malId || source.malId ? { malId: target.malId || source.malId } : {}),
+    ...(target.traktId || source.traktId ? { traktId: target.traktId || source.traktId } : {}),
   });
 
   await deleteBookmark(source.id);
@@ -1712,15 +1743,25 @@ fileImport.addEventListener('change', async (e) => {
     const text = await file.text();
     const data = JSON.parse(text);
     const items = Array.isArray(data?.bookmarks) ? data.bookmarks : [];
+    const existingMap = await getAllBookmarks();
+    const nextMap = { ...existingMap };
+    const touchedIds = [];
     let importedCount = 0;
 
     for (const item of items) {
       try {
-        await upsertBookmark(item);
+        const existing = item?.id ? nextMap[item.id] : null;
+        const prepared = prepareBookmark(item, existing);
+        nextMap[prepared.id] = prepared;
+        touchedIds.push(prepared.id);
         importedCount++;
       } catch {
         // Ignore silencieusement les entrées invalides ou corrompues
       }
+    }
+
+    if (touchedIds.length > 0) {
+      await saveBookmarksMap(nextMap, touchedIds);
     }
 
     showStatus(`${importedCount} bookmark(s) imported.`);
@@ -1732,9 +1773,25 @@ fileImport.addEventListener('change', async (e) => {
   }
 });
 
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+const colorSchemeMedia = window.matchMedia('(prefers-color-scheme: light)');
+
+function resolveEffectiveTheme(theme) {
+  if (theme === 'light') return 'light';
+  if (theme === 'auto' || theme === 'system') {
+    return colorSchemeMedia.matches ? 'light' : 'dark';
+  }
+  return 'dark';
 }
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = resolveEffectiveTheme(theme);
+}
+
+colorSchemeMedia.addEventListener('change', () => {
+  if (appSettings.theme === 'auto' || appSettings.theme === 'system') {
+    applyTheme(appSettings.theme);
+  }
+});
 
 
 // --- Paramètres ---
@@ -1756,9 +1813,9 @@ function applySettingsToUI() {
   settingResumeScroll.checked = appSettings.resumeScrollEnabled;
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
   settingLanguage.value = appSettings.language || 'en';
-  const activeTheme = appSettings.theme === 'light' ? 'light' : 'dark';
-  if (settingTheme) settingTheme.value = activeTheme;
-  applyTheme(activeTheme);
+  const effectiveTheme = resolveEffectiveTheme(appSettings.theme);
+  if (settingTheme) settingTheme.value = effectiveTheme;
+  applyTheme(appSettings.theme);
 
   tlCategories.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
     const isEnabled = enabled.includes(cb.value);
@@ -1884,6 +1941,7 @@ settingLanguage.addEventListener('change', async () => {
   applyTranslations();
   refreshAuthUI();
   refreshAniListUI();
+  refreshMalUI();
   refreshTraktUI();
   applySettingsToUI();
   renderList();
@@ -2482,16 +2540,86 @@ settingSidePanel?.addEventListener('change', async () => {
   }
 });
 
-// Rafraîchit la liste en direct quand le panneau latéral (ou un onglet) reste ouvert pendant la lecture
+// Rafraîchit l'interface en direct quand le stockage local change (bookmarks, paramètres, exports trackers)
 let liveRefreshTimer = null;
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local' || !changes[STORAGE_KEYS.BOOKMARKS]) return;
-  if (!isSidePanelMode && !IS_TAB_MODE) return;
+  if (areaName !== 'local') return;
 
-  clearTimeout(liveRefreshTimer);
-  liveRefreshTimer = setTimeout(() => {
-    loadBookmarks();
-  }, 250);
+  if (changes[STORAGE_KEYS.BOOKMARKS] && (isSidePanelMode || IS_TAB_MODE)) {
+    clearTimeout(liveRefreshTimer);
+    liveRefreshTimer = setTimeout(() => {
+      loadBookmarks();
+    }, 250);
+  }
+
+  if (changes[STORAGE_KEYS.SETTINGS]?.newValue) {
+    const next = changes[STORAGE_KEYS.SETTINGS].newValue;
+    const prevLang = appSettings.language;
+    const prevTheme = appSettings.theme;
+    appSettings = { ...appSettings, ...next };
+    if (settingSidePanel) settingSidePanel.checked = Boolean(next.openInSidePanel);
+    if (next.theme && next.theme !== prevTheme) {
+      applyTheme(next.theme);
+      if (settingTheme) settingTheme.value = resolveEffectiveTheme(next.theme);
+    }
+    if (next.language && next.language !== prevLang) {
+      setLanguage(next.language);
+      applyTranslations();
+      applySettingsToUI();
+      renderList();
+    }
+  }
+
+  if (changes.anilist_export_state_v1) {
+    const st = changes.anilist_export_state_v1.newValue;
+    renderAniListExportState(st);
+    if (st && !st.running) {
+      if (st.error) {
+        showStatus(st.error, true);
+      } else if (st.finishedAt) {
+        showStatus(
+          `AniList : ${st.exported}/${st.total} exporté(s)` +
+            (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
+            (st.failed ? `, ${st.failed} échec(s)` : '') +
+            '.'
+        );
+      }
+    }
+  }
+
+  if (changes.mal_export_state_v1) {
+    const st = changes.mal_export_state_v1.newValue;
+    renderMalExportState(st);
+    if (st && !st.running) {
+      if (st.error) {
+        showStatus(st.error, true);
+      } else if (st.finishedAt) {
+        showStatus(
+          `MAL : ${st.exported}/${st.total} exporté(s)` +
+            (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
+            (st.failed ? `, ${st.failed} échec(s)` : '') +
+            '.'
+        );
+      }
+    }
+  }
+
+  if (changes.trakt_export_state_v1) {
+    const st = changes.trakt_export_state_v1.newValue;
+    renderTraktExportState(st);
+    if (st && !st.running) {
+      if (st.error) {
+        showStatus(st.error, true);
+      } else if (st.finishedAt) {
+        showStatus(
+          `Trakt : ${st.exported}/${st.total} exporté(s)` +
+            (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
+            (st.failed ? `, ${st.failed} échec(s)` : '') +
+            '.'
+        );
+      }
+    }
+  }
 });
 
 let releaseCache = {};
@@ -2773,45 +2901,23 @@ btnAnilistToggle?.addEventListener('click', async () => {
 
 function renderAniListExportState(state) {
   if (!btnAnilistExport) return;
-  if (state?.running) {
+  const isStale = state?.running && Date.now() - (state.updatedAt || 0) > 25000;
+
+  if (state?.running && !isStale) {
     btnAnilistExport.disabled = true;
     btnAnilistExport.textContent = `⏳ Export ${state.done || 0}/${state.total || '?'}...`;
+  } else if (isStale) {
+    btnAnilistExport.disabled = false;
+    btnAnilistExport.textContent = `▶ Reprendre l'export AniList (${state.done || 0}/${state.total || '?'})`;
   } else {
     btnAnilistExport.disabled = false;
-    btnAnilistExport.textContent = '📤 Tout exporter vers AniList';
+    btnAnilistExport.textContent = t('trackerExportAll').replace('{name}', 'AniList');
   }
 }
 
 // Restaure l'état si un export est déjà en cours à l'ouverture du popup
 chrome.storage.local.get('anilist_export_state_v1').then((res) => {
   if (res?.anilist_export_state_v1) renderAniListExportState(res.anilist_export_state_v1);
-});
-
-// Met à jour le compteur en temps réel
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes.anilist_export_state_v1) return;
-  const st = changes.anilist_export_state_v1.newValue;
-  renderAniListExportState(st);
-
-  if (st && !st.running) {
-    if (st.error) {
-      showStatus(st.error, true);
-    } else if (st.finishedAt) {
-      showStatus(
-        `AniList : ${st.exported}/${st.total} exporté(s)` +
-          (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
-          (st.failed ? `, ${st.failed} échec(s)` : '') +
-          '.'
-      );
-    }
-  }
-});
-
-chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local' || !changes[STORAGE_KEYS.SETTINGS]?.newValue) return;
-  const next = changes[STORAGE_KEYS.SETTINGS].newValue;
-  appSettings = { ...appSettings, ...next };
-  if (settingSidePanel) settingSidePanel.checked = Boolean(next.openInSidePanel);
 });
 
 
@@ -2892,25 +2998,6 @@ chrome.storage.local.get('mal_export_state_v1').then((res) => {
   if (res?.mal_export_state_v1) renderMalExportState(res.mal_export_state_v1);
 });
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes.mal_export_state_v1) return;
-  const st = changes.mal_export_state_v1.newValue;
-  renderMalExportState(st);
-
-  if (st && !st.running) {
-    if (st.error) {
-      showStatus(st.error, true);
-    } else if (st.finishedAt) {
-      showStatus(
-        `MAL : ${st.exported}/${st.total} exporté(s)` +
-          (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
-          (st.failed ? `, ${st.failed} échec(s)` : '') +
-          '.'
-      );
-    }
-  }
-});
-
 btnMalExport?.addEventListener('click', async () => {
   btnMalExport.disabled = true;
   btnMalExport.textContent = '⏳ Démarrage...';
@@ -2988,25 +3075,6 @@ chrome.storage.local.get('trakt_export_state_v1').then((res) => {
   if (res?.trakt_export_state_v1) renderTraktExportState(res.trakt_export_state_v1);
 });
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes.trakt_export_state_v1) return;
-  const st = changes.trakt_export_state_v1.newValue;
-  renderTraktExportState(st);
-
-  if (st && !st.running) {
-    if (st.error) {
-      showStatus(st.error, true);
-    } else if (st.finishedAt) {
-      showStatus(
-        `Trakt : ${st.exported}/${st.total} exporté(s)` +
-          (st.skipped ? `, ${st.skipped} ignoré(s)` : '') +
-          (st.failed ? `, ${st.failed} échec(s)` : '') +
-          '.'
-      );
-    }
-  }
-});
-
 btnTraktExport?.addEventListener('click', async () => {
   btnTraktExport.disabled = true;
   btnTraktExport.textContent = '⏳ Démarrage...';
@@ -3046,7 +3114,7 @@ async function runConnectedTrackerImport(btn, fetcher, label) {
     const res = await importEntriesIntoStorage(entries, (msg) => {
       btn.textContent = `⏳ Fusion ${msg}`;
     });
-    await renderList();
+    await loadBookmarks();
     showStatus(`${label} : ${res.added} ajoutée(s), ${res.updated} mise(s) à jour.`);
   } catch (err) {
     showStatus(err?.message || `Erreur import ${label}.`, true);
@@ -3072,8 +3140,6 @@ async function initPopup() {
   appSettings = await getSettings();
   setLanguage(appSettings.language || 'en');
   applyTranslations();
-  refreshAniListUI();
-  refreshMalUI();
   const sessionData = await chrome.storage.session?.get('mt_active_filter').catch(() => null);
   if (sessionData?.mt_active_filter) {
     activeFilter = sessionData.mt_active_filter;

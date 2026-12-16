@@ -35,11 +35,38 @@ import {
 const COMIC_TYPES = ['manga', 'manhwa', 'manhua', 'other'];
 const NOVEL_TYPES = ['ln'];
 const VIDEO_TYPES = ['anime', 'series'];
+const MAX_VIDEO_META_CACHE = 300;
 const videoMetaCache = new Map();
 let videoUpdateQueue = Promise.resolve();
 const lastAniListSyncedChapter = new Map();
 const lastMalSyncedChapter = new Map();
 const lastTraktSyncedKey = new Map();
+
+function setVideoMetaCache(key, value) {
+  if (videoMetaCache.size >= MAX_VIDEO_META_CACHE && !videoMetaCache.has(key)) {
+    const oldestKey = videoMetaCache.keys().next().value;
+    if (oldestKey !== undefined) videoMetaCache.delete(oldestKey);
+  }
+  videoMetaCache.set(key, value);
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function markBookmarkCompletedIfFresh(bookmarkId) {
+  const all = await getAllBookmarks();
+  const latest = all[bookmarkId];
+  if (!latest) return;
+  if (['completed', 'on_hold', 'dropped', 'planning'].includes(latest.status)) return;
+  await upsertBookmark({ ...latest, status: 'completed' });
+}
 
 function triggerAniListSync(bm, { allowAutoComplete = true } = {}) {
   if (!bm?.id) return Promise.resolve();
@@ -68,7 +95,7 @@ function triggerAniListSync(bm, { allowAutoComplete = true } = {}) {
       syncBookmarkToAniList(payload, { allowAutoComplete })
         .then(async (res) => {
           if (res?.ok && res.status === 'COMPLETED' && bm.status !== 'completed') {
-            await upsertBookmark({ ...bm, status: 'completed' });
+            await markBookmarkCompletedIfFresh(bm.id);
           }
         })
         .catch((err) => {
@@ -86,7 +113,7 @@ function triggerAniListSync(bm, { allowAutoComplete = true } = {}) {
       syncBookmarkToMal(bm, { allowAutoComplete })
         .then(async (res) => {
           if (res?.ok && res.status === 'COMPLETED' && bm.status !== 'completed') {
-            await upsertBookmark({ ...bm, status: 'completed' });
+            await markBookmarkCompletedIfFresh(bm.id);
           }
         })
         .catch((err) => {
@@ -126,6 +153,7 @@ async function syncSidePanelBehavior() {
 
 chrome.runtime.onStartup.addListener(() => {
   syncSidePanelBehavior();
+  syncNow().catch(() => {});
 });
 
 syncSidePanelBehavior();
@@ -170,7 +198,7 @@ async function queryAniListAnimeOnce(searchTerm) {
     }
   `;
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { search: searchTerm } }),
@@ -218,7 +246,7 @@ async function queryAniListNovelOnce(searchTerm, novelOnly = true) {
       }
     `;
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { search: searchTerm } }),
@@ -287,7 +315,7 @@ async function fetchLightNovelFromAniList(rawTitle) {
     }
 
     if (!matched) {
-      videoMetaCache.set(cacheKey, null);
+      setVideoMetaCache(cacheKey, null);
       return null;
     }
 
@@ -300,7 +328,7 @@ async function fetchLightNovelFromAniList(rawTitle) {
       coverUrl: media.coverImage?.large || media.coverImage?.medium || null,
     };
 
-    videoMetaCache.set(cacheKey, result);
+    setVideoMetaCache(cacheKey, result);
     return result;
   } catch (err) {
     console.warn('[Manga Tracker] Erreur AniList (LN) :', err);
@@ -342,7 +370,7 @@ async function fetchAnimeFromAniList(rawTitle) {
       coverUrl: media.coverImage?.large || media.coverImage?.medium || null,
     };
 
-    videoMetaCache.set(cacheKey, result);
+    setVideoMetaCache(cacheKey, result);
     return result;
   } catch (err) {
     console.warn('[Manga Tracker] Erreur AniList (ANIME) :', err);
@@ -355,7 +383,7 @@ async function fetchSeriesFromTVMaze(rawTitle) {
   if (videoMetaCache.has(cacheKey)) return videoMetaCache.get(cacheKey);
 
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(rawTitle)}`
     );
     if (!res.ok) return null;
@@ -369,7 +397,7 @@ async function fetchSeriesFromTVMaze(rawTitle) {
       coverUrl: show?.image?.medium || null,
       isJapaneseAnimation: show?.type === 'Animation' && show?.language === 'Japanese',
     };
-    videoMetaCache.set(cacheKey, result);
+    setVideoMetaCache(cacheKey, result);
     return result;
   } catch {
     return null;
@@ -417,7 +445,6 @@ async function handlePageDetected(payload) {
         aliases: [title, ...(resolvedLn?.aliases || [])],
         coverUrl: existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null,
       });
-      triggerAniListSync(updated);
       return { status: 'updated', bookmark: updated };
     }
     
@@ -879,13 +906,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-// Synchro au démarrage du navigateur
-chrome.runtime.onStartup.addListener(() => {
-  syncNow().catch(() => {});
-});
-
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-
+  if (sender.id !== chrome.runtime.id) return false;
 
   if (message?.type === 'SET_SIDE_PANEL') {
     const enabled = Boolean(message.enabled);
@@ -1067,14 +1089,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   
-  if (sender.id !== chrome.runtime.id) return false;
-
   if (message?.type === 'REFRESH_RELEASE_CACHE') {
-  refreshReleaseBadges({ force: Boolean(message.force) })
-    .then((cache) => sendResponse({ ok: true, cache }))
-    .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error' }));
-  return true;
-}
+    refreshReleaseBadges({ force: Boolean(message.force) })
+      .then((cache) => sendResponse({ ok: true, cache }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error' }));
+    return true;
+  }
 
   if (message?.action === 'GET_SETTINGS') {
     getSettings()
@@ -1095,10 +1115,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message?.action === 'CONFIRM_UPDATE' && message.payload) {
-    handleConfirmUpdate(message.payload)
+  if (message?.action === 'CHAPTER_PROGRESS_UPDATE' && message.payload) {
+    handleChapterProgress(message.payload)
       .then((result) => sendResponse({ ok: true, ...result }))
-      .catch((err) => sendResponse({ ok: false, error: err.message }));
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
     return true;
   }
 
@@ -1121,8 +1141,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
-
-  
 
   return false;
 });

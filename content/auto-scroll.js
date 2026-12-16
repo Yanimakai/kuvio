@@ -135,20 +135,42 @@
     const dock = document.createElement('div');
     dock.className = 'mt-dock';
 
-    const ICON_PLAY =
-      '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>';
-    const ICON_PAUSE =
-      '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>';
-    const ICON_MINUS =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-    const ICON_PLUS =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const createSvgIcon = (kind) => {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      if (kind === 'play' || kind === 'pause') {
+        svg.setAttribute('fill', 'currentColor');
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute(
+          'd',
+          kind === 'play' ? 'M8 5.14v14l11-7-11-7z' : 'M6 5h4v14H6V5zm8 0h4v14h-4V5z'
+        );
+        svg.appendChild(path);
+      } else {
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2.8');
+        svg.setAttribute('stroke-linecap', 'round');
+        const makeLine = (x1, y1, x2, y2) => {
+          const line = document.createElementNS(SVG_NS, 'line');
+          line.setAttribute('x1', x1);
+          line.setAttribute('y1', y1);
+          line.setAttribute('x2', x2);
+          line.setAttribute('y2', y2);
+          return line;
+        };
+        if (kind === 'plus') svg.appendChild(makeLine('12', '5', '12', '19'));
+        svg.appendChild(makeLine('5', '12', '19', '12'));
+      }
+      return svg;
+    };
 
     const btnPlay = document.createElement('button');
     btnPlay.type = 'button';
     btnPlay.className = 'mt-btn mt-btn-play';
     btnPlay.title = 'Auto-scroll (Alt + S)';
-    btnPlay.innerHTML = ICON_PLAY;
+    btnPlay.appendChild(createSvgIcon('play'));
 
     const controls = document.createElement('div');
     controls.className = 'mt-controls';
@@ -157,7 +179,7 @@
     btnSlower.type = 'button';
     btnSlower.className = 'mt-btn';
     btnSlower.title = 'Ralentir (Alt + ↓)';
-    btnSlower.innerHTML = ICON_MINUS;
+    btnSlower.appendChild(createSvgIcon('minus'));
 
     const speedLabel = document.createElement('span');
     speedLabel.className = 'mt-speed';
@@ -167,11 +189,11 @@
     btnFaster.type = 'button';
     btnFaster.className = 'mt-btn';
     btnFaster.title = 'Accélérer (Alt + ↑)';
-    btnFaster.innerHTML = ICON_PLUS;
+    btnFaster.appendChild(createSvgIcon('plus'));
 
     const updateUI = () => {
       dock.classList.toggle('active', isScrolling);
-      btnPlay.innerHTML = isScrolling ? ICON_PAUSE : ICON_PLAY;
+      btnPlay.replaceChildren(createSvgIcon(isScrolling ? 'pause' : 'play'));
       speedLabel.textContent = `x${speedLevel}`;
     };
 

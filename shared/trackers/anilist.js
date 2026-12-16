@@ -15,18 +15,26 @@ async function setStoredAuth(data) {
   await chrome.storage.local.set({ [ANILIST_STORAGE_KEY]: data });
 }
 
-async function gqlRequest(query, variables = {}, token = null) {
+async function gqlRequest(query, variables = {}, token = null, timeoutMs = 12000) {
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(ANILIST_GQL_URL, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ query, variables }),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(ANILIST_GQL_URL, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query, variables }),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   const json = await res.json().catch(() => null);
   if (!res.ok || json?.errors?.length) {
@@ -251,25 +259,39 @@ export async function exportAllBookmarksToAniList(bookmarksMap) {
   const list = Object.values(bookmarksMap || {}).filter((bm) => {
     const type = mapBookmarkToAniListType(bm?.type);
     const progress = Math.floor(Number(bm?.chapter) || 0);
-    return Boolean(type && progress > 0);
+    const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning'].includes(bm?.status);
+    return Boolean(type && (progress > 0 || hasExplicitStatus));
   });
 
-  let done = 0;
-  let exported = 0;
-  let skipped = 0;
-  let failed = 0;
+  // Reprend là où un export interrompu s'était arrêté (si < 30 min)
+  const prevRes = await chrome.storage.local.get(ANILIST_EXPORT_STATE_KEY);
+  const prev = prevRes?.[ANILIST_EXPORT_STATE_KEY];
+  const isResuming =
+    prev?.running &&
+    Array.isArray(prev.doneIds) &&
+    Date.now() - (prev.updatedAt || 0) < 30 * 60 * 1000;
+
+  const doneSet = new Set(isResuming ? prev.doneIds : []);
+  let done = doneSet.size;
+  let exported = isResuming ? (prev.exported || 0) : 0;
+  let skipped = isResuming ? (prev.skipped || 0) : 0;
+  let failed = isResuming ? (prev.failed || 0) : 0;
 
   await setExportState({
     running: true,
-    done: 0,
+    done,
     total: list.length,
-    exported: 0,
-    skipped: 0,
-    failed: 0,
+    exported,
+    skipped,
+    failed,
+    doneIds: Array.from(doneSet),
     currentTitle: '',
+    updatedAt: Date.now(),
   });
 
   for (const bm of list) {
+    if (doneSet.has(bm.id)) continue;
+
     const payload = {
       ...bm,
       anilistId: extractAniListIdFromBookmark(bm),
@@ -289,7 +311,9 @@ export async function exportAllBookmarksToAniList(bookmarksMap) {
           exported,
           skipped,
           failed,
+          doneIds: Array.from(doneSet),
           currentTitle: 'Pause anti-spam AniList (20s)...',
+          updatedAt: Date.now(),
         });
         await new Promise((r) => setTimeout(r, 20000));
         try {
@@ -304,7 +328,8 @@ export async function exportAllBookmarksToAniList(bookmarksMap) {
       }
     }
 
-    done++;
+    doneSet.add(bm.id);
+    done = doneSet.size;
     await setExportState({
       running: true,
       done,
@@ -312,7 +337,9 @@ export async function exportAllBookmarksToAniList(bookmarksMap) {
       exported,
       skipped,
       failed,
+      doneIds: Array.from(doneSet),
       currentTitle: bm.title || '',
+      updatedAt: Date.now(),
     });
 
     // ~2.1s entre chaque œuvre pour rester sous la limite de 30 req/min
@@ -327,6 +354,7 @@ export async function exportAllBookmarksToAniList(bookmarksMap) {
     skipped,
     failed,
     finishedAt: Date.now(),
+    updatedAt: Date.now(),
   };
   await setExportState(finalState);
   return { ok: true, ...finalState };

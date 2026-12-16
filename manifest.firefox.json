@@ -10,7 +10,8 @@
   },
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "identity"
   ],
   "host_permissions": [
     "https://graphql.anilist.co/*",
@@ -19,11 +20,10 @@
     "https://static.tvmaze.com/*",
     "https://myanimelist.net/*",
     "https://cdn.myanimelist.net/*",
-    "https://api.trakt.tv/*",
-    "https://supabase.com/",
-    "https://myanimelist.net/*",
     "https://api.myanimelist.net/*",
-    "https://*.chromiumapp.org/*"
+    "https://api.trakt.tv/*",
+    "https://uhbznqglzxlhladzzzzl.supabase.co/*",
+    "https://*.extensions.allizom.org/*"
   ],
   "background": {
     "scripts": ["background/service-worker.js"],
@@ -61,7 +61,7 @@
   },
 
 
-"browser_specific_settings": {
+  "browser_specific_settings": {
     "gecko": {
       "id": "manga-tracker@kubera.dev",
       "strict_min_version": "121.0"

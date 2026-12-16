@@ -92,6 +92,10 @@ export async function connectMal() {
     interactive: true,
   });
 
+  if (!redirectResponse) {
+    throw new Error('Autorisation MyAnimeList annulée.');
+  }
+
   const callbackUrl = new URL(redirectResponse);
   const code = callbackUrl.searchParams.get('code');
   if (!code) {
@@ -161,6 +165,24 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
   }
 }
 
+function extractMalIdFromBookmark(bm) {
+  if (bm?.malId && Number.isFinite(Number(bm.malId))) return Number(bm.malId);
+  const match = String(bm?.id || '').match(/^mal_(?:anime|manga)_(\d+)$/i);
+  return match ? Number(match[1]) : null;
+}
+
+async function fetchMalMediaById(id, kind, token) {
+  const fields = kind === 'anime' ? 'id,title,num_episodes,status' : 'id,title,num_chapters,status';
+  const url = `${MAL_API_BASE}/${kind}/${id}?fields=${fields}`;
+  const res = await fetchWithTimeout(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (res.status === 429) throw new Error('MAL rate limit (429)');
+  if (!res.ok) return null;
+  return res.json();
+}
+
 async function searchMalMedia(title, kind, token) {
   const fields = kind === 'anime' ? 'id,title,num_episodes,status' : 'id,title,num_chapters,status';
   const url = `${MAL_API_BASE}/${kind}?q=${encodeURIComponent(title.slice(0, 64))}&limit=3&fields=${fields}`;
@@ -183,11 +205,14 @@ export async function syncBookmarkToMal(bookmark, { allowAutoComplete = true } =
   if (!kind) return { skipped: true, reason: 'unsupported_type' };
 
   const progress = Math.floor(Number(bookmark?.chapter) || 0);
-  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning', 'watching', 'reading',].includes(bookmark?.status);
+  const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning', 'watching', 'reading'].includes(bookmark?.status);
   if (progress <= 0 && !hasExplicitStatus) return { skipped: true, reason: 'no_progress' };
 
   const cleanTitle = String(bookmark.title || '').replace(/\s*[·•].*$/, '').trim();
-  const media = await searchMalMedia(cleanTitle, kind, token);
+  const knownMalId = extractMalIdFromBookmark(bookmark);
+  const media =
+    (knownMalId ? await fetchMalMediaById(knownMalId, kind, token) : null) ||
+    (await searchMalMedia(cleanTitle, kind, token));
   if (!media?.id) return { skipped: true, reason: 'not_found' };
 
   const totalCount = kind === 'anime' ? Number(media.num_episodes) || 0 : Number(media.num_chapters) || 0;
@@ -275,7 +300,8 @@ export async function exportAllBookmarksToMal(bookmarksMap) {
   const list = Object.values(bookmarksMap || {}).filter((bm) => {
     const kind = mapBookmarkToMalKind(bm?.type);
     const progress = Math.floor(Number(bm?.chapter) || 0);
-    return Boolean(kind && progress > 0);
+    const hasExplicitStatus = ['completed', 'on_hold', 'dropped', 'planning'].includes(bm?.status);
+    return Boolean(kind && (progress > 0 || hasExplicitStatus));
   });
 
   // Reprend là où un export interrompu s'était arrêté (si < 30 min)
