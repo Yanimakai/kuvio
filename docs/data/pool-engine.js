@@ -1,49 +1,68 @@
-// Kuvio Daily — Massive Dynamic Pool Engine (750+ Anime, 500+ Manga/Manhwa, 500+ TV & Movies)
-// + Deterministic Daily 70-Work Shuffler + Multi-Tracker Personal Library Importers
-import { DAILY_CATALOG } from './daily-catalog.js?v=3';
+// Kuvio Daily — Massive Dynamic Pool Engine (750+ Anime, 500+ Manga/Manhwa, 540+ TV & Movies)
+// + Deterministic Daily 70-Work Shuffler + Smart DNA Tags & Redacted Synopsis Engine
+// + Multi-Tracker Personal Library Importers (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON)
+import { DAILY_CATALOG } from './daily-catalog.js?v=4';
 
 const TRAKT_CLIENT_ID = 'Za8A-9mIGjK3P-qAAhim4LxBQ73CZQqyu91TzBx5I1Q';
-const POOL_CACHE_PREFIX = 'kuvio_master_pool_v1_';
-const POOL_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const PERSONAL_META_KEY = 'kuvio_personal_meta_v1';
-const PERSONAL_ITEMS_KEY = 'kuvio_personal_items_v1';
+const POOL_CACHE_PREFIX = 'kuvio_master_pool_v2_';
+const POOL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PERSONAL_META_KEY = 'kuvio_personal_meta_v2';
+const PERSONAL_ITEMS_KEY = 'kuvio_personal_items_v2';
 
-const TAG_EMOJI_MAP = [
-  [/time|loop|rewind/i, '⏳'], [/mecha|robot|cyber/i, '🤖'], [/space|alien|galaxy/i, '🚀'],
-  [/magic|witch|wizard|sorcer/i, '🪄'], [/vampire|blood|gore/i, '🩸'], [/demon|devil|hell/i, '👹'],
-  [/ghost|spirit|youkai|supernatural/i, '👻'], [/sword|samurai|katana|martial/i, '⚔️'],
-  [/school|student|club/i, '🏫'], [/music|band|idol|sing/i, '🎵'], [/sport|ball|box|cycl|volleyball|soccer/i, '🏅'],
-  [/food|cook|gourmet/i, '🍳'], [/revenge|assassin|hitman|crime|mafia/i, '🗡️'],
-  [/detective|mystery|conspiracy/i, '🔍'], [/horror|survival|zombie/i, '👁️'],
-  [/isekai|reincarnation|dungeon|level/i, '🌀'], [/dragon|monster/i, '🐉'],
-  [/pirate|sea|ocean|island/i, '⛵'], [/war|military|politics/i, '🏛️'],
-  [/romance|love/i, '💘'], [/comedy|parody/i, '😂'], [/psychological|philosophy/i, '🧠'],
-  [/historical|medieval/i, '🏯'], [/game|gambl|card|chess/i, '♟️'], [/cat|dog|animal/i, '🐾'], [/work|office/i, '💼']
-];
+// Automatically redact title words & proper nouns from an official synopsis -> crisp "████" clue!
+export function redactSynopsis(rawHtml, title = '', aliases = []) {
+  if (!rawHtml) return '';
+  let clean = String(rawHtml)
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\(Source:[^)]+\)/gi, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-const GENRE_EMOJI_FALLBACK = {
-  Action: '⚡', Adventure: '🧭', Comedy: '🎭', Drama: '🎬', Fantasy: '✨',
-  Horror: '🕯️', Mystery: '🔍', Psychological: '🧠', Romance: '💌', Crime: '🚔',
-  'Sci-Fi': '🛰️', 'Science-Fiction': '🛰️', 'Slice of Life': '☕', Sports: '🏆',
-  Supernatural: '🌙', Thriller: '⚠️', Mecha: '🤖', Music: '🎵', War: '🎖️', Historical: '🏯'
-};
+  // Keep first 1-2 crisp sentences (max ~185 chars)
+  const sentences = clean.split(/(?<=[.!?])\s+/);
+  let excerpt = sentences[0] || clean;
+  if (excerpt.length < 90 && sentences[1]) excerpt = `${excerpt} ${sentences[1]}`;
+  if (excerpt.length > 205) excerpt = excerpt.slice(0, 200).replace(/\s+\S*$/, '') + '...';
 
-export function synthesizeEmojis(genres = [], tags = []) {
-  const picked = [];
-  const add = (e) => {
-    if (e && !picked.includes(e) && picked.length < 4) picked.push(e);
+  // Redact any significant word from the title or aliases
+  const banned = new Set();
+  const addWords = (str) => {
+    String(str || '')
+      .split(/[^A-Za-zÀ-ÿ0-9]+/)
+      .filter((w) => w.length >= 3)
+      .forEach((w) => banned.add(w.toLowerCase()));
   };
-  for (const tag of tags) {
-    for (const [rx, em] of TAG_EMOJI_MAP) {
-      if (rx.test(tag)) {
-        add(em);
-        break;
-      }
-    }
-  }
-  for (const g of genres) add(GENRE_EMOJI_FALLBACK[g]);
-  for (const d of ['✨', '📖', '🎬', '🔥']) add(d);
-  return picked.join('');
+  addWords(title);
+  (aliases || []).forEach(addWords);
+
+  const commonStarts = new Set([
+    'The', 'When', 'After', 'Before', 'While', 'During', 'Once', 'Since', 'Despite',
+    'Inside', 'Outside', 'Within', 'Across', 'Through', 'Years', 'Centuries', 'Long',
+    'One', 'Two', 'Three', 'Four', 'Five', 'Every', 'Each', 'Some', 'Many', 'Most',
+    'High', 'Young', 'Following', 'Set', 'Based', 'Living', 'Born', 'Trapped', 'Forced',
+    'In', 'On', 'At', 'As', 'An', 'To', 'By', 'For', 'From', 'With', 'Without', 'However', 'Although', 'Now', 'Then', 'Here', 'There', 'This', 'That', 'These', 'Those', 'His', 'Her', 'Their'
+  ]);
+
+  let out = excerpt;
+  // Redact explicit title/alias tokens case-insensitively
+  banned.forEach((word) => {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\b${escaped}[a-z]*\\b`, 'gi'), '████');
+  });
+
+  // Redact mid-sentence capitalized proper nouns (character names, cities, clans)
+  out = out.replace(/(?<=[a-z,;:]\s+)([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})*)/g, (match) => {
+    if (commonStarts.has(match)) return match;
+    return '████';
+  });
+
+  // Collapse repeated adjacent blocks
+  out = out.replace(/(████[\s,'-]*){2,}/g, '████ ');
+  return out.trim();
 }
 
 // Seeded PRNG (Mulberry32) for identical worldwide daily 70-title shuffles
@@ -69,7 +88,6 @@ function mulberry32(seed) {
 
 export function buildDailySubset(fullPool, packKey, dateKey, size = 70) {
   if (!Array.isArray(fullPool) || fullPool.length <= size) return fullPool || [];
-  // Sort deterministically by id first so cache ordering never changes today's 70-title deck
   const sorted = [...fullPool].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   const rng = mulberry32(hashSeed(`kuvio:deck70:${packKey}:${dateKey}`));
   for (let i = sorted.length - 1; i > 0; i--) {
@@ -79,11 +97,22 @@ export function buildDailySubset(fullPool, packKey, dateKey, size = 70) {
   return sorted.slice(0, size);
 }
 
-// --- In-Memory Master Pools (initialized with curated base, expanded up to 750/500/540) ---
+function enrichCuratedEntry(item) {
+  const decade = `${Math.floor((item.year || 2015) / 10) * 10}s`;
+  const dna = item.dnaTags && item.dnaTags.length
+    ? item.dnaTags
+    : [...(item.genres || []).slice(0, 2), item.format || decade];
+  return {
+    ...item,
+    dnaTags: dna,
+    redacted: item.redacted || ''
+  };
+}
+
 const masterPools = {
-  anime: [...DAILY_CATALOG.anime],
-  manga: [...DAILY_CATALOG.manga],
-  screen: [...DAILY_CATALOG.screen]
+  anime: DAILY_CATALOG.anime.map(enrichCuratedEntry),
+  manga: DAILY_CATALOG.manga.map(enrichCuratedEntry),
+  screen: DAILY_CATALOG.screen.map(enrichCuratedEntry)
 };
 
 const poolStatus = {
@@ -100,14 +129,20 @@ function mergeIntoMaster(packKey, incoming) {
 
   for (const item of incoming) {
     if (item.anilistId && byAniId.has(item.anilistId)) {
-      // Hydrate coverUrl onto curated entry if missing
       const cur = existing.find((x) => x.anilistId === item.anilistId);
-      if (cur && !cur.coverUrl && item.coverUrl) cur.coverUrl = item.coverUrl;
+      if (cur) {
+        if (!cur.coverUrl && item.coverUrl) cur.coverUrl = item.coverUrl;
+        if (item.dnaTags?.length >= 3) cur.dnaTags = item.dnaTags;
+        if (!cur.redacted && item.redacted) cur.redacted = item.redacted;
+      }
       continue;
     }
     if (item.tvmazeId && byTvId.has(item.tvmazeId)) {
       const cur = existing.find((x) => x.tvmazeId === item.tvmazeId);
-      if (cur && !cur.coverUrl && item.coverUrl) cur.coverUrl = item.coverUrl;
+      if (cur) {
+        if (!cur.coverUrl && item.coverUrl) cur.coverUrl = item.coverUrl;
+        if (!cur.redacted && item.redacted) cur.redacted = item.redacted;
+      }
       continue;
     }
     if (byTitle.has(item.title.toLowerCase())) continue;
@@ -136,7 +171,6 @@ function loadCachedPool(packKey) {
 
 function saveCachedPool(packKey) {
   try {
-    // Store compact objects to stay well under localStorage quota
     const compact = masterPools[packKey].map((m) => ({
       id: m.id,
       title: m.title,
@@ -152,16 +186,14 @@ function saveCachedPool(packKey) {
       genres: (m.genres || []).slice(0, 3),
       color: m.color,
       coverUrl: m.coverUrl || '',
-      emojis: m.emojis,
+      dnaTags: (m.dnaTags || []).slice(0, 3),
+      redacted: m.redacted || '',
       clue: m.clue
     }));
     localStorage.setItem(POOL_CACHE_PREFIX + packKey, JSON.stringify({ savedAt: Date.now(), items: compact }));
-  } catch {
-    // Quota full — memory pool still works cleanly
-  }
+  } catch {}
 }
 
-// Load any cached 750/500/540 pools synchronously at startup
 loadCachedPool('anime');
 loadCachedPool('manga');
 loadCachedPool('screen');
@@ -196,13 +228,15 @@ function mapAniListMedia(m, mediaType) {
   const score = m.averageScore ? Number((m.averageScore / 10).toFixed(1)) : 7.5;
   const genres = (m.genres || []).slice(0, 3);
   const cleanTags = (m.tags || [])
-    .filter((tg) => !tg.isMediaSpoiler && !tg.isGeneralSpoiler && tg.rank >= 60)
+    .filter((tg) => !tg.isMediaSpoiler && !tg.isGeneralSpoiler && tg.rank >= 62)
+    .filter((tg) => !/^(Male Protagonist|Female Protagonist|Primarily|Shounen|Seinen|Shoujo|Josei|Full Color)$/i.test(tg.name))
     .slice(0, 3)
     .map((tg) => tg.name);
 
   const aliases = [];
   if (m.title?.romaji && m.title.romaji !== title) aliases.push(m.title.romaji);
-  const themeText = cleanTags.length ? cleanTags.join(' · ') : genres.join(' · ');
+  const dnaTags = cleanTags.length >= 2 ? cleanTags : [...cleanTags, ...genres].slice(0, 3);
+  const redacted = redactSynopsis(m.description, title, aliases);
 
   return {
     id: `${mediaType === 'ANIME' ? 'an' : 'mg'}_${m.id}`,
@@ -218,10 +252,11 @@ function mapAniListMedia(m, mediaType) {
     genres: genres.length ? genres : ['Drama'],
     color: m.coverImage?.color || '#1e293b',
     coverUrl: m.coverImage?.large || m.coverImage?.medium || '',
-    emojis: synthesizeEmojis(genres, cleanTags),
+    dnaTags,
+    redacted,
     clue: {
-      fr: `Thèmes : ${themeText} (années ${Math.floor(year / 10) * 10}).`,
-      en: `Themes: ${themeText} (${Math.floor(year / 10) * 10}s).`
+      fr: redacted || `Thèmes : ${dnaTags.join(' · ')} (années ${Math.floor(year / 10) * 10}).`,
+      en: redacted || `Themes: ${dnaTags.join(' · ')} (${Math.floor(year / 10) * 10}s).`
     }
   };
 }
@@ -242,6 +277,7 @@ async function fetchAniListPage(page, mediaType) {
           averageScore
           popularity
           genres
+          description(asHtml: false)
           coverImage { large medium color }
           studios(isMain: true) { nodes { name } }
           staff(perPage: 1, sort: RELEVANCE) { nodes { name { full } } }
@@ -281,7 +317,7 @@ export async function ensureMasterPool(packKey, onProgress) {
   try {
     if (packKey === 'anime' || packKey === 'manga') {
       const mediaType = packKey === 'anime' ? 'ANIME' : 'MANGA';
-      const totalPages = packKey === 'anime' ? 15 : 10; // 750 Anime / 500 Manga & Manhwa
+      const totalPages = packKey === 'anime' ? 15 : 10;
       for (let p = 1; p <= totalPages; p += 3) {
         const batch = [];
         for (let k = p; k < p + 3 && k <= totalPages; k++) {
@@ -295,7 +331,6 @@ export async function ensureMasterPool(packKey, onProgress) {
       st.full = masterPools[packKey].length >= 200;
       if (st.full) saveCachedPool(packKey);
     } else if (packKey === 'screen') {
-      // TVMaze pages 0 & 1 => 500 top TV series (CORS *, zero API key!)
       const pages = await Promise.allSettled([
         fetch('https://api.tvmaze.com/shows?page=0').then((r) => (r.ok ? r.json() : [])),
         fetch('https://api.tvmaze.com/shows?page=1').then((r) => (r.ok ? r.json() : []))
@@ -312,6 +347,8 @@ export async function ensureMasterPool(packKey, onProgress) {
           const members = Math.round(25000 + Math.pow(weight / 100, 3) * 850000);
           const creator = s.network?.name || s.webChannel?.name || 'TV';
           const runtime = Number(s.averageRuntime || s.runtime || 45);
+          const redacted = redactSynopsis(s.summary, s.name, []);
+          const dnaTags = [...genres.slice(0, 2), creator];
           mapped.push({
             id: `tv_${s.id}`,
             tvmazeId: s.id,
@@ -326,17 +363,18 @@ export async function ensureMasterPool(packKey, onProgress) {
             genres: genres.length ? genres : ['Drama'],
             color: '#1e293b',
             coverUrl: s.image.medium || s.image.original || '',
-            emojis: synthesizeEmojis(genres, []),
+            dnaTags,
+            redacted,
             clue: {
-              fr: `Diffusé sur ${creator} · ${genres.join(' · ') || 'Série'} (${Math.floor(year / 10) * 10}s).`,
-              en: `Aired on ${creator} · ${genres.join(' · ') || 'Series'} (${Math.floor(year / 10) * 10}s).`
+              fr: redacted || `Diffusé sur ${creator} · ${genres.join(' · ') || 'Série'}.`,
+              en: redacted || `Aired on ${creator} · ${genres.join(' · ') || 'Series'}.`
             }
           });
         }
       });
       mergeIntoMaster('screen', mapped);
       st.full = masterPools.screen.length >= 200;
-      if (st.full) saveCachedPool('screen');
+      if (st.full) saveCachedPool(packKey);
     }
   } finally {
     st.loading = false;
@@ -344,8 +382,7 @@ export async function ensureMasterPool(packKey, onProgress) {
   }
 }
 
-// --- MULTI-TRACKER PERSONAL LIBRARY IMPORTERS (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON) ---
-
+// --- MULTI-TRACKER PERSONAL LIBRARY IMPORTERS ---
 export function getSavedPersonalLibrary() {
   try {
     const meta = JSON.parse(localStorage.getItem(PERSONAL_META_KEY) || 'null');
@@ -369,7 +406,6 @@ export function clearPersonalLibrary() {
   } catch {}
 }
 
-// 1. AniList Public Username
 export async function importFromAniList(username, mediaType = 'ANIME') {
   const cleanName = String(username || '').trim();
   if (!cleanName) throw new Error('USERNAME_REQUIRED');
@@ -393,6 +429,7 @@ export async function importFromAniList(username, mediaType = 'ANIME') {
               averageScore
               popularity
               genres
+              description(asHtml: false)
               coverImage { large medium color }
               studios(isMain: true) { nodes { name } }
               staff(perPage: 1, sort: RELEVANCE) { nodes { name { full } } }
@@ -435,7 +472,6 @@ export async function importFromAniList(username, mediaType = 'ANIME') {
   return { meta, items };
 }
 
-// 2. Trakt.tv Public Username (Shows or Movies)
 export async function importFromTrakt(username, traktType = 'shows') {
   const cleanName = String(username || '').trim();
   if (!cleanName) throw new Error('USERNAME_REQUIRED');
@@ -465,7 +501,7 @@ export async function importFromTrakt(username, traktType = 'shows') {
     const members = Math.max(1000, (obj.votes || 500) * 18);
     const creator = isShows ? (obj.network || 'TV') : (obj.certification || 'Movie');
     const length = isShows ? (obj.aired_episodes || 12) : (obj.runtime || 115);
-
+    const redacted = redactSynopsis(obj.overview || '', obj.title, []);
     items.push({
       id: `trakt_${traktType}_${obj.ids?.trakt || items.length}`,
       imdbId: obj.ids?.imdb || '',
@@ -480,15 +516,15 @@ export async function importFromTrakt(username, traktType = 'shows') {
       genres: genres.length ? genres : ['Drama'],
       color: '#1e293b',
       coverUrl: '',
-      emojis: synthesizeEmojis(genres, []),
+      dnaTags: [...genres.slice(0, 2), creator],
+      redacted,
       clue: {
-        fr: `${isShows ? 'Série' : 'Film'} (${year}) · ${genres.join(' · ') || 'Trakt'}.`,
-        en: `${isShows ? 'Series' : 'Movie'} (${year}) · ${genres.join(' · ') || 'Trakt'}.`
+        fr: redacted || `${isShows ? 'Série' : 'Film'} (${year}) · ${genres.join(' · ')}.`,
+        en: redacted || `${isShows ? 'Series' : 'Movie'} (${year}) · ${genres.join(' · ')}.`
       }
     });
   }
 
-  // Hydrate posters for top Trakt shows via TVMaze lookup by IMDb ID (best-effort)
   if (isShows) {
     await Promise.allSettled(
       items.slice(0, 35).map(async (it) => {
@@ -506,7 +542,6 @@ export async function importFromTrakt(username, traktType = 'shows') {
   return { meta, items };
 }
 
-// 3. MyAnimeList XML File Import (enriched via AniList idMal_in!)
 export async function importFromMalXml(xmlText) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlText, 'text/xml');
@@ -529,7 +564,6 @@ export async function importFromMalXml(xmlText) {
   }
   if (rawEntries.length < 4) throw new Error('TOO_FEW_ITEMS');
 
-  // Enrich with AniList metadata in batches of 45 via idMal_in
   const enrichedMap = new Map();
   const malIds = rawEntries.map((r) => r.malId).filter(Boolean).slice(0, 225);
   const query = `
@@ -539,7 +573,7 @@ export async function importFromMalXml(xmlText) {
           id idMal
           title { romaji english }
           format countryOfOrigin episodes chapters seasonYear startDate { year }
-          averageScore popularity genres
+          averageScore popularity genres description(asHtml: false)
           coverImage { large medium color }
           studios(isMain: true) { nodes { name } }
           staff(perPage: 1, sort: RELEVANCE) { nodes { name { full } } }
@@ -581,8 +615,9 @@ export async function importFromMalXml(xmlText) {
       genres: ['Action', 'Drama'],
       color: '#1e3a8a',
       coverUrl: '',
-      emojis: '✨📖🎬🔥',
-      clue: { fr: `Issu de ton export MyAnimeList.`, en: `Imported from your MyAnimeList export.` }
+      dnaTags: [isManga ? 'Manga' : 'Anime', 'MyAnimeList'],
+      redacted: '',
+      clue: { fr: `Œuvre issue de ton export MyAnimeList.`, en: `Imported from your MyAnimeList export.` }
     };
   });
 
@@ -591,7 +626,6 @@ export async function importFromMalXml(xmlText) {
   return { meta, items };
 }
 
-// 4. IMDb CSV Import
 function parseCsvRow(line) {
   const out = [];
   let cur = '';
@@ -656,10 +690,11 @@ export async function importFromImdbCsv(csvText) {
       genres: genres.length ? genres : ['Drama'],
       color: '#1e293b',
       coverUrl: '',
-      emojis: synthesizeEmojis(genres, []),
+      dnaTags: [...genres.slice(0, 2), format],
+      redacted: '',
       clue: {
-        fr: `${format === 'Series' ? 'Série' : 'Film'} (${Math.floor(year / 10) * 10}s) · ${genres.join(' · ')}.`,
-        en: `${format} (${Math.floor(year / 10) * 10}s) · ${genres.join(' · ')}.`
+        fr: `${format === 'Series' ? 'Série' : 'Film'} des années ${Math.floor(year / 10) * 10} · ${genres.join(' · ')}.`,
+        en: `${format} from the ${Math.floor(year / 10) * 10}s · ${genres.join(' · ')}.`
       }
     });
   }
@@ -670,7 +705,6 @@ export async function importFromImdbCsv(csvText) {
   return { meta, items };
 }
 
-// 5. Kuvio Extension JSON Backup Import
 export async function importFromKuvioJson(jsonText) {
   let parsed;
   try {
@@ -706,7 +740,8 @@ export async function importFromKuvioJson(jsonText) {
       genres: [cat.charAt(0).toUpperCase() + cat.slice(1)],
       color: '#1e293b',
       coverUrl: b.cover || b.coverUrl || '',
-      emojis: synthesizeEmojis([cat], []),
+      dnaTags: [cat.toUpperCase(), format],
+      redacted: '',
       clue: {
         fr: `Dans ta bibliothèque Kuvio (${format} · progression ${length}).`,
         en: `From your Kuvio library (${format} · progress ${length}).`

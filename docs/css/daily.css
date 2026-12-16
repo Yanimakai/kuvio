@@ -338,6 +338,57 @@
   line-height: 1.2;
 }
 
+.clue-dna-tags {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.clue-dna-chip {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(245, 184, 65, 0.14);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-300);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.clue-blur-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.clue-blur-thumb {
+  width: 38px;
+  height: 54px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--amber-border);
+  flex-shrink: 0;
+}
+
+.clue-blur-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(5.5px);
+  transform: scale(1.18);
+}
+
+.redacted-block {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(245, 184, 65, 0.22);
+  color: transparent;
+  user-select: none;
+  letter-spacing: 0.05em;
+}
+
 /* AniList Personal Library Bar */
 .anilist-bar {
   margin-bottom: 20px;

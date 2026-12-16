@@ -1,16 +1,17 @@
-// Kuvio Daily — Phase 2 Master Engine
+// Kuvio Daily — Phase 2 Master Engine v4
 // 5 Playable Mini-Games:
-// 1) Classic (Loldle)   2) Blur Cover   3) Character Quote   4) Character Eye-Zoom   5) Endless Higher or Lower
-// + 750+ Anime / 500+ Manga & Manhwa / 540+ TV & Movies with Daily 70-Title Shuffled Pool
-// + Multi-Tracker Personal Mode (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON)
+// 1) Classic (Loldle)   2) Blur Cover   3) Character Quote   4) Left-Eye Zoom   5) Endless Higher or Lower
+// - Media pack selector on EVERY mode (Anime, Manga/Manhwa, Movies & TV, My List)
+// - Smart Deduction Clues (DNA Tags -> Redacted Synopsis -> Blurred Cover / Profile -> Context -> Work)
+// - Always-accessible Give Up button on every puzzle mode
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=3';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=4';
 import {
-  CHARACTERS_CATALOG,
+  getQuoteCharactersByPack,
+  getEyeZoomCharactersByPack,
   getCharPortrait,
-  hydrateCharacterPortraits,
-  getEyeZoomCharacters
-} from '../../data/characters-catalog.js?v=3';
+  hydrateCharacterPortraits
+} from '../../data/characters-catalog.js?v=4';
 import {
   getMasterPool,
   getPoolStatus,
@@ -23,13 +24,13 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=3';
-import { getLang } from '../i18n.js?v=3';
+} from '../../data/pool-engine.js?v=4';
+import { getLang } from '../i18n.js?v=4';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
-const SAVE_PREFIX = 'kuvio_daily_state_v3_';
-const STREAK_KEY = 'kuvio_daily_streaks_v3';
-const HL_BEST_KEY = 'kuvio_hl_best_v3';
+const SAVE_PREFIX = 'kuvio_daily_state_v4_';
+const STREAK_KEY = 'kuvio_daily_streaks_v4';
+const HL_BEST_KEY = 'kuvio_hl_best_v4';
 
 const DTEXT = {
   fr: {
@@ -55,13 +56,13 @@ const DTEXT = {
     streak: 'Streak',
     best: 'Record',
     searchPh: 'Tape le nom d\'une œuvre dans le pool actif...',
-    searchCharPh: 'Tape le nom d\'un personnage (ex. Gojo, Levi, Thorfinn, Walter)...',
-    clue1: 'Indice 1 · Emojis',
-    clue2: 'Indice 2 · Ambiance',
-    clue3: 'Indice 3 · Structure',
-    qClue1: 'Indice 1 · Emojis & Média',
-    qClue2: 'Indice 2 · Œuvre',
-    qClue3: 'Indice 3 · Structure',
+    searchCharPh: 'Tape le nom d\'un personnage...',
+    clue1: 'Indice 1 · Mots-clés ADN',
+    clue2: 'Indice 2 · Synopsis caviardé',
+    clue3: 'Indice 3 · Silhouette & Structure',
+    cClue1: 'Indice 1 · Profil & Archétype',
+    cClue2: 'Indice 2 · Contexte de l\'œuvre',
+    cClue3: 'Indice 3 · Univers & Initiale',
     unlockIn: (n) => `Dans ${n} essai${n > 1 ? 's' : ''}`,
     clickReveal: 'Révéler',
     wordsLbl: (n) => `${n} mot${n > 1 ? 's' : ''}`,
@@ -88,7 +89,7 @@ const DTEXT = {
     giveUp: 'Abandonner',
     blurLevel: (n) => `Flou niveau ${n}/6`,
     blurClear: 'Affiche révélée !',
-    zoomLevel: (z) => `Zoom ${z.toFixed(1)}×`,
+    zoomLevel: (z) => `Œil gauche · Zoom ${z.toFixed(1)}×`,
     zoomClear: 'Personnage révélé !',
     quotePrompt: 'Qui a prononcé cette réplique culte ?',
     hlMembers: 'Membres / Fans',
@@ -145,13 +146,13 @@ const DTEXT = {
     streak: 'Streak',
     best: 'Best',
     searchPh: 'Type any title from the active pool...',
-    searchCharPh: 'Type a character name (e.g. Gojo, Levi, Thorfinn, Walter)...',
-    clue1: 'Clue 1 · Emojis',
-    clue2: 'Clue 2 · Vibe',
-    clue3: 'Clue 3 · Structure',
-    qClue1: 'Clue 1 · Emojis & Media',
-    qClue2: 'Clue 2 · Source Work',
-    qClue3: 'Clue 3 · Structure',
+    searchCharPh: 'Type a character name...',
+    clue1: 'Clue 1 · DNA Keywords',
+    clue2: 'Clue 2 · Redacted Synopsis',
+    clue3: 'Clue 3 · Silhouette & Structure',
+    cClue1: 'Clue 1 · Profile & Archetype',
+    cClue2: 'Clue 2 · Work Context',
+    cClue3: 'Clue 3 · Universe & Initial',
     unlockIn: (n) => `In ${n} guess${n > 1 ? 'es' : ''}`,
     clickReveal: 'Reveal',
     wordsLbl: (n) => `${n} word${n > 1 ? 's' : ''}`,
@@ -175,10 +176,10 @@ const DTEXT = {
     shareBtn: 'Copy Result',
     copiedToast: 'Result copied to clipboard!',
     nextGame: 'Next Mini-Game →',
-    giveUp: 'Reveal Answer',
+    giveUp: 'Give Up',
     blurLevel: (n) => `Blur level ${n}/6`,
     blurClear: 'Cover revealed!',
-    zoomLevel: (z) => `Zoom ${z.toFixed(1)}×`,
+    zoomLevel: (z) => `Left eye · Zoom ${z.toFixed(1)}×`,
     zoomClear: 'Character revealed!',
     quotePrompt: 'Who said this iconic quote?',
     hlMembers: 'Members / Fans',
@@ -339,6 +340,14 @@ function structureHint(title) {
   return `"${firstLetter}..." · ${dt('wordsLbl', words.length)}`;
 }
 
+function formatRedactedHtml(text) {
+  const safe = String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return safe.replace(/████/g, '<span class="redacted-block">████</span>');
+}
+
 function renderWorkThumb(item, cls) {
   const url = getCachedCover(item);
   if (url) {
@@ -361,17 +370,17 @@ export function createDailyController(showToast) {
   const root = document.getElementById('route-daily');
   let mode = 'classic'; // 'classic' | 'cover' | 'quote' | 'eye' | 'hl'
   let pack = 'anime'; // 'anime' | 'manga' | 'screen' | 'personal' | 'all'
-  let runType = 'daily'; // 'daily' | 'practice'
-  let poolScope = 'deck70'; // 'deck70' (70 shuffled/day) | 'full' (all 750+)
-  let hlMetric = 'members'; // 'members' | 'score'
+  let runType = 'daily';
+  let poolScope = 'deck70';
+  let hlMetric = 'members';
 
   // Personal Multi-Tracker State
   const savedPers = getSavedPersonalLibrary();
   let personalMeta = savedPers?.meta || null;
   let personalItems = savedPers?.items || [];
-  let trackerSource = 'anilist'; // 'anilist' | 'trakt' | 'mal' | 'imdb' | 'kuvio'
+  let trackerSource = 'anilist';
   let trackerInput = '';
-  let trackerSubType = 'ANIME'; // AniList: ANIME/MANGA, Trakt: shows/movies
+  let trackerSubType = 'ANIME';
   let trackerLoading = false;
   let trackerError = '';
   let trackerEditing = !personalItems.length;
@@ -386,15 +395,20 @@ export function createDailyController(showToast) {
     return mode === 'quote' || mode === 'eye';
   }
 
+  function normalizePackForMode() {
+    if (mode === 'eye' && pack !== 'anime' && pack !== 'manga') pack = 'anime';
+    if (mode === 'quote' && pack !== 'anime' && pack !== 'manga' && pack !== 'screen') pack = 'anime';
+    if (mode !== 'hl' && pack === 'all') pack = 'anime';
+  }
+
   function effectivePackId() {
-    if (isCharMode()) return 'chars';
+    if (isCharMode()) return `chars_${pack}`;
     if (pack === 'personal') {
       return `personal_${(personalMeta?.source || 'none').toLowerCase()}_${(personalMeta?.label || '').toLowerCase()}`;
     }
     return `${pack}_${poolScope}`;
   }
 
-  // Returns active searchable items (for Classic / Cover: 70 shuffled today or Full 750+; for HL: Full 750+!)
   function getActiveWorkPool() {
     if (pack === 'personal') return personalItems;
     const master = getMasterPool(pack);
@@ -404,17 +418,17 @@ export function createDailyController(showToast) {
   }
 
   function getActiveCharPool() {
-    return mode === 'eye' ? getEyeZoomCharacters() : CHARACTERS_CATALOG;
+    return mode === 'eye' ? getEyeZoomCharactersByPack(pack) : getQuoteCharactersByPack(pack);
   }
 
   function pickDailyTarget(items) {
     const { key } = getUtcDateInfo();
     const pId = effectivePackId();
-    const idx = hashSeed(`kuvio:v3:${mode}:${pId}:${key}`) % items.length;
+    const idx = hashSeed(`kuvio:v4:${mode}:${pId}:${key}`) % items.length;
     if (mode === 'cover' || mode === 'eye') {
       const otherMode = mode === 'cover' ? 'classic' : 'quote';
-      const otherIdx = hashSeed(`kuvio:v3:${otherMode}:${pId}:${key}`) % items.length;
-      if (idx === otherIdx && items.length > 1) return items[(idx + 7) % items.length];
+      const otherIdx = hashSeed(`kuvio:v4:${otherMode}:${pId}:${key}`) % items.length;
+      if (idx === otherIdx && items.length > 1) return items[(idx + 5) % items.length];
     }
     return items[idx];
   }
@@ -437,7 +451,6 @@ export function createDailyController(showToast) {
     const sKey = sessionKey();
     if (!forceNewPractice && sessions.has(sKey)) {
       const existing = sessions.get(sKey);
-      // Keep target in active pool if daily deck finished hydrating and no guesses yet
       if (existing.guesses.length === 0 && runType === 'daily' && !items.some((x) => x.id === existing.target.id)) {
         existing.target = pickDailyTarget(items);
       }
@@ -642,32 +655,33 @@ export function createDailyController(showToast) {
   function buildShareText(sess) {
     const { dayNum } = getUtcDateInfo();
     const url = 'https://yanimakai.github.io/kuvio/#/daily';
-    if (mode === 'quote') {
-      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
-      return `Kuvio Quote #${dayNum}\n💬 ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
-    }
-    if (mode === 'eye') {
-      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
-      return `Kuvio Eye Zoom #${dayNum}\n👀 ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
-    }
     const packName = pack === 'personal'
       ? `${personalMeta?.source || 'My List'}`
       : pack === 'anime' ? dt('packAnime') : pack === 'manga' ? dt('packManga') : dt('packScreen');
+
+    if (mode === 'quote') {
+      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
+      return `Kuvio Quote #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}` : '🏳️'}\n${url}`;
+    }
+    if (mode === 'eye') {
+      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
+      return `Kuvio Eye Zoom #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}` : '🏳️'}\n${url}`;
+    }
     if (mode === 'classic') {
       const rows = [...sess.guesses].reverse().map((g) => {
         const ev = evaluateClassicGuess(g, sess.target);
         const sq = (s) => (s === 'exact' ? '🟩' : s === 'close' ? '🟧' : '🟥');
         return [ev.year.state, ev.format.state, ev.length.state, ev.creator.state, ev.score.state, ev.genres.state].map(sq).join('');
       });
-      return `Kuvio Daily #${dayNum} (${packName})\n${sess.won ? `🔥 ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'}` : '🏳️'}\n${rows.join('\n')}\n${url}`;
+      return `Kuvio Daily #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'}` : '🏳️'}\n${rows.join('\n')}\n${url}`;
     }
     if (mode === 'cover') {
       const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
-      return `Kuvio Cover #${dayNum} (${packName})\n👁️ ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
+      return `Kuvio Cover #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}` : '🏳️'}\n${url}`;
     }
     const st = initHL();
     const mLbl = hlMetric === 'members' ? dt('hlMembers') : dt('hlScore');
-    return `Kuvio Higher or Lower (${packName} · ${mLbl})\n⚡ Streak: ${st.streak} (Best: ${st.best})\n${url}`;
+    return `Kuvio Higher or Lower (${packName} · ${mLbl})\nStreak: ${st.streak} (Best: ${st.best})\n${url}`;
   }
 
   function copyShare(text) {
@@ -746,13 +760,13 @@ export function createDailyController(showToast) {
     `;
   }
 
-  function renderWorkSearchBox(opts, showGiveUp) {
+  function renderWorkSearchBox(opts) {
     return `
       <div class="daily-search-wrap">
         <div class="daily-search-box">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="${dt('searchPh')}" />
-          ${showGiveUp ? `<button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>${dt('giveUp')}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>🏳️ ${dt('giveUp')}</button>
         </div>
         <div class="daily-dropdown ${searchQuery.trim().length > 0 && opts.length > 0 ? 'open' : ''}" id="daily-dropdown">
           ${opts
@@ -773,13 +787,13 @@ export function createDailyController(showToast) {
     `;
   }
 
-  function renderCharSearchBox(opts, showGiveUp) {
+  function renderCharSearchBox(opts) {
     return `
       <div class="daily-search-wrap">
         <div class="daily-search-box">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="${dt('searchCharPh')}" />
-          ${showGiveUp ? `<button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>${dt('giveUp')}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>🏳️ ${dt('giveUp')}</button>
         </div>
         <div class="daily-dropdown ${searchQuery.trim().length > 0 && opts.length > 0 ? 'open' : ''}" id="daily-dropdown">
           ${opts
@@ -789,7 +803,7 @@ export function createDailyController(showToast) {
               ${renderCharThumb(ch, 'daily-opt-thumb')}
               <div>
                 <div class="daily-opt-title">${ch.name}</div>
-                <div class="daily-opt-meta">${ch.work} · ${ch.media}</div>
+                <div class="daily-opt-meta">${ch.work}</div>
               </div>
             </button>
           `
@@ -806,7 +820,7 @@ export function createDailyController(showToast) {
     const isChar = isCharMode();
     const title = isChar ? sess.target.name : sess.target.title;
     const meta = isChar
-      ? `${sess.target.work} · ${sess.target.media}`
+      ? `${sess.target.work}`
       : `${sess.target.year} · ${sess.target.creator} · ⭐ ${sess.target.score.toFixed(1)}`;
     const thumb = isChar ? renderCharThumb(sess.target, 'daily-victory-cover') : renderWorkThumb(sess.target, 'daily-victory-cover');
 
@@ -838,13 +852,16 @@ export function createDailyController(showToast) {
     const colLength = isMangaLike ? dt('colCh') : pack === 'screen' ? dt('colLen') : dt('colEp');
     const lang = getLang();
 
-    const clue1Unlocked = tries >= 3 || finished;
-    const clue2Unlocked = tries >= 5 || finished;
-    const clue3Unlocked = tries >= 7 || finished;
+    const clue1Unlocked = tries >= 2 || finished;
+    const clue2Unlocked = tries >= 4 || finished;
+    const clue3Unlocked = tries >= 6 || finished;
     const c1Rev = Boolean(sess.revealedClues.c1) || finished;
     const c2Rev = Boolean(sess.revealedClues.c2) || finished;
     const c3Rev = Boolean(sess.revealedClues.c3) || finished;
 
+    const dnaTags = (sess.target.dnaTags && sess.target.dnaTags.length) ? sess.target.dnaTags : (sess.target.genres || []).slice(0, 3);
+    const synopsisText = sess.target.redacted || sess.target.clue?.[lang] || sess.target.clue?.en || '';
+    const coverUrl = getCachedCover(sess.target);
     const opts = !finished ? getFilteredWorkOptions(sess) : [];
 
     return `
@@ -854,29 +871,40 @@ export function createDailyController(showToast) {
         <button type="button" class="clue-card ${clue1Unlocked ? 'unlocked' : ''} ${c1Rev ? 'revealed' : ''}" data-clue="c1" ${!clue1Unlocked ? 'disabled' : ''}>
           <div class="clue-head">
             <span>${dt('clue1')}</span>
-            <span>${c1Rev ? '✓' : clue1Unlocked ? dt('clickReveal') : dt('unlockIn', 3 - tries)}</span>
+            <span>${c1Rev ? '✓' : clue1Unlocked ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span>
           </div>
-          ${c1Rev ? `<div class="clue-emojis">${sess.target.emojis || '✨🎬📖🔥'}</div>` : ''}
+          ${
+            c1Rev
+              ? `<div class="clue-dna-tags">${dnaTags.map((tg) => `<span class="clue-dna-chip">${tg}</span>`).join('')}</div>`
+              : ''
+          }
         </button>
 
         <button type="button" class="clue-card ${clue2Unlocked ? 'unlocked' : ''} ${c2Rev ? 'revealed' : ''}" data-clue="c2" ${!clue2Unlocked ? 'disabled' : ''}>
           <div class="clue-head">
             <span>${dt('clue2')}</span>
-            <span>${c2Rev ? '✓' : clue2Unlocked ? dt('clickReveal') : dt('unlockIn', 5 - tries)}</span>
+            <span>${c2Rev ? '✓' : clue2Unlocked ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span>
           </div>
-          ${c2Rev ? `<div class="clue-text">${sess.target.clue?.[lang] || sess.target.clue?.en || ''}</div>` : ''}
+          ${c2Rev ? `<div class="clue-text">${formatRedactedHtml(synopsisText)}</div>` : ''}
         </button>
 
         <button type="button" class="clue-card ${clue3Unlocked ? 'unlocked' : ''} ${c3Rev ? 'revealed' : ''}" data-clue="c3" ${!clue3Unlocked ? 'disabled' : ''}>
           <div class="clue-head">
             <span>${dt('clue3')}</span>
-            <span>${c3Rev ? '✓' : clue3Unlocked ? dt('clickReveal') : dt('unlockIn', 7 - tries)}</span>
+            <span>${c3Rev ? '✓' : clue3Unlocked ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span>
           </div>
-          ${c3Rev ? `<div class="clue-text" style="font-family:var(--font-mono);color:var(--amber-300);">${structureHint(sess.target.title)}</div>` : ''}
+          ${
+            c3Rev
+              ? `<div class="clue-blur-row">
+                  ${coverUrl ? `<div class="clue-blur-thumb"><img src="${coverUrl}" alt="" /></div>` : ''}
+                  <div class="clue-text" style="margin-top:0;font-family:var(--font-mono);color:var(--amber-300);">${structureHint(sess.target.title)}</div>
+                </div>`
+              : ''
+          }
         </button>
       </div>
 
-      ${!finished ? renderWorkSearchBox(opts, tries >= 5) : ''}
+      ${!finished ? renderWorkSearchBox(opts) : ''}
 
       ${
         sess.guesses.length > 0
@@ -949,13 +977,17 @@ export function createDailyController(showToast) {
     const scaleVal = finished ? 1 : scaleSteps[stepIdx];
     const coverUrl = getCachedCover(sess.target);
     const opts = !finished ? getFilteredWorkOptions(sess) : [];
+    const lang = getLang();
 
     const metaClues = [];
     if (wrongCount >= 1 || finished) metaClues.push(`${dt('colYear')}: ${sess.target.year}`);
     if (wrongCount >= 2 || finished) metaClues.push(`${sess.target.format}`);
-    if (wrongCount >= 3 || finished) metaClues.push(sess.target.genres.join(' · '));
+    if (wrongCount >= 3 || finished) {
+      const dna = (sess.target.dnaTags && sess.target.dnaTags.length) ? sess.target.dnaTags : sess.target.genres;
+      metaClues.push(dna.join(' · '));
+    }
     if (wrongCount >= 4 || finished) metaClues.push(sess.target.creator);
-    if (wrongCount >= 5 && !finished && sess.target.emojis) metaClues.push(sess.target.emojis);
+    const redactedText = sess.target.redacted || sess.target.clue?.[lang] || sess.target.clue?.en || '';
 
     return `
       ${finished ? renderVictoryBanner(sess) : ''}
@@ -969,7 +1001,8 @@ export function createDailyController(showToast) {
           <span class="cover-blur-badge">${finished ? dt('blurClear') : dt('blurLevel', Math.max(1, 6 - wrongCount))}</span>
         </div>
         ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
-        ${!finished ? `<div style="width:100%;">${renderWorkSearchBox(opts, wrongCount >= 4)}</div>` : ''}
+        ${wrongCount >= 5 && !finished && redactedText ? `<p style="max-width:540px;text-align:center;color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;line-height:1.55;">${formatRedactedHtml(redactedText)}</p>` : ''}
+        ${!finished ? `<div style="width:100%;">${renderWorkSearchBox(opts)}</div>` : ''}
         ${
           sess.guesses.length > 0
             ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.title}</span>`).join('')}</div>`
@@ -979,11 +1012,10 @@ export function createDailyController(showToast) {
     `;
   }
 
-  function renderQuoteMode(sess) {
+  function renderCharacterCluesBar(sess) {
     const tries = sess.guesses.length;
     const finished = sess.won || sess.gaveUp;
     const lang = getLang();
-    const quoteText = sess.target.quote?.[lang] || sess.target.quote?.en || '';
 
     const c1Un = tries >= 2 || finished;
     const c2Un = tries >= 4 || finished;
@@ -991,6 +1023,31 @@ export function createDailyController(showToast) {
     const c1Rev = Boolean(sess.revealedClues.c1) || finished;
     const c2Rev = Boolean(sess.revealedClues.c2) || finished;
     const c3Rev = Boolean(sess.revealedClues.c3) || finished;
+
+    return `
+      <div class="clues-bar" style="width:100%;">
+        <button type="button" class="clue-card ${c1Un ? 'unlocked' : ''} ${c1Rev ? 'revealed' : ''}" data-clue="c1" ${!c1Un ? 'disabled' : ''}>
+          <div class="clue-head"><span>${dt('cClue1')}</span><span>${c1Rev ? '✓' : c1Un ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
+          ${c1Rev ? `<div class="clue-text">${sess.target.profile?.[lang] || sess.target.profile?.en || ''}</div>` : ''}
+        </button>
+
+        <button type="button" class="clue-card ${c2Un ? 'unlocked' : ''} ${c2Rev ? 'revealed' : ''}" data-clue="c2" ${!c2Un ? 'disabled' : ''}>
+          <div class="clue-head"><span>${dt('cClue2')}</span><span>${c2Rev ? '✓' : c2Un ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
+          ${c2Rev ? `<div class="clue-text">${sess.target.context?.[lang] || sess.target.context?.en || ''}</div>` : ''}
+        </button>
+
+        <button type="button" class="clue-card ${c3Un ? 'unlocked' : ''} ${c3Rev ? 'revealed' : ''}" data-clue="c3" ${!c3Un ? 'disabled' : ''}>
+          <div class="clue-head"><span>${dt('cClue3')}</span><span>${c3Rev ? '✓' : c3Un ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
+          ${c3Rev ? `<div class="clue-text"><strong style="color:var(--amber-300);">${sess.target.work}</strong> · <span style="font-family:var(--font-mono);">${structureHint(sess.target.name)}</span></div>` : ''}
+        </button>
+      </div>
+    `;
+  }
+
+  function renderQuoteMode(sess) {
+    const finished = sess.won || sess.gaveUp;
+    const lang = getLang();
+    const quoteText = sess.target.quote?.[lang] || sess.target.quote?.en || '';
     const opts = !finished ? getFilteredCharOptions(sess) : [];
 
     return `
@@ -1002,24 +1059,9 @@ export function createDailyController(showToast) {
           <div class="quote-sub">${dt('quotePrompt')}</div>
         </div>
 
-        <div class="clues-bar" style="width:100%;">
-          <button type="button" class="clue-card ${c1Un ? 'unlocked' : ''} ${c1Rev ? 'revealed' : ''}" data-clue="c1" ${!c1Un ? 'disabled' : ''}>
-            <div class="clue-head"><span>${dt('qClue1')}</span><span>${c1Rev ? '✓' : c1Un ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
-            ${c1Rev ? `<div class="clue-emojis">${sess.target.emojis}</div><div class="clue-text" style="color:var(--text-secondary);">${sess.target.media}</div>` : ''}
-          </button>
+        ${renderCharacterCluesBar(sess)}
 
-          <button type="button" class="clue-card ${c2Un ? 'unlocked' : ''} ${c2Rev ? 'revealed' : ''}" data-clue="c2" ${!c2Un ? 'disabled' : ''}>
-            <div class="clue-head"><span>${dt('qClue2')}</span><span>${c2Rev ? '✓' : c2Un ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
-            ${c2Rev ? `<div class="clue-text" style="font-weight:700;color:var(--amber-300);">${sess.target.work}</div>` : ''}
-          </button>
-
-          <button type="button" class="clue-card ${c3Un ? 'unlocked' : ''} ${c3Rev ? 'revealed' : ''}" data-clue="c3" ${!c3Un ? 'disabled' : ''}>
-            <div class="clue-head"><span>${dt('qClue3')}</span><span>${c3Rev ? '✓' : c3Un ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
-            ${c3Rev ? `<div class="clue-text" style="font-family:var(--font-mono);color:var(--amber-300);">${structureHint(sess.target.name)}</div>` : ''}
-          </button>
-        </div>
-
-        ${!finished ? `<div style="width:100%;">${renderCharSearchBox(opts, tries >= 4)}</div>` : ''}
+        ${!finished ? `<div style="width:100%;">${renderCharSearchBox(opts)}</div>` : ''}
 
         ${
           sess.guesses.length > 0
@@ -1033,16 +1075,18 @@ export function createDailyController(showToast) {
   function renderEyeZoomMode(sess) {
     const wrongCount = sess.guesses.filter((g) => g.id !== sess.target.id).length;
     const finished = sess.won || sess.gaveUp;
-    const zoomSteps = [4.4, 3.5, 2.8, 2.2, 1.7, 1.3];
-    const zoomVal = finished ? 1 : zoomSteps[Math.min(wrongCount, zoomSteps.length - 1)];
+    // Tight left-eye zoom (5.4x) smoothly zooming out toward full portrait
+    const zoomSteps = [5.4, 4.2, 3.2, 2.4, 1.75, 1.3];
+    const stepIdx = Math.min(wrongCount, zoomSteps.length - 1);
+    const zoomVal = finished ? 1 : zoomSteps[stepIdx];
     const portraitUrl = getCharPortrait(sess.target);
-    const origin = sess.target.eyePos || '50% 35%';
-    const opts = !finished ? getFilteredCharOptions(sess) : [];
 
-    const clues = [];
-    if (wrongCount >= 2 || finished) clues.push(sess.target.emojis);
-    if (wrongCount >= 4 || finished) clues.push(sess.target.work);
-    if (wrongCount >= 5 && !finished) clues.push(structureHint(sess.target.name));
+    // Smoothly interpolate focal origin from left eye (e.g. 40% 35%) toward center (50% 42%) as it zooms out
+    const [baseX, baseY] = (sess.target.eyePos || '40% 35%').split(/\s+/).map((s) => parseFloat(s) || 40);
+    const tBlend = finished ? 1 : stepIdx / zoomSteps.length;
+    const curX = (baseX + (50 - baseX) * tBlend).toFixed(1);
+    const curY = (baseY + (42 - baseY) * tBlend).toFixed(1);
+    const opts = !finished ? getFilteredCharOptions(sess) : [];
 
     return `
       ${finished ? renderVictoryBanner(sess) : ''}
@@ -1050,16 +1094,16 @@ export function createDailyController(showToast) {
         <div class="eye-frame" style="background:${sess.target.color}">
           ${
             portraitUrl
-              ? `<img src="${portraitUrl}" alt="Character Eye Zoom" style="transform-origin:${origin};transform:scale(${zoomVal});" />`
+              ? `<img src="${portraitUrl}" alt="Character Left Eye Zoom" style="transform-origin:${curX}% ${curY}%;transform:scale(${zoomVal});" />`
               : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.4rem;color:var(--text-secondary);">...</div>`
           }
           ${!finished ? '<div class="eye-crosshair"></div>' : ''}
           <span class="cover-blur-badge">${finished ? dt('zoomClear') : dt('zoomLevel', zoomVal)}</span>
         </div>
 
-        ${clues.length ? `<div class="cover-clues-row">${clues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
+        ${renderCharacterCluesBar(sess)}
 
-        ${!finished ? `<div style="width:100%;">${renderCharSearchBox(opts, wrongCount >= 4)}</div>` : ''}
+        ${!finished ? `<div style="width:100%;">${renderCharSearchBox(opts)}</div>` : ''}
 
         ${
           sess.guesses.length > 0
@@ -1185,6 +1229,43 @@ export function createDailyController(showToast) {
     }
   }
 
+  function renderPackButtons() {
+    if (mode === 'eye') {
+      const aLen = getEyeZoomCharactersByPack('anime').length;
+      const mLen = getEyeZoomCharactersByPack('manga').length;
+      return `
+        <div class="daily-pack-row">
+          <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${aLen})</button>
+          <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${mLen})</button>
+        </div>
+      `;
+    }
+    if (mode === 'quote') {
+      const aLen = getQuoteCharactersByPack('anime').length;
+      const mLen = getQuoteCharactersByPack('manga').length;
+      const sLen = getQuoteCharactersByPack('screen').length;
+      return `
+        <div class="daily-pack-row">
+          <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${aLen})</button>
+          <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${mLen})</button>
+          <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${sLen})</button>
+        </div>
+      `;
+    }
+    const animeCount = getMasterPool('anime').length;
+    const mangaCount = getMasterPool('manga').length;
+    const screenCount = getMasterPool('screen').length;
+    return `
+      <div class="daily-pack-row">
+        <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${animeCount})</button>
+        <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${mangaCount})</button>
+        <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${screenCount})</button>
+        <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
+        ${mode === 'hl' ? `<button type="button" class="daily-pack-btn ${pack === 'all' ? 'active' : ''}" data-daily-pack="all">${dt('packAll')}</button>` : ''}
+      </div>
+    `;
+  }
+
   function render() {
     if (!root) return;
     const activeId = document.activeElement?.id;
@@ -1192,16 +1273,12 @@ export function createDailyController(showToast) {
     const selStart = wasSearchFocused ? document.activeElement.selectionStart : null;
     const selEnd = wasSearchFocused ? document.activeElement.selectionEnd : null;
 
-    if (mode !== 'hl' && pack === 'all') pack = 'anime';
+    normalizePackForMode();
 
     const { dayNum } = getUtcDateInfo();
     const streaks = getStreaks();
     const activeStreak = streaks[`${mode}_${effectivePackId()}`]?.count || 0;
     const sess = mode !== 'hl' ? loadOrCreateSession() : null;
-
-    const animeCount = getMasterPool('anime').length;
-    const mangaCount = getMasterPool('manga').length;
-    const screenCount = getMasterPool('screen').length;
     const curPoolStatus = !isCharMode() && pack !== 'personal' ? getPoolStatus(pack) : null;
 
     root.innerHTML = `
@@ -1228,19 +1305,7 @@ export function createDailyController(showToast) {
               <button type="button" class="daily-mode-btn ${mode === 'hl' ? 'active' : ''}" data-daily-mode="hl">⚡ ${dt('modeHL')}</button>
             </div>
 
-            ${
-              !isCharMode()
-                ? `
-              <div class="daily-pack-row">
-                <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${animeCount})</button>
-                <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${mangaCount})</button>
-                <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${screenCount})</button>
-                <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
-                ${mode === 'hl' ? `<button type="button" class="daily-pack-btn ${pack === 'all' ? 'active' : ''}" data-daily-pack="all">${dt('packAll')}</button>` : ''}
-              </div>
-            `
-                : ''
-            }
+            ${renderPackButtons()}
           </div>
 
           ${renderPersonalBar()}
@@ -1264,11 +1329,7 @@ export function createDailyController(showToast) {
                 `
                     : ''
                 }
-                ${
-                  curPoolStatus?.loading
-                    ? `<span class="pool-info-chip">⏳ ${dt('poolLoading', curPoolStatus.count)}</span>`
-                    : ''
-                }
+                ${curPoolStatus?.loading ? `<span class="pool-info-chip">⏳ ${dt('poolLoading', curPoolStatus.count)}</span>` : ''}
               </div>
               ${runType === 'practice' ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>↻ ${dt('newRound')}</button>` : ''}
             </div>
@@ -1298,7 +1359,6 @@ export function createDailyController(showToast) {
 
     if (sess) sess.lastAddedId = null;
 
-    // Restore focus cleanly if background pool hydration re-rendered
     if (wasSearchFocused && activeId) {
       const el = root.querySelector(`#${activeId}`);
       if (el) {
@@ -1311,7 +1371,6 @@ export function createDailyController(showToast) {
       }
     }
 
-    // Bind tracker username form
     const uForm = root.querySelector('#tracker-user-form');
     if (uForm) {
       uForm.addEventListener('submit', (e) => {
@@ -1328,7 +1387,6 @@ export function createDailyController(showToast) {
       }
     }
 
-    // Bind tracker file input
     const fInput = root.querySelector('#tracker-file-input');
     if (fInput) {
       fInput.addEventListener('change', (e) => {
@@ -1337,7 +1395,6 @@ export function createDailyController(showToast) {
       });
     }
 
-    // Bind search autocomplete input
     const input = root.querySelector('#daily-search-input');
     if (input && sess) {
       const charMode = isCharMode();
@@ -1356,7 +1413,7 @@ export function createDailyController(showToast) {
                 ${renderCharThumb(ch, 'daily-opt-thumb')}
                 <div>
                   <div class="daily-opt-title">${ch.name}</div>
-                  <div class="daily-opt-meta">${ch.work} · ${ch.media}</div>
+                  <div class="daily-opt-meta">${ch.work}</div>
                 </div>
               </button>
             `
@@ -1420,7 +1477,7 @@ export function createDailyController(showToast) {
       if (modeBtn) {
         mode = modeBtn.getAttribute('data-daily-mode');
         searchQuery = '';
-        if (mode !== 'hl' && pack === 'all') pack = 'anime';
+        normalizePackForMode();
         render();
         hydrateActiveView();
         return;
@@ -1553,7 +1610,6 @@ export function createDailyController(showToast) {
     mount() {
       render();
       hydrateActiveView();
-      // Pre-warm character portraits in background too
       hydrateCharacterPortraits(() => {
         if (root?.classList.contains('active') && isCharMode()) render();
       });
