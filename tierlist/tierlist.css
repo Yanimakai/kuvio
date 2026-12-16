@@ -3,12 +3,19 @@
   --surface: #14161d;
   --surface-dark: #0f1117;
   --row-bg: #181b24;
-  --border: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.15);
   --text: #f4f4f6;
   --muted: #a8adb9;
   --accent: #f5b841;
+  --accent-bright: #fcd34d;
+  --accent-bg: rgba(245, 166, 35, 0.14);
+  --accent-bg-hover: rgba(245, 166, 35, 0.23);
+  --accent-border: rgba(245, 166, 35, 0.42);
+  --accent-border-hover: rgba(245, 166, 35, 0.68);
   --accent-text: #0b0c10;
-  --btn-secondary-bg: #1f232e;
+  --btn-secondary-bg: #1b1e27;
+  --btn-secondary-hover: #242834;
   --btn-secondary-text: #f4f4f6;
   --card-bg: #111319;
   --card-border: rgba(255, 255, 255, 0.12);
@@ -22,12 +29,19 @@ html[data-theme="light"] {
   --surface: #ffffff;
   --surface-dark: #eae8e1;
   --row-bg: #faf9f6;
-  --border: rgba(20, 22, 28, 0.12);
+  --border: rgba(20, 22, 28, 0.11);
+  --border-strong: rgba(20, 22, 28, 0.18);
   --text: #16181f;
   --muted: #5a6070;
   --accent: #b45309;
+  --accent-bright: #92400e;
+  --accent-bg: rgba(217, 119, 6, 0.12);
+  --accent-bg-hover: rgba(217, 119, 6, 0.20);
+  --accent-border: rgba(180, 83, 9, 0.38);
+  --accent-border-hover: rgba(180, 83, 9, 0.62);
   --accent-text: #ffffff;
-  --btn-secondary-bg: #e7e4dc;
+  --btn-secondary-bg: #f1efe9;
+  --btn-secondary-hover: #e5e2d9;
   --btn-secondary-text: #16181f;
   --card-bg: #e7e4dc;
   --card-border: rgba(20, 22, 28, 0.14);
@@ -89,13 +103,38 @@ body {
 }
 
 .tl-toggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text);
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--btn-secondary-bg);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
   cursor: pointer;
   user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tl-toggle input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.tl-toggle:hover {
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.tl-toggle:has(input:checked) {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
 }
 
 .tl-actions {
@@ -105,17 +144,17 @@ body {
 }
 
 .btn {
-  border: none;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   padding: 8px 14px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
-.btn:hover {
-  opacity: 0.9;
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn:disabled {
@@ -124,13 +163,25 @@ body {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
 }
 
 .btn-secondary {
   background: var(--btn-secondary-bg);
+  border-color: var(--border-strong);
   color: var(--btn-secondary-text);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--btn-secondary-hover);
+  border-color: var(--accent-border);
 }
 
 /* Message de statut */
