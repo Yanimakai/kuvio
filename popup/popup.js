@@ -5558,7 +5558,7 @@ if (IS_FIREFOX && !IS_TAB_MODE) {
 function applyTabModeOnInit() {
   const isAndroidMobile = /\bAndroid\b/i.test(navigator.userAgent);
   if (isAndroidMobile && !IS_TAB_MODE) {
-    document.documentElement.classList.add('is-fluid');
+    document.documentElement.classList.add('mobile-fluid');
     document.body.classList.add('mobile-mode');
   }
   if (!IS_TAB_MODE) return;

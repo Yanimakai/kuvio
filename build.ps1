@@ -1,6 +1,8 @@
 $exclude = @(
   'dist',
   'node_modules',
+  '.git',
+  '.gitignore',
   'build.mjs',
   'build.ps1',
   'manifest.json',

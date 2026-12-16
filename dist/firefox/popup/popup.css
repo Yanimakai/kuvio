@@ -170,6 +170,12 @@ html.is-fluid {
   min-height: 100%;
 }
 
+html.mobile-fluid {
+  width: 100%;
+  min-width: min(360px, 100vw);
+  min-height: 100%;
+}
+
 body {
   width: 396px;
   min-width: 396px;
@@ -224,7 +230,7 @@ body.sidepanel-mode {
 
 body.mobile-mode {
   width: 100%;
-  min-width: 0;
+  min-width: min(360px, 100vw);
   max-width: 100vw;
   min-height: 100dvh;
   max-height: none;
