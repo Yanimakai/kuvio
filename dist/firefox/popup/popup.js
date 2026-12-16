@@ -18,6 +18,12 @@ import {
   sanitizeUrl,
 } from '../shared/sanitizer.js';
 import { STORAGE_KEYS } from '../shared/constants.js';
+import {
+  computeActivityStats,
+  getActivityLog,
+  mergeImportedActivityLog,
+  recordReadingActivity,
+} from '../shared/activity.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchConnectedAniListEntries,
@@ -134,6 +140,9 @@ const btnStatsModeReading = document.getElementById('btn-stats-mode-reading');
 const btnStatsModeVideo = document.getElementById('btn-stats-mode-video');
 const statsCatFilters = document.getElementById('stats-cat-filters');
 const statsWatchTimeEl = document.getElementById('stats-watchtime');
+const statsStreakPill = document.getElementById('stats-streak-pill');
+const statsActivityGrid = document.getElementById('stats-activity-grid');
+const statsActivityChart = document.getElementById('stats-activity-chart');
 
 const btnToggleTierlist = document.getElementById('btn-toggle-tierlist');
 const tierlistPanel = document.getElementById('tierlist-panel');
@@ -250,6 +259,7 @@ let selectedNewFolderColor = FOLDER_COLORS[0];
 let activeEditBookmark = null;
 let editDraftCoverUrl = null;
 let editDraftCustomCover = false;
+let activityLogCache = null;
 
 function getFoldersList() {
   return Array.isArray(appSettings.folders) ? appSettings.folders : [];
@@ -789,6 +799,7 @@ function createChapterPillEl(bm) {
       closeAllStatusMenus();
       if (nextVal === (Number(bm.chapter) || 0)) return;
 
+      const prevChapter = Number(bm.chapter) || 0;
       const nextStatus = bm.status === 'planning' && nextVal > 0 ? 'watching' : bm.status;
       try {
         const updated = await upsertBookmark({
@@ -799,6 +810,14 @@ function createChapterPillEl(bm) {
           episodeCompleted: false,
           status: nextStatus,
         });
+        if (!VIDEO_CATEGORIES.has(updated.type) && nextVal > prevChapter) {
+          await recordReadingActivity({
+            bookmarkId: updated.id,
+            type: updated.type,
+            previousChapter: prevChapter,
+            newChapter: nextVal,
+          });
+        }
         Object.assign(bm, updated);
         notifyTrackerSync(updated);
         renderList();
@@ -2114,6 +2133,186 @@ function createKpiCard(valueText, labelText, extraEl = null) {
   return card;
 }
 
+function formatActivityDuration(totalSeconds) {
+  const sec = Math.max(0, Math.round(Number(totalSeconds) || 0));
+  if (sec < 60) return '0 min';
+  const totalMin = Math.round(sec / 60);
+  if (totalMin < 60) return `${totalMin} min`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return m > 0 ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+
+function formatActivityMetric(value, isVideoMode, isAverage = false) {
+  const num = Number(value) || 0;
+  if (isVideoMode) {
+    return formatActivityDuration(num);
+  }
+  const locale = appSettings.language || 'en';
+  const unit = t('statsActivityChUnit');
+  if (isAverage) {
+    const rounded = Math.round(num * 10) / 10;
+    const text = Number.isInteger(rounded) ? String(rounded) : formatRating(rounded.toFixed(1));
+    return `${text} ${unit}`;
+  }
+  return `${Math.round(num).toLocaleString(locale)} ${unit}`;
+}
+
+function formatActivityShortDate(dateKey, locale) {
+  if (!dateKey) return '';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  try {
+    return new Intl.DateTimeFormat(locale || 'en', { day: 'numeric', month: 'short' }).format(
+      new Date(y, (m || 1) - 1, d || 1)
+    );
+  } catch {
+    return dateKey;
+  }
+}
+
+function createActivitySvgIcon(kind) {
+  const svgNs = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNs, 'svg');
+  svg.setAttribute('class', kind === 'flame' ? 'streak-icon' : 'record-icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  if (kind === 'flame') {
+    const p = document.createElementNS(svgNs, 'path');
+    p.setAttribute(
+      'd',
+      'M12 2c.5 3.2 3.2 4.6 4.8 7.2 1.2 2 1.4 4.8 0 7.2A6.5 6.5 0 0 1 6.5 18a6.2 6.2 0 0 1-.4-6.4c.8-1.6 2-2.6 2.9-3.9 0 1.4.7 2.2 1.5 2.5C10.5 7.4 10.9 4.5 12 2Z'
+    );
+    svg.appendChild(p);
+  } else {
+    const p1 = document.createElementNS(svgNs, 'path');
+    p1.setAttribute('d', 'M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4');
+    const p2 = document.createElementNS(svgNs, 'path');
+    p2.setAttribute('d', 'M6 4h12v6a6 6 0 0 1-12 0V4Z');
+    const p3 = document.createElementNS(svgNs, 'path');
+    p3.setAttribute('d', 'M12 16v4M8 20h8');
+    svg.append(p1, p2, p3);
+  }
+  return svg;
+}
+
+function renderActivityStats(isVideoMode, activeCats) {
+  if (!statsActivityGrid || !statsActivityChart || !statsStreakPill) return;
+  const locale = appSettings.language || 'en';
+  const act = computeActivityStats(activityLogCache, isVideoMode ? 'video' : 'reading', activeCats);
+
+  // Pastille Streak
+  statsStreakPill.replaceChildren();
+  statsStreakPill.classList.toggle('is-hot', act.currentStreak > 0);
+  statsStreakPill.appendChild(createActivitySvgIcon('flame'));
+  const streakTxt = document.createElement('span');
+  streakTxt.textContent = t('statsStreakDays').replace('{n}', String(act.currentStreak));
+  statsStreakPill.appendChild(streakTxt);
+  statsStreakPill.title = t('statsBestStreakTooltip').replace('{n}', String(act.bestStreak));
+
+  // Grille 2×2 : Aujourd'hui, Moy. / jour, 30 derniers jours, Journée record
+  statsActivityGrid.replaceChildren();
+  const makeCard = ({ label, value, sub = '', isRecord = false }) => {
+    const card = document.createElement('div');
+    card.className = `activity-metric-card${isRecord ? ' is-record' : ''}`;
+
+    const lbl = document.createElement('span');
+    lbl.className = 'activity-metric-label';
+    if (isRecord) lbl.appendChild(createActivitySvgIcon('trophy'));
+    lbl.appendChild(document.createTextNode(label));
+
+    const val = document.createElement('span');
+    val.className = 'activity-metric-value';
+    val.textContent = value;
+
+    card.append(lbl, val);
+    if (sub) {
+      const subEl = document.createElement('span');
+      subEl.className = 'activity-metric-sub';
+      subEl.textContent = sub;
+      card.appendChild(subEl);
+    }
+    return card;
+  };
+
+  statsActivityGrid.append(
+    makeCard({
+      label: t('statsToday'),
+      value: formatActivityMetric(act.todayValue, isVideoMode, false),
+    }),
+    makeCard({
+      label: t('statsDailyAvg'),
+      value: formatActivityMetric(act.dailyAvg, isVideoMode, true),
+    }),
+    makeCard({
+      label: t('statsLast30Days'),
+      value: formatActivityMetric(act.last30Total, isVideoMode, false),
+    }),
+    makeCard({
+      label: t('statsRecordDay'),
+      value: act.bestDay ? formatActivityMetric(act.bestDay.value, isVideoMode, false) : '—',
+      sub: act.bestDay ? formatActivityShortDate(act.bestDay.date, locale) : '',
+      isRecord: true,
+    })
+  );
+
+  // Graphique 14 derniers jours
+  statsActivityChart.replaceChildren();
+  if (!act.hasActivity) {
+    const hint = document.createElement('p');
+    hint.className = 'activity-empty-hint';
+    hint.textContent = t('statsActivityEmpty');
+    statsActivityChart.appendChild(hint);
+    return;
+  }
+
+  const head = document.createElement('div');
+  head.className = 'activity-chart-head';
+  const headLeft = document.createElement('span');
+  headLeft.textContent = t('statsLast14Days');
+  const headRight = document.createElement('span');
+  headRight.textContent = act.max14 > 0 ? formatActivityMetric(act.max14, isVideoMode, false) : '';
+  head.append(headLeft, headRight);
+
+  const bars = document.createElement('div');
+  bars.className = 'activity-bars';
+  const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
+
+  for (const day of act.last14Days) {
+    const col = document.createElement('div');
+    col.className = `activity-bar-col${day.isToday ? ' is-today' : ''}`;
+    const prettyDate = formatActivityShortDate(day.date, locale);
+    const prettyVal = formatActivityMetric(day.value, isVideoMode, false);
+    col.title = `${prettyDate} — ${prettyVal}`;
+
+    const fill = document.createElement('div');
+    const ratio = act.max14 > 0 && day.value > 0 ? Math.max(0.14, day.value / act.max14) : 0;
+    fill.className = [
+      'activity-bar-fill',
+      day.value > 0 ? 'has-value' : '',
+      day.isToday && day.value > 0 ? 'is-today' : '',
+      day.isRecord ? 'is-record' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    fill.style.height = day.value > 0 ? `${Math.round(ratio * 34)}px` : '3px';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'activity-bar-day';
+    lbl.textContent = weekdayFmt.format(day.dateObj);
+
+    col.append(fill, lbl);
+    bars.appendChild(col);
+  }
+
+  statsActivityChart.append(head, bars);
+}
+
 function renderStats() {
   statsKpis.replaceChildren();
   statsBreakdown.replaceChildren();
@@ -2197,6 +2396,8 @@ function renderStats() {
     }
   }
 
+  renderActivityStats(isVideoMode, activeCats);
+
   for (const key of activeCats) {
     const count = items.filter((bm) => bm.type === key).length;
     if (key === 'other' && count === 0 && activeCats.length > 1) continue;
@@ -2260,10 +2461,11 @@ function renderStats() {
 btnStatsModeReading?.addEventListener('click', () => setStatsMode('reading', true));
 btnStatsModeVideo?.addEventListener('click', () => setStatsMode('video', true));
 
-btnToggleStats.addEventListener('click', () => {
+btnToggleStats.addEventListener('click', async () => {
   const isOpening = statsPanel.classList.contains('hidden');
   closeAllPanels();
   if (isOpening) {
+    activityLogCache = await getActivityLog();
     setStatsMode(pickDefaultStatsMode(), true);
     statsPanel.classList.remove('hidden');
   }
@@ -2432,11 +2634,12 @@ filterBar.addEventListener('click', (e) => {
 
 // --- Export / Import JSON ---
 btnExport.addEventListener('click', async () => {
-  const dict = await getAllBookmarks();
+  const [dict, activityLog] = await Promise.all([getAllBookmarks(), getActivityLog()]);
   const payload = {
     version: 2,
     exportedAt: new Date().toISOString(),
     folders: getFoldersList(),
+    activityLog,
     bookmarks: Object.values(dict),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2483,6 +2686,11 @@ fileImport.addEventListener('change', async (e) => {
     if (Array.isArray(data?.folders) && data.folders.length > 0) {
       const mergedFolders = sanitizeFolders([...getFoldersList(), ...data.folders]);
       appSettings = await saveSettings({ folders: mergedFolders });
+    }
+
+    if (data?.activityLog && typeof data.activityLog === 'object') {
+      await mergeImportedActivityLog(data.activityLog);
+      activityLogCache = await getActivityLog();
     }
 
     showStatus(t('msgJsonImported').replace('{count}', String(importedCount)));
@@ -2689,11 +2897,13 @@ settingTheme?.addEventListener('change', async () => {
   showStatus(t('settingsSaved'));
 });
 
-// --- Export / Partage de la carte Stats ---
+// --- Export / Partage de la carte Stats (Studio Wrapped PNG) ---
 async function generateStatsCardBlob() {
   const isVideoMode = statsMode === 'video';
   const locale = appSettings.language || 'en';
   const { activeCats, items } = getStatsScopeData();
+  const log = activityLogCache || (await getActivityLog());
+  const act = computeActivityStats(log, isVideoMode ? 'video' : 'reading', activeCats);
 
   const totalWorks = items.length;
   const totalUnits = items.reduce((sum, bm) => sum + (Number(bm.chapter) || 0), 0);
@@ -2714,35 +2924,87 @@ async function generateStatsCardBlob() {
     .map((key) => ({
       key,
       label: getCategoryLabel(key),
-      color: STATS_CATEGORY_COLORS[key] || '#94a3b8',
+      color: STATS_CATEGORY_COLORS[key] || '#8b93a7',
     }));
 
   const watchTimeInfo = isVideoMode ? computeVideoWatchTime(items) : null;
   const watchBlockH = isVideoMode ? 52 : 0;
+  const activityBlockH = act.hasActivity ? 168 : 0;
 
-  const W = 620;
+  const W = 640;
   const pad = 28;
   const catBlockH = catMeta.length * 36 + 24;
   const topBlockH = top3.length > 0 ? top3.length * 42 + 34 : 0;
-  const H = 195 + watchBlockH + catBlockH + topBlockH + 38;
+  const H = 198 + watchBlockH + activityBlockH + catBlockH + topBlockH + 40;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
+  // Fond Obsidian Ink + léger halo ambre ambiant en haut à droite
   ctx.fillStyle = '#0b0c10';
   ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W - 70, 30, 10, W - 70, 30, 320);
+  glow.addColorStop(0, 'rgba(245, 184, 65, 0.14)');
+  glow.addColorStop(1, 'rgba(245, 184, 65, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, 340);
+
+  // Bordure cadre studio subtile
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0.75, 0.75, W - 1.5, H - 1.5);
+
+  // Marque-page doré + Titre
+  ctx.fillStyle = '#f5b841';
+  ctx.beginPath();
+  ctx.roundRect(pad, 23, 18, 23, 4);
+  ctx.fill();
+  ctx.fillStyle = '#0b0c10';
+  ctx.beginPath();
+  ctx.moveTo(pad, 46);
+  ctx.lineTo(pad + 9, 39);
+  ctx.lineTo(pad + 18, 46);
+  ctx.closePath();
+  ctx.fill();
 
   ctx.fillStyle = '#f4f4f6';
   ctx.font = 'bold 22px "Segoe UI", sans-serif';
   ctx.textBaseline = 'top';
-  ctx.fillText(isVideoMode ? t('statsVideoTitle') : t('statsReadingTitle'), pad, 24);
+  ctx.fillText(isVideoMode ? t('statsVideoTitle') : t('statsReadingTitle'), pad + 28, 22);
 
+  // Date + pastille Streak en haut à droite
+  const dateLabel = new Date().toLocaleDateString(locale);
   ctx.fillStyle = '#8b93a7';
-  ctx.font = '13px "Segoe UI", sans-serif';
+  ctx.font = '600 12.5px "Segoe UI", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(new Date().toLocaleDateString(locale), W - pad, 30);
+  ctx.fillText(dateLabel, W - pad, 28);
+
+  if (act.currentStreak > 0) {
+    const streakLabel = t('statsStreakDays').replace('{n}', String(act.currentStreak));
+    ctx.font = '700 11.5px "Segoe UI", sans-serif';
+    const textW = ctx.measureText(streakLabel).width;
+    const pillW = textW + 22;
+    const dateW = ctx.measureText(dateLabel).width + 14;
+    const pillX = W - pad - dateW - pillW;
+    const pillY = 23;
+
+    ctx.fillStyle = 'rgba(245, 166, 35, 0.16)';
+    ctx.strokeStyle = 'rgba(245, 166, 35, 0.48)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, 24, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fcd34d';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(streakLabel, pillX + pillW / 2, pillY + 12.5);
+    ctx.textBaseline = 'top';
+  }
   ctx.textAlign = 'left';
 
   const kpiY = 68;
@@ -2807,7 +3069,95 @@ async function generateStatsCardBlob() {
 
     y += 52;
   } else {
-    y += 14;
+    y += 10;
+  }
+
+  // Bloc Wrapped : Activité, Records & Graphique 14 jours
+  if (act.hasActivity) {
+    ctx.fillStyle = '#6f7585';
+    ctx.font = '700 11px "Segoe UI", sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.fillText(t('statsActivityTitle').toUpperCase(), pad, y);
+    y += 20;
+
+    const cardH = 132;
+    ctx.fillStyle = '#14161d';
+    ctx.strokeStyle = 'rgba(245, 166, 35, 0.25)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(pad, y, barW, cardH, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    const cols = [
+      {
+        label: t('statsRecordDay').toUpperCase(),
+        value: act.bestDay ? formatActivityMetric(act.bestDay.value, isVideoMode, false) : '—',
+        sub: act.bestDay ? formatActivityShortDate(act.bestDay.date, locale) : '',
+        accent: true,
+      },
+      {
+        label: t('statsDailyAvg').toUpperCase(),
+        value: formatActivityMetric(act.dailyAvg, isVideoMode, true),
+        sub: '',
+        accent: false,
+      },
+      {
+        label: t('statsLast30Days').toUpperCase(),
+        value: formatActivityMetric(act.last30Total, isVideoMode, false),
+        sub: '',
+        accent: false,
+      },
+    ];
+
+    const colW = (barW - 28) / 3;
+    cols.forEach((c, idx) => {
+      const cx = pad + 14 + idx * colW;
+      ctx.fillStyle = c.accent ? '#f5b841' : '#6f7585';
+      ctx.font = '700 10px "Segoe UI", sans-serif';
+      ctx.textBaseline = 'top';
+      ctx.fillText(c.label, cx, y + 12);
+
+      ctx.fillStyle = c.accent ? '#fcd34d' : '#f4f4f6';
+      ctx.font = 'bold 17px "Segoe UI", sans-serif';
+      ctx.fillText(c.value, cx, y + 27);
+
+      if (c.sub) {
+        ctx.fillStyle = '#8b93a7';
+        ctx.font = '600 10.5px "Segoe UI", sans-serif';
+        ctx.fillText(c.sub, cx, y + 48);
+      }
+    });
+
+    // Mini sparkbar 14 jours sur le canvas
+    const chartX = pad + 14;
+    const chartW = barW - 28;
+    const chartBottom = y + cardH - 12;
+    const maxBarH = 44;
+    const gap = 6;
+    const singleW = (chartW - gap * 13) / 14;
+
+    act.last14Days.forEach((day, i) => {
+      const bx = chartX + i * (singleW + gap);
+      const ratio = act.max14 > 0 && day.value > 0 ? Math.max(0.14, day.value / act.max14) : 0;
+      const bh = day.value > 0 ? Math.round(ratio * maxBarH) : 4;
+
+      if (day.isRecord) {
+        ctx.fillStyle = '#fcd34d';
+      } else if (day.isToday && day.value > 0) {
+        ctx.fillStyle = '#f5b841';
+      } else if (day.value > 0) {
+        ctx.fillStyle = 'rgba(245, 184, 65, 0.45)';
+      } else {
+        ctx.fillStyle = '#242834';
+      }
+
+      ctx.beginPath();
+      ctx.roundRect(bx, chartBottom - bh, singleW, bh, 3);
+      ctx.fill();
+    });
+
+    y += cardH + 16;
   }
 
   ctx.fillStyle = '#6f7585';
@@ -2881,7 +3231,7 @@ async function generateStatsCardBlob() {
     });
   }
 
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#6f7585';
   ctx.font = '600 11px "Segoe UI", sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
@@ -3298,6 +3648,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     liveRefreshTimer = setTimeout(() => {
       loadBookmarks();
     }, 250);
+  }
+
+  if (changes[STORAGE_KEYS.ACTIVITY_LOG]?.newValue) {
+    activityLogCache = changes[STORAGE_KEYS.ACTIVITY_LOG].newValue;
+    if (!statsPanel.classList.contains('hidden')) {
+      renderStats();
+    }
   }
 
   if (changes[STORAGE_KEYS.SETTINGS]?.newValue) {
@@ -3928,6 +4285,7 @@ async function initPopup() {
     activeFilter = sessionData.mt_active_filter;
   }
   applySettingsToUI();
+  activityLogCache = await getActivityLog();
   await loadBookmarks();
   await checkFirefoxHostPermissions();
   await detectAndApplySidePanelMode();

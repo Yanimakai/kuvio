@@ -6,6 +6,7 @@ export const STORAGE_KEYS = Object.freeze({
   BOOKMARKS: 'bookmarks_v1',
   ALIAS_CACHE: 'alias_cache_v1',
   SETTINGS: 'settings_v1',
+  ACTIVITY_LOG: 'activity_log_v1',
 });
 
 export const MEDIA_TYPES = Object.freeze({

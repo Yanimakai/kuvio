@@ -2546,3 +2546,211 @@ html[data-theme="light"] .tracker-badge--tr {
   font-size: 11px;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   Stats Pro — Activity & Records + 14-Day Sparkbar Chart
+   ========================================================================== */
+
+.stats-activity-section {
+  margin-top: 2px;
+}
+
+.stats-activity-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.stats-activity-header .stats-subtitle {
+  margin: 0;
+}
+
+.stats-streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.stats-streak-pill.is-hot {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent-border-hover);
+}
+
+.streak-icon,
+.record-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.stats-activity-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.activity-metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.activity-metric-card.is-record {
+  border-color: var(--accent-border);
+  background: linear-gradient(155deg, var(--accent-bg) 0%, var(--surface-1) 68%);
+}
+
+.activity-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.activity-metric-card.is-record .activity-metric-label {
+  color: var(--accent);
+}
+
+.activity-metric-value {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-metric-card.is-record .activity-metric-value {
+  color: var(--accent-bright);
+}
+
+html[data-theme="light"] .activity-metric-card.is-record .activity-metric-value {
+  color: var(--accent);
+}
+
+.activity-metric-sub {
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-activity-chart {
+  padding: 9px 10px 7px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+.activity-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.activity-bars {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  align-items: end;
+  gap: 4px;
+  height: 48px;
+}
+
+.activity-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+  cursor: default;
+}
+
+.activity-bar-fill {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 3px 3px 2px 2px;
+  background: var(--surface-3);
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.activity-bar-fill.has-value {
+  background: rgba(245, 184, 65, 0.45);
+}
+
+html[data-theme="light"] .activity-bar-fill.has-value {
+  background: rgba(180, 83, 9, 0.38);
+}
+
+.activity-bar-fill.is-today {
+  background: var(--accent);
+}
+
+.activity-bar-fill.is-record {
+  background: var(--accent-bright);
+  box-shadow: 0 0 8px rgba(245, 184, 65, 0.38);
+}
+
+html[data-theme="light"] .activity-bar-fill.is-record {
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(180, 83, 9, 0.30);
+}
+
+.activity-bar-col:hover .activity-bar-fill.has-value {
+  background: var(--accent);
+  transform: scaleY(1.06);
+  transform-origin: bottom;
+}
+
+.activity-bar-day {
+  font-size: 8.5px;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.activity-bar-col.is-today .activity-bar-day {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.activity-empty-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: center;
+  padding: 4px 2px;
+}

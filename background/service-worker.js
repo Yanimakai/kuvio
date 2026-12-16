@@ -1,4 +1,5 @@
 import { normalizeTitleKey } from '../shared/sanitizer.js';
+import { recordReadingActivity, recordVideoActivity } from '../shared/activity.js';
 import {
   connectAniList,
   disconnectAniList,
@@ -506,6 +507,12 @@ async function handlePageDetected(payload) {
           ? existing.coverUrl
           : (existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null),
       });
+      await recordReadingActivity({
+        bookmarkId: updated.id,
+        type: 'ln',
+        previousChapter: existing.chapter,
+        newChapter: updated.chapter,
+      });
       return { status: 'updated', bookmark: updated };
     }
     
@@ -528,6 +535,12 @@ async function handlePageDetected(payload) {
         ? existing.coverUrl
         : (existing.coverUrl || resolved?.coverUrl || null),
     });
+    await recordReadingActivity({
+      bookmarkId: updated.id,
+      type: updated.type,
+      previousChapter: existing.chapter,
+      newChapter: updated.chapter,
+    });
     return { status: 'updated', bookmark: updated };
   }
 
@@ -548,6 +561,12 @@ async function handlePageDetected(payload) {
       type: 'ln',
       aliases: resolvedLn?.aliases || [title],
       coverUrl: resolvedLn?.coverUrl || pageCoverUrl || null,
+    });
+    await recordReadingActivity({
+      bookmarkId: bookmark.id,
+      type: 'ln',
+      previousChapter: null,
+      newChapter: bookmark.chapter,
     });
 
     return {
@@ -573,6 +592,12 @@ async function handlePageDetected(payload) {
     aliases: resolved?.aliases || [title],
     coverUrl: resolved?.coverUrl,
   });
+  await recordReadingActivity({
+    bookmarkId: bookmark.id,
+    type: bookmark.type,
+    previousChapter: null,
+    newChapter: bookmark.chapter,
+  });
 
   return {
     status: resolved ? 'created_anilist' : 'created_local',
@@ -593,6 +618,12 @@ async function handleConfirmUpdate(payload) {
     url,
     type: existing.type || type,
     aliases: [title],
+  });
+  await recordReadingActivity({
+    bookmarkId: updated.id,
+    type: updated.type,
+    previousChapter: existing.chapter,
+    newChapter: updated.chapter,
   });
 
   return { status: 'updated_confirmed', bookmark: updated };
@@ -668,6 +699,15 @@ async function processVideoProgress(payload) {
 
   const saved = await upsertBookmark(data);
 
+  await recordVideoActivity({
+    bookmarkId: saved.id,
+    type: saved.type,
+    season: saved.season,
+    episode: saved.chapter,
+    timestamp: saved.timestamp,
+    duration: saved.duration,
+    episodeCompleted: saved.episodeCompleted,
+  });
 
   triggerAniListSync(saved);
   console.info(
