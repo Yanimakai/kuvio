@@ -8,8 +8,8 @@ import {
   clearSavedAniListProfile,
   getCachedAniListPack,
   fetchAniListUserPack
-} from '../../data/daily-catalog.js';
-import { getLang } from '../i18n.js';
+} from '../../data/daily-catalog.js?v=2';
+import { getLang } from '../i18n.js?v=2';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
 const SAVE_PREFIX = 'kuvio_daily_state_v2_';
