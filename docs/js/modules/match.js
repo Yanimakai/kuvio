@@ -1,10 +1,10 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=10';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=10';
-import { getLang } from '../i18n.js?v=10';
-import { getHashParams } from '../router.js?v=10';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=11';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=11';
+import { getLang } from '../i18n.js?v=11';
+import { getHashParams } from '../router.js?v=11';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -32,7 +32,7 @@ const MATCH_STRINGS = {
     customEmpty: 'Ajoute au moins 2 titres ci-dessus pour créer ta sélection personnalisée à envoyer.',
     customCount: (n) => `${n} titre${n > 1 ? 's' : ''} dans ta sélection`,
     customClear: 'Tout vider',
-    customSendDirect: (n) => `📤 Envoyer direct (${n} titres) →`,
+    customSendDirect: (n) => `Envoyer direct (${n} titres) →`,
     customSwipeFirst: 'Swiper d\'abord',
     customDirectTitle: (n) => `Tes ${n} propositions sont prêtes !`,
     customDirectSub: 'Envoie ce lien à ton ami(e) ou partenaire : dès qu\'il/elle termine de swiper ta sélection, tous ses Oui apparaissent en match !',
@@ -116,7 +116,7 @@ const MATCH_STRINGS = {
     customEmpty: 'Add at least 2 titles above to build your custom list to send.',
     customCount: (n) => `${n} title${n > 1 ? 's' : ''} in your list`,
     customClear: 'Clear all',
-    customSendDirect: (n) => `📤 Send Link Directly (${n} picks) →`,
+    customSendDirect: (n) => `Send Link Directly (${n} picks) →`,
     customSwipeFirst: 'Swipe First',
     customDirectTitle: (n) => `Your ${n} picks are ready!`,
     customDirectSub: 'Send this link to your friend or partner: every title they swipe Yes on automatically becomes a match!',
@@ -1034,7 +1034,7 @@ export function createMatchController(showToast) {
 
         <div class="match-share-actions">
           <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">💬 ${mt('shareWa')}</a>
-          ${navigator.share ? `<button type="button" class="btn btn-surface btn-sm" data-m-native-share>📤 ${mt('shareNative')}</button>` : ''}
+          ${navigator.share ? `<button type="button" class="btn btn-surface btn-sm" data-m-native-share>${mt('shareNative')}</button>` : ''}
         </div>
 
         <div class="match-divider">${mt('orDivider')}</div>

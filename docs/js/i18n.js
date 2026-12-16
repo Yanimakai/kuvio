@@ -68,10 +68,10 @@ export const STRINGS = {
     cardBridgeDesc: 'Tu viens de finir une saison d\'animé ? Trouve instantanément le chapitre manga exact, le tome physique et le volume Light Novel pour continuer l\'histoire.',
     cardBridgeCta: 'Chercher un animé →',
 
-    cardAffinityBadge: 'Phase 4 · Social & Stats',
+    cardAffinityBadge: 'Disponible · Social & DNA',
     cardAffinityTitle: 'Duel d\'Affinité & Profil DNA',
     cardAffinityDesc: 'Compare 2 pseudos AniList ou exports MAL/IMDb : score d\'affinité, plus gros clashs (10/10 vs 3/10), indice Mainstream vs Underground et Top 3 Hot Takes.',
-    cardAffinityCta: 'Explorer l\'analyse →',
+    cardAffinityCta: 'Lancer un duel ou mon DNA →',
 
     cardStudioBadge: 'Phase 5 · Création HD',
     cardStudioTitle: 'Tier List, 3×3 & Tournoi',
@@ -213,10 +213,10 @@ export const STRINGS = {
     cardBridgeDesc: 'Just finished an anime season? Look up the exact manga chapter, tankobon volume, light novel volume and next season status with a clean shareable link.',
     cardBridgeCta: 'Look up an anime →',
 
-    cardAffinityBadge: 'Phase 4 · Social & DNA',
+    cardAffinityBadge: 'Live · Social & DNA',
     cardAffinityTitle: 'Friend Affinity & Taste DNA',
     cardAffinityDesc: 'Compare 2 AniList usernames or MAL/IMDb exports for compatibility %, biggest clashes (10/10 vs 3/10), Mainstream vs Underground index and Top 3 Hot Takes.',
-    cardAffinityCta: 'Explore analytics →',
+    cardAffinityCta: 'Start a duel or check DNA →',
 
     cardStudioBadge: 'Phase 5 · HD Creation',
     cardStudioTitle: 'Tier List, 3×3 & Tournament',
