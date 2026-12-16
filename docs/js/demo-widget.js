@@ -12,6 +12,7 @@ const DEMO_ITEMS = [
     time: '3m',
     prog: 'Ch. 652 · 84%',
     resumeNote: 'Ch. 652 (scroll 84%)',
+    watchUrl: 'https://www.webtoons.com/en/fantasy/tower-of-god/list?title_no=95',
     done: false,
     coverUrl: '',
     coverText: 'TOG',
@@ -27,6 +28,7 @@ const DEMO_ITEMS = [
     time: '18m',
     prog: 'Ep. 24 ✓',
     resumeNote: 'Ep. 24 (Completed)',
+    watchUrl: 'https://www.crunchyroll.com/series/GEXH3WKK0/vinland-saga',
     done: true,
     hasBridge: true,
     coverUrl: '',
@@ -42,6 +44,7 @@ const DEMO_ITEMS = [
     time: '1h',
     prog: 'Ep. 7 · 31:40',
     resumeNote: 'S2 Ep. 7 (31:40 / 48:12)',
+    watchUrl: 'https://tv.apple.com/show/severance/umc.cmc.1srk2goyh2q2zdxcx605w8vtx',
     done: false,
     coverUrl: '',
     coverText: 'SEV',
@@ -57,6 +60,7 @@ const DEMO_ITEMS = [
     time: '2h',
     prog: 'Ch. 425 · 77%',
     resumeNote: 'Ch. 425 (scroll 77%)',
+    watchUrl: 'https://www.webtoons.com/en/action/eleceed/list?title_no=1571',
     done: false,
     coverUrl: '',
     coverText: 'ELC',
@@ -72,6 +76,7 @@ const DEMO_ITEMS = [
     time: '4h',
     prog: 'Ep. 28 ✓',
     resumeNote: 'Ep. 28 (Completed)',
+    watchUrl: 'https://www.crunchyroll.com/series/GG5H5XQX4/frieren-beyond-journeys-end',
     done: true,
     hasBridge: true,
     coverUrl: '',
@@ -333,8 +338,10 @@ export function initDemoWidget(showToast) {
     if (resumeBtn) {
       const id = resumeBtn.getAttribute('data-demo-resume');
       const item = DEMO_ITEMS.find((i) => i.id === id);
+      const targetUrl = item?.watchUrl || 'https://www.crunchyroll.com/series/GRMG8ZQZR/one-piece';
       activeResumeCard = id;
       render();
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
       showToast(
         item
           ? `${t('demoToastResume')} "${item.title}" · ${item.resumeNote}`

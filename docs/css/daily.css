@@ -331,6 +331,78 @@
   line-height: 1.5;
 }
 
+.clue-emojis {
+  margin-top: 8px;
+  font-size: 1.55rem;
+  letter-spacing: 0.22em;
+  line-height: 1.2;
+}
+
+/* AniList Personal Library Bar */
+.anilist-bar {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse 65% 85% at 0% 50%, rgba(56, 189, 248, 0.1), transparent 70%),
+    var(--bg-elevated);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.anilist-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.anilist-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.anilist-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.anilist-input {
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  min-width: 210px;
+  outline: none;
+}
+
+.anilist-input:focus {
+  border-color: #38bdf8;
+}
+
+.anilist-error {
+  width: 100%;
+  font-size: 0.82rem;
+  color: #fca5a5;
+}
+
 /* Classic Loldle Grid */
 .loldle-scroll {
   overflow-x: auto;
