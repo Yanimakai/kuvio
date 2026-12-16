@@ -12,7 +12,8 @@
     "storage",
     "activeTab",
     "sidePanel",
-    "identity"
+    "identity",
+    "offscreen"
   ],
   "host_permissions": [
     "https://graphql.anilist.co/*",

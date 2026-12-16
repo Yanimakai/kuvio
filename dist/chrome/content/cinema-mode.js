@@ -224,20 +224,21 @@
     },
   };
 
-  const SOUND_MOODS = ['chill', 'epic', 'sad', 'mystic', 'tension', 'rain'];
+  const SOUND_MOODS = ['lofi', 'epic', 'action', 'sad', 'mystic', 'tension'];
+  const CINEMA_AUDIO_STATE_KEY = 'cinema_audio_state_v1';
 
   const SOUND_I18N = {
-    en: { soundTip: 'Ambient music (Alt + M)', soundTitle: 'Background music', chill: 'Chill', epic: 'Epic', sad: 'Sad', mystic: 'Mystic', tension: 'Suspense', rain: 'Rain', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
-    fr: { soundTip: "Musique d'ambiance (Alt + M)", soundTitle: 'Ambiance sonore', chill: 'Chill', epic: 'Épique', sad: 'Triste', mystic: 'Mystique', tension: 'Suspense', rain: 'Pluie', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
-    zh: { soundTip: '背景氛围音乐 (Alt + M)', soundTitle: '背景音乐', chill: '轻松', epic: '史诗', sad: '伤感', mystic: '奇幻', tension: '悬疑', rain: '雨声', volume: '音量', lofiLive: 'Lofi Girl 直播' },
-    es: { soundTip: 'Música ambiental (Alt + M)', soundTitle: 'Música de fondo', chill: 'Chill', epic: 'Épica', sad: 'Triste', mystic: 'Mística', tension: 'Tensión', rain: 'Lluvia', volume: 'Volumen', lofiLive: 'Lofi Girl Live' },
-    ar: { soundTip: 'موسيقى خلفية (Alt + M)', soundTitle: 'موسيقى الأجواء', chill: 'هادئ', epic: 'ملحمي', sad: 'حزين', mystic: 'خيالي', tension: 'تشويق', rain: 'مطر', volume: 'الصوت', lofiLive: 'بث Lofi Girl' },
-    pt: { soundTip: 'Música ambiente (Alt + M)', soundTitle: 'Música de fundo', chill: 'Chill', epic: 'Épica', sad: 'Triste', mystic: 'Mística', tension: 'Suspense', rain: 'Chuva', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
-    id: { soundTip: 'Musik latar (Alt + M)', soundTitle: 'Musik suasana', chill: 'Santai', epic: 'Epik', sad: 'Sedih', mystic: 'Fantasi', tension: 'Tegang', rain: 'Hujan', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
-    ja: { soundTip: 'BGM再生 (Alt + M)', soundTitle: '読書BGM', chill: 'チル', epic: '壮大', sad: '切ない', mystic: '幻想', tension: '緊張', rain: '雨音', volume: '音量', lofiLive: 'Lofi Girl ライブ' },
-    ru: { soundTip: 'Фоновая музыка (Alt + M)', soundTitle: 'Атмосферный звук', chill: 'Чилл', epic: 'Эпик', sad: 'Грусть', mystic: 'Фэнтези', tension: 'Саспенс', rain: 'Дождь', volume: 'Громкость', lofiLive: 'Lofi Girl Live' },
-    de: { soundTip: 'Hintergrundmusik (Alt + M)', soundTitle: 'Ambiente-Sound', chill: 'Chill', epic: 'Episch', sad: 'Traurig', mystic: 'Mystisch', tension: 'Spannung', rain: 'Regen', volume: 'Lautstärke', lofiLive: 'Lofi Girl Live' },
-    it: { soundTip: 'Musica di sottofondo (Alt + M)', soundTitle: 'Atmosfera sonora', chill: 'Chill', epic: 'Epica', sad: 'Triste', mystic: 'Mistica', tension: 'Suspense', rain: 'Pioggia', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
+    en: { soundTip: 'Reading Radio (Alt + M)', soundTitle: '24/7 Reading Radio', lofi: 'Lo-Fi', epic: 'Epic OST', action: 'Action', sad: 'Sad Piano', mystic: 'Fantasy', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Soft Rain overlay', livePlaying: 'Live', liveLoading: 'Connecting...', liveErr: 'Stream unavailable' },
+    fr: { soundTip: 'Radio lecture (Alt + M)', soundTitle: 'Radio lecture 24/7', lofi: 'Lo-Fi', epic: 'Épique', action: 'Action', sad: 'Piano triste', mystic: 'Fantasy', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Pluie douce', livePlaying: 'En direct', liveLoading: 'Connexion...', liveErr: 'Flux indisponible' },
+    zh: { soundTip: '阅读电台 (Alt + M)', soundTitle: '24/7 阅读电台', lofi: 'Lo-Fi', epic: '史诗配乐', action: '燃系动作', sad: '忧郁钢琴', mystic: '奇幻', tension: '悬疑惊悚', volume: '音量', rainLayer: '+ 叠加轻雨声', livePlaying: '播放中', liveLoading: '连接中...', liveErr: '音频流不可用' },
+    es: { soundTip: 'Radio de lectura (Alt + M)', soundTitle: 'Radio 24/7', lofi: 'Lo-Fi', epic: 'Épica OST', action: 'Acción', sad: 'Piano triste', mystic: 'Fantasía', tension: 'Suspense', volume: 'Volumen', rainLayer: '+ Lluvia suave', livePlaying: 'En vivo', liveLoading: 'Conectando...', liveErr: 'Señal no disponible' },
+    ar: { soundTip: 'راديو القراءة (Alt + M)', soundTitle: 'راديو القراءة 24/7', lofi: 'Lo-Fi', epic: 'ملحمي', action: 'أكشن', sad: 'بيانو حزين', mystic: 'فانتازيا', tension: 'تشويق', volume: 'الصوت', rainLayer: '+ صوت مطر هادئ', livePlaying: 'مباشر', liveLoading: 'جارٍ الاتصال...', liveErr: 'البث غير متاح' },
+    pt: { soundTip: 'Rádio de leitura (Alt + M)', soundTitle: 'Rádio 24/7', lofi: 'Lo-Fi', epic: 'Épico OST', action: 'Ação', sad: 'Piano triste', mystic: 'Fantasia', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Chuva suave', livePlaying: 'Ao vivo', liveLoading: 'Conectando...', liveErr: 'Stream indisponível' },
+    id: { soundTip: 'Radio Baca (Alt + M)', soundTitle: 'Radio 24/7', lofi: 'Lo-Fi', epic: 'Epik OST', action: 'Aksi', sad: 'Piano Sedih', mystic: 'Fantasi', tension: 'Horor', volume: 'Volume', rainLayer: '+ Hujan lembut', livePlaying: 'Live', liveLoading: 'Menghubungkan...', liveErr: 'Stream bermasalah' },
+    ja: { soundTip: '読書ラジオ (Alt + M)', soundTitle: '24/7 読書ラジオ', lofi: 'Lo-Fi', epic: '壮大OST', action: 'アクション', sad: '切ないピアノ', mystic: 'ファンタジー', tension: 'サスペンス', volume: '音量', rainLayer: '+ 雨音を重ねる', livePlaying: '再生中', liveLoading: '接続中...', liveErr: '接続エラー' },
+    ru: { soundTip: 'Радио для чтения (Alt + M)', soundTitle: 'Радио 24/7', lofi: 'Lo-Fi', epic: 'Эпик OST', action: 'Экшен', sad: 'Пианино', mystic: 'Фэнтези', tension: 'Саспенс', volume: 'Громкость', rainLayer: '+ Шум дождя', livePlaying: 'В эфире', liveLoading: 'Подключение...', liveErr: 'Поток недоступен' },
+    de: { soundTip: 'Leseradio (Alt + M)', soundTitle: '24/7 Leseradio', lofi: 'Lo-Fi', epic: 'Episch OST', action: 'Action', sad: 'Klavier', mystic: 'Fantasy', tension: 'Suspense', volume: 'Lautstärke', rainLayer: '+ Sanfter Regen', livePlaying: 'Live', liveLoading: 'Verbinde...', liveErr: 'Stream nicht erreichbar' },
+    it: { soundTip: 'Radio lettura (Alt + M)', soundTitle: 'Radio 24/7', lofi: 'Lo-Fi', epic: 'Epica OST', action: 'Azione', sad: 'Piano triste', mystic: 'Fantasy', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Pioggia lieve', livePlaying: 'Live', liveLoading: 'Connessione...', liveErr: 'Stream non disponibile' },
   };
 
   let currentLang = 'en';
@@ -258,381 +259,81 @@
     customColor: '#12101a',
     autoEnable: false,
     fullscreenWithCinema: false,
-    soundMood: 'chill',
-    soundVolume: 45,
+    soundMood: 'lofi',
+    soundVolume: 55,
   };
 
-  // --- Moteur audio procédural libre de droits (100% hors-ligne, Web Audio API) ---
-  let audioCtx = null;
-  let audioMaster = null;
-  let audioDelay = null;
+  // --- Contrôleur Radio Studio 24/7 (joue dans l'extension sans coupure entre chapitres) ---
   let audioPlaying = false;
-  let audioLoopTimer = null;
-  let audioNoiseNode = null;
-  let audioStep = 0;
+  let audioLoading = false;
+  let audioRain = false;
+  let audioError = null;
 
-  function createPinkNoiseBuffer(ctx, durationSec = 4) {
-    const length = Math.floor(ctx.sampleRate * durationSec);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const output = buffer.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
-      output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
-      b6 = white * 0.115926;
+  function applyRemoteAudioState(state) {
+    if (!state || typeof state !== 'object') return;
+    audioPlaying = Boolean(state.playing);
+    audioLoading = Boolean(state.loading);
+    audioRain = Boolean(state.rain);
+    audioError = state.error || null;
+    if (state.stationId && SOUND_MOODS.includes(state.stationId)) {
+      prefs.soundMood = state.stationId;
     }
-    return buffer;
-  }
-
-  function ensureAudioEngine() {
-    if (!audioCtx) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return false;
-      audioCtx = new Ctx();
-      audioMaster = audioCtx.createGain();
-      audioMaster.gain.value = Math.max(0.01, (Number(prefs.soundVolume) || 45) / 100) * 0.38;
-
-      // Écho / réverbération douce stéréo
-      audioDelay = audioCtx.createDelay(1.2);
-      audioDelay.delayTime.value = 0.36;
-      const fb = audioCtx.createGain();
-      fb.gain.value = 0.32;
-      const damp = audioCtx.createBiquadFilter();
-      damp.type = 'lowpass';
-      damp.frequency.value = 1800;
-
-      audioDelay.connect(damp);
-      damp.connect(fb);
-      fb.connect(audioDelay);
-      damp.connect(audioMaster);
-      audioMaster.connect(audioCtx.destination);
+    if (Number.isFinite(Number(state.volume))) {
+      prefs.soundVolume = Number(state.volume);
     }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
-    return true;
-  }
-
-  function playSoftVoice(
-    freq,
-    { startOffset = 0, duration = 4.2, wave = 'sine', gain = 0.12, cutoff = 1200, detune = 0, pan = 0, attack = null } = {}
-  ) {
-    if (!audioCtx || !audioMaster) return;
-    const now = audioCtx.currentTime + startOffset;
-    const osc = audioCtx.createOscillator();
-    const filter = audioCtx.createBiquadFilter();
-    const env = audioCtx.createGain();
-
-    osc.type = wave;
-    osc.frequency.setValueAtTime(freq, now);
-    if (detune) osc.detune.setValueAtTime(detune, now);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(cutoff, now);
-
-    const atk = attack !== null ? attack : Math.min(0.9, duration * 0.24);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + Math.max(0.02, atk));
-    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    osc.connect(filter);
-    filter.connect(env);
-
-    if (audioCtx.createStereoPanner && pan !== 0) {
-      const panner = audioCtx.createStereoPanner();
-      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
-      env.connect(panner);
-      panner.connect(audioMaster);
-      panner.connect(audioDelay);
-    } else {
-      env.connect(audioMaster);
-      env.connect(audioDelay);
-    }
-
-    osc.start(now);
-    osc.stop(now + duration + 0.1);
-  }
-
-  function startNoiseBed(cutoffHz, gainVal) {
-    stopNoiseBed();
-    if (!audioCtx || !audioMaster) return;
-    const src = audioCtx.createBufferSource();
-    src.buffer = createPinkNoiseBuffer(audioCtx, 5);
-    src.loop = true;
-
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = cutoffHz;
-
-    const g = audioCtx.createGain();
-    g.gain.value = gainVal;
-
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(audioMaster);
-    src.start();
-    audioNoiseNode = { src, gain: g };
-  }
-
-  function stopNoiseBed() {
-    if (audioNoiseNode) {
-      try {
-        audioNoiseNode.src.stop();
-        audioNoiseNode.src.disconnect();
-      } catch {
-        // Silencieux
-      }
-      audioNoiseNode = null;
-    }
-  }
-
-  function pickNote(scale, prevIdx = -1) {
-    let idx = Math.floor(Math.random() * scale.length);
-    if (idx === prevIdx && scale.length > 1) {
-      idx = (idx + 1 + Math.floor(Math.random() * (scale.length - 1))) % scale.length;
-    }
-    return { freq: scale[idx], idx };
-  }
-
-  let lastLeadIdx = -1;
-
-  function scheduleSoundStep() {
-    if (!audioPlaying || !audioCtx) return;
-    const mood = prefs.soundMood || 'chill';
-    const section = Math.floor(audioStep / 4) % 3; // 3 sections évolutives (A -> B -> Pont)
-    const bar = audioStep % 4;
-
-    if (mood === 'chill') {
-      // 3 progressions Lo-Fi jazz de 4 mesures chacune (12 accords variés + mélodie générative)
-      const sections = [
-        [[174.61, 220.0, 261.63, 329.63], [164.81, 196.0, 246.94, 293.66], [146.83, 174.61, 220.0, 261.63], [130.81, 164.81, 196.0, 246.94]],
-        [[220.0, 261.63, 329.63, 392.0], [146.83, 174.61, 220.0, 329.63], [196.0, 246.94, 293.66, 329.63], [130.81, 196.0, 246.94, 329.63]],
-        [[116.54, 174.61, 220.0, 293.66], [110.0, 164.81, 196.0, 261.63], [98.0, 146.83, 174.61, 233.08], [130.81, 164.81, 220.0, 261.63]],
-      ];
-      const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99];
-      const ch = sections[section][bar];
-      ch.forEach((f, idx) => {
-        playSoftVoice(f, {
-          startOffset: idx * 0.06,
-          duration: 4.5,
-          wave: 'triangle',
-          gain: 0.058,
-          cutoff: 920 + section * 110,
-          detune: idx % 2 ? 5 : -5,
-          pan: (idx - 1.5) * 0.22,
-        });
-      });
-      // Phrase mélodique Rhodes organique (2 à 3 notes non répétitives par mesure)
-      const noteCount = bar === 3 ? 2 : 3;
-      const offsets = [0.65, 1.85, 2.95];
-      for (let i = 0; i < noteCount; i++) {
-        if (Math.random() < 0.22 && i > 0) continue;
-        const pick = pickNote(scale, lastLeadIdx);
-        lastLeadIdx = pick.idx;
-        playSoftVoice(pick.freq, {
-          startOffset: offsets[i] + Math.random() * 0.14,
-          duration: 1.8 + Math.random() * 0.8,
-          wave: 'sine',
-          gain: 0.042,
-          cutoff: 1500,
-          pan: (Math.random() - 0.5) * 0.6,
-          attack: 0.04,
-        });
-      }
-      audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4100);
-      return;
-    }
-
-    if (mood === 'epic') {
-      // 3 mouvements orchestraux cinématiques + motif héroïque évolutif
-      const sections = [
-        [[73.42, 146.83, 220.0, 293.66], [58.27, 116.54, 174.61, 233.08], [87.31, 174.61, 220.0, 261.63], [65.41, 130.81, 196.0, 261.63]],
-        [[73.42, 146.83, 220.0, 349.23], [65.41, 130.81, 196.0, 329.63], [58.27, 116.54, 174.61, 293.66], [55.0, 110.0, 164.81, 277.18]],
-        [[98.0, 196.0, 233.08, 293.66], [73.42, 146.83, 220.0, 293.66], [58.27, 116.54, 174.61, 233.08], [55.0, 110.0, 164.81, 220.0]],
-      ];
-      const hornScale = [293.66, 329.63, 349.23, 440.0, 466.16, 523.25, 587.33];
-      const ch = sections[section][bar];
-      ch.forEach((f, idx) => {
-        playSoftVoice(f, {
-          startOffset: 0,
-          duration: 4.9,
-          wave: idx === 0 ? 'sawtooth' : 'triangle',
-          gain: idx === 0 ? 0.068 : 0.052,
-          cutoff: idx === 0 ? 230 : 720 + section * 120,
-          detune: idx * 3 - 4,
-          pan: (idx - 1.5) * 0.25,
-        });
-      });
-      // Pulsations graves cinématiques (varient selon la section)
-      const beats = section === 1 ? [0, 0.9, 1.8, 2.7, 3.4] : [0, 1.35, 2.7];
-      for (const bOff of beats) {
-        playSoftVoice(ch[0], { startOffset: bOff, duration: 0.5, wave: 'sine', gain: 0.085, cutoff: 170, attack: 0.03 });
-      }
-      // Motif cor / violoncelle qui évolue
-      const p1 = pickNote(hornScale, lastLeadIdx);
-      lastLeadIdx = p1.idx;
-      playSoftVoice(p1.freq, { startOffset: 0.8, duration: 2.6, wave: 'triangle', gain: 0.038, cutoff: 1050, pan: -0.25, attack: 0.35 });
-      if (section !== 0 || bar % 2 === 1) {
-        const p2 = pickNote(hornScale, lastLeadIdx);
-        lastLeadIdx = p2.idx;
-        playSoftVoice(p2.freq, { startOffset: 2.5, duration: 2.0, wave: 'triangle', gain: 0.032, cutoff: 980, pan: 0.25, attack: 0.25 });
-      }
-      audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4200);
-      return;
-    }
-
-    if (mood === 'sad') {
-      // 3 mouvements piano feutré mélancolique + notes cristallines imprévisibles
-      const sections = [
-        [[220.0, 261.63, 329.63, 493.88], [174.61, 220.0, 261.63, 329.63], [130.81, 196.0, 261.63, 329.63], [196.0, 246.94, 293.66, 329.63]],
-        [[146.83, 220.0, 261.63, 329.63], [110.0, 164.81, 220.0, 261.63], [174.61, 220.0, 261.63, 392.0], [164.81, 207.65, 246.94, 329.63]],
-        [[174.61, 261.63, 329.63, 440.0], [196.0, 246.94, 329.63, 392.0], [164.81, 196.0, 246.94, 329.63], [110.0, 164.81, 220.0, 329.63]],
-      ];
-      const sadScale = [440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0];
-      const ch = sections[section][bar];
-      playSoftVoice(ch[0] / 2, { startOffset: 0, duration: 5.0, wave: 'sine', gain: 0.055, cutoff: 420, attack: 0.2 });
-      ch.forEach((f, idx) => {
-        const arpOrder = section === 2 ? (3 - idx) : idx;
-        playSoftVoice(f, {
-          startOffset: arpOrder * 0.48,
-          duration: 3.8,
-          wave: 'sine',
-          gain: 0.052,
-          cutoff: 1150,
-          pan: (idx - 1.5) * 0.28,
-          attack: 0.03,
-        });
-      });
-      if (Math.random() < 0.78) {
-        const pick = pickNote(sadScale, lastLeadIdx);
-        lastLeadIdx = pick.idx;
-        playSoftVoice(pick.freq, {
-          startOffset: 2.3 + Math.random() * 0.7,
-          duration: 2.9,
-          wave: 'sine',
-          gain: 0.036,
-          cutoff: 1600,
-          pan: (Math.random() - 0.5) * 0.55,
-          attack: 0.03,
-        });
-      }
-      audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4600);
-      return;
-    }
-
-    if (mood === 'mystic') {
-      // Fantasy / Isekai : accords Dorien éthérés + arpèges harpe/célesta stéréo
-      const sections = [
-        [[146.83, 220.0, 261.63, 329.63], [196.0, 246.94, 293.66, 329.63], [174.61, 220.0, 261.63, 329.63], [130.81, 196.0, 246.94, 293.66]],
-        [[220.0, 261.63, 329.63, 392.0], [246.94, 293.66, 369.99, 440.0], [261.63, 329.63, 392.0, 493.88], [146.83, 220.0, 293.66, 369.99]],
-        [[196.0, 233.08, 293.66, 349.23], [146.83, 220.0, 261.63, 329.63], [220.0, 293.66, 329.63, 392.0], [146.83, 220.0, 293.66, 440.0]],
-      ];
-      const harpScale = [587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1174.66];
-      const ch = sections[section][bar];
-      ch.forEach((f, idx) => {
-        playSoftVoice(f, { startOffset: 0, duration: 5.0, wave: 'sine', gain: 0.048, cutoff: 1100, detune: idx * 4 - 6, pan: (idx - 1.5) * 0.3 });
-      });
-      for (let i = 0; i < 4; i++) {
-        if (Math.random() < 0.2) continue;
-        const pick = pickNote(harpScale, lastLeadIdx);
-        lastLeadIdx = pick.idx;
-        playSoftVoice(pick.freq, {
-          startOffset: i * 0.92 + 0.15,
-          duration: 2.1,
-          wave: 'sine',
-          gain: 0.028,
-          cutoff: 2200,
-          pan: (i % 2 ? 0.45 : -0.45),
-          attack: 0.02,
-        });
-      }
-      audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4300);
-      return;
-    }
-
-    if (mood === 'tension') {
-      // Suspense / Thriller : bourdon sombre Cm + pulsations espacées + éclats aigus
-      const chords = [
-        [65.41, 130.81, 155.56, 196.0],
-        [51.91, 103.83, 155.56, 196.0],
-        [87.31, 130.81, 174.61, 207.65],
-        [61.74, 123.47, 146.83, 196.0],
-      ];
-      const shimmer = [622.25, 698.46, 783.99, 932.33, 987.77];
-      const ch = chords[(audioStep + section) % chords.length];
-      ch.forEach((f, idx) => {
-        playSoftVoice(f, {
-          startOffset: 0,
-          duration: 5.4,
-          wave: idx === 0 ? 'sawtooth' : 'sine',
-          gain: idx === 0 ? 0.052 : 0.042,
-          cutoff: idx === 0 ? 190 : 520,
-          detune: idx % 2 ? 8 : -8,
-          pan: (idx - 1.5) * 0.25,
-        });
-      });
-      // Battement lent type tension
-      playSoftVoice(ch[0], { startOffset: 0.4, duration: 0.6, wave: 'sine', gain: 0.08, cutoff: 140, attack: 0.03 });
-      playSoftVoice(ch[0], { startOffset: 2.4, duration: 0.6, wave: 'sine', gain: 0.065, cutoff: 140, attack: 0.03 });
-      if (Math.random() < 0.65) {
-        const pick = pickNote(shimmer, lastLeadIdx);
-        lastLeadIdx = pick.idx;
-        playSoftVoice(pick.freq, { startOffset: 1.4 + Math.random() * 1.5, duration: 2.4, wave: 'sine', gain: 0.02, cutoff: 1800, pan: (Math.random() - 0.5) * 0.7, attack: 0.4 });
-      }
-      audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4800);
-      return;
-    }
-
-    // rain : pluie nocturne pure + léger grondement lointain organique occasionnel
-    if (audioStep % 3 === 2 && Math.random() < 0.55) {
-      playSoftVoice(48 + Math.random() * 14, { startOffset: 0.5, duration: 3.8, wave: 'sine', gain: 0.032, cutoff: 120, attack: 1.1 });
-    }
-    audioStep++;
-    audioLoopTimer = setTimeout(scheduleSoundStep, 4800);
-  }
-
-  function startAmbientAudio() {
-    if (!ensureAudioEngine()) return;
-    stopAmbientAudio(false);
-    audioPlaying = true;
-    audioStep = 0;
-    lastLeadIdx = -1;
-    const mood = prefs.soundMood || 'chill';
-    if (mood === 'rain') startNoiseBed(980, 0.36);
-    else if (mood === 'chill') startNoiseBed(650, 0.12);
-    else if (mood === 'mystic') startNoiseBed(560, 0.08);
-    else if (mood === 'tension') startNoiseBed(280, 0.14);
-    else if (mood === 'sad') startNoiseBed(500, 0.07);
-    else startNoiseBed(360, 0.06);
-    scheduleSoundStep();
     syncDockUI();
+  }
+
+  function startAmbientAudio(stationId = null) {
+    const targetId = SOUND_MOODS.includes(stationId || prefs.soundMood)
+      ? (stationId || prefs.soundMood)
+      : 'lofi';
+    prefs.soundMood = targetId;
+    audioLoading = true;
+    audioError = null;
+    syncDockUI();
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'CINEMA_AUDIO_PLAY', stationId: targetId, volume: prefs.soundVolume },
+        () => void chrome.runtime.lastError
+      );
+    } catch {
+      audioLoading = false;
+      syncDockUI();
+    }
   }
 
   function stopAmbientAudio(updateUi = true) {
     audioPlaying = false;
-    if (audioLoopTimer) {
-      clearTimeout(audioLoopTimer);
-      audioLoopTimer = null;
+    audioLoading = false;
+    audioError = null;
+    try {
+      chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_STOP' }, () => void chrome.runtime.lastError);
+    } catch {
+      // Silencieux
     }
-    stopNoiseBed();
     if (updateUi) syncDockUI();
   }
 
+  function toggleRainOverlay() {
+    const next = !audioRain;
+    audioRain = next;
+    syncDockUI();
+    try {
+      chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_RAIN', enabled: next }, () => void chrome.runtime.lastError);
+    } catch {
+      // Silencieux
+    }
+  }
+
   function updateAudioVolume() {
-    if (audioMaster && audioCtx) {
-      const vol = Math.max(0, Math.min(1, (Number(prefs.soundVolume) || 45) / 100)) * 0.38;
-      audioMaster.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.06);
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'CINEMA_AUDIO_VOLUME', volume: prefs.soundVolume },
+        () => void chrome.runtime.lastError
+      );
+    } catch {
+      // Silencieux
     }
   }
 
@@ -1014,12 +715,15 @@
     const fsWithCheck = dockRoot.querySelector('.mt-fs-with-check');
 
     const fsActive = isPageFullscreen();
-    pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying);
+    pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying || audioLoading || audioRain);
     pop?.classList.toggle('is-open', popoverOpen);
-    if (btnMain) btnMain.title = ct('toggleTip');
+    if (btnMain) {
+      btnMain.classList.toggle('is-cinema-active', cinemaActive);
+      btnMain.title = ct('toggleTip');
+    }
     if (btnConfig) btnConfig.title = ct('customizeTip');
     if (btnSound) {
-      btnSound.classList.toggle('is-sound-active', audioPlaying);
+      btnSound.classList.toggle('is-sound-active', audioPlaying || audioLoading || audioRain);
       btnSound.title = ct('soundTip');
     }
     if (btnFs) {
@@ -1038,7 +742,7 @@
 
     dockRoot.querySelectorAll('.mt-mood-btn').forEach((btn) => {
       const id = btn.dataset.mood;
-      btn.classList.toggle('is-selected', prefs.soundMood === id && audioPlaying);
+      btn.classList.toggle('is-selected', prefs.soundMood === id && (audioPlaying || audioLoading));
       btn.classList.toggle('is-chosen', prefs.soundMood === id);
       btn.textContent = ct(id);
     });
@@ -1061,7 +765,8 @@
     const lblFsWith = dockRoot.querySelector('[data-lbl="fullscreenWithCinema"]');
     const lblSoundTitle = dockRoot.querySelector('[data-lbl="soundTitle"]');
     const lblVol = dockRoot.querySelector('[data-lbl="volume"]');
-    const lblLofi = dockRoot.querySelector('[data-lbl="lofiLive"]');
+    const rainBtn = dockRoot.querySelector('.mt-rain-btn');
+    const statusBadge = dockRoot.querySelector('.mt-sound-status');
     if (lblOp) lblOp.textContent = ct('opacity');
     if (lblMargin) lblMargin.textContent = ct('margin');
     if (lblColor) lblColor.textContent = ct('customColor');
@@ -1069,7 +774,25 @@
     if (lblFsWith) lblFsWith.textContent = ct('fullscreenWithCinema');
     if (lblSoundTitle) lblSoundTitle.textContent = ct('soundTitle');
     if (lblVol) lblVol.textContent = ct('volume');
-    if (lblLofi) lblLofi.textContent = ct('lofiLive');
+    if (rainBtn) {
+      rainBtn.classList.toggle('is-active', audioRain);
+      rainBtn.textContent = ct('rainLayer');
+    }
+    if (statusBadge) {
+      if (audioError) {
+        statusBadge.textContent = ct('liveErr');
+        statusBadge.className = 'mt-sound-status is-err';
+      } else if (audioLoading) {
+        statusBadge.textContent = ct('liveLoading');
+        statusBadge.className = 'mt-sound-status is-loading';
+      } else if (audioPlaying) {
+        statusBadge.textContent = `● ${ct('livePlaying')}`;
+        statusBadge.className = 'mt-sound-status is-live';
+      } else {
+        statusBadge.textContent = 'Alt + M';
+        statusBadge.className = 'mt-sound-status';
+      }
+    }
   }
 
   function createDock() {
@@ -1131,7 +854,7 @@
       .mt-icon-btn:active {
         transform: scale(0.94);
       }
-      .mt-cinema-pill.is-active .mt-cinema-toggle,
+      .mt-cinema-toggle.is-cinema-active,
       .mt-cinema-fs.is-fs-active,
       .mt-cinema-sound.is-sound-active {
         background: #f5b841;
@@ -1157,35 +880,53 @@
         grid-template-columns: repeat(3, 1fr);
         gap: 4px;
       }
-      .mt-lofi-btn {
+      .mt-sound-status {
+        font-size: 10px;
+        font-weight: 700;
+        color: #a8adb9;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+      .mt-sound-status.is-live {
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.15);
+        border-color: rgba(16, 185, 129, 0.35);
+      }
+      .mt-sound-status.is-loading {
+        color: #fcd34d;
+        background: rgba(245, 184, 65, 0.14);
+        border-color: rgba(245, 184, 65, 0.32);
+      }
+      .mt-sound-status.is-err {
+        color: #f87171;
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.32);
+      }
+      .mt-rain-btn {
         all: unset;
         box-sizing: border-box;
         width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        padding: 6px 8px;
-        border-radius: 8px;
-        font-size: 11px;
-        font-weight: 700;
-        color: #f4f4f6;
-        background: rgba(239, 68, 68, 0.14);
-        border: 1px solid rgba(239, 68, 68, 0.35);
+        text-align: center;
+        padding: 5px 8px;
+        border-radius: 7px;
+        font-size: 10.5px;
+        font-weight: 650;
+        color: #a8adb9;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.09);
         cursor: pointer;
-        transition: background 0.15s ease, border-color 0.15s ease;
+        transition: all 0.15s ease;
       }
-      .mt-lofi-btn:hover {
-        background: rgba(239, 68, 68, 0.24);
-        border-color: rgba(248, 113, 113, 0.65);
+      .mt-rain-btn:hover {
+        color: #f4f4f6;
+        border-color: rgba(96, 165, 250, 0.45);
       }
-      .mt-lofi-dot {
-        width: 6.5px;
-        height: 6.5px;
-        border-radius: 50%;
-        background: #ef4444;
-        box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
-        flex-shrink: 0;
+      .mt-rain-btn.is-active {
+        background: rgba(96, 165, 250, 0.16);
+        border-color: rgba(96, 165, 250, 0.55);
+        color: #93c5fd;
       }
       .mt-mood-btn {
         all: unset;
@@ -1492,17 +1233,17 @@
     fsWithLbl.dataset.lbl = 'fullscreenWithCinema';
     fsWithRow.append(fsWithCheck, fsWithLbl);
 
-    // Section Ambiance sonore (Chill, Épique, Triste, Pluie)
+    // Section Radio lecture 24/7 (6 vraies ambiances + layer pluie superposable)
     const soundBox = document.createElement('div');
     soundBox.className = 'mt-sound-box';
     const soundHead = document.createElement('div');
     soundHead.className = 'mt-sound-head';
     const soundTitle = document.createElement('span');
     soundTitle.dataset.lbl = 'soundTitle';
-    const soundKbd = document.createElement('span');
-    soundKbd.className = 'mt-pop-kbd';
-    soundKbd.textContent = 'Alt + M';
-    soundHead.append(soundTitle, soundKbd);
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'mt-sound-status';
+    statusBadge.textContent = 'Alt + M';
+    soundHead.append(soundTitle, statusBadge);
 
     const moodsGrid = document.createElement('div');
     moodsGrid.className = 'mt-moods-grid';
@@ -1512,12 +1253,12 @@
       mBtn.className = 'mt-mood-btn';
       mBtn.dataset.mood = mood;
       mBtn.addEventListener('click', () => {
-        if (prefs.soundMood === mood && audioPlaying) {
+        if (prefs.soundMood === mood && (audioPlaying || audioLoading)) {
           stopAmbientAudio();
         } else {
           prefs.soundMood = mood;
           savePrefs();
-          startAmbientAudio();
+          startAmbientAudio(mood);
         }
       });
       moodsGrid.appendChild(mBtn);
@@ -1546,26 +1287,12 @@
     volRange.addEventListener('change', savePrefs);
     volRow.append(volHead, volRange);
 
-    const lofiBtn = document.createElement('button');
-    lofiBtn.type = 'button';
-    lofiBtn.className = 'mt-lofi-btn';
-    const lofiDot = document.createElement('span');
-    lofiDot.className = 'mt-lofi-dot';
-    const lofiLbl = document.createElement('span');
-    lofiLbl.dataset.lbl = 'lofiLive';
-    const lofiExt = document.createElement('span');
-    lofiExt.textContent = '↗';
-    lofiBtn.append(lofiDot, lofiLbl, lofiExt);
-    lofiBtn.addEventListener('click', () => {
-      stopAmbientAudio();
-      try {
-        chrome.runtime.sendMessage({ type: 'OPEN_LOFI_PLAYER' }, () => void chrome.runtime.lastError);
-      } catch {
-        window.open('https://www.youtube.com/watch?v=jfKfPfyJRdk', '_blank', 'noopener,noreferrer');
-      }
-    });
+    const rainBtn = document.createElement('button');
+    rainBtn.type = 'button';
+    rainBtn.className = 'mt-rain-btn';
+    rainBtn.addEventListener('click', toggleRainOverlay);
 
-    soundBox.append(soundHead, moodsGrid, volRow, lofiBtn);
+    soundBox.append(soundHead, moodsGrid, volRow, rainBtn);
 
     pop.append(head, grid, customRow, opRow, mRow, soundBox, autoRow, fsWithRow);
 
@@ -1588,7 +1315,7 @@
     btnSound.appendChild(createSvgIcon('music'));
     btnSound.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (audioPlaying) stopAmbientAudio();
+      if (audioPlaying || audioLoading) stopAmbientAudio();
       else startAmbientAudio();
     });
 
@@ -1621,8 +1348,11 @@
     syncDockUI();
   }
 
-  function destroyAll() {
-    stopAmbientAudio(false);
+  function destroyAll({ stopMusic = false } = {}) {
+    if (stopMusic) {
+      stopAmbientAudio(false);
+      if (audioRain) toggleRainOverlay();
+    }
     setCinemaActive(false);
     popoverOpen = false;
     dockHost?.remove();
@@ -1658,7 +1388,7 @@
         togglePageFullscreen();
       } else if (k === 'm') {
         e.preventDefault();
-        if (audioPlaying) stopAmbientAudio();
+        if (audioPlaying || audioLoading) stopAmbientAudio();
         else startAmbientAudio();
       }
     }
@@ -1694,9 +1424,12 @@
       const nextEnabled = next.cinemaModeEnabled !== false;
       if (nextEnabled !== featureEnabled) {
         featureEnabled = nextEnabled;
-        if (!featureEnabled) destroyAll();
+        if (!featureEnabled) destroyAll({ stopMusic: true });
         else tryMount();
       }
+    }
+    if (changes[CINEMA_AUDIO_STATE_KEY]?.newValue) {
+      applyRemoteAudioState(changes[CINEMA_AUDIO_STATE_KEY].newValue);
     }
     if (changes[CINEMA_STORAGE_KEY]?.newValue) {
       prefs = { ...prefs, ...changes[CINEMA_STORAGE_KEY].newValue };
@@ -1718,7 +1451,13 @@
       featureEnabled = settings.cinemaModeEnabled !== false;
       if (res?.[CINEMA_STORAGE_KEY] && typeof res[CINEMA_STORAGE_KEY] === 'object') {
         prefs = { ...prefs, ...res[CINEMA_STORAGE_KEY] };
+        if (!SOUND_MOODS.includes(prefs.soundMood)) prefs.soundMood = 'lofi';
       }
+      chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_GET_STATE' }, (reply) => {
+        if (!chrome.runtime.lastError && reply?.ok && reply.state) {
+          applyRemoteAudioState(reply.state);
+        }
+      });
     } catch {
       // Valeurs par défaut
     }
