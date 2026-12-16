@@ -127,11 +127,11 @@
         transform: scale(0.92);
       }
       .mt-btn-play {
-        background: #38bdf8;
-        color: #0f172a;
+        background: #f5b841;
+        color: #0b0c10;
       }
       .mt-btn-play:hover {
-        background: #7dd3fc;
+        background: #fcd34d;
       }
       .mt-controls {
         display: none;
@@ -148,7 +148,7 @@
         font-size: 12px;
         font-weight: 700;
         line-height: 1;
-        color: #38bdf8;
+        color: #f5b841;
       }
     `;
 

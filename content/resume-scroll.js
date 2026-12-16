@@ -384,7 +384,7 @@
 
     el.style.transition = 'background-color 0.4s ease';
     el.style.borderRadius = '6px';
-    el.style.backgroundColor = 'rgba(56, 189, 248, 0.22)';
+    el.style.backgroundColor = 'rgba(245, 184, 65, 0.22)';
 
     setTimeout(() => {
       el.style.backgroundColor = prevBg || 'transparent';
@@ -495,14 +495,14 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        background: rgba(15, 23, 42, 0.94);
+        background: rgba(11, 12, 16, 0.94);
         backdrop-filter: blur(8px);
-        border: 1px solid rgba(56, 189, 248, 0.55);
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        border: 1px solid rgba(245, 184, 65, 0.65);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
         border-radius: 999px;
         padding: 6px 8px 6px 14px;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        color: #f8fafc;
+        color: #f4f4f6;
         animation: mt-fade-up 0.25s ease-out;
       }
       @keyframes mt-fade-up {
@@ -527,7 +527,7 @@
       .mt-arrow {
         font-size: 14px;
         line-height: 1;
-        color: #38bdf8;
+        color: #f5b841;
         font-weight: 800;
         animation: mt-bounce 1.4s infinite;
       }
