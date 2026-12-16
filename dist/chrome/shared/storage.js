@@ -318,6 +318,7 @@ export async function getSettings() {
     language: typeof merged.language === 'string' ? merged.language : 'en',
     theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',
+    profileName: typeof merged.profileName === 'string' ? sanitizeText(merged.profileName, 28) : '',
     openInSidePanel: Boolean(merged.openInSidePanel),
   };
 }

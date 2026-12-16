@@ -31,9 +31,20 @@ import {
   rankSeasonalForUser,
 } from '../shared/discover.js';
 import {
+  hasVerifiedBridgeSync,
+  loadCustomBridgesMap,
   resolveAdaptationBridge,
   saveCustomBridgePoint,
 } from '../shared/bridge.js';
+import {
+  buildLocalProfileSnapshot,
+  computeAffinity,
+  decodeProfileCode,
+  encodeProfileCode,
+  generateAffinityCardBlob,
+  generateProfileCardBlob,
+  generateRecommendationCardBlob,
+} from '../shared/social.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchConnectedAniListEntries,
@@ -122,7 +133,31 @@ const reviewViewMode = document.getElementById('review-view-mode');
 const reviewViewRating = document.getElementById('review-view-rating');
 const reviewViewText = document.getElementById('review-view-text');
 const btnCloseReview = document.getElementById('btn-close-review');
+const btnReviewRecoCard = document.getElementById('btn-review-reco-card');
 const btnEditReview = document.getElementById('btn-edit-review');
+
+const recoPanel = document.getElementById('reco-panel');
+const btnCloseReco = document.getElementById('btn-close-reco');
+const recoPreviewWrap = document.getElementById('reco-preview-wrap');
+const btnRecoDownload = document.getElementById('btn-reco-download');
+const btnRecoCopy = document.getElementById('btn-reco-copy');
+const btnRecoShare = document.getElementById('btn-reco-share');
+
+const btnOpenSocial = document.getElementById('btn-open-social');
+const socialPanel = document.getElementById('social-panel');
+const btnCloseSocial = document.getElementById('btn-close-social');
+const btnSocialTabProfile = document.getElementById('btn-social-tab-profile');
+const btnSocialTabAffinity = document.getElementById('btn-social-tab-affinity');
+const socialPaneProfile = document.getElementById('social-pane-profile');
+const socialPaneAffinity = document.getElementById('social-pane-affinity');
+const socialPseudoInput = document.getElementById('social-pseudo-input');
+const socialProfileSummary = document.getElementById('social-profile-summary');
+const btnCopyProfileCode = document.getElementById('btn-copy-profile-code');
+const btnProfilePng = document.getElementById('btn-profile-png');
+const btnProfileCopyImg = document.getElementById('btn-profile-copy-img');
+const affinityCodeInput = document.getElementById('affinity-code-input');
+const btnComputeAffinity = document.getElementById('btn-compute-affinity');
+const affinityResultEl = document.getElementById('affinity-result');
 
 const reviewEditMode = document.getElementById('review-edit-mode');
 const ratingInput = document.getElementById('rating-input');
@@ -296,6 +331,7 @@ let activeEditBookmark = null;
 let editDraftCoverUrl = null;
 let editDraftCustomCover = false;
 let activityLogCache = null;
+let customBridgesCache = {};
 
 function getFoldersList() {
   return Array.isArray(appSettings.folders) ? appSettings.folders : [];
@@ -1070,7 +1106,10 @@ function renderList() {
     const bmFolders = (Array.isArray(bm.folders) ? bm.folders : [])
       .map((fid) => foldersById.get(fid))
       .filter(Boolean);
-    const showBridgePill = bm.type === 'anime' && effectiveStatus === 'completed';
+    const showBridgePill =
+      bm.type === 'anime' &&
+      effectiveStatus === 'completed' &&
+      hasVerifiedBridgeSync(bm, customBridgesCache);
 
     if (statusBadge || releaseBadge || hasRating || bmFolders.length > 0 || showBridgePill) {
       const badgesRow = document.createElement('div');
@@ -1220,6 +1259,17 @@ function renderList() {
         menu.appendChild(itemBridge);
       }
 
+      const itemShare = document.createElement('button');
+      itemShare.type = 'button';
+      itemShare.className = 'status-menu-item';
+      itemShare.textContent = t('statsShare');
+      itemShare.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeAllStatusMenus();
+        openRecoPanel(bm);
+      });
+      menu.appendChild(itemShare);
+
       const availableFolders = getFoldersList();
       if (availableFolders.length > 0) {
         const divTop = document.createElement('div');
@@ -1326,6 +1376,8 @@ const ALL_PANELS = [
   manualPanel,
   discoverPanel,
   bridgePanel,
+  recoPanel,
+  socialPanel,
   editPanel,
   foldersPanel,
   mergePanel,
@@ -2808,6 +2860,8 @@ async function renderBridgePanel(bm, { force = false } = {}) {
         volume: src.kind === 'ln' && volInput.value.trim() ? Number(volInput.value) : null,
         arc: src.arcName || '',
       });
+      customBridgesCache = await loadCustomBridgesMap();
+      renderList();
       showStatus(t('bridgePointSaved'));
       await renderBridgePanel(bm);
     });
@@ -2905,6 +2959,504 @@ btnCloseBridge?.addEventListener('click', () => {
   activeBridgeBookmark = null;
   activeBridgeSeasonOverride = null;
   bridgePanel?.classList.add('hidden');
+});
+
+// --- Social Studio : Carte de Recommandation PNG, Profil Partageable & Affinité ---
+let activeRecoBookmark = null;
+let activeRecoBlob = null;
+let activeRecoPreviewUrl = null;
+let activeSocialTab = 'profile';
+let lastAffinityResult = null;
+let lastFriendProfile = null;
+
+function getDisplayPseudo() {
+  const custom = (appSettings.profileName || '').trim();
+  if (custom) return custom;
+  const alTxt = anilistStatusText?.textContent || '';
+  const malTxt = malStatusText?.textContent || '';
+  for (const raw of [alTxt, malTxt]) {
+    const m = raw.match(/:\s*(.+)$/);
+    if (m && m[1] && !/non connect|not connect/i.test(m[1])) {
+      return m[1].trim().slice(0, 28);
+    }
+  }
+  return t('socialDefaultPseudo');
+}
+
+function getBookmarkStatusLabelForCard(bm) {
+  const map = {
+    watching: 'statusWatching',
+    completed: 'statusCompleted',
+    on_hold: 'statusOnHold',
+    dropped: 'statusDropped',
+    planning: 'statusPlanning',
+  };
+  return t(map[getEffectiveStatus(bm)] || 'statusWatching');
+}
+
+async function openRecoPanel(bm) {
+  if (!bm || !recoPanel || !recoPreviewWrap) return;
+  closeAllPanels();
+  activeRecoBookmark = bm;
+  activeRecoBlob = null;
+  if (activeRecoPreviewUrl) {
+    URL.revokeObjectURL(activeRecoPreviewUrl);
+    activeRecoPreviewUrl = null;
+  }
+
+  recoPreviewWrap.textContent = t('socialGeneratingCard');
+  recoPanel.classList.remove('hidden');
+
+  const isVideo = VIDEO_CATEGORIES.has(bm.type);
+  const progressLabel = `${isVideo ? t('unitEpShort') : t('unitChShort')} ${bm.chapter ?? 0}`;
+
+  try {
+    const blob = await generateRecommendationCardBlob(bm, {
+      pseudo: getDisplayPseudo(),
+      categoryLabel: getCategoryLabel(bm.type),
+      statusLabel: getBookmarkStatusLabelForCard(bm),
+      progressLabel,
+      ratingText: bm.rating !== null && bm.rating !== undefined ? formatRating(bm.rating) : '',
+      fallbackQuote: t('socialRecoFallbackQuote'),
+      recommendedByText: t('socialRecommendedBy'),
+      watermark: t('watermark'),
+    });
+    if (activeRecoBookmark?.id !== bm.id) return;
+    activeRecoBlob = blob;
+    activeRecoPreviewUrl = URL.createObjectURL(blob);
+    recoPreviewWrap.replaceChildren();
+    const img = document.createElement('img');
+    img.src = activeRecoPreviewUrl;
+    img.alt = bm.title;
+    recoPreviewWrap.appendChild(img);
+  } catch {
+    recoPreviewWrap.textContent = t('statsGenerateErr');
+  }
+}
+
+btnCloseReco?.addEventListener('click', () => {
+  activeRecoBookmark = null;
+  recoPanel?.classList.add('hidden');
+});
+
+btnReviewRecoCard?.addEventListener('click', () => {
+  if (activeReviewBookmark) openRecoPanel(activeReviewBookmark);
+});
+
+btnRecoDownload?.addEventListener('click', () => {
+  if (!activeRecoBlob || !activeRecoBookmark) return;
+  const url = URL.createObjectURL(activeRecoBlob);
+  const a = document.createElement('a');
+  const slug = normalizeTitleKey(activeRecoBookmark.title).replace(/\s+/g, '-') || 'recommendation';
+  a.href = url;
+  a.download = `reco-${slug}.png`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showStatus(t('statsDownloaded'));
+});
+
+btnRecoCopy?.addEventListener('click', async () => {
+  if (!activeRecoBlob) return;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': activeRecoBlob })]);
+    showStatus(t('statsCopied'));
+  } catch {
+    showStatus(t('statsCopyErr'), true);
+  }
+});
+
+btnRecoShare?.addEventListener('click', async () => {
+  if (!activeRecoBlob || !activeRecoBookmark) return;
+  try {
+    const file = new File([activeRecoBlob], 'recommendation.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: activeRecoBookmark.title,
+        text: t('socialRecommendedBy').replace('{name}', getDisplayPseudo()),
+        files: [file],
+      });
+    } else {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': activeRecoBlob })]);
+      showStatus(t('statsShareFallback'));
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') showStatus(t('statsShareErr'), true);
+  }
+});
+
+async function buildCurrentUserProfileSnapshot() {
+  const videoItems = allBookmarks.filter((bm) => VIDEO_CATEGORIES.has(bm.type));
+  const watchInfo = computeVideoWatchTime(videoItems);
+  const watchHours = Math.round((watchInfo?.totalMinutes || 0) / 60);
+  const act = computeActivityStats(activityLogCache, 'reading', []);
+
+  // Réutilise les genres en cache s'ils existent (0 requête réseau bloquante)
+  let topGenres = (cachedTasteProfile?.topGenres || []).map((g) => g.name);
+  if (topGenres.length === 0) {
+    try {
+      const res = await chrome.storage.local.get('taste_profile_v1');
+      topGenres = (res?.taste_profile_v1?.topGenres || []).map((g) => g.name);
+    } catch {
+      topGenres = [];
+    }
+  }
+
+  return buildLocalProfileSnapshot({
+    pseudo: getDisplayPseudo(),
+    bookmarks: allBookmarks,
+    genres: topGenres,
+    streak: act.currentStreak || 0,
+    watchHours,
+  });
+}
+
+async function renderSocialProfilePane() {
+  if (!socialProfileSummary) return;
+  if (socialPseudoInput) {
+    socialPseudoInput.value = appSettings.profileName || '';
+  }
+  const snap = await buildCurrentUserProfileSnapshot();
+
+  socialProfileSummary.replaceChildren();
+  const kpis = document.createElement('div');
+  kpis.className = 'social-mini-kpis';
+  const entries = [
+    [String(snap.stats.works), t('statsWorks')],
+    [String(snap.stats.chapters), t('statsChapters')],
+    [String(snap.stats.episodes), t('statsEpisodes')],
+    [`${snap.stats.watchHours}h`, t('socialHoursShort')],
+  ];
+  for (const [val, lbl] of entries) {
+    const cell = document.createElement('div');
+    cell.className = 'social-mini-kpi';
+    const v = document.createElement('span');
+    v.className = 'social-mini-kpi-val';
+    v.textContent = val;
+    const l = document.createElement('span');
+    l.className = 'social-mini-kpi-lbl';
+    l.textContent = lbl;
+    cell.append(v, l);
+    kpis.appendChild(cell);
+  }
+  socialProfileSummary.appendChild(kpis);
+
+  if (snap.genres.length > 0) {
+    const chips = document.createElement('div');
+    chips.className = 'discover-reasons';
+    for (const g of snap.genres) {
+      const tag = document.createElement('span');
+      tag.className = 'discover-reason-tag';
+      tag.textContent = g;
+      chips.appendChild(tag);
+    }
+    socialProfileSummary.appendChild(chips);
+  }
+}
+
+function getAffinityTierLabel(tier) {
+  const map = {
+    soulmates: 'affinityTierSoulmates',
+    synergy: 'affinityTierSynergy',
+    complementary: 'affinityTierComplementary',
+    different: 'affinityTierDifferent',
+  };
+  return t(map[tier] || 'affinityTierComplementary');
+}
+
+function renderAffinityResults(mySnap, friendSnap, affinity) {
+  if (!affinityResultEl) return;
+  lastAffinityResult = affinity;
+  lastFriendProfile = friendSnap;
+
+  affinityResultEl.classList.remove('hidden');
+  affinityResultEl.replaceChildren();
+
+  // Hero card avec jauge SVG circulaire
+  const hero = document.createElement('div');
+  hero.className = 'affinity-hero-card';
+
+  const ringWrap = document.createElement('div');
+  ringWrap.className = 'affinity-ring-wrap';
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'affinity-ring-svg');
+  svg.setAttribute('viewBox', '0 0 68 68');
+  const r = 28;
+  const circ = 2 * Math.PI * r;
+
+  const bgC = document.createElementNS(ns, 'circle');
+  bgC.setAttribute('class', 'affinity-ring-bg');
+  bgC.setAttribute('cx', '34');
+  bgC.setAttribute('cy', '34');
+  bgC.setAttribute('r', String(r));
+
+  const fgC = document.createElementNS(ns, 'circle');
+  fgC.setAttribute('class', `affinity-ring-fg${affinity.score >= 80 ? ' is-high' : ''}`);
+  fgC.setAttribute('cx', '34');
+  fgC.setAttribute('cy', '34');
+  fgC.setAttribute('r', String(r));
+  fgC.setAttribute('stroke-dasharray', String(circ));
+  fgC.setAttribute('stroke-dashoffset', String(circ * (1 - affinity.score / 100)));
+  svg.append(bgC, fgC);
+
+  const pct = document.createElement('span');
+  pct.className = 'affinity-ring-pct';
+  pct.textContent = `${affinity.score}%`;
+  ringWrap.append(svg, pct);
+
+  const heroBody = document.createElement('div');
+  heroBody.className = 'affinity-hero-body';
+  const names = document.createElement('div');
+  names.className = 'affinity-names';
+  names.textContent = `${mySnap.name} × ${friendSnap.name}`;
+  const tierEl = document.createElement('div');
+  tierEl.className = 'affinity-tier';
+  tierEl.textContent = getAffinityTierLabel(affinity.tier);
+  const sub = document.createElement('div');
+  sub.className = 'affinity-sub';
+  sub.textContent = t('affinitySharedCount').replace('{n}', String(affinity.sharedCount));
+  heroBody.append(names, tierEl, sub);
+
+  if (affinity.sharedGenres.length > 0) {
+    const gRow = document.createElement('div');
+    gRow.className = 'discover-reasons';
+    for (const g of affinity.sharedGenres.slice(0, 4)) {
+      const pill = document.createElement('span');
+      pill.className = 'discover-reason-tag';
+      pill.textContent = g;
+      gRow.appendChild(pill);
+    }
+    heroBody.appendChild(gRow);
+  }
+
+  hero.append(ringWrap, heroBody);
+  affinityResultEl.appendChild(hero);
+
+  // Boutons export Carte Duel PNG
+  const exportRow = document.createElement('div');
+  exportRow.className = 'social-dual-row';
+
+  const makeAffinityBlob = () =>
+    generateAffinityCardBlob(mySnap.name, friendSnap.name, affinity, {
+      tierLabel: getAffinityTierLabel(affinity.tier),
+      labels: {
+        affinityTitle: t('socialTabAffinity'),
+        sharedSummary: t('affinitySharedCount'),
+        sharedWorks: t('affinitySharedWorks'),
+      },
+      formatRatingFn: formatRating,
+      watermark: t('watermark'),
+    });
+
+  const btnDuelPng = document.createElement('button');
+  btnDuelPng.type = 'button';
+  btnDuelPng.className = 'btn-secondary';
+  btnDuelPng.textContent = t('affinityExportPng');
+  btnDuelPng.addEventListener('click', async () => {
+    try {
+      const blob = await makeAffinityBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `affinity-${affinity.score}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus(t('statsDownloaded'));
+    } catch {
+      showStatus(t('statsGenerateErr'), true);
+    }
+  });
+
+  const btnDuelCopy = document.createElement('button');
+  btnDuelCopy.type = 'button';
+  btnDuelCopy.className = 'btn-secondary';
+  btnDuelCopy.textContent = t('statsCopy');
+  btnDuelCopy.addEventListener('click', async () => {
+    try {
+      const blob = await makeAffinityBlob();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showStatus(t('statsCopied'));
+    } catch {
+      showStatus(t('statsCopyErr'), true);
+    }
+  });
+
+  exportRow.append(btnDuelPng, btnDuelCopy);
+  affinityResultEl.appendChild(exportRow);
+
+  // Œuvres en commun
+  if (affinity.sharedWorks.length > 0) {
+    const h = document.createElement('h4');
+    h.className = 'affinity-section-title';
+    h.textContent = t('affinitySharedWorks');
+    affinityResultEl.appendChild(h);
+
+    const list = document.createElement('div');
+    list.className = 'affinity-shared-list';
+    for (const w of affinity.sharedWorks.slice(0, 6)) {
+      const row = document.createElement('div');
+      row.className = 'affinity-row';
+      const titleEl = document.createElement('span');
+      titleEl.className = 'affinity-row-title';
+      titleEl.textContent = w.title;
+      const sc = document.createElement('span');
+      sc.className = 'affinity-row-scores';
+      const r1 = w.myRating !== null ? formatRating(w.myRating) : '—';
+      const r2 = w.friendRating !== null ? formatRating(w.friendRating) : '—';
+      sc.textContent = `${r1} · ${r2}`;
+      sc.title = `${mySnap.name}: ${r1} / ${friendSnap.name}: ${r2}`;
+      row.append(titleEl, sc);
+      list.appendChild(row);
+    }
+    affinityResultEl.appendChild(list);
+  }
+
+  // Pépites de l'ami que tu n'as pas encore vues
+  if (affinity.friendGems.length > 0) {
+    const h2 = document.createElement('h4');
+    h2.className = 'affinity-section-title';
+    h2.textContent = t('affinityFriendGems').replace('{name}', friendSnap.name);
+    affinityResultEl.appendChild(h2);
+
+    const list2 = document.createElement('div');
+    list2.className = 'affinity-shared-list';
+    for (const gem of affinity.friendGems.slice(0, 5)) {
+      const row = document.createElement('div');
+      row.className = 'affinity-row';
+      const titleEl = document.createElement('span');
+      titleEl.className = 'affinity-row-title';
+      titleEl.textContent = gem.rating !== null
+        ? `${gem.title} (★ ${formatRating(gem.rating)})`
+        : gem.title;
+
+      const btnAdd = document.createElement('button');
+      btnAdd.type = 'button';
+      btnAdd.className = 'btn-primary btn-small';
+      btnAdd.textContent = `+ ${t('discoverPlanBtn')}`;
+      btnAdd.addEventListener('click', async () => {
+        btnAdd.disabled = true;
+        try {
+          const searchUrl = `https://anilist.co/search/${gem.type === 'anime' ? 'anime' : 'manga'}?search=${encodeURIComponent(gem.title)}`;
+          const saved = await upsertBookmark({
+            title: gem.title,
+            chapter: 0,
+            type: gem.type || 'other',
+            status: 'planning',
+            url: searchUrl,
+          });
+          notifyTrackerSync(saved, { allowAutoComplete: false });
+          await loadBookmarks();
+          btnAdd.textContent = `✓ ${t('discoverInLibrary')}`;
+          btnAdd.className = 'btn-small';
+          showStatus(t('discoverPlannedToast').replace('{title}', gem.title));
+        } catch (err) {
+          btnAdd.disabled = false;
+          showStatus(err?.message || t('errSave'), true);
+        }
+      });
+
+      row.append(titleEl, btnAdd);
+      list2.appendChild(row);
+    }
+    affinityResultEl.appendChild(list2);
+  }
+}
+
+function switchSocialTab(tab) {
+  activeSocialTab = tab === 'affinity' ? 'affinity' : 'profile';
+  const isProf = activeSocialTab === 'profile';
+  btnSocialTabProfile?.classList.toggle('active', isProf);
+  btnSocialTabAffinity?.classList.toggle('active', !isProf);
+  socialPaneProfile?.classList.toggle('hidden', !isProf);
+  socialPaneAffinity?.classList.toggle('hidden', isProf);
+  if (isProf) renderSocialProfilePane();
+}
+
+btnOpenSocial?.addEventListener('click', () => {
+  closeAllPanels();
+  socialPanel?.classList.remove('hidden');
+  switchSocialTab(activeSocialTab);
+});
+
+btnCloseSocial?.addEventListener('click', () => socialPanel?.classList.add('hidden'));
+btnSocialTabProfile?.addEventListener('click', () => switchSocialTab('profile'));
+btnSocialTabAffinity?.addEventListener('click', () => switchSocialTab('affinity'));
+
+socialPseudoInput?.addEventListener('change', async () => {
+  const val = socialPseudoInput.value.trim().slice(0, 28);
+  appSettings = await saveSettings({ profileName: val });
+});
+
+btnCopyProfileCode?.addEventListener('click', async () => {
+  try {
+    const val = (socialPseudoInput?.value || '').trim().slice(0, 28);
+    if (val !== (appSettings.profileName || '')) {
+      appSettings = await saveSettings({ profileName: val });
+    }
+    const snap = await buildCurrentUserProfileSnapshot();
+    const code = encodeProfileCode(snap);
+    await navigator.clipboard.writeText(code);
+    showStatus(t('socialCodeCopied'));
+  } catch {
+    showStatus(t('statsCopyErr'), true);
+  }
+});
+
+async function createCurrentProfileBlob() {
+  const snap = await buildCurrentUserProfileSnapshot();
+  return generateProfileCardBlob(snap, {
+    labels: {
+      passportKicker: t('socialPassportKicker'),
+      works: t('statsWorks'),
+      chapters: t('statsChapters'),
+      episodes: t('statsEpisodes'),
+      hours: t('socialHoursShort'),
+      topFavorites: t('statsTopRated'),
+    },
+    formatRatingFn: formatRating,
+    watermark: t('watermark'),
+  });
+}
+
+btnProfilePng?.addEventListener('click', async () => {
+  try {
+    const blob = await createCurrentProfileBlob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `profile-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showStatus(t('statsDownloaded'));
+  } catch {
+    showStatus(t('statsGenerateErr'), true);
+  }
+});
+
+btnProfileCopyImg?.addEventListener('click', async () => {
+  try {
+    const blob = await createCurrentProfileBlob();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    showStatus(t('statsCopied'));
+  } catch {
+    showStatus(t('statsCopyErr'), true);
+  }
+});
+
+btnComputeAffinity?.addEventListener('click', async () => {
+  const raw = (affinityCodeInput?.value || '').trim();
+  if (!raw) {
+    showStatus(t('affinityInvalidCode'), true);
+    return;
+  }
+  try {
+    const friendSnap = decodeProfileCode(raw);
+    const mySnap = await buildCurrentUserProfileSnapshot();
+    const affinity = computeAffinity(mySnap, friendSnap);
+    renderAffinityResults(mySnap, friendSnap, affinity);
+  } catch {
+    showStatus(t('affinityInvalidCode'), true);
+  }
 });
 
 // --- Ajout manuel ---
@@ -5516,6 +6068,7 @@ async function initPopup() {
   }
   applySettingsToUI();
   await loadSeenReleases();
+  customBridgesCache = await loadCustomBridgesMap();
   activityLogCache = await getActivityLog();
   await loadBookmarks();
   await checkFirefoxHostPermissions();

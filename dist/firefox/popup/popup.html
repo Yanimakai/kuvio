@@ -266,6 +266,15 @@
       <div id="review-view-text" class="review-full-text"></div>
       <div class="panel-actions">
         <button id="btn-close-review" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+        <button id="btn-review-reco-card" class="btn-secondary has-icon" type="button">
+          <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="2.5"/>
+            <circle cx="6" cy="12" r="2.5"/>
+            <circle cx="18" cy="19" r="2.5"/>
+            <path d="m8.3 13.3 7.4 4.4M15.7 6.3l-7.4 4.4"/>
+          </svg>
+          <span data-i18n="socialRecoShort">Card</span>
+        </button>
         <button id="btn-edit-review" class="btn-primary" type="button" data-i18n="btnEdit">Edit</button>
       </div>
     </div>
@@ -307,6 +316,107 @@
         <button id="btn-cancel-review" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
         <button id="btn-save-review" class="btn-primary" type="button" data-i18n="btnSave">Save</button>
       </div>
+    </div>
+  </section>
+
+  <section id="reco-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="socialRecoHeading">Recommendation Card</h2>
+      <button id="btn-close-reco" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div id="reco-preview-wrap" class="reco-preview-wrap"></div>
+
+    <div class="stats-actions">
+      <button id="btn-reco-download" class="btn-primary has-icon" type="button">
+        <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12m0 0-4-4m4 4 4-4M5 20h14"/>
+        </svg>
+        <span data-i18n="statsDownload">PNG</span>
+      </button>
+      <button id="btn-reco-copy" class="btn-secondary has-icon" type="button">
+        <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="11" height="11" rx="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        <span data-i18n="statsCopy">Copy</span>
+      </button>
+      <button id="btn-reco-share" class="btn-secondary has-icon" type="button">
+        <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="2.5"/>
+          <circle cx="6" cy="12" r="2.5"/>
+          <circle cx="18" cy="19" r="2.5"/>
+          <path d="m8.3 13.3 7.4 4.4M15.7 6.3l-7.4 4.4"/>
+        </svg>
+        <span data-i18n="statsShare">Share</span>
+      </button>
+    </div>
+  </section>
+
+  <section id="social-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="socialHeading">Profile &amp; Affinity</h2>
+      <button id="btn-close-social" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div class="stats-mode-tabs">
+      <button id="btn-social-tab-profile" class="stats-mode-btn active" type="button" data-i18n="socialTabProfile">
+        My Profile
+      </button>
+      <button id="btn-social-tab-affinity" class="stats-mode-btn" type="button" data-i18n="socialTabAffinity">
+        Friend Affinity
+      </button>
+    </div>
+
+    <!-- ONGLET 1 : MON PROFIL PARTAGEABLE -->
+    <div id="social-pane-profile" class="discover-pane">
+      <div class="settings-card">
+        <div class="field" style="margin: 0;">
+          <label for="social-pseudo-input" data-i18n="socialPseudoLabel">Display name</label>
+          <input id="social-pseudo-input" type="text" maxlength="28" placeholder="e.g. Alex" data-i18n-placeholder="socialPseudoPlaceholder" />
+        </div>
+        <div id="social-profile-summary" class="social-profile-summary"></div>
+        <div class="social-btn-stack">
+          <button id="btn-copy-profile-code" class="btn-primary has-icon" type="button">
+            <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span data-i18n="socialCopyCodeBtn">Copy profile share code</span>
+          </button>
+          <div class="social-dual-row">
+            <button id="btn-profile-png" class="btn-secondary has-icon" type="button">
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M5 20h14"/>
+              </svg>
+              <span data-i18n="socialProfilePngBtn">Profile PNG</span>
+            </button>
+            <button id="btn-profile-copy-img" class="btn-secondary has-icon" type="button">
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span data-i18n="statsCopy">Copy</span>
+            </button>
+          </div>
+        </div>
+        <p class="tl-hint" style="margin: 0;" data-i18n="socialCodeHint">Send your profile code to a friend so they can compute your Affinity Score (100% private, no server).</p>
+      </div>
+    </div>
+
+    <!-- ONGLET 2 : SCORE D'AFFINITÉ ENTRE AMIS -->
+    <div id="social-pane-affinity" class="discover-pane hidden">
+      <div class="settings-card">
+        <div class="field" style="margin: 0;">
+          <label for="affinity-code-input" data-i18n="affinityPasteLabel">Paste a friend's profile code (MT1-...)</label>
+          <textarea id="affinity-code-input" rows="3" placeholder="MT1-..." spellcheck="false"></textarea>
+        </div>
+        <button id="btn-compute-affinity" class="btn-primary" type="button" data-i18n="affinityComputeBtn">
+          Compare our tastes
+        </button>
+      </div>
+
+      <div id="affinity-result" class="affinity-result hidden"></div>
     </div>
   </section>
 
@@ -407,6 +517,14 @@
       <h3 class="stats-subtitle" data-i18n="statsTopRated">Top Rated</h3>
       <div id="stats-top-list" class="stats-top-list"></div>
     </div>
+
+    <button id="btn-open-social" class="btn-social-banner" type="button">
+      <div class="btn-social-banner-left">
+        <span class="btn-social-banner-title" data-i18n="socialBannerTitle">Profile &amp; Friend Affinity</span>
+        <span class="btn-social-banner-sub" data-i18n="socialBannerSub">Share your profile code &amp; compare tastes (%)</span>
+      </div>
+      <span class="btn-social-banner-arrow" aria-hidden="true">→</span>
+    </button>
 
     <div class="stats-actions">
       <button id="btn-stats-download" class="btn-secondary has-icon" type="button">

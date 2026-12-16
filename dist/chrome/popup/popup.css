@@ -3544,3 +3544,272 @@ html[data-theme="light"] .bridge-callout-value {
   padding: 0 9px;
   font-size: 10.5px;
 }
+
+/* ==========================================================================
+   Social Studio — Profile Share, Recommendation Card & Friend Affinity
+   ========================================================================== */
+
+.btn-social-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--accent-bg) 0%, var(--surface-1) 70%);
+  border: 1px solid var(--accent-border);
+  text-align: left;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.btn-social-banner:hover {
+  border-color: var(--accent-border-hover);
+  background: linear-gradient(135deg, var(--accent-bg-hover) 0%, var(--surface-2) 75%);
+}
+
+.btn-social-banner-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.btn-social-banner-title {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--accent-bright);
+}
+
+html[data-theme="light"] .btn-social-banner-title {
+  color: var(--accent);
+}
+
+.btn-social-banner-sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.btn-social-banner-arrow {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.reco-preview-wrap {
+  margin-bottom: 12px;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reco-preview-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.social-profile-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.social-mini-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.social-mini-kpi {
+  padding: 7px 4px;
+  border-radius: 8px;
+  background: var(--surface-0);
+  border: 1px solid var(--border);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.social-mini-kpi-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.social-mini-kpi-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.social-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.social-btn-stack > button {
+  width: 100%;
+  height: 32px;
+}
+
+.social-dual-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.social-dual-row > button {
+  height: 31px;
+}
+
+/* Affinity Results */
+.affinity-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.affinity-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent-bg) 0%, var(--surface-1) 70%);
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--shadow-card);
+}
+
+.affinity-ring-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.affinity-ring-svg {
+  width: 68px;
+  height: 68px;
+  transform: rotate(-90deg);
+}
+
+.affinity-ring-bg {
+  fill: none;
+  stroke: var(--surface-3);
+  stroke-width: 6;
+}
+
+.affinity-ring-fg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+
+.affinity-ring-fg.is-high {
+  stroke: var(--success);
+}
+
+.affinity-ring-pct {
+  position: absolute;
+  font-size: 16px;
+  font-weight: 850;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.affinity-hero-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.affinity-names {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.affinity-tier {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--accent-bright);
+}
+
+html[data-theme="light"] .affinity-tier {
+  color: var(--accent);
+}
+
+.affinity-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.affinity-section-title {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.affinity-shared-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.affinity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.affinity-row-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.affinity-row-scores {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}

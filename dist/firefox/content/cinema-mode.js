@@ -224,8 +224,29 @@
     },
   };
 
+  const SOUND_MOODS = ['chill', 'epic', 'sad', 'rain'];
+
+  const SOUND_I18N = {
+    en: { soundTip: 'Ambient music (Alt + M)', soundTitle: 'Background music', chill: 'Chill', epic: 'Epic', sad: 'Sad', rain: 'Rain', volume: 'Volume' },
+    fr: { soundTip: 'Musique d\'ambiance (Alt + M)', soundTitle: 'Ambiance sonore', chill: 'Chill', epic: 'Épique', sad: 'Triste', rain: 'Pluie', volume: 'Volume' },
+    zh: { soundTip: '背景氛围音乐 (Alt + M)', soundTitle: '背景音乐', chill: '轻松', epic: '史诗', sad: '伤感', rain: '雨声', volume: '音量' },
+    es: { soundTip: 'Música ambiental (Alt + M)', soundTitle: 'Música de fondo', chill: 'Chill', epic: 'Épica', sad: 'Triste', rain: 'Lluvia', volume: 'Volumen' },
+    ar: { soundTip: 'موسيقى خلفية (Alt + M)', soundTitle: 'موسيقى الأجواء', chill: 'هادئ', epic: 'ملحمي', sad: 'حزين', rain: 'مطر', volume: 'الصوت' },
+    pt: { soundTip: 'Música ambiente (Alt + M)', soundTitle: 'Música de fundo', chill: 'Chill', epic: 'Épica', sad: 'Triste', rain: 'Chuva', volume: 'Volume' },
+    id: { soundTip: 'Musik latar (Alt + M)', soundTitle: 'Musik suasana', chill: 'Santai', epic: 'Epik', sad: 'Sedih', rain: 'Hujan', volume: 'Volume' },
+    ja: { soundTip: 'BGM再生 (Alt + M)', soundTitle: '読書BGM', chill: 'チル', epic: '壮大', sad: '切ない', rain: '雨音', volume: '音量' },
+    ru: { soundTip: 'Фоновая музыка (Alt + M)', soundTitle: 'Атмосферный звук', chill: 'Чилл', epic: 'Эпик', sad: 'Грусть', rain: 'Дождь', volume: 'Громкость' },
+    de: { soundTip: 'Hintergrundmusik (Alt + M)', soundTitle: 'Ambiente-Sound', chill: 'Chill', epic: 'Episch', sad: 'Traurig', rain: 'Regen', volume: 'Lautstärke' },
+    it: { soundTip: 'Musica di sottofondo (Alt + M)', soundTitle: 'Atmosfera sonora', chill: 'Chill', epic: 'Epica', sad: 'Triste', rain: 'Pioggia', volume: 'Volume' },
+  };
+
   let currentLang = 'en';
-  const ct = (key) => CINEMA_I18N[currentLang]?.[key] || CINEMA_I18N.en[key];
+  const ct = (key) =>
+    CINEMA_I18N[currentLang]?.[key] ||
+    SOUND_I18N[currentLang]?.[key] ||
+    CINEMA_I18N.en[key] ||
+    SOUND_I18N.en[key] ||
+    key;
 
   let featureEnabled = true;
   let cinemaActive = false;
@@ -237,7 +258,238 @@
     customColor: '#12101a',
     autoEnable: false,
     fullscreenWithCinema: false,
+    soundMood: 'chill',
+    soundVolume: 45,
   };
+
+  // --- Moteur audio procédural libre de droits (100% hors-ligne, Web Audio API) ---
+  let audioCtx = null;
+  let audioMaster = null;
+  let audioDelay = null;
+  let audioPlaying = false;
+  let audioLoopTimer = null;
+  let audioNoiseNode = null;
+  let audioStep = 0;
+
+  function createPinkNoiseBuffer(ctx, durationSec = 4) {
+    const length = Math.floor(ctx.sampleRate * durationSec);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const output = buffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+      b6 = white * 0.115926;
+    }
+    return buffer;
+  }
+
+  function ensureAudioEngine() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      audioCtx = new Ctx();
+      audioMaster = audioCtx.createGain();
+      audioMaster.gain.value = Math.max(0.01, (Number(prefs.soundVolume) || 45) / 100) * 0.38;
+
+      // Écho / réverbération douce stéréo
+      audioDelay = audioCtx.createDelay(1.2);
+      audioDelay.delayTime.value = 0.36;
+      const fb = audioCtx.createGain();
+      fb.gain.value = 0.32;
+      const damp = audioCtx.createBiquadFilter();
+      damp.type = 'lowpass';
+      damp.frequency.value = 1800;
+
+      audioDelay.connect(damp);
+      damp.connect(fb);
+      fb.connect(audioDelay);
+      damp.connect(audioMaster);
+      audioMaster.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return true;
+  }
+
+  function playSoftVoice(freq, { startOffset = 0, duration = 4.2, wave = 'sine', gain = 0.12, cutoff = 1200, detune = 0 } = {}) {
+    if (!audioCtx || !audioMaster) return;
+    const now = audioCtx.currentTime + startOffset;
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const env = audioCtx.createGain();
+
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now);
+    if (detune) osc.detune.setValueAtTime(detune, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, now);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + Math.min(0.9, duration * 0.25));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(filter);
+    filter.connect(env);
+    env.connect(audioMaster);
+    env.connect(audioDelay);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.08);
+  }
+
+  function startNoiseBed(cutoffHz, gainVal) {
+    stopNoiseBed();
+    if (!audioCtx || !audioMaster) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = createPinkNoiseBuffer(audioCtx, 5);
+    src.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoffHz;
+
+    const g = audioCtx.createGain();
+    g.gain.value = gainVal;
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(audioMaster);
+    src.start();
+    audioNoiseNode = { src, gain: g };
+  }
+
+  function stopNoiseBed() {
+    if (audioNoiseNode) {
+      try {
+        audioNoiseNode.src.stop();
+        audioNoiseNode.src.disconnect();
+      } catch {
+        // Silencieux
+      }
+      audioNoiseNode = null;
+    }
+  }
+
+  function scheduleSoundStep() {
+    if (!audioPlaying || !audioCtx) return;
+    const mood = prefs.soundMood || 'chill';
+
+    if (mood === 'chill') {
+      // Progression Lo-Fi chaleureuse : Fmaj7 -> Em7 -> Dm7 -> Cmaj7
+      const chords = [
+        [174.61, 220.0, 261.63, 329.63],
+        [164.81, 196.0, 246.94, 293.66],
+        [146.83, 174.61, 220.0, 261.63],
+        [130.81, 164.81, 196.0, 246.94],
+      ];
+      const ch = chords[audioStep % chords.length];
+      ch.forEach((f, idx) => {
+        playSoftVoice(f, { startOffset: idx * 0.08, duration: 4.4, wave: 'triangle', gain: 0.065, cutoff: 950, detune: idx % 2 ? 4 : -4 });
+      });
+      // Note haute douce type Rhodes
+      const melody = [523.25, 493.88, 440.0, 392.0, 587.33, 523.25];
+      playSoftVoice(melody[audioStep % melody.length], { startOffset: 1.5, duration: 2.2, wave: 'sine', gain: 0.045, cutoff: 1400 });
+      audioStep++;
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4000);
+      return;
+    }
+
+    if (mood === 'epic') {
+      // Pad cinématique profond : Dm -> Bb -> C -> Am + basse grave
+      const chords = [
+        [73.42, 146.83, 220.0, 293.66],
+        [58.27, 116.54, 174.61, 233.08],
+        [65.41, 130.81, 196.0, 261.63],
+        [55.0, 110.0, 164.81, 220.0],
+      ];
+      const ch = chords[audioStep % chords.length];
+      ch.forEach((f, idx) => {
+        playSoftVoice(f, {
+          startOffset: 0,
+          duration: 4.8,
+          wave: idx === 0 ? 'sawtooth' : 'triangle',
+          gain: idx === 0 ? 0.07 : 0.055,
+          cutoff: idx === 0 ? 240 : 780,
+          detune: idx * 3 - 4,
+        });
+      });
+      // Pulsation grave cinématique subtile
+      for (let beat = 0; beat < 3; beat++) {
+        playSoftVoice(ch[0], { startOffset: beat * 1.4, duration: 0.55, wave: 'sine', gain: 0.09, cutoff: 180 });
+      }
+      audioStep++;
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4200);
+      return;
+    }
+
+    if (mood === 'sad') {
+      // Piano feutré mélancolique : Am9 -> Fmaj7 -> C -> G6
+      const chords = [
+        [220.0, 261.63, 329.63, 493.88],
+        [174.61, 220.0, 261.63, 329.63],
+        [130.81, 196.0, 261.63, 329.63],
+        [196.0, 246.94, 293.66, 329.63],
+      ];
+      const ch = chords[audioStep % chords.length];
+      ch.forEach((f, idx) => {
+        playSoftVoice(f, {
+          startOffset: idx * 0.52,
+          duration: 4.0,
+          wave: 'sine',
+          gain: 0.06,
+          cutoff: 1100,
+        });
+      });
+      playSoftVoice(ch[0] / 2, { startOffset: 0, duration: 4.8, wave: 'sine', gain: 0.055, cutoff: 420 });
+      audioStep++;
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4500);
+      return;
+    }
+
+    // rain : pure ambiance pluie douce sans mélodie
+    audioStep++;
+    audioLoopTimer = setTimeout(scheduleSoundStep, 5000);
+  }
+
+  function startAmbientAudio() {
+    if (!ensureAudioEngine()) return;
+    stopAmbientAudio(false);
+    audioPlaying = true;
+    audioStep = 0;
+    const mood = prefs.soundMood || 'chill';
+    if (mood === 'rain') startNoiseBed(950, 0.36);
+    else if (mood === 'chill') startNoiseBed(650, 0.12);
+    else if (mood === 'sad') startNoiseBed(500, 0.07);
+    else startNoiseBed(360, 0.06);
+    scheduleSoundStep();
+    syncDockUI();
+  }
+
+  function stopAmbientAudio(updateUi = true) {
+    audioPlaying = false;
+    if (audioLoopTimer) {
+      clearTimeout(audioLoopTimer);
+      audioLoopTimer = null;
+    }
+    stopNoiseBed();
+    if (updateUi) syncDockUI();
+  }
+
+  function updateAudioVolume() {
+    if (audioMaster && audioCtx) {
+      const vol = Math.max(0, Math.min(1, (Number(prefs.soundVolume) || 45) / 100)) * 0.38;
+      audioMaster.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.06);
+    }
+  }
 
   function isPageFullscreen() {
     return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
@@ -572,6 +824,18 @@
       const p = document.createElementNS(ns, 'path');
       p.setAttribute('d', 'M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3');
       svg.appendChild(p);
+    } else if (kind === 'music') {
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M9 18V5l12-2v13');
+      const c1 = document.createElementNS(ns, 'circle');
+      c1.setAttribute('cx', '6');
+      c1.setAttribute('cy', '18');
+      c1.setAttribute('r', '3');
+      const c2 = document.createElementNS(ns, 'circle');
+      c2.setAttribute('cx', '18');
+      c2.setAttribute('cy', '16');
+      c2.setAttribute('r', '3');
+      svg.append(p, c1, c2);
     } else {
       const p = document.createElementNS(ns, 'path');
       p.setAttribute('d', 'M12 6V4m0 16v-2M4.93 7.93 3.51 6.51m16.98 10.98-1.42-1.42M6 12H4m16 0h-2M7.93 19.07l-1.42 1.42M19.07 7.93l1.42-1.42');
@@ -590,22 +854,29 @@
     const pop = dockRoot.querySelector('.mt-cinema-popover');
     const btnMain = dockRoot.querySelector('.mt-cinema-toggle');
     const btnFs = dockRoot.querySelector('.mt-cinema-fs');
+    const btnSound = dockRoot.querySelector('.mt-cinema-sound');
     const titleEl = dockRoot.querySelector('.mt-pop-title');
     const btnConfig = dockRoot.querySelector('.mt-cinema-config');
     const opVal = dockRoot.querySelector('.mt-op-val');
     const opInput = dockRoot.querySelector('.mt-op-range');
     const marginVal = dockRoot.querySelector('.mt-margin-val');
     const marginInput = dockRoot.querySelector('.mt-margin-range');
+    const volVal = dockRoot.querySelector('.mt-vol-val');
+    const volInput = dockRoot.querySelector('.mt-vol-range');
     const customRow = dockRoot.querySelector('.mt-custom-row');
     const colorInput = dockRoot.querySelector('.mt-color-input');
     const autoCheck = dockRoot.querySelector('.mt-auto-check');
     const fsWithCheck = dockRoot.querySelector('.mt-fs-with-check');
 
     const fsActive = isPageFullscreen();
-    pill?.classList.toggle('is-active', cinemaActive || fsActive);
+    pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying);
     pop?.classList.toggle('is-open', popoverOpen);
     if (btnMain) btnMain.title = ct('toggleTip');
     if (btnConfig) btnConfig.title = ct('customizeTip');
+    if (btnSound) {
+      btnSound.classList.toggle('is-sound-active', audioPlaying);
+      btnSound.title = ct('soundTip');
+    }
     if (btnFs) {
       btnFs.classList.toggle('is-fs-active', fsActive);
       btnFs.title = fsActive ? ct('exitFullscreenTip') : ct('fullscreenTip');
@@ -620,10 +891,19 @@
       if (lbl) lbl.textContent = ct(id);
     });
 
+    dockRoot.querySelectorAll('.mt-mood-btn').forEach((btn) => {
+      const id = btn.dataset.mood;
+      btn.classList.toggle('is-selected', prefs.soundMood === id && audioPlaying);
+      btn.classList.toggle('is-chosen', prefs.soundMood === id);
+      btn.textContent = ct(id);
+    });
+
     if (opVal) opVal.textContent = `${prefs.opacity}%`;
     if (opInput) opInput.value = String(prefs.opacity);
     if (marginVal) marginVal.textContent = `${prefs.margin > 0 ? '+' : ''}${prefs.margin}px`;
     if (marginInput) marginInput.value = String(prefs.margin);
+    if (volVal) volVal.textContent = `${prefs.soundVolume}%`;
+    if (volInput) volInput.value = String(prefs.soundVolume);
     if (customRow) customRow.style.display = prefs.preset === 'custom' ? 'flex' : 'none';
     if (colorInput) colorInput.value = prefs.customColor || '#12101a';
     if (autoCheck) autoCheck.checked = Boolean(prefs.autoEnable);
@@ -634,11 +914,15 @@
     const lblColor = dockRoot.querySelector('[data-lbl="customColor"]');
     const lblAuto = dockRoot.querySelector('[data-lbl="autoEnable"]');
     const lblFsWith = dockRoot.querySelector('[data-lbl="fullscreenWithCinema"]');
+    const lblSoundTitle = dockRoot.querySelector('[data-lbl="soundTitle"]');
+    const lblVol = dockRoot.querySelector('[data-lbl="volume"]');
     if (lblOp) lblOp.textContent = ct('opacity');
     if (lblMargin) lblMargin.textContent = ct('margin');
     if (lblColor) lblColor.textContent = ct('customColor');
     if (lblAuto) lblAuto.textContent = ct('autoEnable');
     if (lblFsWith) lblFsWith.textContent = ct('fullscreenWithCinema');
+    if (lblSoundTitle) lblSoundTitle.textContent = ct('soundTitle');
+    if (lblVol) lblVol.textContent = ct('volume');
   }
 
   function createDock() {
@@ -701,9 +985,57 @@
         transform: scale(0.94);
       }
       .mt-cinema-pill.is-active .mt-cinema-toggle,
-      .mt-cinema-fs.is-fs-active {
+      .mt-cinema-fs.is-fs-active,
+      .mt-cinema-sound.is-sound-active {
         background: #f5b841;
         color: #0b0c10;
+      }
+      .mt-sound-box {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .mt-sound-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 700;
+        color: #d4d7e0;
+      }
+      .mt-moods-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+      .mt-mood-btn {
+        all: unset;
+        box-sizing: border-box;
+        text-align: center;
+        padding: 5px 2px;
+        border-radius: 7px;
+        font-size: 10px;
+        font-weight: 650;
+        color: #a8adb9;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+      .mt-mood-btn:hover {
+        color: #ffffff;
+        border-color: rgba(245, 184, 65, 0.45);
+      }
+      .mt-mood-btn.is-chosen {
+        border-color: rgba(245, 184, 65, 0.5);
+        color: #f4f4f6;
+      }
+      .mt-mood-btn.is-selected {
+        background: rgba(245, 184, 65, 0.18);
+        border-color: #f5b841;
+        color: #fcd34d;
       }
       .mt-icon-btn svg {
         width: 14px;
@@ -983,9 +1315,65 @@
     fsWithLbl.dataset.lbl = 'fullscreenWithCinema';
     fsWithRow.append(fsWithCheck, fsWithLbl);
 
-    pop.append(head, grid, customRow, opRow, mRow, autoRow, fsWithRow);
+    // Section Ambiance sonore (Chill, Épique, Triste, Pluie)
+    const soundBox = document.createElement('div');
+    soundBox.className = 'mt-sound-box';
+    const soundHead = document.createElement('div');
+    soundHead.className = 'mt-sound-head';
+    const soundTitle = document.createElement('span');
+    soundTitle.dataset.lbl = 'soundTitle';
+    const soundKbd = document.createElement('span');
+    soundKbd.className = 'mt-pop-kbd';
+    soundKbd.textContent = 'Alt + M';
+    soundHead.append(soundTitle, soundKbd);
 
-    // Pilule flottante compacte (Cinéma + Plein écran + Réglages)
+    const moodsGrid = document.createElement('div');
+    moodsGrid.className = 'mt-moods-grid';
+    for (const mood of SOUND_MOODS) {
+      const mBtn = document.createElement('button');
+      mBtn.type = 'button';
+      mBtn.className = 'mt-mood-btn';
+      mBtn.dataset.mood = mood;
+      mBtn.addEventListener('click', () => {
+        if (prefs.soundMood === mood && audioPlaying) {
+          stopAmbientAudio();
+        } else {
+          prefs.soundMood = mood;
+          savePrefs();
+          startAmbientAudio();
+        }
+      });
+      moodsGrid.appendChild(mBtn);
+    }
+
+    const volRow = document.createElement('div');
+    volRow.className = 'mt-slider-row';
+    const volHead = document.createElement('div');
+    volHead.className = 'mt-slider-head';
+    const volLbl = document.createElement('span');
+    volLbl.dataset.lbl = 'volume';
+    const volVal = document.createElement('span');
+    volVal.className = 'mt-slider-val mt-vol-val';
+    volHead.append(volLbl, volVal);
+    const volRange = document.createElement('input');
+    volRange.type = 'range';
+    volRange.min = '5';
+    volRange.max = '100';
+    volRange.step = '5';
+    volRange.className = 'mt-vol-range';
+    volRange.addEventListener('input', () => {
+      prefs.soundVolume = Number(volRange.value);
+      volVal.textContent = `${prefs.soundVolume}%`;
+      updateAudioVolume();
+    });
+    volRange.addEventListener('change', savePrefs);
+    volRow.append(volHead, volRange);
+
+    soundBox.append(soundHead, moodsGrid, volRow);
+
+    pop.append(head, grid, customRow, opRow, mRow, soundBox, autoRow, fsWithRow);
+
+    // Pilule flottante compacte (Cinéma + Musique + Plein écran + Réglages)
     const pill = document.createElement('div');
     pill.className = 'mt-cinema-pill';
 
@@ -996,6 +1384,16 @@
     btnToggle.addEventListener('click', (e) => {
       e.stopPropagation();
       setCinemaActive(!cinemaActive, { fromUserGesture: true });
+    });
+
+    const btnSound = document.createElement('button');
+    btnSound.type = 'button';
+    btnSound.className = 'mt-icon-btn mt-cinema-sound';
+    btnSound.appendChild(createSvgIcon('music'));
+    btnSound.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (audioPlaying) stopAmbientAudio();
+      else startAmbientAudio();
     });
 
     const btnFs = document.createElement('button');
@@ -1020,7 +1418,7 @@
       syncDockUI();
     });
 
-    pill.append(btnToggle, btnFs, btnConfig);
+    pill.append(btnToggle, btnSound, btnFs, btnConfig);
     wrap.append(pop, pill);
     dockRoot.append(style, wrap);
     document.documentElement.appendChild(dockHost);
@@ -1028,6 +1426,7 @@
   }
 
   function destroyAll() {
+    stopAmbientAudio(false);
     setCinemaActive(false);
     popoverOpen = false;
     dockHost?.remove();
@@ -1061,6 +1460,10 @@
         e.preventDefault();
         if (!cinemaActive && !isPageFullscreen()) setCinemaActive(true);
         togglePageFullscreen();
+      } else if (k === 'm') {
+        e.preventDefault();
+        if (audioPlaying) stopAmbientAudio();
+        else startAmbientAudio();
       }
     }
   });

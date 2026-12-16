@@ -124,6 +124,35 @@ async function getCustomBridges() {
 }
 
 /**
+ * Retourne la map des points de reprise personnalisés (pour détection synchrone sur les cartes).
+ */
+export async function loadCustomBridgesMap() {
+  return getCustomBridges();
+}
+
+/**
+ * Vérifie de manière synchrone (0 requête réseau) si un animé possède un point de reprise
+ * vérifié dans la base curatée ou enregistré par l'utilisateur.
+ */
+export function hasVerifiedBridgeSync(bm, customMap = {}) {
+  if (!bm || bm.type !== 'anime') return false;
+
+  // 1. Point personnalisé déjà sauvegardé pour cet animé
+  const prefix = `${bm.id}::`;
+  for (const [k, v] of Object.entries(customMap || {})) {
+    if (k.startsWith(prefix) && (v?.chapter !== null && v?.chapter !== undefined || v?.volume !== null && v?.volume !== undefined)) {
+      return true;
+    }
+  }
+
+  // 2. Point vérifié dans la base curatée
+  const titles = [bm.title, ...(bm.aliases || [])].filter(Boolean);
+  const seasonNum = inferAnimeSeasonNumber(bm);
+  const curated = findCuratedBridge(titles, seasonNum);
+  return Boolean(curated?.data && (curated.data.manga || curated.data.ln));
+}
+
+/**
  * Enregistre un point de reprise personnalisé pour une paire (animeBookmarkId, sourceKey).
  */
 export async function saveCustomBridgePoint(bookmarkId, sourceKey, { chapter, volume, arc } = {}) {
