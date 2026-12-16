@@ -1,9 +1,9 @@
 // Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=4';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=4';
-import { initDemoWidget } from './demo-widget.js?v=4';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=4';
-import { createDailyController } from './modules/daily.js?v=4';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=5';
+import { initLang, setLang, applyTranslations } from './i18n.js?v=5';
+import { initDemoWidget } from './demo-widget.js?v=5';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=5';
+import { createDailyController } from './modules/daily.js?v=5';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',

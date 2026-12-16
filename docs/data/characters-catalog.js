@@ -1,668 +1,456 @@
-// Kuvio Daily — Curated Iconic Characters Catalog (Quotes + Left-Eye Zoom Mode)
-// Separated cleanly by media pack ('anime' | 'manga' | 'screen').
-// Zero emoji gimmicks: 3 progressive deduction clues (Profile -> Work Context -> Reveal).
+// Kuvio Daily — Expanded Iconic Quotes Catalog (110+ Characters across Anime, Manga/Manhwa & Movies/TV)
+// Separated cleanly by pack ('anime' | 'manga' | 'screen') with smart non-spoiler Profile & Context clues.
 
 export const CHARACTERS_CATALOG = [
-  // ===================== ANIME PACK =====================
-  {
-    id: 'c_luffy', name: 'Monkey D. Luffy', work: 'One Piece', pack: 'anime', aliases: ['luffy'],
-    anilistCharId: 40, eyePos: '40% 35%', color: '#dc2626',
+  // ===================== ANIME PACK (48) =====================
+  { id: 'c_luffy', name: 'Monkey D. Luffy', work: 'One Piece', pack: 'anime', aliases: ['luffy'], anilistCharId: 40, color: '#dc2626',
     profile: { fr: 'Protagoniste · Capitaine impulsif · Corps élastique', en: 'Protagonist · Impulsive captain · Rubber body' },
     context: { fr: 'Animé des années 1990 · Aventure, Action · Toei Animation', en: '1990s Anime · Adventure, Action · Toei Animation' },
-    quote: {
-      fr: 'Je ne veux rien conquérir. Le Roi des Pirates, c\'est simplement l\'homme le plus libre sur les mers.',
-      en: 'I don\'t want to conquer anything. The Pirate King is just the person with the most freedom on the sea.'
-    }
-  },
-  {
-    id: 'c_zoro', name: 'Roronoa Zoro', work: 'One Piece', pack: 'anime', aliases: ['zoro'],
-    anilistCharId: 62, eyePos: '40% 35%', color: '#15803d',
+    quote: { fr: 'Je ne veux rien conquérir. Le Roi des Pirates, c\'est simplement l\'homme le plus libre sur les mers.', en: 'I don\'t want to conquer anything. The Pirate King is just the person with the most freedom on the sea.' } },
+  { id: 'c_zoro', name: 'Roronoa Zoro', work: 'One Piece', pack: 'anime', aliases: ['zoro'], anilistCharId: 62, color: '#15803d',
     profile: { fr: 'Allié · Sabreur loyal · Sens de l\'orientation catastrophique', en: 'Ally · Fiercely loyal swordsman · Zero sense of direction' },
     context: { fr: 'Animé des années 1990 · Aventure, Action · Toei Animation', en: '1990s Anime · Adventure, Action · Toei Animation' },
-    quote: {
-      fr: 'Il ne s\'est rien passé... absolument rien.',
-      en: 'Nothing happened... nothing at all.'
-    }
-  },
-  {
-    id: 'c_levi', name: 'Levi Ackerman', work: 'Attack on Titan', pack: 'anime', aliases: ['levi', 'livai'],
-    anilistCharId: 45627, eyePos: '40% 35%', color: '#334155',
+    quote: { fr: 'Il ne s\'est rien passé... absolument rien.', en: 'Nothing happened... nothing at all.' } },
+  { id: 'c_doflamingo', name: 'Donquixote Doflamingo', work: 'One Piece', pack: 'anime', aliases: ['doflamingo', 'doffy'], anilistCharId: 2576, color: '#be185d',
+    profile: { fr: 'Antagoniste · Souverain manipulateur · Manteau de plumes et lunettes', en: 'Antagonist · Manipulative ruler · Feather coat and sharp shades' },
+    context: { fr: 'Animé des années 1990 · Aventure, Action · Toei Animation', en: '1990s Anime · Adventure, Action · Toei Animation' },
+    quote: { fr: 'La justice triomphera, dites-vous ? Bien sûr que oui ! Car seuls les vainqueurs deviennent la justice !', en: 'Justice will prevail, you say? Of course it will! Whoever wins this war becomes justice!' } },
+  { id: 'c_levi', name: 'Levi Ackerman', work: 'Attack on Titan', pack: 'anime', aliases: ['levi', 'livai'], anilistCharId: 45627, color: '#334155',
     profile: { fr: 'Allié · Soldat d\'élite impassible · Obsession pour la propreté', en: 'Ally · Stoic elite soldier · Obsessed with cleanliness' },
     context: { fr: 'Animé des années 2010 · Action, Dark Fantasy · WIT / MAPPA', en: '2010s Anime · Action, Dark Fantasy · WIT / MAPPA' },
-    quote: {
-      fr: 'Fais le choix que tu regretteras le moins possible. Personne ne connaît jamais l\'issue à l\'avance.',
-      en: 'Make the choice you\'ll regret the least. Nobody ever knows how it will turn out.'
-    }
-  },
-  {
-    id: 'c_erwin', name: 'Erwin Smith', work: 'Attack on Titan', pack: 'anime', aliases: ['erwin'],
-    anilistCharId: 46496, eyePos: '40% 34%', color: '#475569',
+    quote: { fr: 'Fais le choix que tu regretteras le moins possible. Personne ne connaît jamais l\'issue à l\'avance.', en: 'Make the choice you\'ll regret the least. Nobody ever knows how it will turn out.' } },
+  { id: 'c_erwin', name: 'Erwin Smith', work: 'Attack on Titan', pack: 'anime', aliases: ['erwin'], anilistCharId: 46496, color: '#475569',
     profile: { fr: 'Commandant · Stratège charismatique · Prêt à tout sacrifier pour la vérité', en: 'Commander · Charismatic tactician · Willing to sacrifice anything for truth' },
     context: { fr: 'Animé des années 2010 · Action, Dark Fantasy · WIT / MAPPA', en: '2010s Anime · Action, Dark Fantasy · WIT / MAPPA' },
-    quote: {
-      fr: 'Abandonne tes rêves et meurs. Mène les recrues droit en enfer.',
-      en: 'Give up on your dreams and die. Lead the recruits straight into hell.'
-    }
-  },
-  {
-    id: 'c_eren', name: 'Eren Yeager', work: 'Attack on Titan', pack: 'anime', aliases: ['eren', 'jaeger'],
-    anilistCharId: 40882, eyePos: '40% 35%', color: '#7c2d12',
-    profile: { fr: 'Protagoniste · Obsédé par la liberté · Évolution radicale', en: 'Protagonist · Obsessed with freedom · Radical moral shift' },
+    quote: { fr: 'Abandonne tes rêves et meurs. Mène les recrues droit en enfer.', en: 'Give up on your dreams and die. Lead the recruits straight into hell.' } },
+  { id: 'c_eren', name: 'Eren Yeager', work: 'Attack on Titan', pack: 'anime', aliases: ['eren', 'jaeger'], anilistCharId: 40882, color: '#7c2d12',
+    profile: { fr: 'Protagoniste · Obsédé par la liberté · Évolution morale radicale', en: 'Protagonist · Obsessed with freedom · Radical moral shift' },
     context: { fr: 'Animé des années 2010 · Action, Dark Fantasy · WIT / MAPPA', en: '2010s Anime · Action, Dark Fantasy · WIT / MAPPA' },
-    quote: {
-      fr: 'Si tu gagnes, tu vis. Si tu perds, tu meurs. Si tu ne te bats pas, tu ne peux pas gagner.',
-      en: 'If you win, you live. If you lose, you die. If you don\'t fight, you can\'t win.'
-    }
-  },
-  {
-    id: 'c_light', name: 'Light Yagami', work: 'Death Note', pack: 'anime', aliases: ['light', 'kira'],
-    anilistCharId: 80, eyePos: '39% 35%', color: '#7f1d1d',
+    quote: { fr: 'Si tu gagnes, tu vis. Si tu perds, tu meurs. Si tu ne te bats pas, tu ne peux pas gagner.', en: 'If you win, you live. If you lose, you die. If you don\'t fight, you can\'t win.' } },
+  { id: 'c_light', name: 'Light Yagami', work: 'Death Note', pack: 'anime', aliases: ['light', 'kira'], anilistCharId: 80, color: '#7f1d1d',
     profile: { fr: 'Protagoniste anti-héros · Étudiant prodige · Complexe divin', en: 'Villain protagonist · Genius student · God complex' },
     context: { fr: 'Animé des années 2000 · Mystère, Thriller · Studio Madhouse', en: '2000s Anime · Mystery, Thriller · Studio Madhouse' },
-    quote: {
-      fr: 'Je vais prendre une chips... et je vais la manger !',
-      en: 'I\'ll take a potato chip... and eat it!'
-    }
-  },
-  {
-    id: 'c_l', name: 'L Lawliet', work: 'Death Note', pack: 'anime', aliases: ['l', 'ryuzaki'],
-    anilistCharId: 71, eyePos: '40% 36%', color: '#1e293b',
+    quote: { fr: 'Je vais prendre une chips... et je vais la manger !', en: 'I\'ll take a potato chip... and eat it!' } },
+  { id: 'c_l', name: 'L Lawliet', work: 'Death Note', pack: 'anime', aliases: ['l', 'ryuzaki'], anilistCharId: 71, color: '#1e293b',
     profile: { fr: 'Rival · Détective excentrique · Accro aux sucreries, posture accroupie', en: 'Rival · Eccentric detective · Sweet tooth, crouched posture' },
     context: { fr: 'Animé des années 2000 · Mystère, Thriller · Studio Madhouse', en: '2000s Anime · Mystery, Thriller · Studio Madhouse' },
-    quote: {
-      fr: 'Être seul vaut mieux que d\'être entouré des mauvaises personnes.',
-      en: 'Being alone is better than being with the wrong person.'
-    }
-  },
-  {
-    id: 'c_edward', name: 'Edward Elric', work: 'Fullmetal Alchemist: Brotherhood', pack: 'anime', aliases: ['ed', 'edward'],
-    anilistCharId: 11, eyePos: '40% 35%', color: '#b91c1c',
-    profile: { fr: 'Protagoniste · Prodige d\'État · Prothèses mécaniques et complexe sur sa taille', en: 'Protagonist · State prodigy · Prosthetic limbs and touchy about his height' },
+    quote: { fr: 'Être seul vaut mieux que d\'être entouré des mauvaises personnes.', en: 'Being alone is better than being with the wrong person.' } },
+  { id: 'c_edward', name: 'Edward Elric', work: 'Fullmetal Alchemist: Brotherhood', pack: 'anime', aliases: ['ed', 'edward'], anilistCharId: 11, color: '#b91c1c',
+    profile: { fr: 'Protagoniste · Prodige d\'État · Prothèses mécaniques et susceptibilité sur sa taille', en: 'Protagonist · State prodigy · Prosthetic limbs and touchy about his height' },
     context: { fr: 'Animé des années 2000 · Action, Aventure, Fantasy · Studio Bones', en: '2000s Anime · Action, Adventure, Fantasy · Studio Bones' },
-    quote: {
-      fr: 'Une leçon sans douleur n\'a aucune valeur. On ne peut rien obtenir sans rien sacrifier en retour.',
-      en: 'A lesson without pain is meaningless. You cannot gain something without sacrificing something else.'
-    }
-  },
-  {
-    id: 'c_mustang', name: 'Roy Mustang', work: 'Fullmetal Alchemist: Brotherhood', pack: 'anime', aliases: ['mustang', 'roy'],
-    anilistCharId: 68, eyePos: '39% 35%', color: '#1e3a8a',
+    quote: { fr: 'Une leçon sans douleur n\'a aucune valeur. On ne peut rien obtenir sans rien sacrifier en retour.', en: 'A lesson without pain is meaningless. You cannot gain something without sacrificing something else.' } },
+  { id: 'c_mustang', name: 'Roy Mustang', work: 'Fullmetal Alchemist: Brotherhood', pack: 'anime', aliases: ['mustang', 'roy'], anilistCharId: 68, color: '#1e3a8a',
     profile: { fr: 'Allié · Officier ambitieux · Combat par étincelles et flammes', en: 'Ally · Ambitious military officer · Fights with sparks and fire' },
     context: { fr: 'Animé des années 2000 · Action, Aventure, Fantasy · Studio Bones', en: '2000s Anime · Action, Adventure, Fantasy · Studio Bones' },
-    quote: {
-      fr: 'C\'est une bien triste journée pour qu\'il pleuve.',
-      en: 'It\'s a terrible day for rain.'
-    }
-  },
-  {
-    id: 'c_gojo', name: 'Satoru Gojo', work: 'Jujutsu Kaisen', pack: 'anime', aliases: ['gojo'],
-    anilistCharId: 127691, eyePos: '40% 35%', color: '#2563eb',
+    quote: { fr: 'C\'est une bien triste journée pour qu\'il pleuve.', en: 'It\'s a terrible day for rain.' } },
+  { id: 'c_gojo', name: 'Satoru Gojo', work: 'Jujutsu Kaisen', pack: 'anime', aliases: ['gojo'], anilistCharId: 127691, color: '#2563eb',
     profile: { fr: 'Mentor · Invincible et désinvolte · Yeux couverts la plupart du temps', en: 'Mentor · Overpowered and playful · Usually keeps his eyes covered' },
     context: { fr: 'Animé des années 2020 · Action, Dark Fantasy · Studio MAPPA', en: '2020s Anime · Action, Dark Fantasy · Studio MAPPA' },
-    quote: {
-      fr: 'Sur terre comme au ciel, moi seul mérite d\'être vénéré.',
-      en: 'Throughout Heaven and Earth, I alone am the honored one.'
-    }
-  },
-  {
-    id: 'c_sukuna', name: 'Ryomen Sukuna', work: 'Jujutsu Kaisen', pack: 'anime', aliases: ['sukuna'],
-    anilistCharId: 127692, eyePos: '40% 35%', color: '#881337',
+    quote: { fr: 'Sur terre comme au ciel, moi seul mérite d\'être vénéré.', en: 'Throughout Heaven and Earth, I alone am the honored one.' } },
+  { id: 'c_sukuna', name: 'Ryomen Sukuna', work: 'Jujutsu Kaisen', pack: 'anime', aliases: ['sukuna'], anilistCharId: 127692, color: '#881337',
     profile: { fr: 'Antagoniste · Entité millénaire · Arrogance absolue et cruauté froide', en: 'Antagonist · Ancient entity · Absolute arrogance and cold cruelty' },
     context: { fr: 'Animé des années 2020 · Action, Dark Fantasy · Studio MAPPA', en: '2020s Anime · Action, Dark Fantasy · Studio MAPPA' },
-    quote: {
-      fr: 'Sois fier. Tu étais fort.',
-      en: 'Stand proud. You are strong.'
-    }
-  },
-  {
-    id: 'c_thorfinn', name: 'Thorfinn', work: 'Vinland Saga', pack: 'anime', aliases: ['thorfinn'],
-    anilistCharId: 10138, eyePos: '40% 35%', color: '#78350f',
+    quote: { fr: 'Sois fier. Tu étais fort.', en: 'Stand proud. You are strong.' } },
+  { id: 'c_nanami', name: 'Kento Nanami', work: 'Jujutsu Kaisen', pack: 'anime', aliases: ['nanami'], anilistCharId: 133699, color: '#92400e',
+    profile: { fr: 'Allié · Ex-employé de bureau pragmatique · Déteste faire des heures sup', en: 'Ally · Pragmatic former salaryman · Hates working overtime' },
+    context: { fr: 'Animé des années 2020 · Action, Dark Fantasy · Studio MAPPA', en: '2020s Anime · Action, Dark Fantasy · Studio MAPPA' },
+    quote: { fr: 'Le travail, c\'est de la merde. Ce qui compte, c\'est de savoir quand rentrer chez soi.', en: 'Work is crap. Passing the baton to the next generation is what matters.' } },
+  { id: 'c_thorfinn', name: 'Thorfinn', work: 'Vinland Saga', pack: 'anime', aliases: ['thorfinn'], anilistCharId: 10138, color: '#78350f',
     profile: { fr: 'Protagoniste · Ancien guerrier vengeur · Cherche désormais la paix sans violence', en: 'Protagonist · Former vengeful warrior · Now seeks a life without violence' },
     context: { fr: 'Animé des années 2010 · Action, Aventure, Drame · WIT / MAPPA', en: '2010s Anime · Action, Adventure, Drama · WIT / MAPPA' },
-    quote: {
-      fr: 'Je n\'ai aucun ennemi. Personne au monde ne mérite qu\'on lui fasse du mal.',
-      en: 'I have no enemies. No one in this world deserves to be hurt.'
-    }
-  },
-  {
-    id: 'c_askeladd', name: 'Askeladd', work: 'Vinland Saga', pack: 'anime', aliases: ['askeladd'],
-    anilistCharId: 10139, eyePos: '40% 34%', color: '#57534e',
+    quote: { fr: 'Je n\'ai aucun ennemi. Personne au monde ne mérite qu\'on lui fasse du mal.', en: 'I have no enemies. No one in this world deserves to be hurt.' } },
+  { id: 'c_askeladd', name: 'Askeladd', work: 'Vinland Saga', pack: 'anime', aliases: ['askeladd'], anilistCharId: 10139, color: '#57534e',
     profile: { fr: 'Antagoniste ambigu · Chef mercenaire rusé · Double ascendance cachée', en: 'Ambiguous antagonist · Cunning mercenary leader · Hidden royal heritage' },
     context: { fr: 'Animé des années 2010 · Action, Aventure, Drame · WIT / MAPPA', en: '2010s Anime · Action, Adventure, Drama · WIT / MAPPA' },
-    quote: {
-      fr: 'Tout le monde est esclave de quelque chose.',
-      en: 'Everyone is a slave to something.'
-    }
-  },
-  {
-    id: 'c_lelouch', name: 'Lelouch Lamperouge', work: 'Code Geass', pack: 'anime', aliases: ['lelouch', 'zero'],
-    anilistCharId: 417, eyePos: '39% 35%', color: '#581c87',
+    quote: { fr: 'Tout le monde est esclave de quelque chose.', en: 'Everyone is a slave to something.' } },
+  { id: 'c_lelouch', name: 'Lelouch Lamperouge', work: 'Code Geass', pack: 'anime', aliases: ['lelouch', 'zero'], anilistCharId: 417, color: '#581c87',
     profile: { fr: 'Protagoniste anti-héros · Prince exilé · Stratège masqué', en: 'Anti-hero protagonist · Exiled prince · Masked tactician' },
     context: { fr: 'Animé des années 2000 · Mecha, Sci-Fi, Stratégie · Studio Sunrise', en: '2000s Anime · Mecha, Sci-Fi, Strategy · Studio Sunrise' },
-    quote: {
-      fr: 'Seuls ceux qui sont prêts à recevoir une balle ont le droit d\'appuyer sur la détente.',
-      en: 'The only ones who should kill are those who are prepared to be killed.'
-    }
-  },
-  {
-    id: 'c_okabe', name: 'Rintaro Okabe', work: 'Steins;Gate', pack: 'anime', aliases: ['okabe', 'kyouma'],
-    anilistCharId: 35252, eyePos: '40% 34%', color: '#334155',
+    quote: { fr: 'Seuls ceux qui sont prêts à recevoir une balle ont le droit d\'appuyer sur la détente.', en: 'The only ones who should kill are those who are prepared to be killed.' } },
+  { id: 'c_okabe', name: 'Rintaro Okabe', work: 'Steins;Gate', pack: 'anime', aliases: ['okabe', 'kyouma'], anilistCharId: 35252, color: '#334155',
     profile: { fr: 'Protagoniste · Savant fou autoproclamé · Porte toujours une blouse blanche', en: 'Protagonist · Self-proclaimed mad scientist · Always wears a lab coat' },
     context: { fr: 'Animé des années 2010 · Sci-Fi, Thriller · Studio White Fox', en: '2010s Anime · Sci-Fi, Thriller · Studio White Fox' },
-    quote: {
-      fr: 'Nul ne sait ce que réserve l\'avenir. C\'est précisément pour ça que son potentiel est infini.',
-      en: 'No one knows what the future holds. That\'s why its potential is infinite.'
-    }
-  },
-  {
-    id: 'c_spike', name: 'Spike Spiegel', work: 'Cowboy Bebop', pack: 'anime', aliases: ['spike'],
-    anilistCharId: 1, eyePos: '40% 35%', color: '#1e3a8a',
+    quote: { fr: 'Nul ne sait ce que réserve l\'avenir. C\'est précisément pour ça que son potentiel est infini.', en: 'No one knows what the future holds. That\'s why its potential is infinite.' } },
+  { id: 'c_spike', name: 'Spike Spiegel', work: 'Cowboy Bebop', pack: 'anime', aliases: ['spike'], anilistCharId: 1, color: '#1e3a8a',
     profile: { fr: 'Protagoniste · Chasseur de primes nonchalant · Ancien membre d\'un syndicat', en: 'Protagonist · Laid-back bounty hunter · Former crime syndicate member' },
     context: { fr: 'Animé des années 1990 · Sci-Fi, Action · Studio Sunrise', en: '1990s Anime · Sci-Fi, Action · Studio Sunrise' },
-    quote: {
-      fr: 'Ce qui doit arriver arrivera.',
-      en: 'Whatever happens, happens.'
-    }
-  },
-  {
-    id: 'c_killua', name: 'Killua Zoldyck', work: 'Hunter x Hunter', pack: 'anime', aliases: ['killua', 'kirua'],
-    anilistCharId: 27, eyePos: '40% 35%', color: '#1d4ed8',
+    quote: { fr: 'Ce qui doit arriver arrivera.', en: 'Whatever happens, happens.' } },
+  { id: 'c_killua', name: 'Killua Zoldyck', work: 'Hunter x Hunter', pack: 'anime', aliases: ['killua', 'kirua'], anilistCharId: 27, color: '#1d4ed8',
     profile: { fr: 'Allié · Héritier d\'une famille d\'assassins · Pouvoirs électriques', en: 'Ally · Heir to an assassin family · Lightning abilities' },
     context: { fr: 'Animé des années 2010 · Action, Aventure, Fantasy · Studio Madhouse', en: '2010s Anime · Action, Adventure, Fantasy · Studio Madhouse' },
-    quote: {
-      fr: 'Quand je dis que ça ne me fait pas mal, ça veut juste dire que je peux le supporter.',
-      en: 'When I say it doesn\'t hurt me, that means I can bear it.'
-    }
-  },
-  {
-    id: 'c_hisoka', name: 'Hisoka Morow', work: 'Hunter x Hunter', pack: 'anime', aliases: ['hisoka'],
-    anilistCharId: 31, eyePos: '40% 35%', color: '#be185d',
+    quote: { fr: 'Quand je dis que ça ne me fait pas mal, ça veut juste dire que je peux le supporter.', en: 'When I say it doesn\'t hurt me, that means I can bear it.' } },
+  { id: 'c_hisoka', name: 'Hisoka Morow', work: 'Hunter x Hunter', pack: 'anime', aliases: ['hisoka'], anilistCharId: 31, color: '#be185d',
     profile: { fr: 'Rival imprévisible · Apparence de magicien · Obsédé par les adversaires prometteurs', en: 'Unpredictable rival · Jester appearance · Obsessed with fighting strong opponents' },
     context: { fr: 'Animé des années 2010 · Action, Aventure, Fantasy · Studio Madhouse', en: '2010s Anime · Action, Adventure, Fantasy · Studio Madhouse' },
-    quote: {
-      fr: 'Mon pouvoir possède à la fois les propriétés du caoutchouc et de la gomme.',
-      en: 'My ability possesses the properties of both rubber and gum.'
-    }
-  },
-  {
-    id: 'c_frieren', name: 'Frieren', work: 'Frieren: Beyond Journey\'s End', pack: 'anime', aliases: ['frieren'],
-    anilistCharId: 176754, eyePos: '40% 36%', color: '#4338ca',
-    profile: { fr: 'Protagoniste · Mage elfe quasi immortelle · Collectionne les sorts inutiles', en: 'Protagonist · Near-immortal elf mage · Collects obscure folk spells' },
+    quote: { fr: 'Mon pouvoir possède à la fois les propriétés du caoutchouc et de la gomme.', en: 'My ability possesses the properties of both rubber and gum.' } },
+  { id: 'c_meruem', name: 'Meruem', work: 'Hunter x Hunter', pack: 'anime', aliases: ['meruem'], anilistCharId: 23277, color: '#14532d',
+    profile: { fr: 'Antagoniste · Né souverain suprême · Transformé par un jeu de plateau', en: 'Antagonist · Born supreme ruler · Transformed through a board game' },
+    context: { fr: 'Animé des années 2010 · Action, Aventure, Fantasy · Studio Madhouse', en: '2010s Anime · Action, Adventure, Fantasy · Studio Madhouse' },
+    quote: { fr: 'Es-tu toujours là ? Peux-tu m\'appeler encore une fois par mon nom ?', en: 'Are you still there? Would you call me by my name one last time?' } },
+  { id: 'c_frieren', name: 'Frieren', work: 'Frieren: Beyond Journey\'s End', pack: 'anime', aliases: ['frieren'], anilistCharId: 176754, color: '#4338ca',
+    profile: { fr: 'Protagoniste · Mage elfe quasi immortelle · Collectionne les sorts insolites', en: 'Protagonist · Near-immortal elf mage · Collects obscure folk spells' },
     context: { fr: 'Animé des années 2020 · Aventure, Drame, Fantasy · Studio Madhouse', en: '2020s Anime · Adventure, Drama, Fantasy · Studio Madhouse' },
-    quote: {
-      fr: 'Dix ans de voyage... ce n\'était même pas un centième de ma vie, et pourtant cela m\'a changée pour toujours.',
-      en: 'A mere ten years... less than one hundredth of my life, yet it changed everything.'
-    }
-  },
-  {
-    id: 'c_jinwoo', name: 'Sung Jinwoo', work: 'Solo Leveling', pack: 'anime', aliases: ['jinwoo', 'sung jinwoo'],
-    anilistCharId: 129928, eyePos: '40% 35%', color: '#1e3a8a',
+    quote: { fr: 'Dix ans de voyage... ce n\'était même pas un centième de ma vie, et pourtant cela m\'a changée pour toujours.', en: 'A mere ten years... less than one hundredth of my life, yet it changed everything.' } },
+  { id: 'c_jinwoo', name: 'Sung Jinwoo', work: 'Solo Leveling', pack: 'anime', aliases: ['jinwoo', 'sung jinwoo'], anilistCharId: 129928, color: '#1e3a8a',
     profile: { fr: 'Protagoniste · Ancien rang le plus faible · Seul capable de monter de niveau', en: 'Protagonist · Formerly the weakest hunter · The only one able to level up' },
     context: { fr: 'Animé des années 2020 · Action, Fantasy · A-1 Pictures', en: '2020s Anime · Action, Fantasy · A-1 Pictures' },
-    quote: {
-      fr: 'Debout.',
-      en: 'Arise.'
-    }
-  },
-  {
-    id: 'c_itachi', name: 'Itachi Uchiha', work: 'Naruto', pack: 'anime', aliases: ['itachi'],
-    anilistCharId: 14, eyePos: '39% 35%', color: '#991b1b',
+    quote: { fr: 'Debout.', en: 'Arise.' } },
+  { id: 'c_itachi', name: 'Itachi Uchiha', work: 'Naruto', pack: 'anime', aliases: ['itachi'], anilistCharId: 14, color: '#991b1b',
     profile: { fr: 'Antagoniste tragique · Prodige déserteur · Maître des illusions oculaires', en: 'Tragic antagonist · Rogue prodigy · Master of ocular illusions' },
     context: { fr: 'Animé des années 2000 · Action, Aventure, Fantasy · Studio Pierrot', en: '2000s Anime · Action, Adventure, Fantasy · Studio Pierrot' },
-    quote: {
-      fr: 'Les gens vivent en s\'appuyant sur leurs propres certitudes, et ils appellent cela la réalité.',
-      en: 'People live their lives bound by what they accept as correct and true. That is how they define reality.'
-    }
-  },
-  {
-    id: 'c_pain', name: 'Nagato / Pain', work: 'Naruto', pack: 'anime', aliases: ['pain', 'nagato'],
-    anilistCharId: 3180, eyePos: '40% 35%', color: '#7c2d12',
+    quote: { fr: 'Les gens vivent en s\'appuyant sur leurs propres certitudes, et ils appellent cela la réalité.', en: 'People live their lives bound by what they accept as correct and true. That is how they define reality.' } },
+  { id: 'c_pain', name: 'Nagato / Pain', work: 'Naruto', pack: 'anime', aliases: ['pain', 'nagato'], anilistCharId: 3180, color: '#7c2d12',
     profile: { fr: 'Antagoniste · Chef d\'une organisation secrète · Veut imposer la paix par la dissuasion', en: 'Antagonist · Secret organization leader · Seeks forced peace through fear' },
     context: { fr: 'Animé des années 2000 · Action, Aventure, Fantasy · Studio Pierrot', en: '2000s Anime · Action, Adventure, Fantasy · Studio Pierrot' },
-    quote: {
-      fr: 'Ceux qui ne connaissent pas la vraie souffrance ne comprendront jamais la vraie paix.',
-      en: 'Those who do not understand true pain can never understand true peace.'
-    }
-  },
-  {
-    id: 'c_aizen', name: 'Sosuke Aizen', work: 'Bleach', pack: 'anime', aliases: ['aizen'],
-    anilistCharId: 1086, eyePos: '40% 34%', color: '#312e81',
+    quote: { fr: 'Ceux qui ne connaissent pas la vraie souffrance ne comprendront jamais la vraie paix.', en: 'Those who do not understand true pain can never understand true peace.' } },
+  { id: 'c_madara', name: 'Madara Uchiha', work: 'Naruto', pack: 'anime', aliases: ['madara'], anilistCharId: 53901, color: '#450a0a',
+    profile: { fr: 'Antagoniste légendaire · Co-fondateur d\'un village caché · Veut plonger le monde dans un rêve', en: 'Legendary antagonist · Co-founder of a hidden village · Wants an eternal dream world' },
+    context: { fr: 'Animé des années 2000 · Action, Aventure, Fantasy · Studio Pierrot', en: '2000s Anime · Action, Adventure, Fantasy · Studio Pierrot' },
+    quote: { fr: 'Réveille-toi à la réalité ! Rien ne se passe jamais comme prévu dans ce monde maudit.', en: 'Wake up to reality! Nothing ever goes as planned in this accursed world.' } },
+  { id: 'c_aizen', name: 'Sosuke Aizen', work: 'Bleach', pack: 'anime', aliases: ['aizen'], anilistCharId: 1086, color: '#312e81',
     profile: { fr: 'Antagoniste · Ancien capitaine calme · Manipulation totale des sens', en: 'Antagonist · Calm former captain · Complete sensory manipulation' },
     context: { fr: 'Animé des années 2000 · Action, Surnaturel · Studio Pierrot', en: '2000s Anime · Action, Supernatural · Studio Pierrot' },
-    quote: {
-      fr: 'Depuis quand crois-tu que je n\'utilise pas mon illusion sur toi ?',
-      en: 'Since when were you under the impression that I wasn\'t using my illusion?'
-    }
-  },
-  {
-    id: 'c_vegeta', name: 'Vegeta', work: 'Dragon Ball Z', pack: 'anime', aliases: ['vegeta'],
-    anilistCharId: 913, eyePos: '40% 35%', color: '#1d4ed8',
+    quote: { fr: 'Depuis quand crois-tu que je n\'utilise pas mon illusion sur toi ?', en: 'Since when were you under the impression that I wasn\'t using my illusion?' } },
+  { id: 'c_vegeta', name: 'Vegeta', work: 'Dragon Ball Z', pack: 'anime', aliases: ['vegeta'], anilistCharId: 913, color: '#1d4ed8',
     profile: { fr: 'Rival devenu allié · Prince guerrier · Orgueil inébranlable', en: 'Rival turned ally · Warrior prince · Unbreakable pride' },
     context: { fr: 'Animé des années 1980-90 · Action, Aventure · Toei Animation', en: '1980s-90s Anime · Action, Adventure · Toei Animation' },
-    quote: {
-      fr: 'Tu peux contrôler mon esprit et mon corps, mais il y a une chose que tu ne prendras jamais : ma fierté !',
-      en: 'You may have invaded my mind and my body, but there\'s one thing a warrior always keeps: his pride!'
-    }
-  },
-  {
-    id: 'c_reigen', name: 'Arataka Reigen', work: 'Mob Psycho 100', pack: 'anime', aliases: ['reigen'],
-    anilistCharId: 89332, eyePos: '40% 34%', color: '#0f766e',
+    quote: { fr: 'Tu peux contrôler mon esprit et mon corps, mais il y a une chose que tu ne prendras jamais : ma fierté !', en: 'You may have invaded my mind and my body, but there\'s one thing a warrior always keeps: his pride!' } },
+  { id: 'c_saitama', name: 'Saitama', work: 'One-Punch Man', pack: 'anime', aliases: ['saitama'], anilistCharId: 73935, color: '#ca8a04',
+    profile: { fr: 'Protagoniste · Blasé par sa propre force · S\'inquiète surtout des promos du samedi', en: 'Protagonist · Bored by unmatched strength · Mostly cares about supermarket sales' },
+    context: { fr: 'Animé des années 2010 · Action, Comédie · Studio Madhouse', en: '2010s Anime · Action, Comedy · Studio Madhouse' },
+    quote: { fr: 'Je suis juste un type qui fait le héros pour le plaisir.', en: 'I\'m just a guy who\'s a hero for fun.' } },
+  { id: 'c_reigen', name: 'Arataka Reigen', work: 'Mob Psycho 100', pack: 'anime', aliases: ['reigen'], anilistCharId: 89332, color: '#0f766e',
     profile: { fr: 'Mentor · Escroc sans pouvoirs mais brillant psychologue · Sel de table', en: 'Mentor · Powerless con artist with surprising wisdom · Table salt' },
     context: { fr: 'Animé des années 2010 · Action, Comédie, Surnaturel · Studio Bones', en: '2010s Anime · Action, Comedy, Supernatural · Studio Bones' },
-    quote: {
-      fr: 'Si tout le monde n\'est pas spécial, peut-être que tu peux devenir exactement qui tu veux être.',
-      en: 'If everyone is not special, maybe you can be what you want to be.'
-    }
-  },
-  {
-    id: 'c_johan', name: 'Johan Liebert', work: 'Monster', pack: 'anime', aliases: ['johan'],
-    anilistCharId: 719, eyePos: '40% 35%', color: '#3f3f46',
+    quote: { fr: 'Si tout le monde n\'est pas spécial, peut-être que tu peux devenir exactement qui tu veux être.', en: 'If everyone is not special, maybe you can be what you want to be.' } },
+  { id: 'c_johan', name: 'Johan Liebert', work: 'Monster', pack: 'anime', aliases: ['johan'], anilistCharId: 719, color: '#3f3f46',
     profile: { fr: 'Antagoniste · Manipulateur angélique · Zéro trace officielle d\'existence', en: 'Antagonist · Angelic manipulator · Leaves zero official trace' },
     context: { fr: 'Animé des années 2000 · Drame, Mystère, Psychologique · Madhouse', en: '2000s Anime · Drama, Mystery, Psychological · Madhouse' },
-    quote: {
-      fr: 'La seule chose dans laquelle tous les humains sont vraiment égaux, c\'est la mort.',
-      en: 'The only thing all humans are truly equal in is death.'
-    }
-  },
-  {
-    id: 'c_gintoki', name: 'Gintoki Sakata', work: 'Gintama', pack: 'anime', aliases: ['gintoki', 'gin'],
-    anilistCharId: 672, eyePos: '40% 35%', color: '#0284c7',
+    quote: { fr: 'La seule chose dans laquelle tous les humains sont vraiment égaux, c\'est la mort.', en: 'The only thing all humans are truly equal in is death.' } },
+  { id: 'c_gintoki', name: 'Gintoki Sakata', work: 'Gintama', pack: 'anime', aliases: ['gintoki', 'gin'], anilistCharId: 672, color: '#0284c7',
     profile: { fr: 'Protagoniste · Ancien vétéran paresseux · Sabre en bois et loyer en retard', en: 'Protagonist · Lazy war veteran · Wooden sword and overdue rent' },
     context: { fr: 'Animé des années 2000 · Action, Comédie, Sci-Fi · Studio Sunrise', en: '2000s Anime · Action, Comedy, Sci-Fi · Studio Sunrise' },
-    quote: {
-      fr: 'Si tu as le temps de fantasmer sur une belle mort, pourquoi ne pas vivre magnifiquement jusqu\'au bout ?',
-      en: 'If you have time to fantasize about a beautiful end, why not live beautifully until the end?'
-    }
-  },
-  {
-    id: 'c_violet', name: 'Violet Evergarden', work: 'Violet Evergarden', pack: 'anime', aliases: ['violet'],
-    anilistCharId: 90169, eyePos: '40% 36%', color: '#0369a1',
+    quote: { fr: 'Si tu as le temps de fantasmer sur une belle mort, pourquoi ne pas vivre magnifiquement jusqu\'au bout ?', en: 'If you have time to fantasize about a beautiful end, why not live beautifully until the end?' } },
+  { id: 'c_violet', name: 'Violet Evergarden', work: 'Violet Evergarden', pack: 'anime', aliases: ['violet'], anilistCharId: 90169, color: '#0369a1',
     profile: { fr: 'Protagoniste · Ancienne soldate · Rédige les lettres d\'autrui avec des mains mécaniques', en: 'Protagonist · Former soldier · Writes letters for others with prosthetic hands' },
     context: { fr: 'Animé des années 2010 · Drame, Slice of Life · Kyoto Animation', en: '2010s Anime · Drama, Slice of Life · Kyoto Animation' },
-    quote: {
-      fr: 'Je veux savoir ce que signifie « je t\'aime ».',
-      en: 'I want to know what "I love you" means.'
-    }
-  },
-  {
-    id: 'c_maomao', name: 'Maomao', work: 'The Apothecary Diaries', pack: 'anime', aliases: ['maomao'],
-    anilistCharId: 135379, eyePos: '40% 36%', color: '#047857',
+    quote: { fr: 'Je veux savoir ce que signifie « je t\'aime ».', en: 'I want to know what "I love you" means.' } },
+  { id: 'c_maomao', name: 'Maomao', work: 'The Apothecary Diaries', pack: 'anime', aliases: ['maomao'], anilistCharId: 135379, color: '#047857',
     profile: { fr: 'Protagoniste · Servante curieuse · Passionnée de pharmacopée et toxines', en: 'Protagonist · Sharp-eyed palace servant · Obsessed with poisons and medicine' },
     context: { fr: 'Animé des années 2020 · Drame, Historique, Mystère · Studio OLM', en: '2020s Anime · Drama, Historical, Mystery · Studio OLM' },
-    quote: {
-      fr: 'Un poison n\'est jamais qu\'un remède dosé avec un peu trop d\'enthousiasme.',
-      en: 'Poison and medicine are two sides of the exact same coin.'
-    }
-  },
-  {
-    id: 'c_kamina', name: 'Kamina', work: 'Gurren Lagann', pack: 'anime', aliases: ['kamina'],
-    anilistCharId: 2075, eyePos: '40% 34%', color: '#c2410c',
+    quote: { fr: 'Un poison n\'est jamais qu\'un remède dosé avec un peu trop d\'enthousiasme.', en: 'Poison and medicine are two sides of the exact same coin.' } },
+  { id: 'c_kamina', name: 'Kamina', work: 'Gurren Lagann', pack: 'anime', aliases: ['kamina'], anilistCharId: 2075, color: '#c2410c',
     profile: { fr: 'Mentor · Frère aîné flamboyant · Lunettes pointues et optimisme contagieux', en: 'Mentor · Flamboyant big-brother figure · Pointed shades and reckless courage' },
     context: { fr: 'Animé des années 2000 · Action, Aventure, Mecha · Studio Gainax', en: '2000s Anime · Action, Adventure, Mecha · Studio Gainax' },
-    quote: {
-      fr: 'Ne crois pas en toi. Crois en moi, qui crois en toi !',
-      en: 'Don\'t believe in yourself. Believe in the me that believes in you!'
-    }
-  },
-  {
-    id: 'c_ginko', name: 'Ginko', work: 'Mushishi', pack: 'anime', aliases: ['ginko'],
-    anilistCharId: 425, eyePos: '39% 35%', color: '#14532d',
+    quote: { fr: 'Ne crois pas en toi. Crois en moi, qui crois en toi !', en: 'Don\'t believe in yourself. Believe in the me that believes in you!' } },
+  { id: 'c_ginko', name: 'Ginko', work: 'Mushishi', pack: 'anime', aliases: ['ginko'], anilistCharId: 425, color: '#14532d',
     profile: { fr: 'Protagoniste · Voyageur calme aux cheveux blancs · Un seul œil visible', en: 'Protagonist · Quiet white-haired traveler · Only one visible eye' },
     context: { fr: 'Animé des années 2000 · Aventure, Mystère, Slice of Life · Studio Artland', en: '2000s Anime · Adventure, Mystery, Slice of Life · Studio Artland' },
-    quote: {
-      fr: 'Ils ne font pas cela par méchanceté. Ils ne font que vivre, exactement comme nous.',
-      en: 'They don\'t do it out of malice. They\'re simply living, just as we are.'
-    }
-  },
-  {
-    id: 'c_bocchi', name: 'Hitori Gotoh (Bocchi)', work: 'Bocchi the Rock!', pack: 'anime', aliases: ['bocchi', 'hitori'],
-    anilistCharId: 206276, eyePos: '40% 37%', color: '#be185d',
+    quote: { fr: 'Ils ne font pas cela par méchanceté. Ils ne font que vivre, exactement comme nous.', en: 'They don\'t do it out of malice. They\'re simply living, just as we are.' } },
+  { id: 'c_bocchi', name: 'Hitori Gotoh (Bocchi)', work: 'Bocchi the Rock!', pack: 'anime', aliases: ['bocchi', 'hitori'], anilistCharId: 206276, color: '#be185d',
     profile: { fr: 'Protagoniste · Guitariste virtuose · Anxiété sociale extrême', en: 'Protagonist · Virtuoso guitarist · Extreme social anxiety' },
     context: { fr: 'Animé des années 2020 · Comédie, Musique, Slice of Life · CloverWorks', en: '2020s Anime · Comedy, Music, Slice of Life · CloverWorks' },
-    quote: {
-      fr: 'S\'il vous plaît, ne me regardez pas... je préfère encore jouer dans un carton.',
-      en: 'Please don\'t look at me... I\'d much rather perform inside a cardboard box.'
-    }
-  },
-  {
-    id: 'c_subaru', name: 'Subaru Natsuki', work: 'Re:ZERO', pack: 'anime', aliases: ['subaru'],
-    anilistCharId: 88572, eyePos: '40% 35%', color: '#4c1d95',
+    quote: { fr: 'S\'il vous plaît, ne me regardez pas... je préfère encore jouer dans un carton.', en: 'Please don\'t look at me... I\'d much rather perform inside a cardboard box.' } },
+  { id: 'c_subaru', name: 'Subaru Natsuki', work: 'Re:ZERO', pack: 'anime', aliases: ['subaru'], anilistCharId: 88572, color: '#4c1d95',
     profile: { fr: 'Protagoniste · Sans force physique · Revient dans le temps après chaque mort', en: 'Protagonist · Physically weak · Rewinds time upon every death' },
     context: { fr: 'Animé des années 2010 · Drame, Fantasy, Psychologique · White Fox', en: '2010s Anime · Drama, Fantasy, Psychological · White Fox' },
-    quote: {
-      fr: 'Je me déteste... mais à partir d\'ici, à partir de zéro, je vais tout recommencer.',
-      en: 'I hate myself... but from here, starting from zero, I\'ll try again.'
-    }
-  },
-  {
-    id: 'c_jotaro', name: 'Jotaro Kujo', work: 'JoJo\'s Bizarre Adventure', pack: 'anime', aliases: ['jotaro'],
-    anilistCharId: 4003, eyePos: '40% 36%', color: '#1e1b4b',
+    quote: { fr: 'Je me déteste... mais à partir d\'ici, à partir de zéro, je vais tout recommencer.', en: 'I hate myself... but from here, starting from zero, I\'ll try again.' } },
+  { id: 'c_jotaro', name: 'Jotaro Kujo', work: 'JoJo\'s Bizarre Adventure', pack: 'anime', aliases: ['jotaro'], anilistCharId: 4003, color: '#1e1b4b',
     profile: { fr: 'Protagoniste · Lycéen stoïque · Casquette qui fusionne avec ses cheveux', en: 'Protagonist · Stoic delinquent · Hat that blends into his hair' },
     context: { fr: 'Animé des années 2010 · Action, Aventure, Surnaturel · David Production', en: '2010s Anime · Action, Adventure, Supernatural · David Production' },
-    quote: {
-      fr: 'Tu as perdu pour une seule raison : tu m\'as vraiment énervé.',
-      en: 'There\'s only one reason you lost: you really pissed me off.'
-    }
-  },
+    quote: { fr: 'Tu as perdu pour une seule raison : tu m\'as vraiment énervé.', en: 'There\'s only one reason you lost: you really pissed me off.' } },
+  { id: 'c_dio', name: 'DIO', work: 'JoJo\'s Bizarre Adventure', pack: 'anime', aliases: ['dio', 'brando'], anilistCharId: 4004, color: '#a16207',
+    profile: { fr: 'Antagoniste · Immortel mégalomane · Capable de figer le temps', en: 'Antagonist · Megalomaniac immortal · Can stop time itself' },
+    context: { fr: 'Animé des années 2010 · Action, Aventure, Surnaturel · David Production', en: '2010s Anime · Action, Adventure, Supernatural · David Production' },
+    quote: { fr: 'Combien de morceaux de pain as-tu mangés dans toute ta vie ?', en: 'How many breads have you eaten in your life?' } },
+  { id: 'c_shinji', name: 'Shinji Ikari', work: 'Neon Genesis Evangelion', pack: 'anime', aliases: ['shinji'], anilistCharId: 89, color: '#6b21a8',
+    profile: { fr: 'Protagoniste · Adolescent écrasé par la pression paternelle · Baladeur cassettes', en: 'Protagonist · Teen crushed by his father\'s expectations · Cassette player' },
+    context: { fr: 'Animé des années 1990 · Mecha, Psychologique · Studio Gainax', en: '1990s Anime · Mecha, Psychological · Studio Gainax' },
+    quote: { fr: 'Je ne dois pas fuir. Je ne dois pas fuir. Je ne dois pas fuir.', en: 'I mustn\'t run away. I mustn\'t run away. I mustn\'t run away.' } },
+  { id: 'c_allmight', name: 'All Might', work: 'My Hero Academia', pack: 'anime', aliases: ['all might', 'toshinori'], anilistCharId: 89223, color: '#d97706',
+    profile: { fr: 'Mentor · Symbole de paix souriant · Cache une blessure mortelle', en: 'Mentor · Smiling symbol of peace · Hides a debilitating injury' },
+    context: { fr: 'Animé des années 2010 · Action, Super-héros · Studio Bones', en: '2010s Anime · Action, Superhero · Studio Bones' },
+    quote: { fr: 'Tout va bien maintenant. Pourquoi ? Parce que je suis là !', en: 'It is fine now. Why? Because I am here!' } },
+  { id: 'c_tanjiro', name: 'Tanjiro Kamado', work: 'Demon Slayer', pack: 'anime', aliases: ['tanjiro'], anilistCharId: 126156, color: '#065f46',
+    profile: { fr: 'Protagoniste · Odorat surhumain · Empathie même face aux pires monstres', en: 'Protagonist · Superhuman sense of smell · Empathy even for monsters' },
+    context: { fr: 'Animé des années 2010 · Action, Fantasy · Studio ufotable', en: '2010s Anime · Action, Fantasy · Studio ufotable' },
+    quote: { fr: 'Le lien qui nous unit ne pourra être brisé par personne !', en: 'The bond between us can never be severed by anyone!' } },
+  { id: 'c_senku', name: 'Senku Ishigami', work: 'Dr. Stone', pack: 'anime', aliases: ['senku'], anilistCharId: 124455, color: '#047857',
+    profile: { fr: 'Protagoniste · Génie encyclopédique · A compté chaque seconde pendant 3 700 ans', en: 'Protagonist · Encyclopedic genius · Counted every second for 3,700 years' },
+    context: { fr: 'Animé des années 2010 · Aventure, Comédie, Sci-Fi · TMS Entertainment', en: '2010s Anime · Adventure, Comedy, Sci-Fi · TMS Entertainment' },
+    quote: { fr: 'Dix milliards de pour cent ! C\'est exaltant !', en: 'Ten billion percent! Get excited!' } },
+  { id: 'c_onizuka', name: 'Eikichi Onizuka', work: 'Great Teacher Onizuka', pack: 'anime', aliases: ['onizuka', 'gto'], anilistCharId: 434, color: '#b45309',
+    profile: { fr: 'Protagoniste · Ancien chef de gang motard · Enseignant aux méthodes radicales', en: 'Protagonist · Former biker gang boss · Unconventional school teacher' },
+    context: { fr: 'Animé des années 1990 · Comédie, Drame · Studio Pierrot', en: '1990s Anime · Comedy, Drama · Studio Pierrot' },
+    quote: { fr: 'Si les adultes ne respectent pas les gosses, comment voulez-vous qu\'ils respectent les adultes ?', en: 'If adults don\'t respect kids, why on earth would kids respect adults?' } },
+  { id: 'c_kiritsugu', name: 'Kiritsugu Emiya', work: 'Fate/Zero', pack: 'anime', aliases: ['kiritsugu'], anilistCharId: 10010, color: '#1e1b4b',
+    profile: { fr: 'Protagoniste · Mercenaire utilitariste froid · Sacrifie la minorité pour sauver la majorité', en: 'Protagonist · Cold utilitarian mercenary · Sacrifices the few to save the many' },
+    context: { fr: 'Animé des années 2010 · Action, Dark Fantasy · Studio ufotable', en: '2010s Anime · Action, Dark Fantasy · Studio ufotable' },
+    quote: { fr: 'Le champ de bataille n\'a rien d\'héroïque. Ce n\'est qu\'un enfer construit sur des illusions.', en: 'There is no hope on a battlefield. It is nothing but unspeakable despair.' } },
+  { id: 'c_odokawa', name: 'Hiroshi Odokawa', work: 'Odd Taxi', pack: 'anime', aliases: ['odokawa'], anilistCharId: 207043, color: '#ca8a04',
+    profile: { fr: 'Protagoniste · Chauffeur nocturne cynique · Écoute les secrets de ses passagers', en: 'Protagonist · Cynical night driver · Quietly listens to passengers\' secrets' },
+    context: { fr: 'Animé des années 2020 · Drame, Mystère, Thriller · Studio OLM', en: '2020s Anime · Drama, Mystery, Thriller · Studio OLM' },
+    quote: { fr: 'Je ne m\'attache pas aux gens. C\'est plus simple de juste les conduire d\'un point A à un point B.', en: 'I don\'t get attached to people. It\'s easier just driving them from A to B.' } },
+  { id: 'c_yang', name: 'Yang Wen-li', work: 'Legend of the Galactic Heroes', pack: 'anime', aliases: ['yang', 'wenli'], anilistCharId: 2766, color: '#1e3a8a',
+    profile: { fr: 'Protagoniste · Amiral malgré lui · Rêve uniquement d\'histoire et de retraite tranquille', en: 'Protagonist · Reluctant genius admiral · Just wants to study history and retire' },
+    context: { fr: 'OVA des années 1980-90 · Drame, Sci-Fi, Stratégie · Studio Artland', en: '1980s-90s OVA · Drama, Sci-Fi, Strategy · Studio Artland' },
+    quote: { fr: 'Il y a peu de guerres entre le bien et le mal ; la plupart opposent un bien à un autre bien.', en: 'There are few wars between good and evil; most are between one good and another.' } },
 
-  // ===================== MANGA & MANHWA PACK =====================
-  {
-    id: 'cm_guts', name: 'Guts', work: 'Berserk', pack: 'manga', aliases: ['guts'],
-    anilistCharId: 422, eyePos: '40% 35%', color: '#450a0a',
+  // ===================== MANGA & MANHWA PACK (30) =====================
+  { id: 'cm_guts', name: 'Guts', work: 'Berserk', pack: 'manga', aliases: ['guts'], anilistCharId: 422, color: '#450a0a',
     profile: { fr: 'Protagoniste · Guerrier solitaire balafré · Porte une lame démesurée', en: 'Protagonist · Scarred lone swordsman · Wields an impossibly heavy blade' },
     context: { fr: 'Manga japonais (1989) · Dark Fantasy, Horreur · Kentaro Miura', en: 'Japanese Manga (1989) · Dark Fantasy, Horror · Kentaro Miura' },
-    quote: {
-      fr: 'Si tu es toujours inquiet de ce que tu risques d\'écraser sous tes pas, tu ne pourras plus jamais avancer.',
-      en: 'If you\'re always worried about crushing the ants beneath you, you won\'t be able to walk.'
-    }
-  },
-  {
-    id: 'cm_griffith', name: 'Griffith', work: 'Berserk', pack: 'manga', aliases: ['griffith'],
-    anilistCharId: 424, eyePos: '40% 35%', color: '#312e81',
+    quote: { fr: 'Si tu es toujours inquiet de ce que tu risques d\'écraser sous tes pas, tu ne pourras plus jamais avancer.', en: 'If you\'re always worried about crushing the ants beneath you, you won\'t be able to walk.' } },
+  { id: 'cm_griffith', name: 'Griffith', work: 'Berserk', pack: 'manga', aliases: ['griffith'], anilistCharId: 424, color: '#312e81',
     profile: { fr: 'Antagoniste · Leader charismatique aux cheveux blancs · Ambition absolue', en: 'Antagonist · Charismatic silver-haired commander · Limitless ambition' },
     context: { fr: 'Manga japonais (1989) · Dark Fantasy, Horreur · Kentaro Miura', en: 'Japanese Manga (1989) · Dark Fantasy, Horror · Kentaro Miura' },
-    quote: {
-      fr: 'Un rêve... on le poursuit pour soi-même, jamais pour les autres.',
-      en: 'A dream is something you do for yourself, not for others.'
-    }
-  },
-  {
-    id: 'cm_musashi', name: 'Miyamoto Musashi', work: 'Vagabond', pack: 'manga', aliases: ['musashi', 'takezo'],
-    anilistCharId: 221, eyePos: '40% 35%', color: '#78350f',
+    quote: { fr: 'Un rêve... on le poursuit pour soi-même, jamais pour les autres.', en: 'A dream is something you do for yourself, not for others.' } },
+  { id: 'cm_musashi', name: 'Miyamoto Musashi', work: 'Vagabond', pack: 'manga', aliases: ['musashi', 'takezo'], anilistCharId: 221, color: '#78350f',
     profile: { fr: 'Protagoniste · Jeune bête sauvage devenue philosophe du sabre', en: 'Protagonist · Wild youth maturing into a philosophical swordsman' },
     context: { fr: 'Manga japonais (1998) · Action, Drame, Historique · Takehiko Inoue', en: 'Japanese Manga (1998) · Action, Drama, Historical · Takehiko Inoue' },
-    quote: {
-      fr: 'Préoccupé par une seule feuille, tu ne vois plus l\'arbre. Préoccupé par un seul arbre, tu manques toute la forêt.',
-      en: 'Preoccupied with a single leaf, you won\'t see the tree. Preoccupied with a single tree, you\'ll miss the entire forest.'
-    }
-  },
-  {
-    id: 'cm_dokja', name: 'Kim Dokja', work: 'Omniscient Reader\'s Viewpoint', pack: 'manga', aliases: ['dokja', 'kim dokja'],
-    anilistCharId: 171186, eyePos: '40% 35%', color: '#1e293b',
+    quote: { fr: 'Préoccupé par une seule feuille, tu ne vois plus l\'arbre. Préoccupé par un seul arbre, tu manques toute la forêt.', en: 'Preoccupied with a single leaf, you won\'t see the tree. Preoccupied with a single tree, you\'ll miss the entire forest.' } },
+  { id: 'cm_takuan', name: 'Takuan Soho', work: 'Vagabond', pack: 'manga', aliases: ['takuan'], anilistCharId: 4532, color: '#57534e',
+    profile: { fr: 'Mentor · Moine errant espiègle · Enseigne la liberté d\'esprit', en: 'Mentor · Mischievous wandering monk · Teaches true mental freedom' },
+    context: { fr: 'Manga japonais (1998) · Action, Drame, Historique · Takehiko Inoue', en: 'Japanese Manga (1998) · Action, Drama, Historical · Takehiko Inoue' },
+    quote: { fr: '« Invincible » n\'est qu\'un mot. Regarde le ciel : les vrais forts sont tous doux.', en: '"Invincible" is merely a word. Look around: all truly strong people are kind.' } },
+  { id: 'cm_dokja', name: 'Kim Dokja', work: 'Omniscient Reader\'s Viewpoint', pack: 'manga', aliases: ['dokja', 'kim dokja'], anilistCharId: 171186, color: '#1e293b',
     profile: { fr: 'Protagoniste · Employé ordinaire stratège · Connaît la fin de l\'histoire à l\'avance', en: 'Protagonist · Ordinary office worker tactician · Knows the ending in advance' },
     context: { fr: 'Manhwa coréen (2020) · Action, Aventure, Fantasy', en: 'Korean Manhwa (2020) · Action, Adventure, Fantasy' },
-    quote: {
-      fr: 'Il existe trois façons de survivre dans un monde en ruines... et j\'en suis le seul lecteur.',
-      en: 'There are three ways to survive in a ruined world... and I am the only reader who finished it.'
-    }
-  },
-  {
-    id: 'cm_bam', name: 'Twenty-Fifth Bam', work: 'Tower of God', pack: 'manga', aliases: ['bam', 'viole'],
-    anilistCharId: 65063, eyePos: '40% 35%', color: '#1e3a5f',
+    quote: { fr: 'Il existe trois façons de survivre dans un monde en ruines... et j\'en suis le seul lecteur.', en: 'There are three ways to survive in a ruined world... and I am the only reader who finished it.' } },
+  { id: 'cm_joonghyuk', name: 'Yoo Joonghyuk', work: 'Omniscient Reader\'s Viewpoint', pack: 'manga', aliases: ['joonghyuk', 'yjh'], anilistCharId: 171187, color: '#0f172a',
+    profile: { fr: 'Rival / Allié · Régresseur endurci · Manteau noir et caractère glacial', en: 'Rival / Ally · Hardened regressor · Black coat and icy demeanor' },
+    context: { fr: 'Manhwa coréen (2020) · Action, Aventure, Fantasy', en: 'Korean Manhwa (2020) · Action, Adventure, Fantasy' },
+    quote: { fr: 'Je ne peux pas perdre encore. Cette régression sera la bonne.', en: 'Tell me, fool: if I continue to regress, will I ever get to meet you again?' } },
+  { id: 'cm_bam', name: 'Twenty-Fifth Bam', work: 'Tower of God', pack: 'manga', aliases: ['bam', 'viole'], anilistCharId: 65063, color: '#1e3a5f',
     profile: { fr: 'Protagoniste · Entré sans invitation · Copie instinctivement les techniques', en: 'Protagonist · Entered uninvited · Instinctively copies techniques' },
     context: { fr: 'Manhwa coréen (2010) · Action, Aventure, Fantasy · SIU', en: 'Korean Manhwa (2010) · Action, Adventure, Fantasy · SIU' },
-    quote: {
-      fr: 'Je n\'ai pas besoin de richesse ni de pouvoir au sommet... je voulais juste ne plus être seul.',
-      en: 'I don\'t need power or riches at the top... I just didn\'t want to be alone anymore.'
-    }
-  },
-  {
-    id: 'cm_khun', name: 'Khun Aguero Agnes', work: 'Tower of God', pack: 'manga', aliases: ['khun', 'aguero'],
-    anilistCharId: 65065, eyePos: '40% 35%', color: '#0284c7',
+    quote: { fr: 'Je n\'ai pas besoin de richesse ni de pouvoir au sommet... je voulais juste ne plus être seul.', en: 'I don\'t need power or riches at the top... I just didn\'t want to be alone anymore.' } },
+  { id: 'cm_khun', name: 'Khun Aguero Agnes', work: 'Tower of God', pack: 'manga', aliases: ['khun', 'aguero'], anilistCharId: 65065, color: '#0284c7',
     profile: { fr: 'Allié · Stratège méfiant d\'une grande famille · Cheveux bleu clair', en: 'Ally · Calculating strategist from a noble family · Light blue hair' },
     context: { fr: 'Manhwa coréen (2010) · Action, Aventure, Fantasy · SIU', en: 'Korean Manhwa (2010) · Action, Adventure, Fantasy · SIU' },
-    quote: {
-      fr: 'On ne survit pas en faisant confiance aux gens. On survit en comprenant ce qu\'ils veulent.',
-      en: 'You don\'t survive by trusting people. You survive by knowing what they want.'
-    }
-  },
-  {
-    id: 'cm_punpun', name: 'Punpun Onodera', work: 'Goodnight Punpun', pack: 'manga', aliases: ['punpun'],
-    anilistCharId: 13264, eyePos: '40% 36%', color: '#334155',
+    quote: { fr: 'On ne survit pas en faisant confiance aux gens. On survit en comprenant ce qu\'ils veulent.', en: 'You don\'t survive by trusting people. You survive by knowing what they want.' } },
+  { id: 'cm_punpun', name: 'Punpun Onodera', work: 'Goodnight Punpun', pack: 'manga', aliases: ['punpun'], anilistCharId: 13264, color: '#334155',
     profile: { fr: 'Protagoniste · Introverti brisé · Représenté sous forme abstraite à l\'image', en: 'Protagonist · Troubled introvert · Depicted visually in abstract form' },
     context: { fr: 'Manga japonais (2007) · Drame, Psychologique · Inio Asano', en: 'Japanese Manga (2007) · Drama, Psychological · Inio Asano' },
-    quote: {
-      fr: 'J\'espère juste que tu ne m\'oublieras jamais, même quand tout aura disparu.',
-      en: 'I just hope you never forget me, even after everything else fades away.'
-    }
-  },
-  {
-    id: 'cm_makima', name: 'Makima', work: 'Chainsaw Man', pack: 'manga', aliases: ['makima'],
-    anilistCharId: 137080, eyePos: '40% 35%', color: '#991b1b',
+    quote: { fr: 'J\'espère juste que tu ne m\'oublieras jamais, même quand tout aura disparu.', en: 'I just hope you never forget me, even after everything else fades away.' } },
+  { id: 'cm_makima', name: 'Makima', work: 'Chainsaw Man', pack: 'manga', aliases: ['makima'], anilistCharId: 137080, color: '#991b1b',
     profile: { fr: 'Antagoniste · Supérieure hiérarchique calme · Regard concentrique hypnotique', en: 'Antagonist · Calm bureau superior · Unnerving ringed eyes' },
     context: { fr: 'Manga japonais (2018) · Action, Dark Fantasy, Horreur · Tatsuki Fujimoto', en: 'Japanese Manga (2018) · Action, Dark Fantasy, Horror · Tatsuki Fujimoto' },
-    quote: {
-      fr: 'Un mal nécessaire n\'est qu\'une excuse inventée par l\'État pour justifier ses chaînes.',
-      en: 'A necessary evil is just an excuse the state invents to justify its leashes.'
-    }
-  },
-  {
-    id: 'cm_denji', name: 'Denji', work: 'Chainsaw Man', pack: 'manga', aliases: ['denji'],
-    anilistCharId: 130102, eyePos: '40% 35%', color: '#dc2626',
+    quote: { fr: 'Un mal nécessaire n\'est qu\'une excuse inventée par l\'État pour justifier ses chaînes.', en: 'A necessary evil is just an excuse the state invents to justify its leashes.' } },
+  { id: 'cm_denji', name: 'Denji', work: 'Chainsaw Man', pack: 'manga', aliases: ['denji'], anilistCharId: 130102, color: '#dc2626',
     profile: { fr: 'Protagoniste · Ado sans éducation · Se bat pour des plaisirs tout simples', en: 'Protagonist · Uneducated teen · Fights for simple everyday comforts' },
     context: { fr: 'Manga japonais (2018) · Action, Dark Fantasy, Horreur · Tatsuki Fujimoto', en: 'Japanese Manga (2018) · Action, Dark Fantasy, Horror · Tatsuki Fujimoto' },
-    quote: {
-      fr: 'Tout le monde veut le cœur du monstre, personne ne s\'intéresse jamais au garçon.',
-      en: 'Everyone\'s after the monster\'s heart, never mine.'
-    }
-  },
-  {
-    id: 'cm_kaneki', name: 'Ken Kaneki', work: 'Tokyo Ghoul', pack: 'manga', aliases: ['kaneki'],
-    anilistCharId: 87275, eyePos: '40% 35%', color: '#881337',
+    quote: { fr: 'Tout le monde veut le cœur du monstre, personne ne s\'intéresse jamais au garçon.', en: 'Everyone\'s after the monster\'s heart, never mine.' } },
+  { id: 'cm_kaneki', name: 'Ken Kaneki', work: 'Tokyo Ghoul', pack: 'manga', aliases: ['kaneki'], anilistCharId: 87275, color: '#881337',
     profile: { fr: 'Protagoniste · Passionné de littérature · Identité fracturée après un accident', en: 'Protagonist · Bookish student · Fractured identity after a fateful night' },
     context: { fr: 'Manga japonais (2011) · Action, Dark Fantasy, Horreur · Sui Ishida', en: 'Japanese Manga (2011) · Action, Dark Fantasy, Horror · Sui Ishida' },
-    quote: {
-      fr: 'Ce n\'est pas moi qui ai tort, c\'est ce monde tout entier.',
-      en: 'I\'m not the one who\'s wrong. What\'s wrong is this entire world.'
-    }
-  },
-  {
-    id: 'cm_sakuragi', name: 'Hanamichi Sakuragi', work: 'Slam Dunk', pack: 'manga', aliases: ['sakuragi'],
-    anilistCharId: 583, eyePos: '40% 35%', color: '#dc2626',
+    quote: { fr: 'Ce n\'est pas moi qui ai tort, c\'est ce monde tout entier.', en: 'I\'m not the one who\'s wrong. What\'s wrong is this entire world.' } },
+  { id: 'cm_sakuragi', name: 'Hanamichi Sakuragi', work: 'Slam Dunk', pack: 'manga', aliases: ['sakuragi'], anilistCharId: 583, color: '#dc2626',
     profile: { fr: 'Protagoniste · Délinquant aux cheveux rouges · Se proclame génie du rebond', en: 'Protagonist · Red-haired delinquent · Self-proclaimed rebound genius' },
     context: { fr: 'Manga japonais (1990) · Comédie, Drame, Sport · Takehiko Inoue', en: 'Japanese Manga (1990) · Comedy, Drama, Sports · Takehiko Inoue' },
-    quote: {
-      fr: 'Votre heure de gloire, c\'était à l\'époque nationale ? La mienne, c\'est maintenant !',
-      en: 'When was your greatest moment? For me... it\'s right now!'
-    }
-  },
-  {
-    id: 'cm_ouki', name: 'Ou Ki', work: 'Kingdom', pack: 'manga', aliases: ['ouki'],
-    anilistCharId: 12182, eyePos: '40% 34%', color: '#991b1b',
+    quote: { fr: 'Votre heure de gloire, c\'était à l\'époque nationale ? La mienne, c\'est maintenant !', en: 'When was your greatest moment? For me... it\'s right now!' } },
+  { id: 'cm_ouki', name: 'Ou Ki', work: 'Kingdom', pack: 'manga', aliases: ['ouki'], anilistCharId: 12182, color: '#991b1b',
     profile: { fr: 'Mentor légendaire · Général massif au rire singulier · Manie une grande guandao', en: 'Legendary mentor · Towering general with an iconic laugh · Wields a heavy glaive' },
     context: { fr: 'Manga japonais (2006) · Action, Drame, Historique · Yasuhisa Hara', en: 'Japanese Manga (2006) · Action, Drama, Historical · Yasuhisa Hara' },
-    quote: {
-      fr: 'Regarde bien cette vue depuis les épaules d\'un grand général sous les cieux.',
-      en: 'Take a good look at the view from the shoulders of a Great General under the Heavens.'
-    }
-  },
-  {
-    id: 'cm_killy', name: 'Killy', work: 'BLAME!', pack: 'manga', aliases: ['killy'],
-    anilistCharId: 5289, eyePos: '40% 35%', color: '#111827',
+    quote: { fr: 'Regarde bien cette vue depuis les épaules d\'un grand général sous les cieux.', en: 'Take a good look at the view from the shoulders of a Great General under the Heavens.' } },
+  { id: 'cm_killy', name: 'Killy', work: 'BLAME!', pack: 'manga', aliases: ['killy'], anilistCharId: 5289, color: '#111827',
     profile: { fr: 'Protagoniste · Voyageur quasi muet · Cherche des gènes intacts dans une mégastructure', en: 'Protagonist · Nearly silent wanderer · Searches a megastructure for intact genes' },
     context: { fr: 'Manga japonais (1997) · Sci-Fi, Mystère, Cyberpunk · Tsutomu Nihei', en: 'Japanese Manga (1997) · Sci-Fi, Mystery, Cyberpunk · Tsutomu Nihei' },
-    quote: {
-      fr: 'Des humains porteurs du gène terminal... sais-tu où je peux en trouver ?',
-      en: 'Humans with the Net Terminal Gene... do you know where I can find any?'
-    }
-  },
-  {
-    id: 'cm_phos', name: 'Phosphophyllite', work: 'Land of the Lustrous', pack: 'manga', aliases: ['phos', 'phosphophyllite'],
-    anilistCharId: 120780, eyePos: '40% 36%', color: '#0d9488',
+    quote: { fr: 'Des humains porteurs du gène terminal... sais-tu où je peux en trouver ?', en: 'Humans with the Net Terminal Gene... do you know where I can find any?' } },
+  { id: 'cm_phos', name: 'Phosphophyllite', work: 'Land of the Lustrous', pack: 'manga', aliases: ['phos', 'phosphophyllite'], anilistCharId: 120780, color: '#0d9488',
     profile: { fr: 'Protagoniste · Être minéral fragile · Transformation physique et mentale vertigineuse', en: 'Protagonist · Fragile crystalline being · Undergoes a devastating transformation' },
     context: { fr: 'Manga japonais (2012) · Action, Drame, Fantasy · Haruko Ichikawa', en: 'Japanese Manga (2012) · Action, Drama, Fantasy · Haruko Ichikawa' },
-    quote: {
-      fr: 'Aie une agréable dizaine de milliers d\'années.',
-      en: 'Have a pleasant ten thousand years.'
-    }
-  },
-  {
-    id: 'cm_lloyd', name: 'Lloyd Frontera', work: 'The Greatest Estate Developer', pack: 'manga', aliases: ['lloyd'],
-    anilistCharId: 280643, eyePos: '40% 35%', color: '#b45309',
+    quote: { fr: 'Aie une agréable dizaine de milliers d\'années.', en: 'Have a pleasant ten thousand years.' } },
+  { id: 'cm_lloyd', name: 'Lloyd Frontera', work: 'The Greatest Estate Developer', pack: 'manga', aliases: ['lloyd'], anilistCharId: 280643, color: '#b45309',
     profile: { fr: 'Protagoniste · Ingénieur réincarné · Grimaces diaboliques et amour du profit', en: 'Protagonist · Reincarnated civil engineer · Demonic grins and love for money' },
     context: { fr: 'Manhwa coréen (2021) · Comédie, Aventure, Fantasy', en: 'Korean Manhwa (2021) · Comedy, Adventure, Fantasy' },
-    quote: {
-      fr: 'L\'eau c\'est bon. Je suis de l\'eau. Donc je suis quelqu\'un de bien !',
-      en: 'Water is good. I am water. Therefore, I am good!'
-    }
-  },
-  {
-    id: 'cm_sakamoto', name: 'Taro Sakamoto', work: 'Sakamoto Days', pack: 'manga', aliases: ['sakamoto'],
-    anilistCharId: 204687, eyePos: '40% 35%', color: '#059669',
+    quote: { fr: 'L\'eau c\'est bon. Je suis de l\'eau. Donc je suis quelqu\'un de bien !', en: 'Water is good. I am water. Therefore, I am good!' } },
+  { id: 'cm_sakamoto', name: 'Taro Sakamoto', work: 'Sakamoto Days', pack: 'manga', aliases: ['sakamoto'], anilistCharId: 204687, color: '#059669',
     profile: { fr: 'Protagoniste · Ex-tueur légendaire rangé · Lunettes rondes et moustache', en: 'Protagonist · Retired legendary hitman · Round glasses and quiet mustache' },
     context: { fr: 'Manga japonais (2020) · Action, Comédie · Yuto Suzuki', en: 'Japanese Manga (2020) · Action, Comedy · Yuto Suzuki' },
-    quote: {
-      fr: 'Règle numéro un de la famille : interdiction formelle de tuer qui que ce soit.',
-      en: 'Family Rule #1: absolutely no killing anyone.'
-    }
-  },
+    quote: { fr: 'Règle numéro un de la famille : interdiction formelle de tuer qui que ce soit.', en: 'Family Rule #1: absolutely no killing anyone.' } },
+  { id: 'cm_chihiro', name: 'Chihiro Rokuhira', work: 'Kagurabachi', pack: 'manga', aliases: ['chihiro'], anilistCharId: 317272, color: '#111827',
+    profile: { fr: 'Protagoniste · Fils de forgeron · Cicatrice sur le visage et septième lame', en: 'Protagonist · Swordsmith\'s son · Facial scar and secret seventh blade' },
+    context: { fr: 'Manga japonais (2023) · Action, Dark Fantasy · Takeru Hokazono', en: 'Japanese Manga (2023) · Action, Dark Fantasy · Takeru Hokazono' },
+    quote: { fr: 'Chaque matin, je me réveille en ravivant une haine toute fraîche.', en: 'Every morning, I start the day with fresh hatred.' } },
+  { id: 'cm_agni', name: 'Agni', work: 'Fire Punch', pack: 'manga', aliases: ['agni'], anilistCharId: 121922, color: '#991b1b',
+    profile: { fr: 'Protagoniste · Régénération infinie · Condamné à brûler sans jamais mourir', en: 'Protagonist · Endless regeneration · Doomed to burn forever without dying' },
+    context: { fr: 'Manga japonais (2016) · Action, Dark Fantasy · Tatsuki Fujimoto', en: 'Japanese Manga (2016) · Action, Dark Fantasy · Tatsuki Fujimoto' },
+    quote: { fr: 'Vis. Quoi qu\'il arrive, continue simplement de vivre.', en: 'Live. No matter what happens, just keep living.' } },
+  { id: 'cm_kenji', name: 'Kenji Endo', work: '20th Century Boys', pack: 'manga', aliases: ['kenji'], anilistCharId: 3918, color: '#475569',
+    profile: { fr: 'Protagoniste · Ancien guitariste rock devenu gérant de supérette · Sauve sa nièce', en: 'Protagonist · Former rock guitarist turned store clerk · Raises his niece' },
+    context: { fr: 'Manga japonais (1999) · Mystère, Sci-Fi, Drame · Naoki Urasawa', en: 'Japanese Manga (1999) · Mystery, Sci-Fi, Drama · Naoki Urasawa' },
+    quote: { fr: 'Si un simple mensonge d\'enfant menace le monde, alors c\'est à nous de le réparer.', en: 'If a childhood lie is threatening the whole world, then we\'re the ones who have to stop it.' } },
+  { id: 'cm_arthur', name: 'Arthur Leywin', work: 'The Beginning After the End', pack: 'manga', aliases: ['arthur', 'grey'], anilistCharId: 162165, color: '#0369a1',
+    profile: { fr: 'Protagoniste · Souverain réincarné · Maîtrise quatre éléments et un compagnon dragon', en: 'Protagonist · Reincarnated king · Quadra-elemental mage with a dragon bond' },
+    context: { fr: 'Webtoon (2018) · Action, Aventure, Fantasy · TurtleMe', en: 'Webtoon (2018) · Action, Adventure, Fantasy · TurtleMe' },
+    quote: { fr: 'Dans ma vie passée, j\'étais fort mais seul. Cette fois, je protégerai ceux que j\'aime.', en: 'In my past life I had strength yet stood alone. This time, I will protect the people I love.' } },
+  { id: 'cm_kayden', name: 'Kayden Break', work: 'Eleceed', pack: 'manga', aliases: ['kayden'], anilistCharId: 168952, color: '#0284c7',
+    profile: { fr: 'Mentor · Combatant légendaire solitaire · Piégé sous forme de gros chat roux', en: 'Mentor · Legendary lone fighter · Stuck inside a chubby orange cat' },
+    context: { fr: 'Manhwa coréen (2018) · Action, Comédie, Surnaturel', en: 'Korean Manhwa (2018) · Action, Comedy, Supernatural' },
+    quote: { fr: 'Un vrai maître n\'a besoin d\'aucune organisation. Il lui suffit de sa propre fierté.', en: 'Anyone who dares touch my apprentice had better be ready to face me.' } },
+  { id: 'cm_yu', name: 'Yu', work: 'The Boxer', pack: 'manga', aliases: ['yu'], anilistCharId: 193372, color: '#111827',
+    profile: { fr: 'Protagoniste · Prodige au regard vide · Voit les coups de ses adversaires au ralenti', en: 'Protagonist · Emotionless prodigy · Perceives opponents\' punches in slow motion' },
+    context: { fr: 'Manhwa coréen (2019) · Action, Drame, Sport · JH', en: 'Korean Manhwa (2019) · Action, Drama, Sports · JH' },
+    quote: { fr: 'Est-ce que la lumière existe vraiment... ou est-ce que tout reste toujours aussi gris ?', en: 'Does a real light actually exist... or does everything stay just as gray?' } },
+  { id: 'cm_sato', name: 'Sato', work: 'Ajin: Demi-Human', pack: 'manga', aliases: ['sato'], anilistCharId: 88276, color: '#18181b',
+    profile: { fr: 'Antagoniste · Vieil homme souriant à béret · Exploite son immortalité comme un jeu vidéo', en: 'Antagonist · Smiling old man in a flat cap · Treats immortality like a video game' },
+    context: { fr: 'Manga japonais (2012) · Action, Horreur, Mystère · Gamon Sakurai', en: 'Japanese Manga (2012) · Action, Horror, Mystery · Gamon Sakurai' },
+    quote: { fr: 'C\'est toujours plus amusant quand on recommence la partie depuis le point de sauvegarde.', en: 'Games are always far more exciting when you play them on the highest difficulty.' } },
+  { id: 'cm_gongja', name: 'Kim Gong-ja', work: 'SSS-Class Suicide Hunter', pack: 'manga', aliases: ['gongja'], anilistCharId: 215451, color: '#4c1d95',
+    profile: { fr: 'Protagoniste · Remonte 24h à chaque mort · Comprend ses ennemis avant de les vaincre', en: 'Protagonist · Rewinds 24h on death · Understands his enemies to overcome them' },
+    context: { fr: 'Manhwa coréen (2020) · Action, Drame, Fantasy', en: 'Korean Manhwa (2020) · Action, Drama, Fantasy' },
+    quote: { fr: 'Si je dois mourir quatre mille fois pour sauver tout le monde, alors je recommencerai.', en: 'If I have to die four thousand times to reach a kinder ending, then I will.' } },
+  { id: 'cm_leez', name: 'Kubera Leez', work: 'Kubera', pack: 'manga', aliases: ['leez', 'kubera'], anilistCharId: 65327, color: '#6b21a8',
+    profile: { fr: 'Protagoniste · Porte un nom divin dangereux · Force physique surprenante et sourire tenace', en: 'Protagonist · Carries a dangerous divine name · Surprising strength and resilient smile' },
+    context: { fr: 'Manhwa coréen (2010) · Aventure, Drame, Fantasy · Currygom', en: 'Korean Manhwa (2010) · Adventure, Drama, Fantasy · Currygom' },
+    quote: { fr: 'Même si tout le monde me dit que je ne suis qu\'un pion, je choisirai moi-même la fin de mon histoire.', en: 'Even if the universe treats my name as a curse, I\'ll choose how my own story ends.' } },
+  { id: 'cm_coco', name: 'Coco', work: 'Witch Hat Atelier', pack: 'manga', aliases: ['coco'], anilistCharId: 127702, color: '#1e3a8a',
+    profile: { fr: 'Protagoniste · Fille de couturière · Découvre que la magie se dessine à l\'encre', en: 'Protagonist · Dressmaker\'s daughter · Discovers magic is drawn with ink' },
+    context: { fr: 'Manga japonais (2016) · Aventure, Fantasy · Kamome Shirahama', en: 'Japanese Manga (2016) · Adventure, Fantasy · Kamome Shirahama' },
+    quote: { fr: 'La magie ne devrait pas exister pour exclure les gens, mais pour leur tendre la main.', en: 'Magic shouldn\'t exist to shut people out; it should exist to help them.' } },
+  { id: 'cm_caiman', name: 'Caiman', work: 'Dorohedoro', pack: 'manga', aliases: ['caiman', 'kaiman'], anilistCharId: 13830, color: '#3f6212',
+    profile: { fr: 'Protagoniste · Amnésique à tête de reptile · Adore les gyoza par-dessus tout', en: 'Protagonist · Reptile-headed amnesiac · Loves homemade gyoza above all else' },
+    context: { fr: 'Manga japonais (2000) · Action, Comédie, Dark Fantasy · Q Hayashida', en: 'Japanese Manga (2000) · Action, Comedy, Dark Fantasy · Q Hayashida' },
+    quote: { fr: 'Qu\'est-ce que l\'homme au fond de ma gorge vient de te dire ?', en: 'What did the guy inside my mouth just say to you?' } },
+  { id: 'cm_chungmyung', name: 'Chung Myung', work: 'Return of the Mount Hua Sect', pack: 'manga', aliases: ['chung myung'], anilistCharId: 245705, color: '#be123c',
+    profile: { fr: 'Protagoniste · Grand maître réincarné un siècle plus tard · Obsédé par l\'argent et l\'alcool', en: 'Protagonist · Legendary swordsman reborn a century later · Loves booze and gold' },
+    context: { fr: 'Manhwa coréen (2021) · Action, Aventure, Comédie', en: 'Korean Manhwa (2021) · Action, Adventure, Comedy' },
+    quote: { fr: 'Des pruniers fanés ? Attendez un peu, je vais vous les faire refleurir à coups de bâton !', en: 'A bankrupt sect? Give me a stick and I\'ll beat it right back to the top of the world!' } },
 
-  // ===================== MOVIES & TV SERIES PACK =====================
-  {
-    id: 'cs_walter', name: 'Walter White', work: 'Breaking Bad', pack: 'screen', aliases: ['walter', 'heisenberg'],
-    eyePos: '40% 35%', color: '#065f46',
+  // ===================== MOVIES & TV SERIES PACK (32) =====================
+  { id: 'cs_walter', name: 'Walter White', work: 'Breaking Bad', pack: 'screen', aliases: ['walter', 'heisenberg'], color: '#065f46',
     profile: { fr: 'Protagoniste anti-héros · Scientifique sous-estimé · Double vie criminelle', en: 'Anti-hero protagonist · Overqualified scientist · Secret criminal empire' },
     context: { fr: 'Série des années 2000 · Crime, Drame, Thriller · Chaîne AMC', en: '2000s TV Series · Crime, Drama, Thriller · AMC' },
-    quote: {
-      fr: 'Je ne suis pas en danger. Je suis le danger. C\'est moi qui frappe à la porte.',
-      en: 'I am not in danger. I am the danger. I am the one who knocks.'
-    }
-  },
-  {
-    id: 'cs_joker', name: 'The Joker', work: 'The Dark Knight', pack: 'screen', aliases: ['joker'],
-    eyePos: '40% 35%', color: '#581c87',
+    quote: { fr: 'Je ne suis pas en danger. Je suis le danger. C\'est moi qui frappe à la porte.', en: 'I am not in danger. I am the danger. I am the one who knocks.' } },
+  { id: 'cs_jesse', name: 'Jesse Pinkman', work: 'Breaking Bad', pack: 'screen', aliases: ['jesse'], color: '#b45309',
+    profile: { fr: 'Allié · Ancien élève rebelle · Conscience morale de plus en plus tourmentée', en: 'Ally · Rebellious former student · Increasingly haunted conscience' },
+    context: { fr: 'Série des années 2000 · Crime, Drame, Thriller · Chaîne AMC', en: '2000s TV Series · Crime, Drama, Thriller · AMC' },
+    quote: { fr: 'Ouais, la science ! Les aimants, mec !', en: 'Yeah, science! Yeah, magnets!' } },
+  { id: 'cs_joker', name: 'The Joker', work: 'The Dark Knight', pack: 'screen', aliases: ['joker'], color: '#581c87',
     profile: { fr: 'Antagoniste · Anarchiste imprévisible · Refuse l\'argent, ne veut que le chaos', en: 'Antagonist · Unpredictable anarchist · Burns money just to prove a point' },
     context: { fr: 'Film des années 2000 · Action, Crime, Drame · Christopher Nolan', en: '2000s Movie · Action, Crime, Drama · Christopher Nolan' },
-    quote: {
-      fr: 'La folie, comme tu le sais, c\'est comme la gravité : il suffit juste d\'une petite poussée.',
-      en: 'Madness, as you know, is like gravity. All it takes is a little push.'
-    }
-  },
-  {
-    id: 'cs_tyrion', name: 'Tyrion Lannister', work: 'Game of Thrones', pack: 'screen', aliases: ['tyrion'],
-    eyePos: '40% 35%', color: '#7c2d12',
+    quote: { fr: 'La folie, comme tu le sais, c\'est comme la gravité : il suffit juste d\'une petite poussée.', en: 'Madness, as you know, is like gravity. All it takes is a little push.' } },
+  { id: 'cs_tyrion', name: 'Tyrion Lannister', work: 'Game of Thrones', pack: 'screen', aliases: ['tyrion'], color: '#7c2d12',
     profile: { fr: 'Allié · Stratège politique redoutable · Esprit acéré et passion pour les livres', en: 'Ally · Sharp political strategist · Quick wit and love for books and wine' },
     context: { fr: 'Série des années 2010 · Fantasy, Drame · Chaîne HBO', en: '2010s TV Series · Fantasy, Drama · HBO' },
-    quote: {
-      fr: 'N\'oublie jamais qui tu es, le reste du monde ne l\'oubliera pas. Fais-en une armure.',
-      en: 'Never forget what you are, for surely the world will not. Make it your strength.'
-    }
-  },
-  {
-    id: 'cs_rust', name: 'Rust Cohle', work: 'True Detective', pack: 'screen', aliases: ['rust', 'cohle'],
-    eyePos: '40% 35%', color: '#3f3f46',
+    quote: { fr: 'N\'oublie jamais qui tu es, le reste du monde ne l\'oubliera pas. Fais-en une armure.', en: 'Never forget what you are, for surely the world will not. Make it your strength.' } },
+  { id: 'cs_littlefinger', name: 'Petyr Baelish (Littlefinger)', work: 'Game of Thrones', pack: 'screen', aliases: ['littlefinger', 'baelish'], color: '#334155',
+    profile: { fr: 'Antagoniste · Manipulateur de cour · Prospère dans les guerres qu\'il déclenche', en: 'Antagonist · Court schemer · Thrives in the wars he secretly sparks' },
+    context: { fr: 'Série des années 2010 · Fantasy, Drame · Chaîne HBO', en: '2010s TV Series · Fantasy, Drama · HBO' },
+    quote: { fr: 'Le chaos n\'est pas un gouffre. Le chaos est une échelle.', en: 'Chaos isn\'t a pit. Chaos is a ladder.' } },
+  { id: 'cs_rust', name: 'Rust Cohle', work: 'True Detective', pack: 'screen', aliases: ['rust', 'cohle'], color: '#3f3f46',
     profile: { fr: 'Protagoniste · Enquêteur pessimiste et philosophique · Obsédé par une affaire classée', en: 'Protagonist · Philosophical, pessimistic detective · Haunted by an unsolved case' },
     context: { fr: 'Série des années 2010 · Crime, Mystère · Chaîne HBO', en: '2010s TV Series · Crime, Mystery · HBO' },
-    quote: {
-      fr: 'Le temps est un cercle plat. Tout ce que nous avons fait ou ferons, nous le referons encore et encore.',
-      en: 'Time is a flat circle. Everything we\'ve ever done or will do, we\'re gonna do over and over again.'
-    }
-  },
-  {
-    id: 'cs_elliot', name: 'Elliot Alderson', work: 'Mr. Robot', pack: 'screen', aliases: ['elliot'],
-    eyePos: '40% 35%', color: '#111827',
+    quote: { fr: 'Le temps est un cercle plat. Tout ce que nous avons fait ou ferons, nous le referons encore et encore.', en: 'Time is a flat circle. Everything we\'ve ever done or will do, we\'re gonna do over and over again.' } },
+  { id: 'cs_elliot', name: 'Elliot Alderson', work: 'Mr. Robot', pack: 'screen', aliases: ['elliot'], color: '#111827',
     profile: { fr: 'Protagoniste · Ingénieur cybersécurité solitaire · Parle directement au spectateur', en: 'Protagonist · Isolated cybersecurity engineer · Talks directly to the viewer' },
     context: { fr: 'Série des années 2010 · Crime, Drame, Thriller · USA Network', en: '2010s TV Series · Crime, Drama, Thriller · USA Network' },
-    quote: {
-      fr: 'Le contrôle est parfois une illusion. Mais parfois, on a besoin d\'illusions pour tenir debout.',
-      en: 'Control can sometimes be an illusion. But sometimes you need illusion to gain control.'
-    }
-  },
-  {
-    id: 'cs_saul', name: 'Saul Goodman', work: 'Better Call Saul', pack: 'screen', aliases: ['saul', 'jimmy mcgill'],
-    eyePos: '40% 35%', color: '#b45309',
+    quote: { fr: 'Le contrôle est parfois une illusion. Mais parfois, on a besoin d\'illusions pour tenir debout.', en: 'Control can sometimes be an illusion. But sometimes you need illusion to gain control.' } },
+  { id: 'cs_saul', name: 'Saul Goodman', work: 'Better Call Saul', pack: 'screen', aliases: ['saul', 'jimmy mcgill'], color: '#b45309',
     profile: { fr: 'Protagoniste · Avocat débrouillard au bagout imparable · Costumes voyants', en: 'Protagonist · Silver-tongued lawyer · Flashy suits and clever schemes' },
     context: { fr: 'Série des années 2010 · Crime, Drame · Chaîne AMC', en: '2010s TV Series · Crime, Drama · AMC' },
-    quote: {
-      fr: 'Tu n\'as pas besoin d\'un avocat pénaliste, tu as besoin d\'un avocat... criminel.',
-      en: 'You don\'t want a criminal lawyer... you want a criminal lawyer.'
-    }
-  },
-  {
-    id: 'cs_jinx', name: 'Jinx', work: 'Arcane', pack: 'screen', aliases: ['jinx', 'powder'],
-    eyePos: '40% 35%', color: '#1d4ed8',
+    quote: { fr: 'Tu n\'as pas besoin d\'un avocat pénaliste, tu as besoin d\'un avocat... criminel.', en: 'You don\'t want a criminal lawyer... you want a criminal lawyer.' } },
+  { id: 'cs_jinx', name: 'Jinx', work: 'Arcane', pack: 'screen', aliases: ['jinx', 'powder'], color: '#1d4ed8',
     profile: { fr: 'Antagoniste tragique · Inventrice instable · Tresses bleues et explosifs bricolés', en: 'Tragic antagonist · Unstable inventor · Blue braids and chaotic gadgets' },
     context: { fr: 'Série d\'animation des années 2020 · Action, Drame, Sci-Fi · Fortiche / Netflix', en: '2020s Animated Series · Action, Drama, Sci-Fi · Fortiche / Netflix' },
-    quote: {
-      fr: 'Je pensais que tu pourrais m\'aimer comme avant... même si je suis différente.',
-      en: 'I thought maybe you could love me like you used to... even though I\'m different.'
-    }
-  },
-  {
-    id: 'cs_shelby', name: 'Thomas Shelby', work: 'Peaky Blinders', pack: 'screen', aliases: ['thomas', 'tommy shelby'],
-    eyePos: '40% 35%', color: '#27272a',
+    quote: { fr: 'Je pensais que tu pourrais m\'aimer comme avant... même si je suis différente.', en: 'I thought maybe you could love me like you used to... even though I\'m different.' } },
+  { id: 'cs_silco', name: 'Silco', work: 'Arcane', pack: 'screen', aliases: ['silco'], color: '#4c1d95',
+    profile: { fr: 'Antagoniste · Stratège révolutionnaire des bas-fonds · Prêt à tout sauf sacrifier sa fille', en: 'Antagonist · Undercity revolutionary strategist · Would sacrifice anything except his daughter' },
+    context: { fr: 'Série d\'animation des années 2020 · Action, Drame, Sci-Fi · Fortiche / Netflix', en: '2020s Animated Series · Action, Drama, Sci-Fi · Fortiche / Netflix' },
+    quote: { fr: 'Ne pleure pas. Tu es parfaite.', en: 'Don\'t cry. You\'re perfect.' } },
+  { id: 'cs_shelby', name: 'Thomas Shelby', work: 'Peaky Blinders', pack: 'screen', aliases: ['thomas', 'tommy shelby'], color: '#27272a',
     profile: { fr: 'Protagoniste · Chef de gang glacial · Vétéran marqué par les tunnels', en: 'Protagonist · Cold-blooded gang boss · Haunted WWI tunnel veteran' },
     context: { fr: 'Série des années 2010 · Crime, Drame, Historique · BBC', en: '2010s TV Series · Crime, Drama, Historical · BBC' },
-    quote: {
-      fr: 'Je n\'ai aucune limite. Je suis déjà mort, donc tout le reste n\'est que du bonus.',
-      en: 'I have no limitations. I\'m already dead, so everything else is extra.'
-    }
-  },
-  {
-    id: 'cs_morpheus', name: 'Morpheus', work: 'The Matrix', pack: 'screen', aliases: ['morpheus'],
-    eyePos: '40% 35%', color: '#14532d',
+    quote: { fr: 'Je n\'ai aucune limite. Je suis déjà mort, donc tout le reste n\'est que du bonus.', en: 'I have no limitations. I\'m already dead, so everything else is extra.' } },
+  { id: 'cs_morpheus', name: 'Morpheus', work: 'The Matrix', pack: 'screen', aliases: ['morpheus'], color: '#14532d',
     profile: { fr: 'Mentor · Capitaine rebelle · Propose un choix irréversible dès la première rencontre', en: 'Mentor · Rebel captain · Offers an irreversible binary choice' },
     context: { fr: 'Film des années 1990 · Action, Sci-Fi · Wachowskis', en: '1990s Movie · Action, Sci-Fi · Wachowskis' },
-    quote: {
-      fr: 'Il y a une différence entre connaître le chemin et arpenter le chemin.',
-      en: 'There is a difference between knowing the path and walking the path.'
-    }
-  },
-  {
-    id: 'cs_fletcher', name: 'Terence Fletcher', work: 'Whiplash', pack: 'screen', aliases: ['fletcher'],
-    eyePos: '40% 35%', color: '#78350f',
+    quote: { fr: 'Il y a une différence entre connaître le chemin et arpenter le chemin.', en: 'There is a difference between knowing the path and walking the path.' } },
+  { id: 'cs_fletcher', name: 'Terence Fletcher', work: 'Whiplash', pack: 'screen', aliases: ['fletcher'], color: '#78350f',
     profile: { fr: 'Antagoniste · Mentor tyrannique · Obsédé par la perfection rythmique absolue', en: 'Antagonist · Tyrannical instructor · Obsessed with pushing talent past its breaking point' },
     context: { fr: 'Film des années 2010 · Drame, Musique, Psychologique · Damien Chazelle', en: '2010s Movie · Drama, Music, Psychological · Damien Chazelle' },
-    quote: {
-      fr: 'Il n\'y a pas de mots plus nocifs dans notre langue que « bon travail ».',
-      en: 'There are no two words in the English language more harmful than "good job".'
-    }
-  },
-  {
-    id: 'cs_cooper', name: 'Joseph Cooper', work: 'Interstellar', pack: 'screen', aliases: ['cooper'],
-    eyePos: '40% 35%', color: '#1e3a8a',
+    quote: { fr: 'Il n\'y a pas de mots plus nocifs dans notre langue que « bon travail ».', en: 'There are no two words in the English language more harmful than "good job".' } },
+  { id: 'cs_cooper', name: 'Joseph Cooper', work: 'Interstellar', pack: 'screen', aliases: ['cooper'], color: '#1e3a8a',
     profile: { fr: 'Protagoniste · Ancien pilote devenu fermier · Promet de revenir malgré les années', en: 'Protagonist · Former pilot turned farmer · Promises to return across light-years' },
     context: { fr: 'Film des années 2010 · Aventure, Drame, Sci-Fi · Christopher Nolan', en: '2010s Movie · Adventure, Drama, Sci-Fi · Christopher Nolan' },
-    quote: {
-      fr: 'Nous regardions le ciel en nous demandant quelle était notre place parmi les étoiles. Aujourd\'hui nous baissons les yeux vers la poussière.',
-      en: 'We used to look up at the sky and wonder at our place in the stars. Now we just look down and worry about our place in the dirt.'
-    }
-  },
-  {
-    id: 'cs_paul', name: 'Paul Atreides', work: 'Dune: Part Two', pack: 'screen', aliases: ['paul', 'muad dib'],
-    eyePos: '40% 35%', color: '#92400e',
+    quote: { fr: 'Nous regardions le ciel en nous demandant quelle était notre place parmi les étoiles. Aujourd\'hui nous baissons les yeux vers la poussière.', en: 'We used to look up at the sky and wonder at our place in the stars. Now we just look down and worry about our place in the dirt.' } },
+  { id: 'cs_paul', name: 'Paul Atreides', work: 'Dune: Part Two', pack: 'screen', aliases: ['paul', 'muad dib'], color: '#92400e',
     profile: { fr: 'Protagoniste · Héritier déchu · Visions prophétiques d\'un futur qu\'il redoute', en: 'Protagonist · Fallen noble heir · Haunted by visions of a terrifying future' },
     context: { fr: 'Film des années 2020 · Action, Aventure, Sci-Fi · Denis Villeneuve', en: '2020s Movie · Action, Adventure, Sci-Fi · Denis Villeneuve' },
-    quote: {
-      fr: 'La peur tue l\'esprit. Je laisserai la peur passer sur moi et à travers moi.',
-      en: 'Fear is the mind-killer. I will permit it to pass over me and through me.'
-    }
-  },
-  {
-    id: 'cs_durden', name: 'Tyler Durden', work: 'Fight Club', pack: 'screen', aliases: ['tyler', 'durden'],
-    eyePos: '40% 35%', color: '#881337',
+    quote: { fr: 'La peur tue l\'esprit. Je laisserai la peur passer sur moi et à travers moi.', en: 'Fear is the mind-killer. I will permit it to pass over me and through me.' } },
+  { id: 'cs_durden', name: 'Tyler Durden', work: 'Fight Club', pack: 'screen', aliases: ['tyler', 'durden'], color: '#881337',
     profile: { fr: 'Antagoniste / Alter ego · Charismatique et nihiliste · Vend du savon de luxe', en: 'Antagonist / Alter ego · Charismatic nihilist · Makes luxury soap' },
     context: { fr: 'Film des années 1990 · Drame, Psychologique, Thriller · David Fincher', en: '1990s Movie · Drama, Psychological, Thriller · David Fincher' },
-    quote: {
-      fr: 'Les choses qu\'on possède finissent toujours par nous posséder.',
-      en: 'The things you own end up owning you.'
-    }
-  },
-  {
-    id: 'cs_legaso', name: 'Valery Legasov', work: 'Chernobyl', pack: 'screen', aliases: ['legasov'],
-    eyePos: '40% 35%', color: '#3f3f46',
+    quote: { fr: 'Les choses qu\'on possède finissent toujours par nous posséder.', en: 'The things you own end up owning you.' } },
+  { id: 'cs_legasov', name: 'Valery Legasov', work: 'Chernobyl', pack: 'screen', aliases: ['legasov'], color: '#3f3f46',
     profile: { fr: 'Protagoniste · Physicien chimiste · Enregistre la vérité sur cassettes audio', en: 'Protagonist · Nuclear scientist · Records the truth on hidden audio tapes' },
     context: { fr: 'Mini-série de 2019 · Drame, Historique · Chaîne HBO', en: '2019 Miniseries · Drama, Historical · HBO' },
-    quote: {
-      fr: 'Chaque mensonge que nous racontons crée une dette envers la vérité. Tôt ou tard, cette dette doit être payée.',
-      en: 'Every lie we tell incurs a debt to the truth. Sooner or later, that debt is paid.'
-    }
-  },
-  {
-    id: 'cs_luthen', name: 'Luthen Rael', work: 'Andor', pack: 'screen', aliases: ['luthen'],
-    eyePos: '40% 35%', color: '#334155',
+    quote: { fr: 'Chaque mensonge que nous racontons crée une dette envers la vérité. Tôt ou tard, cette dette doit être payée.', en: 'Every lie we tell incurs a debt to the truth. Sooner or later, that debt is paid.' } },
+  { id: 'cs_luthen', name: 'Luthen Rael', work: 'Andor', pack: 'screen', aliases: ['luthen'], color: '#334155',
     profile: { fr: 'Allié ambigu · Antiquaire de façade · Architecte discret d\'un soulèvement', en: 'Ambiguous ally · Antique dealer cover · Secret architect of a rebellion' },
     context: { fr: 'Série des années 2020 · Action, Drame, Sci-Fi · Disney+', en: '2020s TV Series · Action, Drama, Sci-Fi · Disney+' },
-    quote: {
-      fr: 'Je brûle ma propre vie pour faire naître un lever de soleil que je sais ne jamais voir.',
-      en: 'I burn my life to make a sunrise that I know I\'ll never see.'
-    }
-  }
+    quote: { fr: 'Je brûle ma propre vie pour faire naître un lever de soleil que je sais ne jamais voir.', en: 'I burn my life to make a sunrise that I know I\'ll never see.' } },
+  { id: 'cs_gandalf', name: 'Gandalf', work: 'The Lord of the Rings', pack: 'screen', aliases: ['gandalf'], color: '#475569',
+    profile: { fr: 'Mentor · Magicien errant · Revient plus puissant après une chute dans l\'abîme', en: 'Mentor · Wandering wizard · Returns stronger after falling into the abyss' },
+    context: { fr: 'Trilogie des années 2000 · Aventure, Fantasy · Peter Jackson', en: '2000s Trilogy · Adventure, Fantasy · Peter Jackson' },
+    quote: { fr: 'Tout ce que nous avons à décider, c\'est quoi faire du temps qui nous est imparti.', en: 'All we have to decide is what to do with the time that is given us.' } },
+  { id: 'cs_aragorn', name: 'Aragorn', work: 'The Lord of the Rings', pack: 'screen', aliases: ['aragorn', 'strider'], color: '#78350f',
+    profile: { fr: 'Protagoniste · Rôdeur discret · Héritier légitime d\'un trône vacant', en: 'Protagonist · Humble ranger · Rightful heir to a vacant throne' },
+    context: { fr: 'Trilogie des années 2000 · Aventure, Fantasy · Peter Jackson', en: '2000s Trilogy · Adventure, Fantasy · Peter Jackson' },
+    quote: { fr: 'Un jour viendra peut-être où le courage des hommes faillira... mais ce n\'est pas aujourd\'hui !', en: 'A day may come when the courage of men fails... but it is not this day!' } },
+  { id: 'cs_cobb', name: 'Dom Cobb', work: 'Inception', pack: 'screen', aliases: ['cobb'], color: '#0f172a',
+    profile: { fr: 'Protagoniste · Extracteur fugitif · Veut juste rentrer voir ses enfants', en: 'Protagonist · Fugitive extractor · Just wants to return home to his kids' },
+    context: { fr: 'Film des années 2010 · Action, Sci-Fi, Thriller · Christopher Nolan', en: '2010s Movie · Action, Sci-Fi, Thriller · Christopher Nolan' },
+    quote: { fr: 'Quel est le parasite le plus résistant ? Une idée. Une fois ancrée dans l\'esprit, presque impossible à éradiquer.', en: 'What is the most resilient parasite? An idea. Once it has taken hold of the brain it\'s almost impossible to eradicate.' } },
+  { id: 'cs_daesu', name: 'Oh Dae-su', work: 'Oldboy', pack: 'screen', aliases: ['oh dae su', 'daesu'], color: '#7f1d1d',
+    profile: { fr: 'Protagoniste · Enfermé 15 ans sans motif · Se bat avec un marteau dans un couloir', en: 'Protagonist · Imprisoned 15 years without reason · Famous corridor hammer fight' },
+    context: { fr: 'Film coréen de 2003 · Action, Mystère, Thriller · Park Chan-wook', en: '2003 Korean Movie · Action, Mystery, Thriller · Park Chan-wook' },
+    quote: { fr: 'Ris, et le monde rira avec toi. Pleure, et tu pleureras tout seul.', en: 'Laugh and the world laughs with you. Weep and you weep alone.' } },
+  { id: 'cs_kitaek', name: 'Kim Ki-taek', work: 'Parasite', pack: 'screen', aliases: ['ki taek'], color: '#365314',
+    profile: { fr: 'Protagoniste · Père de famille chauffeur · Vit dans un demi-sous-sol à Séoul', en: 'Protagonist · Resourceful father hired as a driver · Lives in a Seoul semi-basement' },
+    context: { fr: 'Film coréen de 2019 · Comédie noire, Drame, Thriller · Bong Joon-ho', en: '2019 Korean Movie · Dark Comedy, Drama, Thriller · Bong Joon-ho' },
+    quote: { fr: 'Tu sais quel plan n\'échoue jamais ? Ne pas avoir de plan du tout.', en: 'You know what kind of plan never fails? No plan at all.' } },
+  { id: 'cs_butcher', name: 'Billy Butcher', work: 'The Boys', pack: 'screen', aliases: ['butcher', 'billy'], color: '#1e293b',
+    profile: { fr: 'Protagoniste anti-héros · Manteau noir et accent londonien · Haine viscérale des super-héros', en: 'Anti-hero protagonist · Trench coat and cockney accent · Burning hatred for superheroes' },
+    context: { fr: 'Série des années 2010 · Action, Satire, Sci-Fi · Prime Video', en: '2010s TV Series · Action, Satire, Sci-Fi · Prime Video' },
+    quote: { fr: 'Avec de grands pouvoirs vient la certitude absolue que tu vas devenir un parfait connard.', en: 'With great power comes the absolute certainty that you\'ll turn into a right jerk.' } },
+  { id: 'cs_logan', name: 'Logan Roy', work: 'Succession', pack: 'screen', aliases: ['logan', 'roy'], color: '#27272a',
+    profile: { fr: 'Antagoniste · Patriarche milliardaire impitoyable · Refuse de céder son empire', en: 'Antagonist · Ruthless billionaire patriarch · Refuses to hand over his empire' },
+    context: { fr: 'Série des années 2010 · Comédie noire, Drame · Chaîne HBO', en: '2010s TV Series · Dark Comedy, Drama · HBO' },
+    quote: { fr: 'Je vous aime, mais vous n\'êtes pas des gens sérieux.', en: 'I love you, but you are not serious people.' } },
+  { id: 'cs_joel', name: 'Joel Miller', work: 'The Last of Us', pack: 'screen', aliases: ['joel'], color: '#3f6212',
+    profile: { fr: 'Protagoniste · Contrebandier endurci · Traumatisme paternel indélébile', en: 'Protagonist · Hardened smuggler · Carries deep paternal grief' },
+    context: { fr: 'Série des années 2020 · Action, Aventure, Drame · Chaîne HBO', en: '2020s TV Series · Action, Adventure, Drama · HBO' },
+    quote: { fr: 'On continue de trouver quelque chose pour lequel se battre.', en: 'You keep finding something to fight for.' } },
+  { id: 'cs_jonas', name: 'Jonas Kahnwald', work: 'Dark', pack: 'screen', aliases: ['jonas'], color: '#ca8a04',
+    profile: { fr: 'Protagoniste · Ciré jaune iconique · Prisonnier d\'une boucle de 33 ans', en: 'Protagonist · Iconic yellow raincoat · Trapped in a 33-year loop' },
+    context: { fr: 'Série allemande de 2017 · Mystère, Sci-Fi · Netflix', en: '2017 German TV Series · Mystery, Sci-Fi · Netflix' },
+    quote: { fr: 'Ce que nous savons est une goutte d\'eau. Ce que nous ignorons est un océan.', en: 'What we know is a drop. What we don\'t know is an ocean.' } },
+  { id: 'cs_jules', name: 'Jules Winnfield', work: 'Pulp Fiction', pack: 'screen', aliases: ['jules'], color: '#991b1b',
+    profile: { fr: 'Protagoniste · Tueur à gages loquace · Récite des versets avant de tirer', en: 'Protagonist · Philosophical hitman · Recites scripture before pulling the trigger' },
+    context: { fr: 'Film des années 1990 · Crime, Comédie noire · Quentin Tarantino', en: '1990s Movie · Crime, Dark Comedy · Quentin Tarantino' },
+    quote: { fr: 'L\'anglais, mec ! Est-ce que tu le parles ?!', en: 'English, do you speak it?!' } },
+  { id: 'cs_k', name: 'Officer K', work: 'Blade Runner 2049', pack: 'screen', aliases: ['officer k', 'joe'], color: '#c2410c',
+    profile: { fr: 'Protagoniste · Enquêteur solitaire sous la pluie · Découvre un secret qui remet tout en question', en: 'Protagonist · Lonely replicant officer · Uncovers a memory that shatters his identity' },
+    context: { fr: 'Film de 2017 · Drame, Mystère, Sci-Fi · Denis Villeneuve', en: '2017 Movie · Drama, Mystery, Sci-Fi · Denis Villeneuve' },
+    quote: { fr: 'Mourir pour la bonne cause est la chose la plus humaine que nous puissions faire.', en: 'Dying for the right cause is the most human thing we can do.' } },
+  { id: 'cs_miles', name: 'Miles Morales', work: 'Spider-Man: Across the Spider-Verse', pack: 'screen', aliases: ['miles'], color: '#9f1239',
+    profile: { fr: 'Protagoniste · Lycéen graffeur de Brooklyn · Refuse d\'obéir aux événements canon', en: 'Protagonist · Brooklyn teen artist · Refuses to accept predetermined canon events' },
+    context: { fr: 'Film d\'animation de 2023 · Action, Aventure, Sci-Fi · Sony Pictures', en: '2023 Animated Movie · Action, Adventure, Sci-Fi · Sony Pictures' },
+    quote: { fr: 'Tout le monde ne cesse de me dire comment mon histoire doit se dérouler. Non. Je vais tracer ma propre voie.', en: 'Everyone keeps telling me how my story is supposed to go. Nah. I\'ma do my own thing.' } },
+  { id: 'cs_toranaga', name: 'Lord Yoshii Toranaga', work: 'Shōgun', pack: 'screen', aliases: ['toranaga'], color: '#7c2d12',
+    profile: { fr: 'Protagoniste · Stratège patient · Ne révèle jamais son véritable coup avant la fin', en: 'Protagonist · Patient master tactician · Never reveals his true move until checkmate' },
+    context: { fr: 'Série de 2024 · Action, Drame, Historique · Chaîne FX', en: '2024 TV Series · Action, Drama, Historical · FX' },
+    quote: { fr: 'Pourquoi dire à un mort ce que le vent lui réserve ?', en: 'Why tell a dead man the future?' } },
+  { id: 'cs_waymond', name: 'Waymond Wang', work: 'Everything Everywhere All at Once', pack: 'screen', aliases: ['waymond'], color: '#6b21a8',
+    profile: { fr: 'Allié · Mari discret au sac banane · Fait de la gentillesse sa plus grande arme', en: 'Ally · Gentle fanny-pack husband · Uses kindness as his ultimate way to fight' },
+    context: { fr: 'Film de 2022 · Action, Comédie, Sci-Fi · Daniels', en: '2022 Movie · Action, Comedy, Sci-Fi · Daniels' },
+    quote: { fr: 'Quand je choisis de voir le bon côté des choses, je ne suis pas naïf. C\'est stratégique et nécessaire. C\'est ma façon de me battre.', en: 'When I choose to see the good side of things, I\'m not being naive. It is strategic and necessary. It\'s how I fight.' } }
 ];
 
-// Portrait Cache (hydrated in 1 batched AniList GraphQL call!)
 const charPortraitCache = new Map();
-const CHAR_STORAGE_KEY = 'kuvio_char_portraits_v2';
+const CHAR_STORAGE_KEY = 'kuvio_char_portraits_v3';
 
 try {
   const saved = JSON.parse(sessionStorage.getItem(CHAR_STORAGE_KEY) || '{}');
@@ -716,8 +504,4 @@ export async function hydrateCharacterPortraits(onUpdate) {
 
 export function getQuoteCharactersByPack(pack) {
   return CHARACTERS_CATALOG.filter((c) => c.pack === pack);
-}
-
-export function getEyeZoomCharactersByPack(pack) {
-  return CHARACTERS_CATALOG.filter((c) => c.pack === pack && Boolean(c.anilistCharId));
 }
