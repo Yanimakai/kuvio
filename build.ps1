@@ -3,6 +3,7 @@ $exclude = @(
   'node_modules',
   '.git',
   '.gitignore',
+  'PRIVACY.md',
   'build.mjs',
   'build.ps1',
   'manifest.json',
