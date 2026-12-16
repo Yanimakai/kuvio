@@ -5556,7 +5556,13 @@ if (IS_FIREFOX && !IS_TAB_MODE) {
 }
 
 function applyTabModeOnInit() {
+  const isAndroidMobile = /\bAndroid\b/i.test(navigator.userAgent);
+  if (isAndroidMobile && !IS_TAB_MODE) {
+    document.documentElement.classList.add('is-fluid');
+    document.body.classList.add('mobile-mode');
+  }
   if (!IS_TAB_MODE) return;
+  document.documentElement.classList.add('is-fluid');
   document.body.classList.add('tab-mode');
 
   const panel = POPUP_URL_PARAMS.get('panel');
@@ -5600,6 +5606,7 @@ async function detectAndApplySidePanelMode() {
 
   isSidePanelMode = detected;
   if (isSidePanelMode) {
+    document.documentElement.classList.add('is-fluid');
     document.body.classList.add('sidepanel-mode');
   }
 }
