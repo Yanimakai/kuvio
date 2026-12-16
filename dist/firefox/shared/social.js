@@ -14,25 +14,45 @@ const CODE_TO_TYPE = Object.fromEntries(
   Object.entries(TYPE_TO_CODE).map(([k, v]) => [v, k])
 );
 
-const PROFILE_PREFIX = 'MT1-';
+const PROFILE_PREFIX_V1 = 'MT1-';
+const PROFILE_PREFIX_V2 = 'MT2-';
+const MAX_PROFILE_ITEMS = 1000;
 
-function utf8ToBase64Url(str) {
-  const bytes = new TextEncoder().encode(str);
+function bytesToBase64Url(bytes) {
   let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function base64UrlToUtf8(b64url) {
+function base64UrlToBytes(b64url) {
   const padded = b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
+}
+
+function utf8ToBase64Url(str) {
+  return bytesToBase64Url(new TextEncoder().encode(str));
+}
+
+function base64UrlToUtf8(b64url) {
+  return new TextDecoder().decode(base64UrlToBytes(b64url));
+}
+
+async function compressUtf8(str) {
+  const stream = new Blob([str]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function decompressUtf8(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(stream).text();
 }
 
 /**
@@ -55,7 +75,7 @@ export function buildLocalProfileSnapshot({
     else totalChapters += num;
   }
 
-  // Trie les œuvres les plus significatives (mieux notées d'abord, puis plus avancées)
+  // Inclut toute la bibliothèque (jusqu'à 1000 œuvres) triée par note puis progression
   const sorted = [...bookmarks]
     .filter((bm) => bm?.title)
     .sort((a, b) => {
@@ -64,7 +84,7 @@ export function buildLocalProfileSnapshot({
       if (bR !== aR) return bR - aR;
       return (Number(b.chapter) || 0) - (Number(a.chapter) || 0);
     })
-    .slice(0, 120);
+    .slice(0, MAX_PROFILE_ITEMS);
 
   const items = sorted.map((bm) => ({
     title: sanitizeText(bm.title, 70),
@@ -88,9 +108,9 @@ export function buildLocalProfileSnapshot({
 }
 
 /**
- * Encode le profil en code compact partageable (MT1-...).
+ * Encode le profil en code compact compressé partageable (MT2-... ou MT1-... en repli).
  */
-export function encodeProfileCode(snapshot) {
+export async function encodeProfileCode(snapshot) {
   const compact = {
     v: 1,
     n: snapshot.name,
@@ -109,25 +129,44 @@ export function encodeProfileCode(snapshot) {
       it.chapter,
     ]),
   };
-  return `${PROFILE_PREFIX}${utf8ToBase64Url(JSON.stringify(compact))}`;
+  const jsonStr = JSON.stringify(compact);
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const compressed = await compressUtf8(jsonStr);
+      return `${PROFILE_PREFIX_V2}${bytesToBase64Url(compressed)}`;
+    } catch {
+      // Repli MT1 non compressé
+    }
+  }
+  return `${PROFILE_PREFIX_V1}${utf8ToBase64Url(jsonStr)}`;
 }
 
 /**
- * Décode et valide un code profil MT1-... partagé par un ami.
+ * Décode et valide un code profil MT2-... ou MT1-... partagé par un ami.
  */
-export function decodeProfileCode(rawCode) {
+export async function decodeProfileCode(rawCode) {
   const trimmed = String(rawCode || '').trim();
-  const idx = trimmed.indexOf(PROFILE_PREFIX);
+  let isCompressed = false;
+  let idx = trimmed.indexOf(PROFILE_PREFIX_V2);
+  if (idx !== -1) {
+    isCompressed = true;
+  } else {
+    idx = trimmed.indexOf(PROFILE_PREFIX_V1);
+  }
   if (idx === -1) throw new Error('INVALID_CODE');
 
-  const token = trimmed.slice(idx + PROFILE_PREFIX.length).split(/\s+/)[0];
-  if (!token || token.length < 10 || token.length > 45000) {
+  const prefixLen = isCompressed ? PROFILE_PREFIX_V2.length : PROFILE_PREFIX_V1.length;
+  const token = trimmed.slice(idx + prefixLen).split(/\s+/)[0];
+  if (!token || token.length < 10 || token.length > 250000) {
     throw new Error('INVALID_CODE');
   }
 
   let parsed;
   try {
-    parsed = JSON.parse(base64UrlToUtf8(token));
+    const jsonText = isCompressed
+      ? await decompressUtf8(base64UrlToBytes(token))
+      : base64UrlToUtf8(token);
+    parsed = JSON.parse(jsonText);
   } catch {
     throw new Error('INVALID_CODE');
   }
@@ -138,7 +177,7 @@ export function decodeProfileCode(rawCode) {
 
   const s = Array.isArray(parsed.s) ? parsed.s : [];
   const items = [];
-  for (const row of parsed.l.slice(0, 150)) {
+  for (const row of parsed.l.slice(0, MAX_PROFILE_ITEMS)) {
     if (!Array.isArray(row) || !row[0]) continue;
     const title = sanitizeText(String(row[0]), 80);
     if (!title) continue;
@@ -172,10 +211,14 @@ export function decodeProfileCode(rawCode) {
  * et les pépites de l'ami que tu n'as pas encore vues.
  */
 export function computeAffinity(myProfile, friendProfile) {
-  const myByKey = new Map();
+  const myByTypedKey = new Map();
+  const myByTitleKey = new Map();
   for (const it of myProfile.items || []) {
-    const key = normalizeTitleKey(it.title);
-    if (key && !myByKey.has(key)) myByKey.set(key, it);
+    const titleKey = normalizeTitleKey(it.title);
+    if (!titleKey) continue;
+    const typedKey = `${it.type || 'other'}::${titleKey}`;
+    if (!myByTypedKey.has(typedKey)) myByTypedKey.set(typedKey, it);
+    if (!myByTitleKey.has(titleKey)) myByTitleKey.set(titleKey, it);
   }
 
   const sharedWorks = [];
@@ -184,10 +227,11 @@ export function computeAffinity(myProfile, friendProfile) {
   let agreementSum = 0;
 
   for (const fr of friendProfile.items || []) {
-    const key = normalizeTitleKey(fr.title);
-    if (!key) continue;
+    const titleKey = normalizeTitleKey(fr.title);
+    if (!titleKey) continue;
+    const typedKey = `${fr.type || 'other'}::${titleKey}`;
 
-    const mine = myByKey.get(key);
+    const mine = myByTypedKey.get(typedKey) || myByTitleKey.get(titleKey);
     if (mine) {
       const bothRated = mine.rating !== null && fr.rating !== null;
       let agreement = null;
@@ -222,17 +266,27 @@ export function computeAffinity(myProfile, friendProfile) {
   const sharedGenres = (friendProfile.genres || []).filter((g) => myGenres.has(g.toLowerCase()));
 
   const minLib = Math.max(1, Math.min(myProfile.items.length || 1, friendProfile.items.length || 1));
+  const maxLib = Math.max(1, myProfile.items.length || 1, friendProfile.items.length || 1);
   const overlapRatio = Math.min(1, sharedWorks.length / Math.min(25, minLib));
   const genreRatio =
     myProfile.genres.length > 0 && friendProfile.genres.length > 0
       ? sharedGenres.length / Math.min(myProfile.genres.length, friendProfile.genres.length)
       : null;
 
+  const isExactMirror =
+    sharedWorks.length > 0 &&
+    sharedWorks.length === myProfile.items.length &&
+    sharedWorks.length === friendProfile.items.length &&
+    (coRatedCount === 0 || Math.abs(agreementSum / coRatedCount - 1) < 0.0001) &&
+    (genreRatio === null || genreRatio >= 0.99);
+
   let score;
-  if (sharedWorks.length === 0 && sharedGenres.length === 0) {
+  if (isExactMirror) {
+    score = 100;
+  } else if (sharedWorks.length === 0 && sharedGenres.length === 0) {
     score = 18;
   } else {
-    const ratingPart = coRatedCount > 0 ? (agreementSum / coRatedCount) : 0.72;
+    const ratingPart = coRatedCount > 0 ? agreementSum / coRatedCount : 0.72;
     const overlapPart = Math.pow(overlapRatio, 0.65);
     const genrePart = genreRatio !== null ? genreRatio : overlapPart;
 
@@ -241,7 +295,11 @@ export function computeAffinity(myProfile, friendProfile) {
         ? ratingPart * 0.52 + overlapPart * 0.30 + genrePart * 0.18
         : overlapPart * 0.58 + genrePart * 0.42;
 
-    score = Math.max(15, Math.min(99, Math.round(22 + weighted * 77)));
+    score = Math.max(15, Math.min(100, Math.round(22 + weighted * 78)));
+    // Réserve 100 % strictement aux goûts quasiment identiques (évite un 100 % sur un seul titre partagé)
+    if (score === 100 && sharedWorks.length / maxLib < 0.95) {
+      score = 99;
+    }
   }
 
   let tier = 'different';

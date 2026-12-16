@@ -3556,7 +3556,7 @@ html[data-theme="light"] .bridge-callout-value {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  margin-bottom: 10px;
+  margin: 14px 0 10px;
   border-radius: 11px;
   background: linear-gradient(135deg, var(--accent-bg) 0%, var(--surface-1) 70%);
   border: 1px solid var(--accent-border);

@@ -224,20 +224,20 @@
     },
   };
 
-  const SOUND_MOODS = ['chill', 'epic', 'sad', 'rain'];
+  const SOUND_MOODS = ['chill', 'epic', 'sad', 'mystic', 'tension', 'rain'];
 
   const SOUND_I18N = {
-    en: { soundTip: 'Ambient music (Alt + M)', soundTitle: 'Background music', chill: 'Chill', epic: 'Epic', sad: 'Sad', rain: 'Rain', volume: 'Volume' },
-    fr: { soundTip: 'Musique d\'ambiance (Alt + M)', soundTitle: 'Ambiance sonore', chill: 'Chill', epic: 'Épique', sad: 'Triste', rain: 'Pluie', volume: 'Volume' },
-    zh: { soundTip: '背景氛围音乐 (Alt + M)', soundTitle: '背景音乐', chill: '轻松', epic: '史诗', sad: '伤感', rain: '雨声', volume: '音量' },
-    es: { soundTip: 'Música ambiental (Alt + M)', soundTitle: 'Música de fondo', chill: 'Chill', epic: 'Épica', sad: 'Triste', rain: 'Lluvia', volume: 'Volumen' },
-    ar: { soundTip: 'موسيقى خلفية (Alt + M)', soundTitle: 'موسيقى الأجواء', chill: 'هادئ', epic: 'ملحمي', sad: 'حزين', rain: 'مطر', volume: 'الصوت' },
-    pt: { soundTip: 'Música ambiente (Alt + M)', soundTitle: 'Música de fundo', chill: 'Chill', epic: 'Épica', sad: 'Triste', rain: 'Chuva', volume: 'Volume' },
-    id: { soundTip: 'Musik latar (Alt + M)', soundTitle: 'Musik suasana', chill: 'Santai', epic: 'Epik', sad: 'Sedih', rain: 'Hujan', volume: 'Volume' },
-    ja: { soundTip: 'BGM再生 (Alt + M)', soundTitle: '読書BGM', chill: 'チル', epic: '壮大', sad: '切ない', rain: '雨音', volume: '音量' },
-    ru: { soundTip: 'Фоновая музыка (Alt + M)', soundTitle: 'Атмосферный звук', chill: 'Чилл', epic: 'Эпик', sad: 'Грусть', rain: 'Дождь', volume: 'Громкость' },
-    de: { soundTip: 'Hintergrundmusik (Alt + M)', soundTitle: 'Ambiente-Sound', chill: 'Chill', epic: 'Episch', sad: 'Traurig', rain: 'Regen', volume: 'Lautstärke' },
-    it: { soundTip: 'Musica di sottofondo (Alt + M)', soundTitle: 'Atmosfera sonora', chill: 'Chill', epic: 'Epica', sad: 'Triste', rain: 'Pioggia', volume: 'Volume' },
+    en: { soundTip: 'Ambient music (Alt + M)', soundTitle: 'Background music', chill: 'Chill', epic: 'Epic', sad: 'Sad', mystic: 'Mystic', tension: 'Suspense', rain: 'Rain', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
+    fr: { soundTip: "Musique d'ambiance (Alt + M)", soundTitle: 'Ambiance sonore', chill: 'Chill', epic: 'Épique', sad: 'Triste', mystic: 'Mystique', tension: 'Suspense', rain: 'Pluie', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
+    zh: { soundTip: '背景氛围音乐 (Alt + M)', soundTitle: '背景音乐', chill: '轻松', epic: '史诗', sad: '伤感', mystic: '奇幻', tension: '悬疑', rain: '雨声', volume: '音量', lofiLive: 'Lofi Girl 直播' },
+    es: { soundTip: 'Música ambiental (Alt + M)', soundTitle: 'Música de fondo', chill: 'Chill', epic: 'Épica', sad: 'Triste', mystic: 'Mística', tension: 'Tensión', rain: 'Lluvia', volume: 'Volumen', lofiLive: 'Lofi Girl Live' },
+    ar: { soundTip: 'موسيقى خلفية (Alt + M)', soundTitle: 'موسيقى الأجواء', chill: 'هادئ', epic: 'ملحمي', sad: 'حزين', mystic: 'خيالي', tension: 'تشويق', rain: 'مطر', volume: 'الصوت', lofiLive: 'بث Lofi Girl' },
+    pt: { soundTip: 'Música ambiente (Alt + M)', soundTitle: 'Música de fundo', chill: 'Chill', epic: 'Épica', sad: 'Triste', mystic: 'Mística', tension: 'Suspense', rain: 'Chuva', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
+    id: { soundTip: 'Musik latar (Alt + M)', soundTitle: 'Musik suasana', chill: 'Santai', epic: 'Epik', sad: 'Sedih', mystic: 'Fantasi', tension: 'Tegang', rain: 'Hujan', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
+    ja: { soundTip: 'BGM再生 (Alt + M)', soundTitle: '読書BGM', chill: 'チル', epic: '壮大', sad: '切ない', mystic: '幻想', tension: '緊張', rain: '雨音', volume: '音量', lofiLive: 'Lofi Girl ライブ' },
+    ru: { soundTip: 'Фоновая музыка (Alt + M)', soundTitle: 'Атмосферный звук', chill: 'Чилл', epic: 'Эпик', sad: 'Грусть', mystic: 'Фэнтези', tension: 'Саспенс', rain: 'Дождь', volume: 'Громкость', lofiLive: 'Lofi Girl Live' },
+    de: { soundTip: 'Hintergrundmusik (Alt + M)', soundTitle: 'Ambiente-Sound', chill: 'Chill', epic: 'Episch', sad: 'Traurig', mystic: 'Mystisch', tension: 'Spannung', rain: 'Regen', volume: 'Lautstärke', lofiLive: 'Lofi Girl Live' },
+    it: { soundTip: 'Musica di sottofondo (Alt + M)', soundTitle: 'Atmosfera sonora', chill: 'Chill', epic: 'Epica', sad: 'Triste', mystic: 'Mistica', tension: 'Suspense', rain: 'Pioggia', volume: 'Volume', lofiLive: 'Lofi Girl Live' },
   };
 
   let currentLang = 'en';
@@ -319,7 +319,10 @@
     return true;
   }
 
-  function playSoftVoice(freq, { startOffset = 0, duration = 4.2, wave = 'sine', gain = 0.12, cutoff = 1200, detune = 0 } = {}) {
+  function playSoftVoice(
+    freq,
+    { startOffset = 0, duration = 4.2, wave = 'sine', gain = 0.12, cutoff = 1200, detune = 0, pan = 0, attack = null } = {}
+  ) {
     if (!audioCtx || !audioMaster) return;
     const now = audioCtx.currentTime + startOffset;
     const osc = audioCtx.createOscillator();
@@ -333,17 +336,27 @@
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(cutoff, now);
 
+    const atk = attack !== null ? attack : Math.min(0.9, duration * 0.24);
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + Math.min(0.9, duration * 0.25));
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + Math.max(0.02, atk));
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(filter);
     filter.connect(env);
-    env.connect(audioMaster);
-    env.connect(audioDelay);
+
+    if (audioCtx.createStereoPanner && pan !== 0) {
+      const panner = audioCtx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+      env.connect(panner);
+      panner.connect(audioMaster);
+      panner.connect(audioDelay);
+    } else {
+      env.connect(audioMaster);
+      env.connect(audioDelay);
+    }
 
     osc.start(now);
-    osc.stop(now + duration + 0.08);
+    osc.stop(now + duration + 0.1);
   }
 
   function startNoiseBed(cutoffHz, gainVal) {
@@ -379,52 +392,97 @@
     }
   }
 
+  function pickNote(scale, prevIdx = -1) {
+    let idx = Math.floor(Math.random() * scale.length);
+    if (idx === prevIdx && scale.length > 1) {
+      idx = (idx + 1 + Math.floor(Math.random() * (scale.length - 1))) % scale.length;
+    }
+    return { freq: scale[idx], idx };
+  }
+
+  let lastLeadIdx = -1;
+
   function scheduleSoundStep() {
     if (!audioPlaying || !audioCtx) return;
     const mood = prefs.soundMood || 'chill';
+    const section = Math.floor(audioStep / 4) % 3; // 3 sections évolutives (A -> B -> Pont)
+    const bar = audioStep % 4;
 
     if (mood === 'chill') {
-      // Progression Lo-Fi chaleureuse : Fmaj7 -> Em7 -> Dm7 -> Cmaj7
-      const chords = [
-        [174.61, 220.0, 261.63, 329.63],
-        [164.81, 196.0, 246.94, 293.66],
-        [146.83, 174.61, 220.0, 261.63],
-        [130.81, 164.81, 196.0, 246.94],
+      // 3 progressions Lo-Fi jazz de 4 mesures chacune (12 accords variés + mélodie générative)
+      const sections = [
+        [[174.61, 220.0, 261.63, 329.63], [164.81, 196.0, 246.94, 293.66], [146.83, 174.61, 220.0, 261.63], [130.81, 164.81, 196.0, 246.94]],
+        [[220.0, 261.63, 329.63, 392.0], [146.83, 174.61, 220.0, 329.63], [196.0, 246.94, 293.66, 329.63], [130.81, 196.0, 246.94, 329.63]],
+        [[116.54, 174.61, 220.0, 293.66], [110.0, 164.81, 196.0, 261.63], [98.0, 146.83, 174.61, 233.08], [130.81, 164.81, 220.0, 261.63]],
       ];
-      const ch = chords[audioStep % chords.length];
+      const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99];
+      const ch = sections[section][bar];
       ch.forEach((f, idx) => {
-        playSoftVoice(f, { startOffset: idx * 0.08, duration: 4.4, wave: 'triangle', gain: 0.065, cutoff: 950, detune: idx % 2 ? 4 : -4 });
+        playSoftVoice(f, {
+          startOffset: idx * 0.06,
+          duration: 4.5,
+          wave: 'triangle',
+          gain: 0.058,
+          cutoff: 920 + section * 110,
+          detune: idx % 2 ? 5 : -5,
+          pan: (idx - 1.5) * 0.22,
+        });
       });
-      // Note haute douce type Rhodes
-      const melody = [523.25, 493.88, 440.0, 392.0, 587.33, 523.25];
-      playSoftVoice(melody[audioStep % melody.length], { startOffset: 1.5, duration: 2.2, wave: 'sine', gain: 0.045, cutoff: 1400 });
+      // Phrase mélodique Rhodes organique (2 à 3 notes non répétitives par mesure)
+      const noteCount = bar === 3 ? 2 : 3;
+      const offsets = [0.65, 1.85, 2.95];
+      for (let i = 0; i < noteCount; i++) {
+        if (Math.random() < 0.22 && i > 0) continue;
+        const pick = pickNote(scale, lastLeadIdx);
+        lastLeadIdx = pick.idx;
+        playSoftVoice(pick.freq, {
+          startOffset: offsets[i] + Math.random() * 0.14,
+          duration: 1.8 + Math.random() * 0.8,
+          wave: 'sine',
+          gain: 0.042,
+          cutoff: 1500,
+          pan: (Math.random() - 0.5) * 0.6,
+          attack: 0.04,
+        });
+      }
       audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4000);
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4100);
       return;
     }
 
     if (mood === 'epic') {
-      // Pad cinématique profond : Dm -> Bb -> C -> Am + basse grave
-      const chords = [
-        [73.42, 146.83, 220.0, 293.66],
-        [58.27, 116.54, 174.61, 233.08],
-        [65.41, 130.81, 196.0, 261.63],
-        [55.0, 110.0, 164.81, 220.0],
+      // 3 mouvements orchestraux cinématiques + motif héroïque évolutif
+      const sections = [
+        [[73.42, 146.83, 220.0, 293.66], [58.27, 116.54, 174.61, 233.08], [87.31, 174.61, 220.0, 261.63], [65.41, 130.81, 196.0, 261.63]],
+        [[73.42, 146.83, 220.0, 349.23], [65.41, 130.81, 196.0, 329.63], [58.27, 116.54, 174.61, 293.66], [55.0, 110.0, 164.81, 277.18]],
+        [[98.0, 196.0, 233.08, 293.66], [73.42, 146.83, 220.0, 293.66], [58.27, 116.54, 174.61, 233.08], [55.0, 110.0, 164.81, 220.0]],
       ];
-      const ch = chords[audioStep % chords.length];
+      const hornScale = [293.66, 329.63, 349.23, 440.0, 466.16, 523.25, 587.33];
+      const ch = sections[section][bar];
       ch.forEach((f, idx) => {
         playSoftVoice(f, {
           startOffset: 0,
-          duration: 4.8,
+          duration: 4.9,
           wave: idx === 0 ? 'sawtooth' : 'triangle',
-          gain: idx === 0 ? 0.07 : 0.055,
-          cutoff: idx === 0 ? 240 : 780,
+          gain: idx === 0 ? 0.068 : 0.052,
+          cutoff: idx === 0 ? 230 : 720 + section * 120,
           detune: idx * 3 - 4,
+          pan: (idx - 1.5) * 0.25,
         });
       });
-      // Pulsation grave cinématique subtile
-      for (let beat = 0; beat < 3; beat++) {
-        playSoftVoice(ch[0], { startOffset: beat * 1.4, duration: 0.55, wave: 'sine', gain: 0.09, cutoff: 180 });
+      // Pulsations graves cinématiques (varient selon la section)
+      const beats = section === 1 ? [0, 0.9, 1.8, 2.7, 3.4] : [0, 1.35, 2.7];
+      for (const bOff of beats) {
+        playSoftVoice(ch[0], { startOffset: bOff, duration: 0.5, wave: 'sine', gain: 0.085, cutoff: 170, attack: 0.03 });
+      }
+      // Motif cor / violoncelle qui évolue
+      const p1 = pickNote(hornScale, lastLeadIdx);
+      lastLeadIdx = p1.idx;
+      playSoftVoice(p1.freq, { startOffset: 0.8, duration: 2.6, wave: 'triangle', gain: 0.038, cutoff: 1050, pan: -0.25, attack: 0.35 });
+      if (section !== 0 || bar % 2 === 1) {
+        const p2 = pickNote(hornScale, lastLeadIdx);
+        lastLeadIdx = p2.idx;
+        playSoftVoice(p2.freq, { startOffset: 2.5, duration: 2.0, wave: 'triangle', gain: 0.032, cutoff: 980, pan: 0.25, attack: 0.25 });
       }
       audioStep++;
       audioLoopTimer = setTimeout(scheduleSoundStep, 4200);
@@ -432,32 +490,116 @@
     }
 
     if (mood === 'sad') {
-      // Piano feutré mélancolique : Am9 -> Fmaj7 -> C -> G6
-      const chords = [
-        [220.0, 261.63, 329.63, 493.88],
-        [174.61, 220.0, 261.63, 329.63],
-        [130.81, 196.0, 261.63, 329.63],
-        [196.0, 246.94, 293.66, 329.63],
+      // 3 mouvements piano feutré mélancolique + notes cristallines imprévisibles
+      const sections = [
+        [[220.0, 261.63, 329.63, 493.88], [174.61, 220.0, 261.63, 329.63], [130.81, 196.0, 261.63, 329.63], [196.0, 246.94, 293.66, 329.63]],
+        [[146.83, 220.0, 261.63, 329.63], [110.0, 164.81, 220.0, 261.63], [174.61, 220.0, 261.63, 392.0], [164.81, 207.65, 246.94, 329.63]],
+        [[174.61, 261.63, 329.63, 440.0], [196.0, 246.94, 329.63, 392.0], [164.81, 196.0, 246.94, 329.63], [110.0, 164.81, 220.0, 329.63]],
       ];
-      const ch = chords[audioStep % chords.length];
+      const sadScale = [440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0];
+      const ch = sections[section][bar];
+      playSoftVoice(ch[0] / 2, { startOffset: 0, duration: 5.0, wave: 'sine', gain: 0.055, cutoff: 420, attack: 0.2 });
       ch.forEach((f, idx) => {
+        const arpOrder = section === 2 ? (3 - idx) : idx;
         playSoftVoice(f, {
-          startOffset: idx * 0.52,
-          duration: 4.0,
+          startOffset: arpOrder * 0.48,
+          duration: 3.8,
           wave: 'sine',
-          gain: 0.06,
-          cutoff: 1100,
+          gain: 0.052,
+          cutoff: 1150,
+          pan: (idx - 1.5) * 0.28,
+          attack: 0.03,
         });
       });
-      playSoftVoice(ch[0] / 2, { startOffset: 0, duration: 4.8, wave: 'sine', gain: 0.055, cutoff: 420 });
+      if (Math.random() < 0.78) {
+        const pick = pickNote(sadScale, lastLeadIdx);
+        lastLeadIdx = pick.idx;
+        playSoftVoice(pick.freq, {
+          startOffset: 2.3 + Math.random() * 0.7,
+          duration: 2.9,
+          wave: 'sine',
+          gain: 0.036,
+          cutoff: 1600,
+          pan: (Math.random() - 0.5) * 0.55,
+          attack: 0.03,
+        });
+      }
       audioStep++;
-      audioLoopTimer = setTimeout(scheduleSoundStep, 4500);
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4600);
       return;
     }
 
-    // rain : pure ambiance pluie douce sans mélodie
+    if (mood === 'mystic') {
+      // Fantasy / Isekai : accords Dorien éthérés + arpèges harpe/célesta stéréo
+      const sections = [
+        [[146.83, 220.0, 261.63, 329.63], [196.0, 246.94, 293.66, 329.63], [174.61, 220.0, 261.63, 329.63], [130.81, 196.0, 246.94, 293.66]],
+        [[220.0, 261.63, 329.63, 392.0], [246.94, 293.66, 369.99, 440.0], [261.63, 329.63, 392.0, 493.88], [146.83, 220.0, 293.66, 369.99]],
+        [[196.0, 233.08, 293.66, 349.23], [146.83, 220.0, 261.63, 329.63], [220.0, 293.66, 329.63, 392.0], [146.83, 220.0, 293.66, 440.0]],
+      ];
+      const harpScale = [587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1174.66];
+      const ch = sections[section][bar];
+      ch.forEach((f, idx) => {
+        playSoftVoice(f, { startOffset: 0, duration: 5.0, wave: 'sine', gain: 0.048, cutoff: 1100, detune: idx * 4 - 6, pan: (idx - 1.5) * 0.3 });
+      });
+      for (let i = 0; i < 4; i++) {
+        if (Math.random() < 0.2) continue;
+        const pick = pickNote(harpScale, lastLeadIdx);
+        lastLeadIdx = pick.idx;
+        playSoftVoice(pick.freq, {
+          startOffset: i * 0.92 + 0.15,
+          duration: 2.1,
+          wave: 'sine',
+          gain: 0.028,
+          cutoff: 2200,
+          pan: (i % 2 ? 0.45 : -0.45),
+          attack: 0.02,
+        });
+      }
+      audioStep++;
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4300);
+      return;
+    }
+
+    if (mood === 'tension') {
+      // Suspense / Thriller : bourdon sombre Cm + pulsations espacées + éclats aigus
+      const chords = [
+        [65.41, 130.81, 155.56, 196.0],
+        [51.91, 103.83, 155.56, 196.0],
+        [87.31, 130.81, 174.61, 207.65],
+        [61.74, 123.47, 146.83, 196.0],
+      ];
+      const shimmer = [622.25, 698.46, 783.99, 932.33, 987.77];
+      const ch = chords[(audioStep + section) % chords.length];
+      ch.forEach((f, idx) => {
+        playSoftVoice(f, {
+          startOffset: 0,
+          duration: 5.4,
+          wave: idx === 0 ? 'sawtooth' : 'sine',
+          gain: idx === 0 ? 0.052 : 0.042,
+          cutoff: idx === 0 ? 190 : 520,
+          detune: idx % 2 ? 8 : -8,
+          pan: (idx - 1.5) * 0.25,
+        });
+      });
+      // Battement lent type tension
+      playSoftVoice(ch[0], { startOffset: 0.4, duration: 0.6, wave: 'sine', gain: 0.08, cutoff: 140, attack: 0.03 });
+      playSoftVoice(ch[0], { startOffset: 2.4, duration: 0.6, wave: 'sine', gain: 0.065, cutoff: 140, attack: 0.03 });
+      if (Math.random() < 0.65) {
+        const pick = pickNote(shimmer, lastLeadIdx);
+        lastLeadIdx = pick.idx;
+        playSoftVoice(pick.freq, { startOffset: 1.4 + Math.random() * 1.5, duration: 2.4, wave: 'sine', gain: 0.02, cutoff: 1800, pan: (Math.random() - 0.5) * 0.7, attack: 0.4 });
+      }
+      audioStep++;
+      audioLoopTimer = setTimeout(scheduleSoundStep, 4800);
+      return;
+    }
+
+    // rain : pluie nocturne pure + léger grondement lointain organique occasionnel
+    if (audioStep % 3 === 2 && Math.random() < 0.55) {
+      playSoftVoice(48 + Math.random() * 14, { startOffset: 0.5, duration: 3.8, wave: 'sine', gain: 0.032, cutoff: 120, attack: 1.1 });
+    }
     audioStep++;
-    audioLoopTimer = setTimeout(scheduleSoundStep, 5000);
+    audioLoopTimer = setTimeout(scheduleSoundStep, 4800);
   }
 
   function startAmbientAudio() {
@@ -465,9 +607,12 @@
     stopAmbientAudio(false);
     audioPlaying = true;
     audioStep = 0;
+    lastLeadIdx = -1;
     const mood = prefs.soundMood || 'chill';
-    if (mood === 'rain') startNoiseBed(950, 0.36);
+    if (mood === 'rain') startNoiseBed(980, 0.36);
     else if (mood === 'chill') startNoiseBed(650, 0.12);
+    else if (mood === 'mystic') startNoiseBed(560, 0.08);
+    else if (mood === 'tension') startNoiseBed(280, 0.14);
     else if (mood === 'sad') startNoiseBed(500, 0.07);
     else startNoiseBed(360, 0.06);
     scheduleSoundStep();
@@ -916,6 +1061,7 @@
     const lblFsWith = dockRoot.querySelector('[data-lbl="fullscreenWithCinema"]');
     const lblSoundTitle = dockRoot.querySelector('[data-lbl="soundTitle"]');
     const lblVol = dockRoot.querySelector('[data-lbl="volume"]');
+    const lblLofi = dockRoot.querySelector('[data-lbl="lofiLive"]');
     if (lblOp) lblOp.textContent = ct('opacity');
     if (lblMargin) lblMargin.textContent = ct('margin');
     if (lblColor) lblColor.textContent = ct('customColor');
@@ -923,6 +1069,7 @@
     if (lblFsWith) lblFsWith.textContent = ct('fullscreenWithCinema');
     if (lblSoundTitle) lblSoundTitle.textContent = ct('soundTitle');
     if (lblVol) lblVol.textContent = ct('volume');
+    if (lblLofi) lblLofi.textContent = ct('lofiLive');
   }
 
   function createDock() {
@@ -1007,8 +1154,38 @@
       }
       .mt-moods-grid {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 4px;
+      }
+      .mt-lofi-btn {
+        all: unset;
+        box-sizing: border-box;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #f4f4f6;
+        background: rgba(239, 68, 68, 0.14);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      .mt-lofi-btn:hover {
+        background: rgba(239, 68, 68, 0.24);
+        border-color: rgba(248, 113, 113, 0.65);
+      }
+      .mt-lofi-dot {
+        width: 6.5px;
+        height: 6.5px;
+        border-radius: 50%;
+        background: #ef4444;
+        box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
+        flex-shrink: 0;
       }
       .mt-mood-btn {
         all: unset;
@@ -1369,7 +1546,26 @@
     volRange.addEventListener('change', savePrefs);
     volRow.append(volHead, volRange);
 
-    soundBox.append(soundHead, moodsGrid, volRow);
+    const lofiBtn = document.createElement('button');
+    lofiBtn.type = 'button';
+    lofiBtn.className = 'mt-lofi-btn';
+    const lofiDot = document.createElement('span');
+    lofiDot.className = 'mt-lofi-dot';
+    const lofiLbl = document.createElement('span');
+    lofiLbl.dataset.lbl = 'lofiLive';
+    const lofiExt = document.createElement('span');
+    lofiExt.textContent = '↗';
+    lofiBtn.append(lofiDot, lofiLbl, lofiExt);
+    lofiBtn.addEventListener('click', () => {
+      stopAmbientAudio();
+      try {
+        chrome.runtime.sendMessage({ type: 'OPEN_LOFI_PLAYER' }, () => void chrome.runtime.lastError);
+      } catch {
+        window.open('https://www.youtube.com/watch?v=jfKfPfyJRdk', '_blank', 'noopener,noreferrer');
+      }
+    });
+
+    soundBox.append(soundHead, moodsGrid, volRow, lofiBtn);
 
     pop.append(head, grid, customRow, opRow, mRow, soundBox, autoRow, fsWithRow);
 

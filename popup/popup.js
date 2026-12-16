@@ -3394,7 +3394,7 @@ btnCopyProfileCode?.addEventListener('click', async () => {
       appSettings = await saveSettings({ profileName: val });
     }
     const snap = await buildCurrentUserProfileSnapshot();
-    const code = encodeProfileCode(snap);
+    const code = await encodeProfileCode(snap);
     await navigator.clipboard.writeText(code);
     showStatus(t('socialCodeCopied'));
   } catch {
@@ -3450,7 +3450,7 @@ btnComputeAffinity?.addEventListener('click', async () => {
     return;
   }
   try {
-    const friendSnap = decodeProfileCode(raw);
+    const friendSnap = await decodeProfileCode(raw);
     const mySnap = await buildCurrentUserProfileSnapshot();
     const affinity = computeAffinity(mySnap, friendSnap);
     renderAffinityResults(mySnap, friendSnap, affinity);

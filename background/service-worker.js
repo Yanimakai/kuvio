@@ -1207,6 +1207,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+  if (message?.type === 'OPEN_LOFI_PLAYER') {
+    const lofiUrl = 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+    if (chrome.windows?.create) {
+      chrome.windows
+        .create({ url: lofiUrl, type: 'popup', width: 420, height: 280 })
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => {
+          chrome.tabs.create({ url: lofiUrl });
+          sendResponse({ ok: true });
+        });
+    } else {
+      chrome.tabs.create({ url: lofiUrl });
+      sendResponse({ ok: true });
+    }
+    return true;
+  }
+
   if (message?.type === 'FETCH_COVER') {
     lookupCoverForTitle(message.title, message.mediaType)
       .then((coverUrl) => sendResponse({ ok: true, coverUrl }))
