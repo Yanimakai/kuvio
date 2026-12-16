@@ -789,7 +789,149 @@ function cleanVideoTitle(raw) {
     return null;
   }
 
-  function detectEpisodeInfo() {
+  function extractPagePosterUrl() {
+    const metaSelectors = [
+      'meta[property="og:image"]',
+      'meta[name="twitter:image"]',
+      'meta[property="og:image:secure_url"]',
+    ];
+    for (const sel of metaSelectors) {
+      const content = (document.querySelector(sel)?.getAttribute('content') || '').trim();
+      if (/^https?:\/\//i.test(content) && !/(logo|favicon|avatar|icon|sprite)/i.test(content)) {
+        return content;
+      }
+    }
+
+    try {
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+        const parsed = JSON.parse(script.textContent || '');
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of list) {
+          if (item && /movie/i.test(String(item['@type'] || '')) && item.image) {
+            const img = typeof item.image === 'string'
+              ? item.image
+              : (Array.isArray(item.image) ? item.image[0] : item.image.url);
+            if (typeof img === 'string' && /^https?:\/\//i.test(img)) return img;
+          }
+        }
+      }
+    } catch {
+      // Silencieux
+    }
+
+    const imgs = Array.from(document.querySelectorAll('img'));
+    for (const img of imgs) {
+      const src = img.currentSrc || img.src || '';
+      if (!/^https?:\/\//i.test(src) || /(logo|favicon|avatar|icon|banner|ad)/i.test(src)) continue;
+      const r = img.getBoundingClientRect();
+      if (r.width >= 110 && r.height >= 160) {
+        const ratio = r.width / r.height;
+        if (ratio >= 0.55 && ratio <= 0.85) return src;
+      }
+    }
+    return null;
+  }
+
+  function cleanMovieTitle(raw) {
+    if (!raw) return '';
+    let title = String(raw)
+      .replace(/^\s*(?:regarder|voir|watch|stream(?:ing)?|film)\s+/i, '')
+      .replace(/\s*[-|–—•:]\s*(?:dashflix|1waves|waves|coflix|cinepulse|french[-\s]?stream|voirfilm|fmovies|lookmovie|flixhq|soap2day|hdtoday|netflix|disney\+|prime\s*video|streaming|vf|vostfr).*$/i, '')
+      .replace(/\s+(?:en\s+)?streaming\b.*$/i, '')
+      .replace(/\s+(?:film\s+complet|full\s+movie|watch\s+online|regarder\s+gratuit(?:ement)?)\b.*$/i, '')
+      .replace(/\b(?:vf|vostfr|hd|full\s*hd|4k|1080p|720p|bluray|webrip|gratuit|free|online)\b/gi, ' ')
+      .replace(/\(\s*(?:19|20)\d{2}\s*\)\s*$/g, '')
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/\s*[-|–—•:]+\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (/^(?:accueil|home|films?|movies?|streaming|regarder|watch|video|player)$/i.test(title)) {
+      return '';
+    }
+    return title.length >= 2 ? title.slice(0, 140) : '';
+  }
+
+  function extractMovieTitleFromPage() {
+    try {
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+        const parsed = JSON.parse(script.textContent || '');
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of list) {
+          if (item && /movie/i.test(String(item['@type'] || '')) && item.name) {
+            const cleaned = cleanMovieTitle(item.name);
+            if (cleaned) return cleaned;
+          }
+        }
+      }
+    } catch {
+      // Silencieux
+    }
+
+    const h1 = document.querySelector('main h1, article h1, .movie-title, .film-title, h1');
+    if (h1) {
+      const cleaned = cleanMovieTitle(h1.textContent || '');
+      if (cleaned) return cleaned;
+    }
+
+    const og = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
+    const cleanedOg = cleanMovieTitle(og);
+    if (cleanedOg) return cleanedOg;
+
+    return cleanMovieTitle(document.title || '');
+  }
+
+  function hasSchemaOrMetaMovieSignal() {
+    const ogType = (document.querySelector('meta[property="og:type"]')?.getAttribute('content') || '').toLowerCase();
+    if (ogType.includes('movie')) return true;
+    try {
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+        if (/"@type"\s*:\s*"Movie"/i.test(script.textContent || '')) return true;
+      }
+    } catch {
+      // Silencieux
+    }
+    return false;
+  }
+
+  function detectGenericMovieInfo(liveDurationSec = 0) {
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    const href = window.location.href;
+    if (/(youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com|google\.|wikipedia\.org|github\.com)/i.test(host)) {
+      return null;
+    }
+    if (/\/(scan|scans|manga|chapter|chapitre|novel)(?:\/|$)/i.test(path)) return null;
+
+    const combined = `${document.title || ''} ${href}`;
+    if (/\bS\d{1,2}\s*[-_.]?\s*E\d{1,4}\b/i.test(combined) || /\b(?:episode|épisode|ep\.?)\s*[-_.:/#=]?\s*\d{1,4}\b/i.test(combined)) {
+      return null;
+    }
+
+    const hasPlayerOnPage = Boolean(
+      findMainVideo() ||
+      document.querySelector('iframe[src*="http"], iframe[allowfullscreen], .player, #player, [class*="player" i]')
+    );
+    const hasUrlMovieSignal = /(?:^|\/)(?:film|films|movie|movies|voirfilm|regarder-film|watch-movie)(?:\/|-|$)/i.test(path);
+    const hasMetaMovie = hasSchemaOrMetaMovieSignal();
+    const isLongVideoPlaying = Number(liveDurationSec) >= 2700; // >= 45 min (vrai long-métrage)
+
+    if (!isLongVideoPlaying && !(hasPlayerOnPage && (hasUrlMovieSignal || hasMetaMovie))) {
+      return null;
+    }
+
+    const title = extractMovieTitleFromPage();
+    if (!title) return null;
+
+    return {
+      title,
+      season: null,
+      episode: 1,
+      type: 'movie',
+      coverUrl: extractPagePosterUrl(),
+    };
+  }
+
+  function detectEpisodeInfo(liveDurationSec = 0) {
     const platformMatch = detectMajorPlatformEpisode();
     if (platformMatch) return platformMatch;
     if (/(youtube\.com|youtu\.be)/i.test(window.location.hostname)) return null;
@@ -824,7 +966,10 @@ function cleanVideoTitle(raw) {
     if (!season) season = detectSeasonFromDOM();
     if (!episode) episode = detectEpisodeFromDOM();
 
-    if (!episode || !Number.isFinite(episode)) return null;
+    if (!episode || !Number.isFinite(episode)) {
+      const effectiveDuration = Math.max(Number(liveDurationSec) || 0, Number(findMainVideo()?.duration) || 0);
+      return detectGenericMovieInfo(effectiveDuration);
+    }
 
     return {
       title: extractTitleFromPage(),
@@ -1007,8 +1152,13 @@ function cleanVideoTitle(raw) {
       return;
     }
 
-    episodeInfo = detectEpisodeInfo();
+    const wasUnset = !episodeInfo;
+    episodeInfo = detectEpisodeInfo(duration);
     if (!episodeInfo) return;
+    if (wasUnset) {
+      notifyVideoBadge(true, episodeInfo.title);
+      checkSavedResume();
+    }
 
     const now = Date.now();
     if (!force && (Math.abs(current - lastSavedTime) < 2 || now - lastSaveTs < TOP_INTERVAL_MS)) {

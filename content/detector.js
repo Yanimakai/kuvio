@@ -11,6 +11,9 @@
   const NOVEL_HOST_RE =
     /(?:^|\.)(novelfrance|chireads|noveldeglace|xiaowaz|royalroad|novelbin|lightnovelworld|lightnovelpub|lightnovelcave|wuxiaworld|webnovel|scribblehub|novelfull|ranobes|freewebnovel|novelfire|readnovelfull|novelcool|mvlempyr|syosetu|kakuyomu|fenrirtranslations|genesistudio|novelhi|boxnovel|allnovel|novelsonline)\./i;
 
+  const BOOK_HOST_RE =
+    /(?:^|\.)(wattpad|archiveofourown|fanfiction|fictionpress|inkitt|quotev|fyctia|atramenta|gutenberg|wikisource|readanybook|readonlinefreebook|bookfrom|readcomiconline|readallcomics|getcomics|tapas|izneo|comicsonline|webcomicsapp|ebooksgratuits|standardebooks|manybooks|globalgreyebooks)\./i;
+
   const NOISE_PATTERNS = [
     /\s*[-|–—·•:]\s*(scan-manga|mangadex|webtoons?|asura\s*scans?|reaper\s*scans?|flame\s*scans?|lelscans?|japscan|crunchyroll|anime-sama|novelfrance|chireads|royal\s*road|novelbin|wuxiaworld|light\s*novel\s*world|lightnovelpub|scribble\s*hub|novelfull|novelfire|webnovel|novel\s*de\s*glace|ranobes|freewebnovel).*$/i,
     /\b(lecture en ligne|lire en ligne|read online|gratuitement|scan vf|scans? vf|light\s*novel|web\s*novel|vostfr|vf|fr|eng|raw|free|manga|manhwa|manhua|webtoon|anime)\b/gi,
@@ -24,6 +27,7 @@
   const EXPLICIT_CHAPTER_PATTERNS = [
     /\b(?:chapitre|chapter|chap\.?|ch\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\b(?:épisode|episode|ep\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
+    /\b(?:issue|partie|part)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\bS\d{1,2}E(\d{1,4})\b/i,
   ];
 
@@ -34,7 +38,7 @@
   ];
 
   const READING_HINT_RE =
-    /\b(manga|manhwa|manhua|webtoon|webtoons|scan|scans|chapitre|chapter|light[\s-]?novel|web[\s-]?novel|wuxia|xianxia|comic|comics|tome|lecture)\b/i;
+    /\b(manga|manhwa|manhua|webtoon|webtoons|scan|scans|chapitre|chapter|light[\s-]?novel|web[\s-]?novel|wuxia|xianxia|comic|comics|tome|lecture|livre|book|roman|ebook|fanfic|story|issue)\b/i;
 
   const EXCLUDED_TEXT_ANCESTORS =
     'header, nav, footer, aside, form, [role="navigation"], [class*="comment" i], [id*="comment" i], [class*="sidebar" i], [class*="footer" i]';
@@ -71,7 +75,7 @@
   function hasReadingPageSignals() {
     const host = window.location.hostname.toLowerCase();
     const path = window.location.pathname.toLowerCase();
-    if (NOVEL_HOST_RE.test(host)) return true;
+    if (NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host)) return true;
     if (READING_HINT_RE.test(`${host} ${path} ${document.title}`)) return true;
     if (getReaderImageCount() >= 3) return true;
     if (hasNovelTextBody()) return true;
@@ -175,7 +179,17 @@
     if (/\b(light[\s-]?novel|web[\s-]?novel|wuxia|xianxia)\b/.test(combined)) return 'ln';
     if (/\/(novel|novels|light-novel|web-novel|fiction)\b/.test(pathname)) return 'ln';
 
-    if (/\b(manhwa|webtoon|webtoons|tapas)\b/.test(combined)) return 'manhwa';
+    if (
+      BOOK_HOST_RE.test(hostname) ||
+      (/\/(book|books|livre|livres|roman|ebook|story|fic|comic|comics|issue|bd)\b/.test(pathname) &&
+        !/\b(manga|scan|scans)\b/.test(combined)) ||
+      (/\b(book|livre|roman|ebook|comics?|bande[\s-]?dessin[ée]e|fanfic(?:tion)?|issue\s*#?\d+)\b/.test(combined) &&
+        !/\b(manga|scan|scans|manhwa|manhua)\b/.test(combined))
+    ) {
+      return 'book';
+    }
+
+    if (/\b(manhwa|webtoon|webtoons)\b/.test(combined)) return 'manhwa';
     if (/\b(manhua)\b/.test(combined)) return 'manhua';
 
     if (hasNovelTextBody()) return 'ln';
@@ -484,7 +498,7 @@
             title,
             chapter,
             type,
-            coverUrl: type === 'ln' ? extractPageCoverUrl() : null,
+            coverUrl: type === 'ln' || type === 'book' ? extractPageCoverUrl() : null,
             source: 'metadata',
           };
         }
@@ -529,7 +543,7 @@
         title,
         chapter,
         type,
-        coverUrl: type === 'ln' ? extractPageCoverUrl() : null,
+        coverUrl: type === 'ln' || type === 'book' ? extractPageCoverUrl() : null,
         source: 'dom',
       };
     }
@@ -557,7 +571,7 @@
         title,
         chapter,
         type,
-        coverUrl: type === 'ln' ? extractPageCoverUrl() : null,
+        coverUrl: type === 'ln' || type === 'book' ? extractPageCoverUrl() : null,
         source: 'url',
       };
     }
