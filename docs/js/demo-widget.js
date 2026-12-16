@@ -1,5 +1,5 @@
 // Kuvio Studio Web — Interactive Live Extension Preview Widget in Hero
-import { t } from './i18n.js?v=9';
+import { t } from './i18n.js?v=10';
 
 const DEMO_ITEMS = [
   {

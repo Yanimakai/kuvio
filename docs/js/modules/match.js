@@ -1,17 +1,17 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=9';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=9';
-import { getLang } from '../i18n.js?v=9';
-import { getHashParams } from '../router.js?v=9';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=10';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=10';
+import { getLang } from '../i18n.js?v=10';
+import { getHashParams } from '../router.js?v=10';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
   'Horror', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi',
   'Slice of Life', 'Sports', 'Supernatural', 'Thriller'
 ];
-const DECK_PRESETS = [12, 16, 24, 50];
+const DECK_PRESETS = [12, 16, 24];
 const MAX_DECK_SIZE = 100;
 const MIN_DECK_SIZE = 4;
 const DYNAMIC_RESOLVE_CACHE = new Map();
@@ -22,6 +22,20 @@ const MATCH_STRINGS = {
     title: 'Match Soirée',
     sub: 'Fini les 40 minutes à débattre devant le catalogue. Swipe une pile d\'affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone : découvrez instantanément vos matchs communs.',
     step1: '1. Que voulez-vous regarder ce soir ?',
+    modeAutoTab: '🎲 Deck Automatique',
+    modeCustomTab: '✨ Ma Sélection (mes propositions)',
+    customSearchPh: 'Cherche un animé, un film ou une série à ajouter...',
+    customSearchBtn: 'Chercher',
+    customSearching: 'Recherche...',
+    customAdded: 'Ajouté ✓',
+    customAdd: '+ Ajouter',
+    customEmpty: 'Ajoute au moins 2 titres ci-dessus pour créer ta sélection personnalisée à envoyer.',
+    customCount: (n) => `${n} titre${n > 1 ? 's' : ''} dans ta sélection`,
+    customClear: 'Tout vider',
+    customSendDirect: (n) => `📤 Envoyer direct (${n} titres) →`,
+    customSwipeFirst: 'Swiper d\'abord',
+    customDirectTitle: (n) => `Tes ${n} propositions sont prêtes !`,
+    customDirectSub: 'Envoie ce lien à ton ami(e) ou partenaire : dès qu\'il/elle termine de swiper ta sélection, tous ses Oui apparaissent en match !',
     packAnime: 'Animés',
     packAnimeSub: 'Shonen, Seinen, films & classiques',
     packScreen: 'Films & Séries',
@@ -30,10 +44,9 @@ const MATCH_STRINGS = {
     packAllSub: 'Le meilleur des deux mondes',
     step2: '2. Ambiance / Genres (optionnel)',
     genreAll: 'Réinitialiser',
-    genreHint: '1 clic = Inclure (✓) · 2e clic = Exclure (✕) · 3e clic = Retirer',
     logicOr: 'OU (au moins un)',
     logicAnd: 'ET (tous obligatoires)',
-    step3: '3. Taille du deck (4 à 100)',
+    step3: '3. Taille du deck',
     sizeCustom: 'Perso',
     step4: '4. Ton prénom ou pseudo (optionnel)',
     namePh: 'Ex. Alex, Sam, Chloé...',
@@ -93,6 +106,20 @@ const MATCH_STRINGS = {
     title: 'Movie Night Match',
     sub: 'End the 40-minute scroll debate. Swipe a stack of HD posters, send a short link over WhatsApp or hand over your phone, and instantly see every title you both said yes to.',
     step1: '1. What are you in the mood for tonight?',
+    modeAutoTab: '🎲 Auto Deck',
+    modeCustomTab: '✨ Custom List (my picks)',
+    customSearchPh: 'Search any anime, movie or TV show to add...',
+    customSearchBtn: 'Search',
+    customSearching: 'Searching...',
+    customAdded: 'Added ✓',
+    customAdd: '+ Add',
+    customEmpty: 'Add at least 2 titles above to build your custom list to send.',
+    customCount: (n) => `${n} title${n > 1 ? 's' : ''} in your list`,
+    customClear: 'Clear all',
+    customSendDirect: (n) => `📤 Send Link Directly (${n} picks) →`,
+    customSwipeFirst: 'Swipe First',
+    customDirectTitle: (n) => `Your ${n} picks are ready!`,
+    customDirectSub: 'Send this link to your friend or partner: every title they swipe Yes on automatically becomes a match!',
     packAnime: 'Anime',
     packAnimeSub: 'Shonen, Seinen, films & classics',
     packScreen: 'Movies & TV',
@@ -101,10 +128,9 @@ const MATCH_STRINGS = {
     packAllSub: 'Best of both worlds',
     step2: '2. Mood / Genres (optional)',
     genreAll: 'Reset',
-    genreHint: '1st click = Include (✓) · 2nd click = Exclude (✕) · 3rd click = Clear',
     logicOr: 'OR (any match)',
     logicAnd: 'AND (must match all)',
-    step3: '3. Deck size (4 to 100)',
+    step3: '3. Deck size',
     sizeCustom: 'Custom',
     step4: '4. Your name or nickname (optional)',
     namePh: 'e.g. Alex, Sam, Chloe...',
@@ -313,10 +339,90 @@ function getWatchLink(item) {
   return `https://www.justwatch.com/fr/recherche?q=${q}`;
 }
 
+async function searchRemoteTitles(term) {
+  const results = [];
+  const seen = new Set();
+
+  const [alRes, tvRes] = await Promise.allSettled([
+    fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        query: `query ($s: String) { Page(perPage: 8) { media(search: $s, type: ANIME, sort: POPULARITY_DESC) { id title { english romaji } seasonYear format episodes averageScore popularity genres description(asHtml: false) coverImage { extraLarge large color } studios(isMain: true) { nodes { name } } } } }`,
+        variables: { s: term }
+      })
+    }).then((r) => (r.ok ? r.json() : null)),
+    fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`)
+      .then((r) => (r.ok ? r.json() : []))
+  ]);
+
+  if (alRes.status === 'fulfilled' && alRes.value?.data?.Page?.media) {
+    alRes.value.data.Page.media.forEach((m) => {
+      const id = `al_${m.id}`;
+      const title = m.title?.english || m.title?.romaji || 'Anime';
+      const rawDesc = String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const pitch = rawDesc.length > 165 ? rawDesc.slice(0, 160).replace(/\s+\S*$/, '') + '...' : rawDesc;
+      const item = {
+        id,
+        title,
+        anilistId: m.id,
+        year: m.seasonYear || 2020,
+        format: m.format || 'TV',
+        length: m.episodes || 12,
+        creator: m.studios?.nodes?.[0]?.name || 'Anime',
+        score: Number(((m.averageScore || 75) / 10).toFixed(1)),
+        members: m.popularity || 50000,
+        genres: (m.genres || []).slice(0, 3),
+        color: m.coverImage?.color || '#1e293b',
+        coverUrl: m.coverImage?.extraLarge || m.coverImage?.large || '',
+        clue: { fr: pitch, en: pitch }
+      };
+      DYNAMIC_RESOLVE_CACHE.set(id, item);
+      if (!seen.has(id)) {
+        seen.add(id);
+        results.push(item);
+      }
+    });
+  }
+
+  if (tvRes.status === 'fulfilled' && Array.isArray(tvRes.value)) {
+    tvRes.value.slice(0, 5).forEach((entry) => {
+      const s = entry?.show;
+      if (!s || !s.id || !s.name) return;
+      const id = `tv_${s.id}`;
+      const rawDesc = String(s.summary || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const pitch = rawDesc.length > 165 ? rawDesc.slice(0, 160).replace(/\s+\S*$/, '') + '...' : rawDesc;
+      const item = {
+        id,
+        title: s.name,
+        tvmazeId: s.id,
+        year: Number((s.premiered || '2020').slice(0, 4)) || 2020,
+        format: 'Series',
+        length: 10,
+        creator: s.network?.name || s.webChannel?.name || 'TV',
+        score: Number(s.rating?.average || 7.8),
+        members: 120000,
+        genres: (s.genres || []).slice(0, 3),
+        color: '#1e293b',
+        coverUrl: s.image?.original || s.image?.medium || '',
+        clue: { fr: pitch, en: pitch }
+      };
+      DYNAMIC_RESOLVE_CACHE.set(id, item);
+      if (!seen.has(id)) {
+        seen.add(id);
+        results.push(item);
+      }
+    });
+  }
+
+  return results;
+}
+
 export function createMatchController(showToast) {
   const root = document.getElementById('route-match');
 
   let phase = 'setup'; // 'setup' | 'loading' | 'invite' | 'couch' | 'swiping' | 'share' | 'results' | 'error'
+  let setupMode = 'auto'; // 'auto' | 'custom'
   let pack = 'all'; // 'anime' | 'screen' | 'all'
   let includedGenres = new Set();
   let excludedGenres = new Set();
@@ -324,6 +430,15 @@ export function createMatchController(showToast) {
   let deckSize = 16;
   let hostName = '';
   let guestName = '';
+
+  // Custom pick list state
+  let customSelection = [];
+  let customQuery = '';
+  let customRemoteResults = [];
+  let customSearching = false;
+  let customDropdownOpen = false;
+  let customSearchTimer = null;
+  let sentDirectFromCustom = false;
 
   let deck = [];
   let cursor = 0;
@@ -450,12 +565,76 @@ export function createMatchController(showToast) {
     p1Votes = [];
     p2Votes = [];
     shareUrl = '';
+    sentDirectFromCustom = false;
     wheelWinnerId = null;
     wheelHighlightId = null;
     phase = 'swiping';
     render();
     hydratePackCovers('anime', () => { if (root?.classList.contains('active') && phase === 'swiping' && !isPointerDragging && !isAnimatingSwipe) render(); });
     hydratePackCovers('screen', () => { if (root?.classList.contains('active') && phase === 'swiping' && !isPointerDragging && !isAnimatingSwipe) render(); });
+  }
+
+  function startCustomSession(directSend) {
+    if (customSelection.length < 2) return;
+    deck = [...customSelection];
+    cursor = 0;
+    activePlayer = 1;
+    p2Votes = [];
+    wheelWinnerId = null;
+    wheelHighlightId = null;
+    if (directSend) {
+      // Host hand-picked these exact titles -> all count as YES for Host, share link is instant!
+      p1Votes = deck.map(() => 'yes');
+      sentDirectFromCustom = true;
+      shareUrl = buildShareLink();
+      phase = 'share';
+    } else {
+      p1Votes = [];
+      sentDirectFromCustom = false;
+      phase = 'swiping';
+    }
+    render();
+  }
+
+  function getCustomSearchOptions() {
+    const q = customQuery.trim().toLowerCase();
+    if (!q) return [];
+    const localPool = [...getMasterPool('anime'), ...getMasterPool('screen')].filter(
+      (it) => !String(it.id || '').startsWith('pers_') && it.title
+    );
+    const localHits = localPool.filter(
+      (it) => it.title.toLowerCase().includes(q) || (it.aliases || []).some((a) => String(a).toLowerCase().includes(q))
+    ).slice(0, 7);
+
+    const out = [];
+    const seenIds = new Set();
+    const seenTitles = new Set();
+    const pushItem = (it) => {
+      const tKey = `${String(it.title).toLowerCase()}_${it.year || ''}`;
+      if (seenIds.has(it.id) || seenTitles.has(tKey)) return;
+      seenIds.add(it.id);
+      seenTitles.add(tKey);
+      out.push(it);
+    };
+    localHits.forEach(pushItem);
+    customRemoteResults.forEach(pushItem);
+    return out.slice(0, 12);
+  }
+
+  async function runCustomRemoteSearch(term) {
+    const clean = term.trim();
+    if (clean.length < 2) return;
+    customSearching = true;
+    render();
+    try {
+      const res = await searchRemoteTitles(clean);
+      if (customQuery.trim() === clean) {
+        customRemoteResults = res;
+      }
+    } finally {
+      customSearching = false;
+      if (root?.classList.contains('active') && phase === 'setup' && setupMode === 'custom') render();
+    }
   }
 
   function recordVote(vote) {
@@ -619,77 +798,152 @@ export function createMatchController(showToast) {
     const effectiveCount = Math.min(avail, clampedDeck);
     const hasAnyGenre = includedGenres.size > 0 || excludedGenres.size > 0;
     const isCustomSize = !DECK_PRESETS.includes(clampedDeck);
+    const pickedIds = new Set(customSelection.map((x) => x.id));
+    const customOpts = setupMode === 'custom' ? getCustomSearchOptions() : [];
 
     return `
       <div class="match-setup-shell">
-        <div class="match-step-group">
-          <div class="match-step-label"><span>${mt('step1')}</span></div>
-          <div class="match-pack-grid">
-            <button type="button" class="match-pack-card ${pack === 'anime' ? 'active' : ''}" data-m-pack="anime">
-              <span class="match-pack-emoji">⛩️</span>
-              <div class="match-pack-title">${mt('packAnime')}</div>
-              <div class="match-pack-sub">${mt('packAnimeSub')}</div>
-            </button>
-            <button type="button" class="match-pack-card ${pack === 'screen' ? 'active' : ''}" data-m-pack="screen">
-              <span class="match-pack-emoji">🎬</span>
-              <div class="match-pack-title">${mt('packScreen')}</div>
-              <div class="match-pack-sub">${mt('packScreenSub')}</div>
-            </button>
-            <button type="button" class="match-pack-card ${pack === 'all' ? 'active' : ''}" data-m-pack="all">
-              <span class="match-pack-emoji">🍿</span>
-              <div class="match-pack-title">${mt('packAll')}</div>
-              <div class="match-pack-sub">${mt('packAllSub')}</div>
-            </button>
-          </div>
+        <div class="match-mode-switch" role="tablist">
+          <button type="button" class="match-mode-tab ${setupMode === 'auto' ? 'active' : ''}" data-m-setup-mode="auto">${mt('modeAutoTab')}</button>
+          <button type="button" class="match-mode-tab ${setupMode === 'custom' ? 'active' : ''}" data-m-setup-mode="custom">${mt('modeCustomTab')}</button>
         </div>
 
-        <div class="match-step-group">
-          <div class="match-step-label">
-            <span>${mt('step2')}</span>
-            <div class="match-logic-row">
-              <div class="match-logic-toggle" role="group" aria-label="Genre match logic">
-                <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-m-logic="or">${mt('logicOr')}</button>
-                <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-m-logic="and">${mt('logicAnd')}</button>
+        ${
+          setupMode === 'auto'
+            ? `
+          <div class="match-step-group">
+            <div class="match-step-label"><span>${mt('step1')}</span></div>
+            <div class="match-pack-grid">
+              <button type="button" class="match-pack-card ${pack === 'anime' ? 'active' : ''}" data-m-pack="anime">
+                <span class="match-pack-emoji">⛩️</span>
+                <div class="match-pack-title">${mt('packAnime')}</div>
+                <div class="match-pack-sub">${mt('packAnimeSub')}</div>
+              </button>
+              <button type="button" class="match-pack-card ${pack === 'screen' ? 'active' : ''}" data-m-pack="screen">
+                <span class="match-pack-emoji">🎬</span>
+                <div class="match-pack-title">${mt('packScreen')}</div>
+                <div class="match-pack-sub">${mt('packScreenSub')}</div>
+              </button>
+              <button type="button" class="match-pack-card ${pack === 'all' ? 'active' : ''}" data-m-pack="all">
+                <span class="match-pack-emoji">🍿</span>
+                <div class="match-pack-title">${mt('packAll')}</div>
+                <div class="match-pack-sub">${mt('packAllSub')}</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="match-step-group">
+            <div class="match-step-label">
+              <span>${mt('step2')}</span>
+              <div class="match-logic-row">
+                <div class="match-logic-toggle" role="group" aria-label="Genre match logic">
+                  <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-m-logic="or">${mt('logicOr')}</button>
+                  <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-m-logic="and">${mt('logicAnd')}</button>
+                </div>
+                ${hasAnyGenre ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-m-genre="RESET">${mt('genreAll')}</button>` : ''}
               </div>
-              ${hasAnyGenre ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-m-genre="RESET">${mt('genreAll')}</button>` : ''}
             </div>
-          </div>
-          <div class="match-filter-hint">${mt('genreHint')}</div>
-          <div class="match-chips-row">
-            ${GENRE_FILTERS.map((g) => {
-              const isInc = includedGenres.has(g);
-              const isExc = excludedGenres.has(g);
-              const cls = isInc ? 'included' : isExc ? 'excluded' : '';
-              const prefix = isInc ? '✓ ' : isExc ? '✕ ' : '';
-              return `<button type="button" class="match-chip ${cls}" data-m-genre="${g}">${prefix}${g}</button>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="match-setup-row">
-          <div class="match-step-group" style="margin-bottom:0;">
-            <div class="match-step-label"><span>${mt('step3')}</span></div>
-            <div class="match-size-pills">
-              ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
-              <label class="match-size-custom-wrap ${isCustomSize ? 'active' : ''}">
-                <span>${mt('sizeCustom')}</span>
-                <input type="number" id="match-size-input" class="match-size-custom-input" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
-              </label>
+            <div class="match-chips-row">
+              ${GENRE_FILTERS.map((g) => {
+                const isInc = includedGenres.has(g);
+                const isExc = excludedGenres.has(g);
+                const cls = isInc ? 'included' : isExc ? 'excluded' : '';
+                const prefix = isInc ? '✓ ' : isExc ? '✕ ' : '';
+                return `<button type="button" class="match-chip ${cls}" data-m-genre="${g}">${prefix}${g}</button>`;
+              }).join('')}
             </div>
           </div>
 
-          <div class="match-step-group" style="margin-bottom:0;">
+          <div class="match-setup-row">
+            <div class="match-step-group" style="margin-bottom:0;">
+              <div class="match-step-label"><span>${mt('step3')}</span></div>
+              <div class="match-size-pills">
+                ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
+                <label class="match-size-custom-wrap ${isCustomSize ? 'active' : ''}">
+                  <span>${mt('sizeCustom')}</span>
+                  <input type="number" id="match-size-input" class="match-size-custom-input" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
+                </label>
+              </div>
+            </div>
+
+            <div class="match-step-group" style="margin-bottom:0;">
+              <div class="match-step-label"><span>${mt('step4')}</span></div>
+              <input type="text" id="match-host-input" class="match-input" maxlength="18" value="${escapeHtml(hostName)}" placeholder="${mt('namePh')}" />
+            </div>
+          </div>
+
+          <div class="match-setup-footer">
+            <span style="font-size:0.84rem;color:${avail < MIN_DECK_SIZE ? '#fca5a5' : 'var(--text-secondary)'};">
+              ${avail < MIN_DECK_SIZE ? mt('poolTooSmall') : mt('poolReady', avail, clampedDeck)}
+            </span>
+            <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < MIN_DECK_SIZE ? 'disabled' : ''}>${mt('startBtn', effectiveCount)}</button>
+          </div>
+        `
+            : `
+          <div class="match-custom-search-wrap">
+            <form class="match-custom-search-bar" id="match-custom-search-form">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="match-custom-search" class="match-custom-search-input" autocomplete="off" value="${escapeHtml(customQuery)}" placeholder="${mt('customSearchPh')}" />
+              <button type="submit" class="btn btn-amber btn-sm" ${customSearching ? 'disabled' : ''}>${customSearching ? mt('customSearching') : mt('customSearchBtn')}</button>
+            </form>
+
+            <div class="match-custom-dropdown ${customDropdownOpen && (customOpts.length > 0 || customSearching) ? 'open' : ''}">
+              ${customOpts.map((it) => {
+                const cover = getItemCover(it);
+                const already = pickedIds.has(it.id);
+                return `
+                  <button type="button" class="match-custom-opt" data-m-add-id="${escapeHtml(it.id)}" ${already ? 'disabled' : ''}>
+                    <div class="match-custom-opt-left">
+                      <div class="match-custom-thumb">${cover ? `<img src="${cover}" alt="" />` : escapeHtml(it.title.slice(0, 2).toUpperCase())}</div>
+                      <div style="min-width:0;">
+                        <div class="match-picked-title">${escapeHtml(it.title)}</div>
+                        <div class="match-picked-meta">${it.year || ''} · ${escapeHtml(it.format || 'TV')} · ⭐ ${Number(it.score || 8).toFixed(1)}</div>
+                      </div>
+                    </div>
+                    <span class="badge ${already ? 'badge-green' : 'badge-amber'}">${already ? mt('customAdded') : mt('customAdd')}</span>
+                  </button>
+                `;
+              }).join('')}
+              ${customSearching && !customOpts.length ? `<div style="padding:12px;text-align:center;font-size:0.84rem;color:var(--text-muted);">${mt('customSearching')}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="match-step-label">
+            <span>${mt('customCount', customSelection.length)}</span>
+            ${customSelection.length ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-m-custom-clear>${mt('customClear')}</button>` : ''}
+          </div>
+
+          ${
+            customSelection.length
+              ? `<div class="match-picked-grid">
+                  ${customSelection.map((it) => {
+                    const cover = getItemCover(it);
+                    return `
+                      <div class="match-picked-card">
+                        <div class="match-custom-thumb">${cover ? `<img src="${cover}" alt="" />` : escapeHtml(it.title.slice(0, 2).toUpperCase())}</div>
+                        <div class="match-picked-info">
+                          <div class="match-picked-title">${escapeHtml(it.title)}</div>
+                          <div class="match-picked-meta">${it.year || ''} · ${escapeHtml(it.format || 'TV')}</div>
+                        </div>
+                        <button type="button" class="match-picked-rm" data-m-rm-id="${escapeHtml(it.id)}" aria-label="Remove">✕</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+              : `<div class="match-picked-empty">${mt('customEmpty')}</div>`
+          }
+
+          <div class="match-step-group" style="margin-bottom:0;max-width:340px;">
             <div class="match-step-label"><span>${mt('step4')}</span></div>
             <input type="text" id="match-host-input" class="match-input" maxlength="18" value="${escapeHtml(hostName)}" placeholder="${mt('namePh')}" />
           </div>
-        </div>
 
-        <div class="match-setup-footer">
-          <span style="font-size:0.84rem;color:${avail < MIN_DECK_SIZE ? '#fca5a5' : 'var(--text-secondary)'};">
-            ${avail < MIN_DECK_SIZE ? mt('poolTooSmall') : mt('poolReady', avail, clampedDeck)}
-          </span>
-          <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < MIN_DECK_SIZE ? 'disabled' : ''}>${mt('startBtn', effectiveCount)}</button>
-        </div>
+          <div class="match-setup-footer">
+            <button type="button" class="btn btn-surface" data-m-custom-swipe ${customSelection.length < 2 ? 'disabled' : ''}>${mt('customSwipeFirst')}</button>
+            <button type="button" class="btn btn-amber-solid btn-lg" data-m-custom-send ${customSelection.length < 2 ? 'disabled' : ''}>${mt('customSendDirect', customSelection.length)}</button>
+          </div>
+        `
+        }
       </div>
     `;
   }
@@ -770,8 +1024,8 @@ export function createMatchController(showToast) {
     return `
       <div class="match-center-card">
         <span class="kicker"><span class="kicker-dot"></span>${mt('p1DoneKicker')}</span>
-        <h2>${mt('p1DoneTitle', likedCount)}</h2>
-        <p>${mt('p1DoneSub')}</p>
+        <h2>${sentDirectFromCustom ? mt('customDirectTitle', deck.length) : mt('p1DoneTitle', likedCount)}</h2>
+        <p>${sentDirectFromCustom ? mt('customDirectSub') : mt('p1DoneSub')}</p>
 
         <div class="match-link-box">
           <span class="match-link-text">${escapeHtml(shareUrl)}</span>
@@ -907,6 +1161,11 @@ export function createMatchController(showToast) {
 
   function render() {
     if (!root) return;
+    const activeId = document.activeElement?.id;
+    const wasSearchFocused = activeId === 'match-custom-search';
+    const selStart = wasSearchFocused ? document.activeElement.selectionStart : null;
+    const selEnd = wasSearchFocused ? document.activeElement.selectionEnd : null;
+
     let bodyHtml = '';
     if (phase === 'loading') {
       bodyHtml = `<div class="match-center-card"><p style="color:var(--amber-300);font-weight:700;">⏳ ${mt('loadingDeck')}</p></div>`;
@@ -969,6 +1228,39 @@ export function createMatchController(showToast) {
       });
     }
 
+    const cSearch = root.querySelector('#match-custom-search');
+    if (cSearch) {
+      if (wasSearchFocused) {
+        cSearch.focus();
+        if (selStart !== null && selEnd !== null) {
+          try { cSearch.setSelectionRange(selStart, selEnd); } catch {}
+        }
+      }
+      cSearch.addEventListener('input', (e) => {
+        customQuery = e.target.value;
+        customDropdownOpen = customQuery.trim().length > 0;
+        clearTimeout(customSearchTimer);
+        if (customQuery.trim().length >= 2) {
+          customSearchTimer = setTimeout(() => runCustomRemoteSearch(customQuery), 340);
+        } else {
+          customRemoteResults = [];
+        }
+        render();
+      });
+    }
+
+    const cForm = root.querySelector('#match-custom-search-form');
+    if (cForm) {
+      cForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearTimeout(customSearchTimer);
+        if (customQuery.trim().length >= 2) {
+          customDropdownOpen = true;
+          runCustomRemoteSearch(customQuery);
+        }
+      });
+    }
+
     const gIn = root.querySelector('#match-guest-input');
     if (gIn) gIn.addEventListener('input', (e) => { guestName = e.target.value; });
 
@@ -987,6 +1279,55 @@ export function createMatchController(showToast) {
 
   if (root) {
     root.addEventListener('click', (e) => {
+      const setupModeBtn = e.target.closest('[data-m-setup-mode]');
+      if (setupModeBtn) {
+        setupMode = setupModeBtn.getAttribute('data-m-setup-mode') === 'custom' ? 'custom' : 'auto';
+        customDropdownOpen = false;
+        render();
+        return;
+      }
+
+      const addBtn = e.target.closest('[data-m-add-id]');
+      if (addBtn) {
+        const id = addBtn.getAttribute('data-m-add-id');
+        if (customSelection.length < MAX_DECK_SIZE && !customSelection.some((x) => x.id === id)) {
+          const allOpts = getCustomSearchOptions();
+          const item = allOpts.find((x) => x.id === id) || DYNAMIC_RESOLVE_CACHE.get(id);
+          if (item) {
+            customSelection.push(item);
+            customQuery = '';
+            customRemoteResults = [];
+            customDropdownOpen = false;
+            render();
+          }
+        }
+        return;
+      }
+
+      const rmBtn = e.target.closest('[data-m-rm-id]');
+      if (rmBtn) {
+        const id = rmBtn.getAttribute('data-m-rm-id');
+        customSelection = customSelection.filter((x) => x.id !== id);
+        render();
+        return;
+      }
+
+      if (e.target.closest('[data-m-custom-clear]')) {
+        customSelection = [];
+        render();
+        return;
+      }
+
+      if (e.target.closest('[data-m-custom-send]')) {
+        startCustomSession(true);
+        return;
+      }
+
+      if (e.target.closest('[data-m-custom-swipe]')) {
+        startCustomSession(false);
+        return;
+      }
+
       const packBtn = e.target.closest('[data-m-pack]');
       if (packBtn) {
         pack = packBtn.getAttribute('data-m-pack');

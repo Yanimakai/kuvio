@@ -1,7 +1,7 @@
 // Kuvio Daily — Massive Dynamic Pool Engine (750+ Anime, 500+ Manga/Manhwa, 540+ TV & Movies)
 // + Deterministic Daily 70-Work Shuffler + Smart DNA Tags & Redacted Synopsis Engine
 // + Multi-Tracker Personal Library Importers (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON)
-import { DAILY_CATALOG } from './daily-catalog.js?v=9';
+import { DAILY_CATALOG } from './daily-catalog.js?v=10';
 
 const TRAKT_CLIENT_ID = 'Za8A-9mIGjK3P-qAAhim4LxBQ73CZQqyu91TzBx5I1Q';
 const POOL_CACHE_PREFIX = 'kuvio_master_pool_v2_';
