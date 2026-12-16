@@ -4,6 +4,7 @@ $exclude = @(
   '.git',
   '.gitignore',
   'PRIVACY.md',
+  'store-assets',
   'build.mjs',
   'build.ps1',
   'manifest.json',
