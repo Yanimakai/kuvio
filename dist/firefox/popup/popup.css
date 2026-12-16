@@ -550,11 +550,31 @@ button:disabled {
   gap: 6px;
 }
 
+.search-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .search-field {
   position: relative;
   display: flex;
   align-items: center;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-folders-trigger {
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.btn-folders-trigger.has-active-folder {
+  background: var(--accent-bg);
+  border-color: var(--accent-border-hover);
+  color: var(--accent);
 }
 
 .search-icon {
@@ -595,19 +615,12 @@ button:disabled {
   border-color: var(--border-strong);
 }
 
-/* Single-row horizontal scrollable filter strip */
+/* Compact multi-row category filter strip (always shows all categories) */
 .filters {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 5px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 1px 0 2px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.filters::-webkit-scrollbar {
-  display: none;
+  padding: 1px 0 0;
 }
 
 .chip {
@@ -615,7 +628,7 @@ button:disabled {
   background: var(--surface-1);
   color: var(--text-secondary);
   border: 1px solid var(--border);
-  padding: 4px 10px;
+  padding: 3.5px 9.5px;
   font-size: 11px;
   font-weight: 600;
   border-radius: 999px;
@@ -638,6 +651,59 @@ button:disabled {
   background: var(--accent-bg-hover);
   color: var(--accent-bright);
   border-color: var(--accent-border-hover);
+}
+
+/* Custom Folders filter strip */
+.folder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+}
+
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  padding: 3px 8.5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.folder-chip:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--accent-border);
+}
+
+.folder-chip.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent-border-hover);
+}
+
+.folder-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.folder-chip-count {
+  font-size: 9.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-chip.active .folder-chip-count {
+  color: var(--accent);
+  opacity: 0.85;
 }
 
 /* ==========================================================================
@@ -2197,4 +2263,261 @@ html[data-theme="light"] .tracker-badge--tr {
 
 .settings-credits a:hover {
   text-decoration: underline;
+}
+
+/* ==========================================================================
+   Edit Bookmark Panel (Cover Studio) & Custom Folders Manager
+   ========================================================================== */
+
+.edit-cover-box {
+  display: flex;
+  align-items: stretch;
+  gap: 11px;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.edit-cover-preview {
+  width: 58px;
+  height: 84px;
+  border-radius: 7px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--muted);
+  box-shadow: var(--shadow-cover);
+}
+
+.edit-cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.edit-cover-controls {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.edit-cover-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.edit-cover-btns .btn-small {
+  height: 27px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.edit-cover-btns #btn-edit-cover-upload,
+.edit-cover-btns #btn-edit-cover-auto {
+  flex: 1;
+}
+
+.edit-cover-btns #btn-edit-cover-clear {
+  width: 27px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+#edit-cover-url {
+  height: 29px;
+  font-size: 11.5px;
+  padding: 4px 8px;
+}
+
+/* Folders Panel */
+.folder-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.folder-create-row {
+  display: flex;
+  gap: 6px;
+}
+
+.folder-create-row input {
+  flex: 1;
+  min-width: 0;
+  height: 31px;
+}
+
+.folder-create-row button {
+  height: 31px;
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+
+.folder-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-color-dot {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.folder-color-dot:hover {
+  transform: scale(1.12);
+}
+
+.folder-color-dot.is-selected {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--surface-1);
+  transform: scale(1.1);
+}
+
+.folders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.folder-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.folder-row-dot-btn {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.folder-row-dot-btn:hover {
+  transform: scale(1.18);
+}
+
+.folder-row-name {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.folder-row-name:hover {
+  border-color: var(--border);
+}
+
+.folder-row-name:focus {
+  background: var(--surface-0);
+  border-color: var(--accent-border-hover);
+  box-shadow: none;
+}
+
+.folder-row-count {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.folder-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.folder-row-actions .btn-small {
+  height: 25px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+/* Card folder tags & menu divider */
+.card-folder-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1.5px 6.5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-more-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+
+.folder-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.folder-menu-item .folder-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-menu-check {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 11px;
+  flex-shrink: 0;
 }

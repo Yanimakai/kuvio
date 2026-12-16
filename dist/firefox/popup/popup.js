@@ -4,13 +4,19 @@ import {
   getAllBookmarks,
   getSettings,
   prepareBookmark,
+  removeFolderFromAllBookmarks,
   restoreBookmark,
   saveBookmarksMap,
   saveSettings,
   updateBookmarkReview,
   upsertBookmark,
 } from '../shared/storage.js';
-import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
+import {
+  normalizeTitleKey,
+  sanitizeCoverUrl,
+  sanitizeFolders,
+  sanitizeUrl,
+} from '../shared/sanitizer.js';
 import { STORAGE_KEYS } from '../shared/constants.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
@@ -46,7 +52,37 @@ const searchInput = document.getElementById('search-input');
 const sortSelect = document.getElementById('sort-select');
 const statusFilterSelect = document.getElementById('status-filter');
 const filterBar = document.getElementById('filter-bar');
+const folderBar = document.getElementById('folder-bar');
+const btnToggleFolders = document.getElementById('btn-toggle-folders');
+const btnSettingsOpenFolders = document.getElementById('btn-settings-open-folders');
 const statusMsg = document.getElementById('status-msg');
+
+const editPanel = document.getElementById('edit-panel');
+const btnCloseEdit = document.getElementById('btn-close-edit');
+const btnCancelEdit = document.getElementById('btn-cancel-edit');
+const editForm = document.getElementById('edit-form');
+const editCoverPreview = document.getElementById('edit-cover-preview');
+const btnEditCoverUpload = document.getElementById('btn-edit-cover-upload');
+const btnEditCoverAuto = document.getElementById('btn-edit-cover-auto');
+const btnEditCoverClear = document.getElementById('btn-edit-cover-clear');
+const editCoverFile = document.getElementById('edit-cover-file');
+const editCoverUrlInput = document.getElementById('edit-cover-url');
+const editTitleInput = document.getElementById('edit-title');
+const editTypeSelect = document.getElementById('edit-type');
+const editStatusSelect = document.getElementById('edit-status');
+const editChapterInput = document.getElementById('edit-chapter');
+const editSeasonInput = document.getElementById('edit-season');
+const editUrlInput = document.getElementById('edit-url');
+const editFoldersField = document.getElementById('edit-folders-field');
+const editFoldersChips = document.getElementById('edit-folders-chips');
+
+const foldersPanel = document.getElementById('folders-panel');
+const btnCloseFolders = document.getElementById('btn-close-folders');
+const folderCreateForm = document.getElementById('folder-create-form');
+const folderNewName = document.getElementById('folder-new-name');
+const folderColorPicker = document.getElementById('folder-color-picker');
+const foldersListEl = document.getElementById('folders-list');
+const foldersEmptyEl = document.getElementById('folders-empty');
 
 const manualPanel = document.getElementById('manual-panel');
 const manualForm = document.getElementById('manual-form');
@@ -197,7 +233,82 @@ function saveSessionFilter(val) {
 let activeSort = localStorage.getItem('mt_active_sort') || 'recent';
 let searchQuery = '';
 let activeStatusFilter = 'all';
+let activeFolderFilter = null;
 let mergeSourceId = null;
+
+const FOLDER_COLORS = [
+  '#f5b841',
+  '#f472b6',
+  '#60a5fa',
+  '#34d399',
+  '#a78bfa',
+  '#fb923c',
+  '#f87171',
+  '#94a3b8',
+];
+let selectedNewFolderColor = FOLDER_COLORS[0];
+let activeEditBookmark = null;
+let editDraftCoverUrl = null;
+let editDraftCustomCover = false;
+
+function getFoldersList() {
+  return Array.isArray(appSettings.folders) ? appSettings.folders : [];
+}
+
+function renderFolderBar() {
+  if (!folderBar) return;
+  const folders = getFoldersList();
+
+  if (activeFolderFilter && !folders.some((f) => f.id === activeFolderFilter)) {
+    activeFolderFilter = null;
+  }
+
+  btnToggleFolders?.classList.toggle('has-active-folder', Boolean(activeFolderFilter));
+
+  if (folders.length === 0) {
+    folderBar.classList.add('hidden');
+    folderBar.replaceChildren();
+    return;
+  }
+
+  const enabled = appSettings.enabledCategories || [];
+  const counts = new Map();
+  for (const bm of allBookmarks) {
+    if (enabled.length > 0 && !enabled.includes(bm.type)) continue;
+    if (!Array.isArray(bm.folders)) continue;
+    for (const fid of bm.folders) {
+      counts.set(fid, (counts.get(fid) || 0) + 1);
+    }
+  }
+
+  folderBar.classList.remove('hidden');
+  folderBar.replaceChildren();
+
+  for (const folder of folders) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `folder-chip${activeFolderFilter === folder.id ? ' active' : ''}`;
+
+    const dot = document.createElement('span');
+    dot.className = 'folder-dot';
+    dot.style.background = folder.color || '#f5b841';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = folder.name;
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'folder-chip-count';
+    countSpan.textContent = String(counts.get(folder.id) || 0);
+
+    btn.append(dot, nameSpan, countSpan);
+    btn.addEventListener('click', () => {
+      activeFolderFilter = activeFolderFilter === folder.id ? null : folder.id;
+      renderFolderBar();
+      renderList();
+    });
+    folderBar.appendChild(btn);
+  }
+}
 
 function getCategoryLabel(cat) {
   return t(CATEGORY_I18N_KEY[cat] || 'catOther');
@@ -723,9 +834,13 @@ async function loadBookmarks() {
   const enabled = appSettings.enabledCategories || [];
   const visibleCount = allBookmarks.filter((bm) => enabled.includes(bm.type)).length;
   countBadge.textContent = String(visibleCount);
+  renderFolderBar();
   renderList();
   if (!statsPanel.classList.contains('hidden')) {
     renderStats();
+  }
+  if (foldersPanel && !foldersPanel.classList.contains('hidden')) {
+    renderFoldersManager();
   }
 }
 
@@ -735,6 +850,7 @@ function renderList() {
   const enabled = appSettings.enabledCategories || [];
   const activeTypes = getActiveFilterTypes();
   const queryKey = normalizeTitleKey(searchQuery);
+  const foldersById = new Map(getFoldersList().map((f) => [f.id, f]));
 
   const filtered = allBookmarks.filter((bm) => {
     if (activeTypes) {
@@ -745,6 +861,10 @@ function renderList() {
 
     if (activeStatusFilter !== 'all') {
       if (getEffectiveStatus(bm) !== activeStatusFilter) return false;
+    }
+
+    if (activeFolderFilter) {
+      if (!Array.isArray(bm.folders) || !bm.folders.includes(activeFolderFilter)) return false;
     }
 
     if (!queryKey) return true;
@@ -827,7 +947,7 @@ function renderList() {
     const layout = document.createElement('div');
     layout.className = 'card-layout';
 
-    const safeCover = sanitizeUrl(bm.coverUrl);
+    const safeCover = sanitizeCoverUrl(bm.coverUrl);
     if (safeCover) {
       const img = document.createElement('img');
       img.className = 'card-cover';
@@ -887,16 +1007,35 @@ function renderList() {
 
     content.append(top, meta);
 
-    if (statusBadge || releaseBadge || hasRating) {
+    const bmFolders = (Array.isArray(bm.folders) ? bm.folders : [])
+      .map((fid) => foldersById.get(fid))
+      .filter(Boolean);
+
+    if (statusBadge || releaseBadge || hasRating || bmFolders.length > 0) {
       const badgesRow = document.createElement('div');
       badgesRow.className = 'card-badges';
       if (statusBadge) badgesRow.appendChild(statusBadge);
       if (releaseBadge) badgesRow.appendChild(releaseBadge);
 
+      for (const folder of bmFolders.slice(0, 2)) {
+        const tag = document.createElement('span');
+        tag.className = 'card-folder-tag';
+        tag.title = folder.name;
+        const dot = document.createElement('span');
+        dot.className = 'folder-dot';
+        dot.style.background = folder.color || '#f5b841';
+        const txt = document.createElement('span');
+        txt.textContent = folder.name;
+        tag.append(dot, txt);
+        badgesRow.appendChild(tag);
+      }
+
       if (hasRating) {
         const ratingRow = document.createElement('div');
         ratingRow.className =
-          statusBadge || releaseBadge ? 'card-rating-row card-rating-inline' : 'card-rating-row';
+          statusBadge || releaseBadge || bmFolders.length > 0
+            ? 'card-rating-row card-rating-inline'
+            : 'card-rating-row';
 
         const stars = createStarsElement(bm.rating);
         const score = document.createElement('span');
@@ -952,6 +1091,68 @@ function renderList() {
       const menu = document.createElement('div');
       menu.className = 'card-more-menu';
 
+      const itemEdit = document.createElement('button');
+      itemEdit.type = 'button';
+      itemEdit.className = 'status-menu-item';
+      itemEdit.textContent = t('btnEdit');
+      itemEdit.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeAllStatusMenus();
+        openEditPanel(bm);
+      });
+      menu.appendChild(itemEdit);
+
+      const availableFolders = getFoldersList();
+      if (availableFolders.length > 0) {
+        const divTop = document.createElement('div');
+        divTop.className = 'card-more-divider';
+        menu.appendChild(divTop);
+
+        const currentFolders = new Set(Array.isArray(bm.folders) ? bm.folders : []);
+        for (const folder of availableFolders.slice(0, 8)) {
+          const isIn = currentFolders.has(folder.id);
+          const fItem = document.createElement('button');
+          fItem.type = 'button';
+          fItem.className = 'status-menu-item folder-menu-item';
+
+          const dot = document.createElement('span');
+          dot.className = 'folder-dot';
+          dot.style.background = folder.color || '#f5b841';
+
+          const lbl = document.createElement('span');
+          lbl.className = 'folder-menu-label';
+          lbl.textContent = folder.name;
+
+          fItem.append(dot, lbl);
+          if (isIn) {
+            const chk = document.createElement('span');
+            chk.className = 'folder-menu-check';
+            chk.textContent = '✓';
+            fItem.appendChild(chk);
+          }
+
+          fItem.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            closeAllStatusMenus();
+            const nextSet = new Set(Array.isArray(bm.folders) ? bm.folders : []);
+            if (nextSet.has(folder.id)) nextSet.delete(folder.id);
+            else nextSet.add(folder.id);
+            try {
+              const updated = await upsertBookmark({ ...bm, folders: Array.from(nextSet) });
+              Object.assign(bm, updated);
+              await loadBookmarks();
+            } catch (err) {
+              showStatus(err?.message || t('errUpdate'), true);
+            }
+          });
+          menu.appendChild(fItem);
+        }
+
+        const divBot = document.createElement('div');
+        divBot.className = 'card-more-divider';
+        menu.appendChild(divBot);
+      }
+
       const itemMerge = document.createElement('button');
       itemMerge.type = 'button';
       itemMerge.className = 'status-menu-item';
@@ -1005,6 +1206,8 @@ function renderList() {
 
 const ALL_PANELS = [
   manualPanel,
+  editPanel,
+  foldersPanel,
   mergePanel,
   reviewPanel,
   statsPanel,
@@ -1019,6 +1222,7 @@ function syncHeaderActiveState() {
   btnToggleManual?.classList.toggle('is-active', isVisible(manualPanel));
   btnToggleStats?.classList.toggle('is-active', isVisible(statsPanel));
   btnToggleTierlist?.classList.toggle('is-active', isVisible(tierlistPanel));
+  btnToggleFolders?.classList.toggle('is-active', isVisible(foldersPanel));
   btnToggleSettings?.classList.toggle(
     'is-active',
     isVisible(settingsPanel) || isVisible(importPanel) || isVisible(clearAllPanel)
@@ -1038,6 +1242,404 @@ function closeAllPanels(exceptPanel = null) {
   }
   syncHeaderActiveState();
 }
+
+// --- Éditeur complet d'œuvre + Couverture personnalisée ---
+
+function renderEditCoverPreview(coverUrl, fallbackTitle = '') {
+  if (!editCoverPreview) return;
+  editCoverPreview.replaceChildren();
+  const safe = sanitizeCoverUrl(coverUrl);
+  if (safe) {
+    const img = document.createElement('img');
+    img.src = safe;
+    img.alt = fallbackTitle || '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => {
+      editCoverPreview.replaceChildren();
+      editCoverPreview.textContent = (fallbackTitle || '?').slice(0, 2).toUpperCase();
+    });
+    editCoverPreview.appendChild(img);
+  } else {
+    editCoverPreview.textContent = (fallbackTitle || '?').slice(0, 2).toUpperCase();
+  }
+}
+
+/**
+ * Redimensionne et compresse une image locale au format poster 260×390 (WebP / JPEG)
+ * afin de garder le storage ultra-léger (~15-25 Ko).
+ */
+function compressCoverImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(t('errCoverInvalid')));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error(t('errCoverInvalid')));
+      img.onload = () => {
+        const targetW = 260;
+        const targetH = 390;
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+
+        // Recadrage centré (object-fit: cover)
+        const scale = Math.max(targetW / img.width, targetH / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const dx = (targetW - drawW) / 2;
+        const dy = (targetH - drawH) / 2;
+        ctx.fillStyle = '#0b0c10';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+
+        let dataUrl = canvas.toDataURL('image/webp', 0.82);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        }
+        if (dataUrl.length > 260000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderEditFolderChips(selectedIds = []) {
+  if (!editFoldersField || !editFoldersChips) return;
+  const folders = getFoldersList();
+  if (folders.length === 0) {
+    editFoldersField.classList.add('hidden');
+    editFoldersChips.replaceChildren();
+    return;
+  }
+
+  editFoldersField.classList.remove('hidden');
+  editFoldersChips.replaceChildren();
+  const selectedSet = new Set(selectedIds);
+
+  for (const folder of folders) {
+    const label = document.createElement('label');
+    label.className = 'cat-chip';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = folder.id;
+    cb.checked = selectedSet.has(folder.id);
+
+    const span = document.createElement('span');
+    const dot = document.createElement('span');
+    dot.className = 'folder-dot';
+    dot.style.background = folder.color || '#f5b841';
+    dot.style.display = 'inline-block';
+    dot.style.marginRight = '5px';
+    dot.style.verticalAlign = 'middle';
+
+    span.append(dot, document.createTextNode(folder.name));
+    label.append(cb, span);
+    editFoldersChips.appendChild(label);
+  }
+}
+
+function openEditPanel(bm) {
+  if (!bm || !editPanel) return;
+  closeAllPanels();
+  activeEditBookmark = bm;
+  editDraftCoverUrl = bm.coverUrl || null;
+  editDraftCustomCover = Boolean(bm.customCover);
+
+  editTitleInput.value = bm.title || '';
+  editTypeSelect.value = bm.type || 'other';
+  editStatusSelect.value = getEffectiveStatus(bm);
+  editChapterInput.value = bm.chapter ?? 0;
+  editSeasonInput.value = bm.season ?? '';
+  editUrlInput.value = bm.url || '';
+  editCoverUrlInput.value = bm.coverUrl && !bm.coverUrl.startsWith('data:') ? bm.coverUrl : '';
+
+  renderEditCoverPreview(editDraftCoverUrl, bm.title);
+  renderEditFolderChips(Array.isArray(bm.folders) ? bm.folders : []);
+
+  editPanel.classList.remove('hidden');
+  editTitleInput.focus();
+}
+
+function closeEditPanel() {
+  activeEditBookmark = null;
+  editDraftCoverUrl = null;
+  editDraftCustomCover = false;
+  editPanel?.classList.add('hidden');
+}
+
+btnCloseEdit?.addEventListener('click', closeEditPanel);
+btnCancelEdit?.addEventListener('click', closeEditPanel);
+
+btnEditCoverUpload?.addEventListener('click', () => editCoverFile?.click());
+
+editCoverFile?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const dataUrl = await compressCoverImageFile(file);
+    editDraftCoverUrl = dataUrl;
+    editDraftCustomCover = true;
+    editCoverUrlInput.value = '';
+    renderEditCoverPreview(dataUrl, editTitleInput.value);
+    showStatus(t('coverUploaded'));
+  } catch (err) {
+    showStatus(err?.message || t('errCoverInvalid'), true);
+  } finally {
+    editCoverFile.value = '';
+  }
+});
+
+editCoverUrlInput?.addEventListener('input', () => {
+  const raw = editCoverUrlInput.value.trim();
+  if (!raw) {
+    if (editDraftCoverUrl && !editDraftCoverUrl.startsWith('data:')) {
+      editDraftCoverUrl = null;
+      renderEditCoverPreview(null, editTitleInput.value);
+    }
+    return;
+  }
+  const safe = sanitizeCoverUrl(raw);
+  if (safe) {
+    editDraftCoverUrl = safe;
+    editDraftCustomCover = true;
+    renderEditCoverPreview(safe, editTitleInput.value);
+  }
+});
+
+btnEditCoverAuto?.addEventListener('click', async () => {
+  const title = editTitleInput.value.trim();
+  if (!title) return;
+  btnEditCoverAuto.disabled = true;
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: 'FETCH_COVER',
+      title,
+      mediaType: editTypeSelect.value,
+    });
+    if (res?.ok && res.coverUrl) {
+      editDraftCoverUrl = res.coverUrl;
+      editDraftCustomCover = true;
+      editCoverUrlInput.value = res.coverUrl;
+      renderEditCoverPreview(res.coverUrl, title);
+      showStatus(t('coverAutoFound'));
+    } else {
+      showStatus(t('coverAutoNotFound'), true);
+    }
+  } catch {
+    showStatus(t('coverAutoNotFound'), true);
+  } finally {
+    btnEditCoverAuto.disabled = false;
+  }
+});
+
+btnEditCoverClear?.addEventListener('click', () => {
+  editDraftCoverUrl = null;
+  editDraftCustomCover = false;
+  editCoverUrlInput.value = '';
+  renderEditCoverPreview(null, editTitleInput.value);
+});
+
+editForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeEditBookmark) return;
+
+  const selectedFolderIds = Array.from(
+    editFoldersChips?.querySelectorAll('input[type="checkbox"]:checked') || []
+  ).map((cb) => cb.value);
+
+  const rawCoverInput = editCoverUrlInput.value.trim();
+  const finalCover = rawCoverInput ? sanitizeCoverUrl(rawCoverInput) : editDraftCoverUrl;
+  const seasonVal = editSeasonInput.value.trim() ? Number(editSeasonInput.value) : null;
+
+  try {
+    const updated = await upsertBookmark({
+      ...activeEditBookmark,
+      title: editTitleInput.value,
+      type: editTypeSelect.value,
+      status: editStatusSelect.value,
+      chapter: editChapterInput.value,
+      season: seasonVal,
+      url: editUrlInput.value,
+      coverUrl: finalCover || null,
+      customCover: Boolean(finalCover && editDraftCustomCover),
+      folders: selectedFolderIds,
+    });
+    notifyTrackerSync(updated);
+    closeEditPanel();
+    await loadBookmarks();
+    showStatus(t('msgBookmarkUpdated'));
+  } catch (err) {
+    showStatus(err?.message || t('errUpdate'), true);
+  }
+});
+
+// --- Dossiers / Collections personnalisées ---
+
+function renderFolderColorPicker() {
+  if (!folderColorPicker) return;
+  folderColorPicker.replaceChildren();
+  for (const hex of FOLDER_COLORS) {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = `folder-color-dot${selectedNewFolderColor === hex ? ' is-selected' : ''}`;
+    dot.style.background = hex;
+    dot.setAttribute('aria-label', hex);
+    dot.addEventListener('click', () => {
+      selectedNewFolderColor = hex;
+      renderFolderColorPicker();
+    });
+    folderColorPicker.appendChild(dot);
+  }
+}
+
+function renderFoldersManager() {
+  if (!foldersListEl) return;
+  const folders = getFoldersList();
+  foldersListEl.replaceChildren();
+
+  if (folders.length === 0) {
+    foldersEmptyEl?.classList.remove('hidden');
+    return;
+  }
+  foldersEmptyEl?.classList.add('hidden');
+
+  const counts = new Map();
+  for (const bm of allBookmarks) {
+    if (!Array.isArray(bm.folders)) continue;
+    for (const fid of bm.folders) {
+      counts.set(fid, (counts.get(fid) || 0) + 1);
+    }
+  }
+
+  for (const folder of folders) {
+    const row = document.createElement('div');
+    row.className = 'folder-row';
+
+    const dotBtn = document.createElement('button');
+    dotBtn.type = 'button';
+    dotBtn.className = 'folder-row-dot-btn';
+    dotBtn.style.background = folder.color || '#f5b841';
+    dotBtn.title = t('folderCycleColor');
+    dotBtn.addEventListener('click', async () => {
+      const idx = FOLDER_COLORS.indexOf((folder.color || '').toLowerCase());
+      const nextColor = FOLDER_COLORS[(idx + 1) % FOLDER_COLORS.length];
+      const nextFolders = getFoldersList().map((f) =>
+        f.id === folder.id ? { ...f, color: nextColor } : f
+      );
+      appSettings = await saveSettings({ folders: nextFolders });
+      renderFoldersManager();
+      renderFolderBar();
+      renderList();
+    });
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'folder-row-name';
+    nameInput.maxLength = 40;
+    nameInput.value = folder.name;
+    const commitRename = async () => {
+      const nextName = nameInput.value.trim();
+      if (!nextName || nextName === folder.name) {
+        nameInput.value = folder.name;
+        return;
+      }
+      const nextFolders = getFoldersList().map((f) =>
+        f.id === folder.id ? { ...f, name: nextName } : f
+      );
+      appSettings = await saveSettings({ folders: nextFolders });
+      renderFoldersManager();
+      renderFolderBar();
+      renderList();
+    };
+    nameInput.addEventListener('blur', commitRename);
+    nameInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') nameInput.blur();
+    });
+
+    const countEl = document.createElement('span');
+    countEl.className = 'folder-row-count';
+    countEl.textContent = String(counts.get(folder.id) || 0);
+
+    const actionsWrap = document.createElement('div');
+    actionsWrap.className = 'folder-row-actions';
+
+    const btnFilter = document.createElement('button');
+    btnFilter.type = 'button';
+    btnFilter.className = 'btn-small';
+    btnFilter.textContent = t('folderOpenBtn');
+    btnFilter.addEventListener('click', () => {
+      activeFolderFilter = folder.id;
+      foldersPanel.classList.add('hidden');
+      renderFolderBar();
+      renderList();
+    });
+
+    const btnDel = document.createElement('button');
+    btnDel.type = 'button';
+    btnDel.className = 'btn-small btn-danger';
+    btnDel.textContent = '✕';
+    btnDel.title = t('btnDelete');
+    btnDel.addEventListener('click', async () => {
+      const nextFolders = getFoldersList().filter((f) => f.id !== folder.id);
+      if (activeFolderFilter === folder.id) activeFolderFilter = null;
+      appSettings = await saveSettings({ folders: nextFolders });
+      await removeFolderFromAllBookmarks(folder.id);
+      await loadBookmarks();
+      renderFoldersManager();
+      showStatus(t('folderDeleted'));
+    });
+
+    actionsWrap.append(btnFilter, btnDel);
+    row.append(dotBtn, nameInput, countEl, actionsWrap);
+    foldersListEl.appendChild(row);
+  }
+}
+
+function openFoldersPanel() {
+  const isOpening = foldersPanel.classList.contains('hidden');
+  closeAllPanels();
+  if (!isOpening) return;
+  renderFolderColorPicker();
+  renderFoldersManager();
+  foldersPanel.classList.remove('hidden');
+  folderNewName?.focus();
+}
+
+btnToggleFolders?.addEventListener('click', openFoldersPanel);
+btnSettingsOpenFolders?.addEventListener('click', () => {
+  closeAllPanels();
+  renderFolderColorPicker();
+  renderFoldersManager();
+  foldersPanel.classList.remove('hidden');
+  folderNewName?.focus();
+});
+btnCloseFolders?.addEventListener('click', () => foldersPanel.classList.add('hidden'));
+
+folderCreateForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = (folderNewName.value || '').trim();
+  if (!name) return;
+  const current = getFoldersList();
+  if (current.length >= 30) {
+    showStatus(t('errFolderLimit'), true);
+    return;
+  }
+  const newFolder = {
+    id: `fld_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    color: selectedNewFolderColor,
+  };
+  appSettings = await saveSettings({ folders: [...current, newFolder] });
+  folderNewName.value = '';
+  renderFoldersManager();
+  renderFolderBar();
+  showStatus(t('folderCreated'));
+});
 
 // --- Ajout manuel ---
 btnToggleManual.addEventListener('click', async () => {
@@ -1786,17 +2388,6 @@ statusFilterSelect?.addEventListener('change', (e) => {
   renderList();
 });
 
-filterBar.addEventListener(
-  'wheel',
-  (e) => {
-    if (filterBar.scrollWidth > filterBar.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-      e.preventDefault();
-      filterBar.scrollLeft += e.deltaY;
-    }
-  },
-  { passive: false }
-);
-
 filterBar.addEventListener('click', (e) => {
   const btn = e.target.closest('.chip');
   if (!btn) return;
@@ -1812,8 +2403,9 @@ filterBar.addEventListener('click', (e) => {
 btnExport.addEventListener('click', async () => {
   const dict = await getAllBookmarks();
   const payload = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    folders: getFoldersList(),
     bookmarks: Object.values(dict),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1857,6 +2449,11 @@ fileImport.addEventListener('change', async (e) => {
       await saveBookmarksMap(nextMap, touchedIds);
     }
 
+    if (Array.isArray(data?.folders) && data.folders.length > 0) {
+      const mergedFolders = sanitizeFolders([...getFoldersList(), ...data.folders]);
+      appSettings = await saveSettings({ folders: mergedFolders });
+    }
+
     showStatus(t('msgJsonImported').replace('{count}', String(importedCount)));
     await loadBookmarks();
   } catch {
@@ -1898,6 +2495,7 @@ function applySettingsToUI() {
   const enabled = appSettings.enabledCategories;
 
   renderFilterBar();
+  renderFolderBar();
   renderCategoryMergeSettings();
 
   settingsCategories.querySelectorAll('input[type="checkbox"]').forEach((cb) => {

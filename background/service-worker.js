@@ -175,9 +175,68 @@ chrome.runtime.onInstalled.addListener(async (details) => {
  */
 function isVideoStreamingUrl(url = '') {
   if (/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(url)) return false;
-  return /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
+  return /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
     url
   );
+}
+
+/**
+ * Affiche ou masque une pastille verte sur l'icône de l'extension pour l'onglet courant
+ * lorsque le suivi automatique est actif sur la page.
+ */
+async function setTabTrackingBadge(tabId, active, title = '') {
+  if (typeof tabId !== 'number' || !chrome.action?.setBadgeText) return;
+  try {
+    if (active) {
+      await chrome.action.setBadgeText({ tabId, text: '●' });
+      await chrome.action.setBadgeBackgroundColor({ tabId, color: '#10b981' });
+      if (chrome.action.setBadgeTextColor) {
+        await chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' });
+      }
+      if (chrome.action.setTitle) {
+        const label = title ? `Manga Tracker — ${title}` : 'Manga Tracker';
+        await chrome.action.setTitle({ tabId, title: label });
+      }
+    } else {
+      await chrome.action.setBadgeText({ tabId, text: '' });
+      if (chrome.action.setTitle) {
+        await chrome.action.setTitle({ tabId, title: 'Manga & Webtoon Tracker' });
+      }
+    }
+  } catch {
+    // Onglet fermé ou API non disponible
+  }
+}
+
+chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'loading') {
+    setTabTrackingBadge(tabId, false);
+  }
+});
+
+/**
+ * Recherche une couverture officielle (AniList ou TVMaze) à la demande depuis l'éditeur.
+ */
+async function lookupCoverForTitle(title, mediaType) {
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) return null;
+
+  if (mediaType === 'anime') {
+    const meta = await fetchAnimeFromAniList(cleanTitle);
+    return meta?.coverUrl || null;
+  }
+  if (mediaType === 'series') {
+    const meta = await fetchSeriesFromTVMaze(cleanTitle);
+    if (meta?.coverUrl) return meta.coverUrl;
+    const animeFallback = await fetchAnimeFromAniList(cleanTitle);
+    return animeFallback?.coverUrl || null;
+  }
+  if (mediaType === 'ln') {
+    const meta = await fetchLightNovelFromAniList(cleanTitle);
+    return meta?.coverUrl || null;
+  }
+  const resolved = await resolveMediaWithAniList(cleanTitle);
+  return resolved?.coverUrl || null;
 }
 
 /**
@@ -432,7 +491,7 @@ async function handlePageDetected(payload) {
         return { status: 'ignored_category' };
       }
 
-      const resolvedLn = existing.coverUrl
+      const resolvedLn = existing.coverUrl || existing.customCover
         ? null
         : await fetchLightNovelFromAniList(existing.title);
 
@@ -443,7 +502,9 @@ async function handlePageDetected(payload) {
         url,
         type: 'ln',
         aliases: [title, ...(resolvedLn?.aliases || [])],
-        coverUrl: existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null,
+        coverUrl: existing.customCover
+          ? existing.coverUrl
+          : (existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null),
       });
       return { status: 'updated', bookmark: updated };
     }
@@ -463,7 +524,9 @@ async function handlePageDetected(payload) {
       url,
       type: finalType,
       aliases: [title],
-      coverUrl: existing.coverUrl || resolved?.coverUrl || null,
+      coverUrl: existing.customCover
+        ? existing.coverUrl
+        : (existing.coverUrl || resolved?.coverUrl || null),
     });
     return { status: 'updated', bookmark: updated };
   }
@@ -555,7 +618,7 @@ async function processVideoProgress(payload) {
 
   
 
-  if (!existing || !data.coverUrl) {
+  if (!existing || (!data.coverUrl && !existing.customCover)) {
     let meta = null;
 
     if (data.type === 'anime') {
@@ -1096,6 +1159,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.action === 'TRACKING_STATUS_PING') {
+    if (sender.tab?.id !== undefined) {
+      setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || '');
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message?.type === 'FETCH_COVER') {
+    lookupCoverForTitle(message.title, message.mediaType)
+      .then((coverUrl) => sendResponse({ ok: true, coverUrl }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
   if (message?.action === 'GET_SETTINGS') {
     getSettings()
       .then((settings) => sendResponse({ ok: true, settings }))
@@ -1108,6 +1186,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then((result) => {
         if (result?.bookmark && result.status !== 'needs_confirmation') {
           triggerAniListSync(result.bookmark);
+          if (sender.tab?.id !== undefined) {
+            setTabTrackingBadge(sender.tab.id, true, result.bookmark.title);
+          }
         }
         sendResponse({ ok: true, ...result });
       })
@@ -1124,7 +1205,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === 'VIDEO_PROGRESS_UPDATE' && message.payload) {
     handleVideoProgress(message.payload)
-      .then(() => sendResponse({ ok: true }))
+      .then((saved) => {
+        if (sender.tab?.id !== undefined && saved?.title) {
+          setTabTrackingBadge(sender.tab.id, true, saved.title);
+        }
+        sendResponse({ ok: true });
+      })
       .catch((err) => {
         console.error('[Manga Tracker] Erreur vidéo :', err);
         sendResponse({ ok: false, error: err?.message });

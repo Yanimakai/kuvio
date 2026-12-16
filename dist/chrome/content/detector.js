@@ -437,7 +437,7 @@
     const path = window.location.pathname;
     if (
       !/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(path) &&
-      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
+      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
         window.location.href
       )
     ) {
@@ -465,10 +465,29 @@
   // --- 7. Exécution initiale + écoute des changements SPA ---
 
   let lastDetectedKey = '';
+  let badgeWasActive = false;
+
+  function notifyTrackingBadge(active, title = '') {
+    if (!active && !badgeWasActive) return;
+    badgeWasActive = Boolean(active);
+    try {
+      chrome.runtime.sendMessage(
+        { action: 'TRACKING_STATUS_PING', active: Boolean(active), title },
+        () => void chrome.runtime.lastError
+      );
+    } catch {
+      // Silencieux si le contexte d'extension est rechargé
+    }
+  }
 
   function checkPage() {
     const detection = runDetection();
-    if (!detection) return;
+    if (!detection) {
+      notifyTrackingBadge(false);
+      return;
+    }
+
+    notifyTrackingBadge(true, detection.title);
 
     const key = `${detection.title}|${detection.chapter}|${detection.url}`;
     if (key === lastDetectedKey) return;

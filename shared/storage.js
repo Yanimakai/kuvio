@@ -9,6 +9,8 @@ import {
   extractDomain,
   normalizeTitleKey,
   sanitizeChapter,
+  sanitizeCoverUrl,
+  sanitizeFolders,
   sanitizeMediaType,
   sanitizeText,
   sanitizeUrl,
@@ -81,6 +83,28 @@ export function prepareBookmark(input, existing = null) {
   const malId = parseOptionalPositiveInt(input?.malId) ?? parseOptionalPositiveInt(existing?.malId);
   const traktId = parseOptionalPositiveInt(input?.traktId) ?? parseOptionalPositiveInt(existing?.traktId);
 
+  const hasExplicitCover = Boolean(input && Object.prototype.hasOwnProperty.call(input, 'coverUrl'));
+  const coverUrl = hasExplicitCover
+    ? (input.coverUrl === null || input.coverUrl === '' ? null : sanitizeCoverUrl(input.coverUrl) || existing?.coverUrl || null)
+    : (existing?.coverUrl ? sanitizeCoverUrl(existing.coverUrl) : null);
+
+  const customCover =
+    typeof input?.customCover === 'boolean'
+      ? input.customCover
+      : Boolean(existing?.customCover);
+
+  const rawFolderIds = Array.isArray(input?.folders)
+    ? input.folders
+    : (Array.isArray(existing?.folders) ? existing.folders : []);
+  const folders = Array.from(
+    new Set(rawFolderIds.map((fid) => sanitizeText(fid, 64)).filter(Boolean))
+  ).slice(0, 20);
+
+  const hasExplicitSeason = Boolean(input && Object.prototype.hasOwnProperty.call(input, 'season'));
+  const season = hasExplicitSeason
+    ? parseOptionalPositiveInt(input.season)
+    : (existing?.season ?? null);
+
   const now = Date.now();
   return {
     id,
@@ -90,10 +114,12 @@ export function prepareBookmark(input, existing = null) {
     domain: extractDomain(url),
     type,
     aliases: Array.from(aliasSet).slice(0, LIMITS.MAX_ALIASES_PER_BOOKMARK),
-    coverUrl: sanitizeUrl(input?.coverUrl) || existing?.coverUrl || null,
+    coverUrl,
+    ...(customCover ? { customCover: true } : {}),
+    ...(folders.length > 0 ? { folders } : {}),
     rating: input?.rating !== undefined ? sanitizeRating(input.rating) : (existing?.rating ?? null),
     review: input?.review !== undefined ? sanitizeReview(input.review) : (existing?.review ?? ''),
-    season: input?.season ?? existing?.season ?? null,
+    season,
     timestamp: Number.isFinite(Number(input?.timestamp))
       ? Math.floor(Number(input.timestamp))
       : (existing?.timestamp ?? 0),
@@ -181,6 +207,12 @@ export async function findBookmarkByTitle(rawTitle, allowedTypes = null) {
 function normalizeVideoBaseUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    // Sur les grandes plateformes SPA (/watch/<id>, /play/<id>), chaque épisode a un ID opaque :
+    // on laisse le matching par titre éviter toute collision entre séries.
+    if (/(netflix|disneyplus|primevideo|crunchyroll|amazon)\./i.test(host)) {
+      return '';
+    }
     const cleanPath = parsed.pathname
       .toLowerCase()
       .replace(/\/?(?:episode|ep)[-_]?\d+\/?$/i, '')
@@ -276,6 +308,7 @@ export async function getSettings() {
     ...merged,
     enabledCategories,
     mergedCategories,
+    folders: sanitizeFolders(merged.folders),
     resumeScrollEnabled:
       typeof merged.resumeScrollEnabled === 'boolean' ? merged.resumeScrollEnabled : true,
     autoScrollEnabled:
@@ -313,4 +346,30 @@ export async function restoreBookmark(bookmark) {
   await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
   await clearBookmarkTombstone(bookmark.id);
   return bookmark;
+}
+
+/**
+ * Retire un dossier supprimé de tous les bookmarks qui le référençaient.
+ */
+export async function removeFolderFromAllBookmarks(folderId) {
+  const cleanId = sanitizeText(folderId, 64);
+  if (!cleanId) return;
+  const all = await getAllBookmarks();
+  const now = Date.now();
+  let changed = false;
+  for (const bm of Object.values(all)) {
+    if (Array.isArray(bm.folders) && bm.folders.includes(cleanId)) {
+      const next = bm.folders.filter((f) => f !== cleanId);
+      if (next.length > 0) {
+        bm.folders = next;
+      } else {
+        delete bm.folders;
+      }
+      bm.updatedAt = now;
+      changed = true;
+    }
+  }
+  if (changed) {
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
+  }
 }

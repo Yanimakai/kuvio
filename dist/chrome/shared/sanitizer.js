@@ -25,6 +25,57 @@ export function sanitizeUrl(rawUrl) {
   }
 }
 
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_COVER_DATA_URL_LENGTH = 280000;
+
+/**
+ * Valide une URL de couverture : autorise http(s):// ou une data URL image base64 compressée.
+ * @param {string} rawUrl
+ * @returns {string|null}
+ */
+export function sanitizeCoverUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('data:')) {
+    if (trimmed.length > MAX_COVER_DATA_URL_LENGTH) return null;
+    return SAFE_IMAGE_DATA_URL_RE.test(trimmed) ? trimmed : null;
+  }
+  return sanitizeUrl(trimmed);
+}
+
+/**
+ * Valide une couleur hexadécimale #RRGGBB pour les dossiers.
+ */
+export function sanitizeFolderColor(rawColor, fallback = '#f5b841') {
+  if (typeof rawColor !== 'string') return fallback;
+  const trimmed = rawColor.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toLowerCase() : fallback;
+}
+
+/**
+ * Nettoie et plafonne la liste des dossiers personnalisés (max 30).
+ */
+export function sanitizeFolders(rawFolders) {
+  if (!Array.isArray(rawFolders)) return [];
+  const seenIds = new Set();
+  const clean = [];
+  for (const item of rawFolders) {
+    if (!item || typeof item !== 'object') continue;
+    const id = sanitizeText(item.id, 64);
+    const name = sanitizeText(item.name, 40);
+    if (!id || !name || seenIds.has(id)) continue;
+    seenIds.add(id);
+    clean.push({
+      id,
+      name,
+      color: sanitizeFolderColor(item.color),
+    });
+    if (clean.length >= 30) break;
+  }
+  return clean;
+}
+
 /**
  * Nettoie une chaîne de texte (titre, nom de site) :
  * supprime les caractères de contrôle invisibles et plafonne la longueur.

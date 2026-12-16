@@ -1,5 +1,5 @@
 import { getAllBookmarks, getSettings } from '../shared/storage.js';
-import { sanitizeUrl } from '../shared/sanitizer.js';
+import { sanitizeCoverUrl, sanitizeUrl } from '../shared/sanitizer.js';
 import { setLanguage, t } from '../shared/i18n.js';
 
 const DEFAULT_TIERS = [
@@ -455,7 +455,7 @@ function renderBoard() {
         if (safeUrl) chrome.tabs.create({ url: safeUrl });
       });
 
-      const safeCover = sanitizeUrl(bm.coverUrl);
+      const safeCover = sanitizeCoverUrl(bm.coverUrl);
       if (safeCover) {
         const img = document.createElement('img');
         img.src = safeCover;

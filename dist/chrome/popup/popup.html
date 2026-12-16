@@ -118,6 +118,114 @@
     </form>
   </section>
 
+  <section id="edit-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="editHeading">Edit Bookmark</h2>
+      <button id="btn-close-edit" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+    <form id="edit-form">
+      <div class="edit-cover-box">
+        <div id="edit-cover-preview" class="edit-cover-preview"></div>
+        <div class="edit-cover-controls">
+          <div class="edit-cover-btns">
+            <button id="btn-edit-cover-upload" class="btn-small has-icon" type="button">
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span data-i18n="coverUploadBtn">Image</span>
+            </button>
+            <button id="btn-edit-cover-auto" class="btn-small has-icon" type="button">
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m20 20-3.5-3.5"/>
+              </svg>
+              <span data-i18n="coverAutoBtn">Auto</span>
+            </button>
+            <button id="btn-edit-cover-clear" class="btn-small btn-danger" type="button" data-i18n-title="coverRemoveBtn" title="Remove cover">✕</button>
+            <input id="edit-cover-file" type="file" accept="image/*" hidden />
+          </div>
+          <input id="edit-cover-url" type="url" placeholder="https://... (cover URL)" data-i18n-placeholder="coverUrlPlaceholder" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="edit-title" data-i18n="manualFieldTitle">Title</label>
+        <input id="edit-title" type="text" required maxlength="200" />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="edit-type" data-i18n="manualFieldType">Type</label>
+          <select id="edit-type">
+            <option value="manga" data-i18n="catManga">Manga</option>
+            <option value="manhwa" data-i18n="catManhwa">Manhwa</option>
+            <option value="manhua" data-i18n="catManhua">Manhua</option>
+            <option value="ln" data-i18n="catLn">Light Novel</option>
+            <option value="anime" data-i18n="catAnime">Anime</option>
+            <option value="series" data-i18n="catSeries">Series</option>
+            <option value="other" data-i18n="catOther">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-status" data-i18n="editFieldStatus">Status</label>
+          <select id="edit-status">
+            <option value="watching" data-i18n="statusWatching">In progress</option>
+            <option value="completed" data-i18n="statusCompleted">Completed</option>
+            <option value="on_hold" data-i18n="statusOnHold">On Hold</option>
+            <option value="dropped" data-i18n="statusDropped">Dropped</option>
+            <option value="planning" data-i18n="statusPlanning">Planned</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="edit-chapter" data-i18n="manualFieldChapter">Chapter / Episode</label>
+          <input id="edit-chapter" type="number" step="0.01" min="0" required />
+        </div>
+        <div class="field">
+          <label for="edit-season" data-i18n="editFieldSeason">Season (optional)</label>
+          <input id="edit-season" type="number" step="1" min="1" max="99" placeholder="—" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="edit-url" data-i18n="manualFieldUrl">Page URL</label>
+        <input id="edit-url" type="url" required placeholder="https://..." />
+      </div>
+
+      <div id="edit-folders-field" class="field hidden">
+        <label data-i18n="foldersTitle">Folders</label>
+        <div id="edit-folders-chips" class="cat-chips-grid"></div>
+      </div>
+
+      <div class="panel-actions">
+        <button id="btn-cancel-edit" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
+        <button class="btn-primary" type="submit" data-i18n="btnSave">Save</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="folders-panel" class="panel hidden">
+    <div class="stats-header">
+      <h2 class="panel-title" data-i18n="foldersTitle">Folders</h2>
+      <button id="btn-close-folders" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+    </div>
+
+    <div class="settings-card">
+      <form id="folder-create-form" class="folder-create-form">
+        <div class="folder-create-row">
+          <input id="folder-new-name" type="text" maxlength="40" required placeholder="e.g. Weekend Binge" data-i18n-placeholder="folderNamePlaceholder" />
+          <button class="btn-primary" type="submit" data-i18n="folderCreateBtn">Create</button>
+        </div>
+        <div id="folder-color-picker" class="folder-color-picker" role="radiogroup"></div>
+      </form>
+    </div>
+
+    <div id="folders-list" class="folders-list"></div>
+    <p id="folders-empty" class="tl-hint hidden" data-i18n="foldersEmptyHint">Create custom folders to organize your library your way.</p>
+  </section>
+
   <section id="merge-panel" class="panel hidden">
     <h2 class="panel-title" data-i18n="mergeHeading">Merge Bookmark</h2>
     <p id="merge-info" class="merge-info"></p>
@@ -354,6 +462,14 @@
       </div>
 
       <div class="settings-card">
+        <h3 class="settings-card-title" data-i18n="foldersTitle">Folders</h3>
+        <p class="tl-hint" data-i18n="foldersEmptyHint">Create custom folders to organize your library your way.</p>
+        <button id="btn-settings-open-folders" class="btn-secondary" type="button" style="width: 100%;" data-i18n="foldersManageBtn">
+          Manage folders
+        </button>
+      </div>
+
+      <div class="settings-card">
         <h3 class="settings-card-title" data-i18n="settingsImport">Import Library</h3>
         <button id="btn-open-import" class="btn-secondary" type="button" style="width: 100%;" data-i18n="btnOpenImport">
           Import (AniList, MAL, IMDb, Trakt)
@@ -585,12 +701,19 @@
 
   <section class="controls">
     <div class="search-row">
-      <div class="search-field">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="m20 20-3.5-3.5"/>
-        </svg>
-        <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search a title..." />
+      <div class="search-top-row">
+        <div class="search-field">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search a title..." />
+        </div>
+        <button id="btn-toggle-folders" class="btn-icon btn-folders-trigger" type="button" data-i18n-title="foldersTitle" data-i18n-aria="foldersTitle" title="Folders" aria-label="Folders">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+          </svg>
+        </button>
       </div>
       <div class="select-row">
         <select id="status-filter" class="sort-select" aria-label="Filter by status" data-i18n-aria="statusFilterAria">
@@ -618,6 +741,7 @@
       <button class="chip" data-type="anime" type="button" data-i18n="catAnime">Anime</button>
       <button class="chip" data-type="series" type="button" data-i18n="catSeries">Series</button>
     </div>
+    <div id="folder-bar" class="folder-bar hidden"></div>
   </section>
 
   <div id="status-msg" class="status-msg hidden"></div>

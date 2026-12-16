@@ -97,11 +97,11 @@
         flex-wrap: wrap;
         gap: 8px 10px;
         max-width: calc(100% - 24px);
-        background: rgba(15, 23, 42, 0.95);
+        background: rgba(11, 12, 16, 0.95);
         backdrop-filter: blur(8px);
-        border: 1px solid rgba(251, 191, 36, 0.85);
+        border: 1px solid rgba(245, 184, 65, 0.78);
         box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-        color: #f8fafc;
+        color: #f4f4f6;
         border-radius: 999px;
         padding: 8px 14px;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -109,27 +109,27 @@
         font-weight: 500;
         pointer-events: auto;
       }
-      .mt-label { color: #cbd5e1; white-space: nowrap; }
+      .mt-label { color: #a8adb9; white-space: nowrap; }
       .mt-back {
         all: unset;
         cursor: pointer;
-        background: #fbbf24;
-        color: #0f172a;
+        background: #f5b841;
+        color: #0b0c10;
         font-weight: 700;
         padding: 4px 10px;
         border-radius: 999px;
         white-space: nowrap;
       }
-      .mt-back:hover { opacity: 0.9; }
+      .mt-back:hover { opacity: 0.92; }
       .mt-stay {
         all: unset;
         cursor: pointer;
-        color: #94a3b8;
+        color: #8b93a7;
         font-size: 12px;
         font-weight: 600;
         white-space: nowrap;
       }
-      .mt-stay:hover { color: #f8fafc; }
+      .mt-stay:hover { color: #f4f4f6; }
     `;
 
     const pill = document.createElement('div');
@@ -505,7 +505,197 @@ function cleanVideoTitle(raw) {
     return null;
   }
 
+  // =========================================================
+  // EXTRACTEURS DÉDIÉS : NETFLIX, CRUNCHYROLL, DISNEY+, PRIME VIDEO
+  // =========================================================
+
+  function parseSeasonEpisodeText(text) {
+    const clean = (text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return { season: null, episode: null };
+
+    // Formats: S1:E5, S01 E12, S2·Ép.3, S1 - E4
+    let m = clean.match(/\bS(?:aison|eason|taffel|tagione|erie)?\s*\.?\s*(\d{1,2})\s*[:\-·•,/|]?\s*(?:E(?:p(?:isode|isodio)?)?|Ép(?:isode)?|Folge)\.?\s*(\d{1,4})\b/i);
+    if (m) return { season: Number(m[1]), episode: Number(m[2]) };
+
+    // Formats: Partie 2 : Ép. 4 / Part 2 Ep. 4 / Volume 1 Ep 3
+    m = clean.match(/\b(?:partie|part|p\.?|t\.?|temporada)\s*(\d{1,2})\s*[:\-·•,/|]?\s*(?:e(?:p(?:isode|isodio)?)?|ép(?:isode)?|folge)\.?\s*(\d{1,4})\b/i);
+    if (m) return { season: Number(m[1]), episode: Number(m[2]) };
+
+    // Standalone Episode: Ép. 5, Ep 12, Episode 4, E5
+    m = clean.match(/\b(?:épisode|episode|episodio|folge|ép\.?|ep\.?)\s*[:#.\-]?\s*(\d{1,4})\b/i);
+    if (m) {
+      const s = clean.match(/\b(?:saison|season|partie|part|temporada|staffel|stagione)\s*[:#.\-]?\s*(\d{1,2})\b/i);
+      return { season: s ? Number(s[1]) : null, episode: Number(m[1]) };
+    }
+
+    m = clean.match(/(?:^|\s)E(\d{1,4})(?:\b|[:\-·])/i);
+    if (m) return { season: null, episode: Number(m[1]) };
+
+    return { season: null, episode: null };
+  }
+
+  function detectMajorPlatformEpisode() {
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname;
+
+    // 1. NETFLIX (/watch/<id>)
+    if (host.includes('netflix.com')) {
+      if (!/\/watch\/\d+/i.test(path)) return null;
+
+      const titleContainer = document.querySelector('[data-uia="video-title"]');
+      let showTitle = '';
+      let metaText = '';
+
+      if (titleContainer) {
+        const heading = titleContainer.querySelector('h4, h3, h2, h1');
+        if (heading) showTitle = (heading.textContent || '').trim();
+        const spans = Array.from(titleContainer.querySelectorAll('span'))
+          .map((el) => (el.textContent || '').trim())
+          .filter(Boolean);
+        metaText = spans.join(' ');
+        if (!showTitle && spans.length > 0 && !parseSeasonEpisodeText(spans[0]).episode) {
+          showTitle = spans[0];
+        }
+      }
+
+      if (!metaText) {
+        const fallbackMeta = document.querySelector('.ellipsize-text, .video-title');
+        if (fallbackMeta) metaText = (fallbackMeta.textContent || '').trim();
+      }
+
+      const parsed = parseSeasonEpisodeText(`${metaText} ${document.title}`);
+      if (!showTitle) {
+        showTitle = (document.title || '').replace(/\s*[-|–—]\s*netflix.*$/i, '').trim();
+        if (/^netflix$/i.test(showTitle)) showTitle = '';
+      }
+      showTitle = cleanVideoTitle(showTitle);
+
+      if (showTitle && parsed.episode) {
+        return {
+          title: showTitle,
+          season: parsed.season || 1,
+          episode: parsed.episode,
+          type: 'series',
+        };
+      }
+      return null;
+    }
+
+    // 2. CRUNCHYROLL (/watch/<id>/<slug>)
+    if (host.includes('crunchyroll.com')) {
+      if (!/\/watch\/[^/]+/i.test(path)) return null;
+
+      const showLink = document.querySelector(
+        '[data-t="show-title-link"], .show-title-link, a[href*="/series/"] h4, a[href*="/series/"]'
+      );
+      const epHeading = document.querySelector(
+        '[data-t="episode-title"], .current-media-header h1, h1.title, h1'
+      );
+      const seasonHeading = document.querySelector(
+        '[data-t="season-title"], .season-info, [class*="season" i]'
+      );
+
+      let showTitle = (showLink?.textContent || '').trim();
+      const epText = (epHeading?.textContent || '').trim();
+      const seasonText = (seasonHeading?.textContent || '').trim();
+      const parsed = parseSeasonEpisodeText(`${seasonText} ${epText} ${document.title}`);
+
+      if (!showTitle) {
+        showTitle = (document.title || '')
+          .replace(/\s*[-|–—]\s*(?:watch on )?crunchyroll.*$/i, '')
+          .replace(/\s*[-|–—]\s*regarder sur crunchyroll.*$/i, '')
+          .trim();
+      }
+      showTitle = cleanVideoTitle(showTitle);
+
+      if (showTitle && parsed.episode) {
+        return {
+          title: showTitle,
+          season: parsed.season || 1,
+          episode: parsed.episode,
+          type: 'anime',
+        };
+      }
+      return null;
+    }
+
+    // 3. DISNEY+ (/play/<id> ou /video/<id>)
+    if (host.includes('disneyplus.com')) {
+      if (!/\/(?:play|video)\//i.test(path)) return null;
+
+      const titleEl = document.querySelector(
+        '.title-field, [data-testid="title"], .controls-header .title, h1'
+      );
+      const subEl = document.querySelector(
+        '.subtitle-field, [data-testid="subtitle"], .controls-header .subtitle, h2'
+      );
+
+      let showTitle = (titleEl?.textContent || '').trim();
+      const subText = (subEl?.textContent || '').trim();
+      const parsed = parseSeasonEpisodeText(`${subText} ${document.title}`);
+
+      if (!showTitle) {
+        showTitle = (document.title || '')
+          .replace(/\s*[-|–—]\s*disney\+.*$/i, '')
+          .replace(/^watch\s+/i, '')
+          .trim();
+      }
+      showTitle = cleanVideoTitle(showTitle);
+
+      if (showTitle && parsed.episode) {
+        return {
+          title: showTitle,
+          season: parsed.season || 1,
+          episode: parsed.episode,
+          type: 'series',
+        };
+      }
+      return null;
+    }
+
+    // 4. PRIME VIDEO (primevideo.com ou amazon.*/gp/video|detail)
+    if (
+      host.includes('primevideo.com') ||
+      (/(?:^|\.)amazon\./i.test(host) && /\/(?:gp\/video|detail|watch)/i.test(path))
+    ) {
+      const titleEl = document.querySelector(
+        '.atvwebplayersdk-title-text, [data-automation-id="title"], h1[data-automation-id="title"]'
+      );
+      const subEl = document.querySelector(
+        '.atvwebplayersdk-subtitle-text, [data-automation-id="subtitle"]'
+      );
+
+      let showTitle = (titleEl?.textContent || '').trim();
+      const subText = (subEl?.textContent || '').trim();
+      if (!subText && !titleEl) return null;
+
+      const parsed = parseSeasonEpisodeText(`${subText} ${showTitle} ${document.title}`);
+      if (!showTitle) {
+        showTitle = (document.title || '')
+          .replace(/\s*[-|–—]\s*(?:prime video|amazon).*$/i, '')
+          .replace(/^(?:watch|regarder)\s+/i, '')
+          .trim();
+      }
+      showTitle = cleanVideoTitle(showTitle);
+
+      if (showTitle && parsed.episode) {
+        return {
+          title: showTitle,
+          season: parsed.season || 1,
+          episode: parsed.episode,
+          type: 'series',
+        };
+      }
+      return null;
+    }
+
+    return null;
+  }
+
   function detectEpisodeInfo() {
+    const platformMatch = detectMajorPlatformEpisode();
+    if (platformMatch) return platformMatch;
+
     const url = window.location.href;
     const rawTitle = document.title || '';
     let decodedUrl = url;
@@ -591,21 +781,21 @@ function cleanVideoTitle(raw) {
         display: flex;
         align-items: center;
         gap: 10px;
-        background: rgba(15, 23, 42, 0.94);
+        background: rgba(11, 12, 16, 0.94);
         backdrop-filter: blur(8px);
-        border: 1px solid rgba(56, 189, 248, 0.7);
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-        color: #f8fafc;
+        border: 1px solid rgba(245, 184, 65, 0.62);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+        color: #f4f4f6;
         border-radius: 999px;
         padding: 8px 14px;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-size: 13px;
         font-weight: 600;
       }
-      .mt-go { all: unset; cursor: pointer; color: #38bdf8; font-weight: 700; }
+      .mt-go { all: unset; cursor: pointer; color: #f5b841; font-weight: 700; }
       .mt-go:hover { text-decoration: underline; }
-      .mt-close { all: unset; cursor: pointer; color: #94a3b8; font-size: 14px; padding-left: 4px; }
-      .mt-close:hover { color: #f8fafc; }
+      .mt-close { all: unset; cursor: pointer; color: #8b93a7; font-size: 14px; padding-left: 4px; }
+      .mt-close:hover { color: #f4f4f6; }
     `;
 
     const pill = document.createElement('div');
@@ -850,22 +1040,82 @@ function cleanVideoTitle(raw) {
     saveVideoProgress(current, duration, force);
   }
 
-  function initTop() {
-    episodeInfo = detectEpisodeInfo();
-    if (episodeInfo) {
-      checkSavedResume();
+  const attachedLocalVideos = new WeakSet();
+  let lastObservedEpisodeSig = '';
+  let videoBadgeActive = false;
+
+  function notifyVideoBadge(active, title = '') {
+    if (!active && !videoBadgeActive) return;
+    videoBadgeActive = Boolean(active);
+    try {
+      chrome.runtime.sendMessage(
+        { action: 'TRACKING_STATUS_PING', active: Boolean(active), title },
+        () => void chrome.runtime.lastError
+      );
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function attachLocalVideoIfNeeded() {
+    const localVid = findMainVideo();
+    if (!localVid || attachedLocalVideos.has(localVid)) return;
+
+    attachedLocalVideos.add(localVid);
+    localStableTime = Math.floor(localVid.currentTime || 0);
+    localVid.addEventListener('timeupdate', () => handleLocalVideoTick(localVid, false));
+    localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
+    localVid.addEventListener('seeked', () => handleLocalVideoTick(localVid, true));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleLocalVideoTick(localVid, true);
+    });
+  }
+
+  function refreshTopDetection() {
+    attachLocalVideoIfNeeded();
+    const detected = detectEpisodeInfo();
+    episodeInfo = detected;
+
+    if (!detected) {
+      if (lastObservedEpisodeSig) {
+        lastObservedEpisodeSig = '';
+        notifyVideoBadge(false);
+      }
+      return;
     }
 
-    const localVid = findMainVideo();
-    if (localVid) {
-      localStableTime = Math.floor(localVid.currentTime || 0);
-      localVid.addEventListener('timeupdate', () => handleLocalVideoTick(localVid, false));
-      localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
-      localVid.addEventListener('seeked', () => handleLocalVideoTick(localVid, true));
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) handleLocalVideoTick(localVid, true);
+    const sig = `${window.location.href}|${detected.title}|${detected.season || 0}|${detected.episode}`;
+    if (sig !== lastObservedEpisodeSig) {
+      lastObservedEpisodeSig = sig;
+      lastSavedTime = 0;
+      localStableTime = 0;
+      clearJumpGuard(false);
+      iframeGuardActive = false;
+      notifyVideoBadge(true, detected.title);
+      checkSavedResume();
+    }
+  }
+
+  function initTop() {
+    refreshTopDetection();
+
+    // Surveille les navigations SPA et les changements d'épisode (Netflix, Crunchyroll, Disney+, Prime Video)
+    let spaTimer = null;
+    const scheduleRefresh = () => {
+      if (spaTimer) return;
+      spaTimer = setTimeout(() => {
+        spaTimer = null;
+        refreshTopDetection();
+      }, 1200);
+    };
+
+    if (document.body) {
+      new MutationObserver(scheduleRefresh).observe(document.body, {
+        childList: true,
+        subtree: true,
       });
     }
+    setInterval(refreshTopDetection, 4000);
   }
 
   if (document.readyState === 'complete') {
