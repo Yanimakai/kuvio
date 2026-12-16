@@ -574,7 +574,7 @@
     leftCurtain.style.background = getCurtainBackground('left');
     rightCurtain.style.background = getCurtainBackground('right');
 
-    if (!bounds || bounds.width >= vw * 0.94) {
+    if (vw < 860 || !bounds || bounds.width >= vw * 0.94) {
       leftCurtain.style.width = '0px';
       rightCurtain.style.width = '0px';
       leftCurtain.classList.remove('is-visible');

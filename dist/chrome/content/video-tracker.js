@@ -9,6 +9,7 @@
   const JUMP_GUARD_MS = 12000;    // Durée d'affichage de la pilule anti-missclick
   const IGNORED_HOSTS = /(twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
   let youtubeTrackingEnabled = false;
+  let youtubeLongVideosEnabled = false;
 
   const VIDEO_I18N = {
     en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here' },
@@ -35,6 +36,7 @@
     if (lang && VIDEO_I18N[lang]) currentVideoLang = lang;
     const cats = res?.settings_v1?.enabledCategories;
     youtubeTrackingEnabled = Array.isArray(cats) && cats.includes('youtube');
+    youtubeLongVideosEnabled = Boolean(res?.settings_v1?.youtubeLongVideosEnabled);
   }).catch(() => {});
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -44,6 +46,7 @@
       if (Array.isArray(next.enabledCategories)) {
         youtubeTrackingEnabled = next.enabledCategories.includes('youtube');
       }
+      youtubeLongVideosEnabled = Boolean(next.youtubeLongVideosEnabled);
     }
   });
 
@@ -771,9 +774,10 @@ function cleanVideoTitle(raw) {
         return null;
       }
 
-      // Vidéo seule : uniquement vidéos longues >= 15 minutes (podcasts, docu, cours, replays)
+      // Vidéo seule : uniquement si l'option "+1 h" est activée dans Paramètres -> Lecture
+      if (!youtubeLongVideosEnabled) return null;
       const ytVid = findMainVideo();
-      if (cleanYtTitle && ytVid && ytVid.duration >= 900) {
+      if (cleanYtTitle && ytVid && ytVid.duration >= 3600) {
         return {
           id: `yt_vid_${vidId}`,
           title: cleanYtTitle,

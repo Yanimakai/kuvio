@@ -1,0 +1,14 @@
+{
+    "extName":  {
+                    "message":  "Manga Tracker: Manga, Anime, Filme \u0026 Serien"
+                },
+    "extShortName":  {
+                         "message":  "Manga Tracker"
+                     },
+    "extDesc":  {
+                    "message":  "Automatisches Lesezeichen für Manga, Webtoon, Anime, Filme, Serien, Bücher \u0026 YouTube-Playlists. AniList/MAL/Trakt Sync."
+                },
+    "cmdOpen":  {
+                    "message":  "Manga Tracker öffnen"
+                }
+}

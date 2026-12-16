@@ -4537,3 +4537,98 @@ for (const [lang, entries] of Object.entries(UNIVERSAL_PUBLIC_TRANSLATIONS)) {
   if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
 }
 
+const POLISH_10_TRANSLATIONS = {
+  en: {
+    pinBookmark: 'Pin to top',
+    unpinBookmark: 'Unpin',
+    pinnedToast: 'Pinned: {title}',
+    unpinnedToast: 'Unpinned: {title}',
+    settingsOpenWelcome: 'Open welcome guide',
+    settingsYtLongVideos: 'Include long YouTube videos (+1h)',
+  },
+  fr: {
+    pinBookmark: 'Épingler en haut',
+    unpinBookmark: 'Désépingler',
+    pinnedToast: 'Épinglé : {title}',
+    unpinnedToast: 'Désépinglé : {title}',
+    settingsOpenWelcome: 'Revoir le guide d’accueil',
+    settingsYtLongVideos: 'Inclure les vidéos YouTube longues (+1 h)',
+  },
+  zh: {
+    pinBookmark: '置顶',
+    unpinBookmark: '取消置顶',
+    pinnedToast: '已置顶：{title}',
+    unpinnedToast: '已取消置顶：{title}',
+    settingsOpenWelcome: '查看欢迎指南',
+    settingsYtLongVideos: '同时记录 YouTube 长视频（1 小时以上）',
+  },
+  es: {
+    pinBookmark: 'Fijar arriba',
+    unpinBookmark: 'Desfijar',
+    pinnedToast: 'Fijado: {title}',
+    unpinnedToast: 'Desfijado: {title}',
+    settingsOpenWelcome: 'Abrir guía de bienvenida',
+    settingsYtLongVideos: 'Incluir vídeos largos de YouTube (+1 h)',
+  },
+  ar: {
+    pinBookmark: 'تثبيت في الأعلى',
+    unpinBookmark: 'إلغاء التثبيت',
+    pinnedToast: 'تم التثبيت: {title}',
+    unpinnedToast: 'تم إلغاء التثبيت: {title}',
+    settingsOpenWelcome: 'فتح دليل الترحيب',
+    settingsYtLongVideos: 'تضمين فيديوهات يوتيوب الطويلة (+1 ساعة)',
+  },
+  pt: {
+    pinBookmark: 'Fixar no topo',
+    unpinBookmark: 'Desafixar',
+    pinnedToast: 'Fixado: {title}',
+    unpinnedToast: 'Desafixado: {title}',
+    settingsOpenWelcome: 'Abrir guia de boas-vindas',
+    settingsYtLongVideos: 'Incluir vídeos longos do YouTube (+1 h)',
+  },
+  id: {
+    pinBookmark: 'Sematkan di atas',
+    unpinBookmark: 'Lepas sematan',
+    pinnedToast: 'Disematkan: {title}',
+    unpinnedToast: 'Sematan dilepas: {title}',
+    settingsOpenWelcome: 'Buka panduan selamat datang',
+    settingsYtLongVideos: 'Sertakan video YouTube panjang (+1 jam)',
+  },
+  ja: {
+    pinBookmark: '上部にピン留め',
+    unpinBookmark: 'ピン留め解除',
+    pinnedToast: 'ピン留めしました: {title}',
+    unpinnedToast: 'ピン留めを解除しました: {title}',
+    settingsOpenWelcome: 'ウェルカムガイドを開く',
+    settingsYtLongVideos: 'YouTubeの長尺動画（1時間以上）も記録',
+  },
+  ru: {
+    pinBookmark: 'Закрепить сверху',
+    unpinBookmark: 'Открепить',
+    pinnedToast: 'Закреплено: {title}',
+    unpinnedToast: 'Откреплено: {title}',
+    settingsOpenWelcome: 'Открыть приветственный гид',
+    settingsYtLongVideos: 'Учитывать длинные видео YouTube (+1 ч)',
+  },
+  de: {
+    pinBookmark: 'Oben anheften',
+    unpinBookmark: 'Lösen',
+    pinnedToast: 'Angeheftet: {title}',
+    unpinnedToast: 'Gelöst: {title}',
+    settingsOpenWelcome: 'Willkommens-Guide öffnen',
+    settingsYtLongVideos: 'Lange YouTube-Videos (+1 Std.) einbeziehen',
+  },
+  it: {
+    pinBookmark: 'Fissa in alto',
+    unpinBookmark: 'Rimuovi fissaggio',
+    pinnedToast: 'Fissato: {title}',
+    unpinnedToast: 'Fissaggio rimosso: {title}',
+    settingsOpenWelcome: 'Apri guida di benvenuto',
+    settingsYtLongVideos: 'Includi video YouTube lunghi (+1 ora)',
+  },
+};
+
+for (const [lang, entries] of Object.entries(POLISH_10_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+

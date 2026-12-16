@@ -93,6 +93,11 @@ export function prepareBookmark(input, existing = null) {
       ? input.customCover
       : Boolean(existing?.customCover);
 
+  const pinned =
+    typeof input?.pinned === 'boolean'
+      ? input.pinned
+      : Boolean(existing?.pinned);
+
   const rawFolderIds = Array.isArray(input?.folders)
     ? input.folders
     : (Array.isArray(existing?.folders) ? existing.folders : []);
@@ -116,6 +121,7 @@ export function prepareBookmark(input, existing = null) {
     aliases: Array.from(aliasSet).slice(0, LIMITS.MAX_ALIASES_PER_BOOKMARK),
     coverUrl,
     ...(customCover ? { customCover: true } : {}),
+    ...(pinned ? { pinned: true } : {}),
     ...(folders.length > 0 ? { folders } : {}),
     rating: input?.rating !== undefined ? sanitizeRating(input.rating) : (existing?.rating ?? null),
     review: input?.review !== undefined ? sanitizeReview(input.review) : (existing?.review ?? ''),
@@ -315,6 +321,7 @@ export async function getSettings() {
       typeof merged.autoScrollEnabled === 'boolean' ? merged.autoScrollEnabled : true,
     cinemaModeEnabled:
       typeof merged.cinemaModeEnabled === 'boolean' ? merged.cinemaModeEnabled : true,
+    youtubeLongVideosEnabled: Boolean(merged.youtubeLongVideosEnabled),
     language: typeof merged.language === 'string' ? merged.language : 'en',
     theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',

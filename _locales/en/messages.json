@@ -1,0 +1,14 @@
+{
+    "extName":  {
+                    "message":  "Manga Tracker: Manga, Anime, Movies \u0026 Series"
+                },
+    "extShortName":  {
+                         "message":  "Manga Tracker"
+                     },
+    "extDesc":  {
+                    "message":  "Auto-bookmark manga, webtoon, anime, movies, series, books \u0026 YouTube playlists. Sync AniList/MAL/Trakt. Cinema Mode \u0026 Tier List."
+                },
+    "cmdOpen":  {
+                    "message":  "Open Manga Tracker"
+                }
+}

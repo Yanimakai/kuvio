@@ -1,0 +1,14 @@
+{
+    "extName":  {
+                    "message":  "Manga Tracker: Manga, Anime, Film \u0026 Serial"
+                },
+    "extShortName":  {
+                         "message":  "Manga Tracker"
+                     },
+    "extDesc":  {
+                    "message":  "Simpan otomatis progres manga, webtoon, anime, film, serial, buku \u0026 playlist YouTube. Sinkron AniList/MAL/Trakt \u0026 Mode Bioskop."
+                },
+    "cmdOpen":  {
+                    "message":  "Buka Manga Tracker"
+                }
+}

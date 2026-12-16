@@ -1,0 +1,14 @@
+{
+    "extName":  {
+                    "message":  "Manga Tracker: مانغا وأنمي وأفلام ومسلسلات"
+                },
+    "extShortName":  {
+                         "message":  "Manga Tracker"
+                     },
+    "extDesc":  {
+                    "message":  "حفظ تلقائي لفصول المانغا والويبتون والأنمي والأفلام والمسلسلات والكتب وقوائم يوتيوب مع مزامنة AniList وMAL وTrakt."
+                },
+    "cmdOpen":  {
+                    "message":  "فتح Manga Tracker"
+                }
+}

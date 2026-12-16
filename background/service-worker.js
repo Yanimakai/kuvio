@@ -167,9 +167,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   }
   const bookmarks = await getAllBookmarks();
-  console.info(
-    `[Manga Tracker] Extension prête. ${Object.keys(bookmarks).length} bookmark(s) en mémoire.`
-  );
+  return Object.keys(bookmarks).length;
 });
 
 /**
@@ -891,16 +889,6 @@ async function processVideoProgress(payload) {
   });
 
   triggerAniListSync(saved);
-  console.info(
-    '[Manga Tracker] Vidéo enregistrée :',
-    saved.title,
-    `[${saved.type}]`,
-    `Ep. ${saved.chapter}`,
-    `${saved.timestamp}s`,
-    saved.coverUrl ? '(affiche OK)' : '(sans affiche)'
-  );
-
-  
   return saved;
 }
 

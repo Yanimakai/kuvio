@@ -3984,3 +3984,61 @@ html[data-theme="light"] .affinity-tier {
   display: flex;
   justify-content: center;
 }
+
+/* ==========================================================================
+   Cartes épinglées (Pin) & Responsive Mobile (Firefox Android)
+   ========================================================================== */
+
+.card--pinned {
+  border-color: var(--accent-border);
+}
+
+.card-pin-badge {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.card-pin-badge:hover {
+  transform: scale(1.15);
+  opacity: 0.85;
+}
+
+.card-pin-badge svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+html[data-theme="light"] .radio-mini-stop {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+@media (max-width: 440px) {
+  body {
+    width: 100%;
+    min-width: 0;
+    max-width: 100vw;
+    min-height: 100dvh;
+    max-height: none;
+  }
+
+  .header-actions {
+    gap: 5px;
+  }
+
+  .header-actions .btn-secondary {
+    padding: 6px 6px;
+    font-size: 11px;
+  }
+}

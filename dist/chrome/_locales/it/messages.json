@@ -1,0 +1,14 @@
+{
+    "extName":  {
+                    "message":  "Manga Tracker: Manga, Anime, Film e Serie"
+                },
+    "extShortName":  {
+                         "message":  "Manga Tracker"
+                     },
+    "extDesc":  {
+                    "message":  "Segnalibro automatico per manga, webtoon, anime, film, serie TV, libri e playlist YouTube. Sync AniList/MAL/Trakt."
+                },
+    "cmdOpen":  {
+                    "message":  "Apri Manga Tracker"
+                }
+}

@@ -242,6 +242,8 @@ const settingsCategories = document.getElementById('settings-categories');
 const settingResumeScroll = document.getElementById('setting-resume-scroll');
 const settingAutoScroll = document.getElementById('setting-auto-scroll');
 const settingCinemaMode = document.getElementById('setting-cinema-mode');
+const settingYtLongVideos = document.getElementById('setting-yt-long-videos');
+const btnOpenWelcome = document.getElementById('btn-open-welcome');
 const settingLanguage = document.getElementById('setting-language');
 const settingTheme = document.getElementById('setting-theme');
 const btnOpenImport = document.getElementById('btn-open-import');
@@ -1024,6 +1026,10 @@ function renderList() {
   
 
   filtered.sort((a, b) => {
+    const aPin = Boolean(a.pinned);
+    const bPin = Boolean(b.pinned);
+    if (aPin !== bPin) return aPin ? -1 : 1;
+
     if (activeSort === 'rating_desc' || activeSort === 'rating_asc') {
       const aHas = a.rating !== null && a.rating !== undefined;
       const bHas = b.rating !== null && b.rating !== undefined;
@@ -1124,7 +1130,31 @@ function renderList() {
 
     const title = document.createElement('div');
     title.className = 'card-title';
-    title.textContent = bm.title;
+    if (bm.pinned) {
+      card.classList.add('card--pinned');
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = 'card-pin-badge';
+      pinBtn.title = t('unpinBookmark');
+      pinBtn.setAttribute('aria-label', t('unpinBookmark'));
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'currentColor');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M16 3a1 1 0 0 1 .7 1.7L15 6.4V11l2.7 2.7a1 1 0 0 1-.7 1.7H13v5.6a1 1 0 0 1-2 0V15.4H7a1 1 0 0 1-.7-1.7L9 11V6.4L7.3 4.7A1 1 0 0 1 8 3h8z');
+      svg.appendChild(path);
+      pinBtn.appendChild(svg);
+      pinBtn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        await upsertBookmark({ id: bm.id, title: bm.title, chapter: bm.chapter, url: bm.url, pinned: false });
+        await loadBookmarks();
+        showStatus(t('unpinnedToast').replace('{title}', bm.title));
+      });
+      title.appendChild(pinBtn);
+    }
+    title.appendChild(document.createTextNode(bm.title));
 
     top.append(title, createChapterPillEl(bm));
 
@@ -1285,6 +1315,22 @@ function renderList() {
 
       const menu = document.createElement('div');
       menu.className = 'card-more-menu';
+
+      const itemPin = document.createElement('button');
+      itemPin.type = 'button';
+      itemPin.className = 'status-menu-item';
+      itemPin.textContent = bm.pinned ? t('unpinBookmark') : t('pinBookmark');
+      itemPin.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        closeAllStatusMenus();
+        const nextPinned = !bm.pinned;
+        await upsertBookmark({ id: bm.id, title: bm.title, chapter: bm.chapter, url: bm.url, pinned: nextPinned });
+        await loadBookmarks();
+        showStatus(
+          t(nextPinned ? 'pinnedToast' : 'unpinnedToast').replace('{title}', bm.title)
+        );
+      });
+      menu.appendChild(itemPin);
 
       const itemEdit = document.createElement('button');
       itemEdit.type = 'button';
@@ -4606,6 +4652,7 @@ function applySettingsToUI() {
   settingResumeScroll.checked = appSettings.resumeScrollEnabled;
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
   if (settingCinemaMode) settingCinemaMode.checked = appSettings.cinemaModeEnabled !== false;
+  if (settingYtLongVideos) settingYtLongVideos.checked = Boolean(appSettings.youtubeLongVideosEnabled);
   settingLanguage.value = appSettings.language || 'en';
   if (settingTheme) {
     settingTheme.value =
@@ -4816,6 +4863,15 @@ settingAutoScroll.addEventListener('change', async () => {
 settingCinemaMode?.addEventListener('change', async () => {
   appSettings = await saveSettings({ cinemaModeEnabled: settingCinemaMode.checked });
   showStatus(t('settingsSaved'));
+});
+
+settingYtLongVideos?.addEventListener('change', async () => {
+  appSettings = await saveSettings({ youtubeLongVideosEnabled: settingYtLongVideos.checked });
+  showStatus(t('settingsSaved'));
+});
+
+btnOpenWelcome?.addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
 });
 
 function populateLanguageSelect() {

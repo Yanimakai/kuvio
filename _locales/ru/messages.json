@@ -1,0 +1,14 @@
+{
+    "extName":  {
+                    "message":  "Manga Tracker: Манга, Аниме, Фильмы и Сериалы"
+                },
+    "extShortName":  {
+                         "message":  "Manga Tracker"
+                     },
+    "extDesc":  {
+                    "message":  "Автосохранение глав манги, вебтунов, аниме, фильмов, сериалов, книг и плейлистов YouTube. Синхронизация AniList/MAL/Trakt."
+                },
+    "cmdOpen":  {
+                    "message":  "Открыть Manga Tracker"
+                }
+}
