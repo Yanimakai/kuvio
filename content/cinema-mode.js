@@ -225,20 +225,21 @@
   };
 
   const SOUND_MOODS = ['lofi', 'epic', 'action', 'sad', 'mystic', 'tension'];
+  const ALL_SOUND_MOODS = [...SOUND_MOODS, 'zen'];
   const CINEMA_AUDIO_STATE_KEY = 'cinema_audio_state_v1';
 
   const SOUND_I18N = {
-    en: { soundTip: 'Reading Radio (Alt + M)', soundTitle: '24/7 Reading Radio', lofi: 'Lo-Fi', epic: 'Epic OST', action: 'Action', sad: 'Sad Piano', mystic: 'Fantasy', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Soft Rain overlay', livePlaying: 'Live', liveLoading: 'Connecting...', liveErr: 'Stream unavailable' },
-    fr: { soundTip: 'Radio lecture (Alt + M)', soundTitle: 'Radio lecture 24/7', lofi: 'Lo-Fi', epic: 'Épique', action: 'Action', sad: 'Piano triste', mystic: 'Fantasy', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Pluie douce', livePlaying: 'En direct', liveLoading: 'Connexion...', liveErr: 'Flux indisponible' },
-    zh: { soundTip: '阅读电台 (Alt + M)', soundTitle: '24/7 阅读电台', lofi: 'Lo-Fi', epic: '史诗配乐', action: '燃系动作', sad: '忧郁钢琴', mystic: '奇幻', tension: '悬疑惊悚', volume: '音量', rainLayer: '+ 叠加轻雨声', livePlaying: '播放中', liveLoading: '连接中...', liveErr: '音频流不可用' },
-    es: { soundTip: 'Radio de lectura (Alt + M)', soundTitle: 'Radio 24/7', lofi: 'Lo-Fi', epic: 'Épica OST', action: 'Acción', sad: 'Piano triste', mystic: 'Fantasía', tension: 'Suspense', volume: 'Volumen', rainLayer: '+ Lluvia suave', livePlaying: 'En vivo', liveLoading: 'Conectando...', liveErr: 'Señal no disponible' },
-    ar: { soundTip: 'راديو القراءة (Alt + M)', soundTitle: 'راديو القراءة 24/7', lofi: 'Lo-Fi', epic: 'ملحمي', action: 'أكشن', sad: 'بيانو حزين', mystic: 'فانتازيا', tension: 'تشويق', volume: 'الصوت', rainLayer: '+ صوت مطر هادئ', livePlaying: 'مباشر', liveLoading: 'جارٍ الاتصال...', liveErr: 'البث غير متاح' },
-    pt: { soundTip: 'Rádio de leitura (Alt + M)', soundTitle: 'Rádio 24/7', lofi: 'Lo-Fi', epic: 'Épico OST', action: 'Ação', sad: 'Piano triste', mystic: 'Fantasia', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Chuva suave', livePlaying: 'Ao vivo', liveLoading: 'Conectando...', liveErr: 'Stream indisponível' },
-    id: { soundTip: 'Radio Baca (Alt + M)', soundTitle: 'Radio 24/7', lofi: 'Lo-Fi', epic: 'Epik OST', action: 'Aksi', sad: 'Piano Sedih', mystic: 'Fantasi', tension: 'Horor', volume: 'Volume', rainLayer: '+ Hujan lembut', livePlaying: 'Live', liveLoading: 'Menghubungkan...', liveErr: 'Stream bermasalah' },
-    ja: { soundTip: '読書ラジオ (Alt + M)', soundTitle: '24/7 読書ラジオ', lofi: 'Lo-Fi', epic: '壮大OST', action: 'アクション', sad: '切ないピアノ', mystic: 'ファンタジー', tension: 'サスペンス', volume: '音量', rainLayer: '+ 雨音を重ねる', livePlaying: '再生中', liveLoading: '接続中...', liveErr: '接続エラー' },
-    ru: { soundTip: 'Радио для чтения (Alt + M)', soundTitle: 'Радио 24/7', lofi: 'Lo-Fi', epic: 'Эпик OST', action: 'Экшен', sad: 'Пианино', mystic: 'Фэнтези', tension: 'Саспенс', volume: 'Громкость', rainLayer: '+ Шум дождя', livePlaying: 'В эфире', liveLoading: 'Подключение...', liveErr: 'Поток недоступен' },
-    de: { soundTip: 'Leseradio (Alt + M)', soundTitle: '24/7 Leseradio', lofi: 'Lo-Fi', epic: 'Episch OST', action: 'Action', sad: 'Klavier', mystic: 'Fantasy', tension: 'Suspense', volume: 'Lautstärke', rainLayer: '+ Sanfter Regen', livePlaying: 'Live', liveLoading: 'Verbinde...', liveErr: 'Stream nicht erreichbar' },
-    it: { soundTip: 'Radio lettura (Alt + M)', soundTitle: 'Radio 24/7', lofi: 'Lo-Fi', epic: 'Epica OST', action: 'Azione', sad: 'Piano triste', mystic: 'Fantasy', tension: 'Suspense', volume: 'Volume', rainLayer: '+ Pioggia lieve', livePlaying: 'Live', liveLoading: 'Connessione...', liveErr: 'Stream non disponibile' },
+    en: { soundTip: 'Ad-Free Radio (Alt + M)', soundTitle: 'Ad-Free Radio', lofi: 'Lo-Fi', epic: 'Epic OST', action: 'Action', sad: 'Sad Piano', mystic: 'Fantasy', tension: 'Suspense', zen: 'Soft Neutral', nextStream: 'Switch stream', volume: 'Volume', livePlaying: 'Live', liveLoading: 'Connecting...', liveErr: 'Stream unavailable' },
+    fr: { soundTip: 'Radio sans pub (Alt + M)', soundTitle: 'Radio sans pub', lofi: 'Lo-Fi', epic: 'Épique', action: 'Action', sad: 'Piano doux', mystic: 'Fantasy', tension: 'Suspense', zen: 'Neutre doux', nextStream: 'Autre flux', volume: 'Volume', livePlaying: 'En direct', liveLoading: 'Connexion...', liveErr: 'Flux indisponible' },
+    zh: { soundTip: '无广告电台 (Alt + M)', soundTitle: '无广告阅读电台', lofi: 'Lo-Fi', epic: '史诗配乐', action: '燃系动作', sad: '柔和钢琴', mystic: '奇幻', tension: '悬疑惊悚', zen: '柔和百搭', nextStream: '换台', volume: '音量', livePlaying: '播放中', liveLoading: '连接中...', liveErr: '音频流不可用' },
+    es: { soundTip: 'Radio sin anuncios (Alt + M)', soundTitle: 'Radio sin anuncios', lofi: 'Lo-Fi', epic: 'Épica OST', action: 'Acción', sad: 'Piano suave', mystic: 'Fantasía', tension: 'Suspense', zen: 'Suave neutro', nextStream: 'Otro canal', volume: 'Volumen', livePlaying: 'En vivo', liveLoading: 'Conectando...', liveErr: 'Señal no disponible' },
+    ar: { soundTip: 'راديو بدون إعلانات (Alt + M)', soundTitle: 'راديو بدون إعلانات', lofi: 'Lo-Fi', epic: 'ملحمي', action: 'أكشن', sad: 'بيانو هادئ', mystic: 'فانتازيا', tension: 'تشويق', zen: 'هادئ محايد', nextStream: 'تبديل البث', volume: 'الصوت', livePlaying: 'مباشر', liveLoading: 'جارٍ الاتصال...', liveErr: 'البث غير متاح' },
+    pt: { soundTip: 'Rádio sem anúncios (Alt + M)', soundTitle: 'Rádio sem anúncios', lofi: 'Lo-Fi', epic: 'Épico OST', action: 'Ação', sad: 'Piano suave', mystic: 'Fantasia', tension: 'Suspense', zen: 'Suave neutro', nextStream: 'Outro canal', volume: 'Volume', livePlaying: 'Ao vivo', liveLoading: 'Conectando...', liveErr: 'Stream indisponível' },
+    id: { soundTip: 'Radio Tanpa Iklan (Alt + M)', soundTitle: 'Radio Tanpa Iklan', lofi: 'Lo-Fi', epic: 'Epik OST', action: 'Aksi', sad: 'Piano Lembut', mystic: 'Fantasi', tension: 'Horor', zen: 'Netral lembut', nextStream: 'Ganti saluran', volume: 'Volume', livePlaying: 'Live', liveLoading: 'Menghubungkan...', liveErr: 'Stream bermasalah' },
+    ja: { soundTip: '広告なしラジオ (Alt + M)', soundTitle: '広告なし読書ラジオ', lofi: 'Lo-Fi', epic: '壮大OST', action: 'アクション', sad: '穏やかピアノ', mystic: 'ファンタジー', tension: 'サスペンス', zen: '万能ソフト', nextStream: '別チャンネル', volume: '音量', livePlaying: '再生中', liveLoading: '接続中...', liveErr: '接続エラー' },
+    ru: { soundTip: 'Радио без рекламы (Alt + M)', soundTitle: 'Радио без рекламы', lofi: 'Lo-Fi', epic: 'Эпик OST', action: 'Экшен', sad: 'Пианино', mystic: 'Фэнтези', tension: 'Саспенс', zen: 'Мягкий фон', nextStream: 'Другой поток', volume: 'Громкость', livePlaying: 'В эфире', liveLoading: 'Подключение...', liveErr: 'Поток недоступен' },
+    de: { soundTip: 'Werbefreies Radio (Alt + M)', soundTitle: 'Werbefreies Radio', lofi: 'Lo-Fi', epic: 'Episch OST', action: 'Action', sad: 'Klavier', mystic: 'Fantasy', tension: 'Suspense', zen: 'Sanft Neutral', nextStream: 'Sender wechseln', volume: 'Lautstärke', livePlaying: 'Live', liveLoading: 'Verbinde...', liveErr: 'Stream nicht erreichbar' },
+    it: { soundTip: 'Radio senza pubblicità (Alt + M)', soundTitle: 'Radio senza pubblicità', lofi: 'Lo-Fi', epic: 'Epica OST', action: 'Azione', sad: 'Piano dolce', mystic: 'Fantasy', tension: 'Suspense', zen: 'Neutro soft', nextStream: 'Cambia canale', volume: 'Volume', livePlaying: 'Live', liveLoading: 'Connessione...', liveErr: 'Stream non disponibile' },
   };
 
   let currentLang = 'en';
@@ -263,19 +264,19 @@
     soundVolume: 55,
   };
 
-  // --- Contrôleur Radio Studio 24/7 (joue dans l'extension sans coupure entre chapitres) ---
+  // --- Contrôleur Radio Studio 24/7 sans pub ---
   let audioPlaying = false;
   let audioLoading = false;
-  let audioRain = false;
+  let audioStreamLabel = '';
   let audioError = null;
 
   function applyRemoteAudioState(state) {
     if (!state || typeof state !== 'object') return;
     audioPlaying = Boolean(state.playing);
     audioLoading = Boolean(state.loading);
-    audioRain = Boolean(state.rain);
+    audioStreamLabel = typeof state.streamLabel === 'string' ? state.streamLabel : '';
     audioError = state.error || null;
-    if (state.stationId && SOUND_MOODS.includes(state.stationId)) {
+    if (state.stationId && ALL_SOUND_MOODS.includes(state.stationId)) {
       prefs.soundMood = state.stationId;
     }
     if (Number.isFinite(Number(state.volume))) {
@@ -285,7 +286,7 @@
   }
 
   function startAmbientAudio(stationId = null) {
-    const targetId = SOUND_MOODS.includes(stationId || prefs.soundMood)
+    const targetId = ALL_SOUND_MOODS.includes(stationId || prefs.soundMood)
       ? (stationId || prefs.soundMood)
       : 'lofi';
     prefs.soundMood = targetId;
@@ -315,14 +316,19 @@
     if (updateUi) syncDockUI();
   }
 
-  function toggleRainOverlay() {
-    const next = !audioRain;
-    audioRain = next;
+  function switchNextRadioStream() {
+    if (!audioPlaying && !audioLoading) {
+      startAmbientAudio();
+      return;
+    }
+    audioLoading = true;
+    audioError = null;
     syncDockUI();
     try {
-      chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_RAIN', enabled: next }, () => void chrome.runtime.lastError);
+      chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_NEXT_STREAM' }, () => void chrome.runtime.lastError);
     } catch {
-      // Silencieux
+      audioLoading = false;
+      syncDockUI();
     }
   }
 
@@ -715,7 +721,7 @@
     const fsWithCheck = dockRoot.querySelector('.mt-fs-with-check');
 
     const fsActive = isPageFullscreen();
-    pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying || audioLoading || audioRain);
+    pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying || audioLoading);
     pop?.classList.toggle('is-open', popoverOpen);
     if (btnMain) {
       btnMain.classList.toggle('is-cinema-active', cinemaActive);
@@ -723,7 +729,7 @@
     }
     if (btnConfig) btnConfig.title = ct('customizeTip');
     if (btnSound) {
-      btnSound.classList.toggle('is-sound-active', audioPlaying || audioLoading || audioRain);
+      btnSound.classList.toggle('is-sound-active', audioPlaying || audioLoading);
       btnSound.title = ct('soundTip');
     }
     if (btnFs) {
@@ -765,7 +771,8 @@
     const lblFsWith = dockRoot.querySelector('[data-lbl="fullscreenWithCinema"]');
     const lblSoundTitle = dockRoot.querySelector('[data-lbl="soundTitle"]');
     const lblVol = dockRoot.querySelector('[data-lbl="volume"]');
-    const rainBtn = dockRoot.querySelector('.mt-rain-btn');
+    const zenBtn = dockRoot.querySelector('.mt-zen-btn');
+    const nextBtn = dockRoot.querySelector('.mt-next-stream-btn');
     const statusBadge = dockRoot.querySelector('.mt-sound-status');
     if (lblOp) lblOp.textContent = ct('opacity');
     if (lblMargin) lblMargin.textContent = ct('margin');
@@ -774,9 +781,15 @@
     if (lblFsWith) lblFsWith.textContent = ct('fullscreenWithCinema');
     if (lblSoundTitle) lblSoundTitle.textContent = ct('soundTitle');
     if (lblVol) lblVol.textContent = ct('volume');
-    if (rainBtn) {
-      rainBtn.classList.toggle('is-active', audioRain);
-      rainBtn.textContent = ct('rainLayer');
+    if (zenBtn) {
+      const zenSelected = prefs.soundMood === 'zen' && (audioPlaying || audioLoading);
+      zenBtn.classList.toggle('is-selected', zenSelected);
+      zenBtn.classList.toggle('is-chosen', prefs.soundMood === 'zen');
+      zenBtn.textContent = `✦ ${ct('zen')}`;
+    }
+    if (nextBtn) {
+      nextBtn.textContent = `↻ ${ct('nextStream')}`;
+      nextBtn.disabled = !audioPlaying && !audioLoading;
     }
     if (statusBadge) {
       if (audioError) {
@@ -786,7 +799,7 @@
         statusBadge.textContent = ct('liveLoading');
         statusBadge.className = 'mt-sound-status is-loading';
       } else if (audioPlaying) {
-        statusBadge.textContent = `● ${ct('livePlaying')}`;
+        statusBadge.textContent = `● ${audioStreamLabel || ct('livePlaying')}`;
         statusBadge.className = 'mt-sound-status is-live';
       } else {
         statusBadge.textContent = 'Alt + M';
@@ -881,13 +894,17 @@
         gap: 4px;
       }
       .mt-sound-status {
-        font-size: 10px;
+        font-size: 9.5px;
         font-weight: 700;
         color: #a8adb9;
         background: rgba(255, 255, 255, 0.07);
         border: 1px solid rgba(255, 255, 255, 0.1);
         padding: 2px 6px;
         border-radius: 5px;
+        max-width: 122px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .mt-sound-status.is-live {
         color: #6ee7b7;
@@ -904,29 +921,46 @@
         background: rgba(239, 68, 68, 0.14);
         border-color: rgba(239, 68, 68, 0.32);
       }
-      .mt-rain-btn {
+      .mt-sound-extra-row {
+        display: flex;
+        gap: 5px;
+      }
+      .mt-zen-btn,
+      .mt-next-stream-btn {
         all: unset;
         box-sizing: border-box;
-        width: 100%;
+        flex: 1;
         text-align: center;
-        padding: 5px 8px;
+        padding: 5px 6px;
         border-radius: 7px;
-        font-size: 10.5px;
+        font-size: 10px;
         font-weight: 650;
         color: #a8adb9;
         background: rgba(255, 255, 255, 0.05);
         border: 1px solid rgba(255, 255, 255, 0.09);
         cursor: pointer;
         transition: all 0.15s ease;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .mt-rain-btn:hover {
+      .mt-zen-btn:hover,
+      .mt-next-stream-btn:hover:not(:disabled) {
+        color: #ffffff;
+        border-color: rgba(245, 184, 65, 0.45);
+      }
+      .mt-zen-btn.is-chosen {
+        border-color: rgba(245, 184, 65, 0.45);
         color: #f4f4f6;
-        border-color: rgba(96, 165, 250, 0.45);
       }
-      .mt-rain-btn.is-active {
-        background: rgba(96, 165, 250, 0.16);
-        border-color: rgba(96, 165, 250, 0.55);
-        color: #93c5fd;
+      .mt-zen-btn.is-selected {
+        background: rgba(16, 185, 129, 0.16);
+        border-color: rgba(16, 185, 129, 0.55);
+        color: #6ee7b7;
+      }
+      .mt-next-stream-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
       }
       .mt-mood-btn {
         all: unset;
@@ -1287,12 +1321,29 @@
     volRange.addEventListener('change', savePrefs);
     volRow.append(volHead, volRange);
 
-    const rainBtn = document.createElement('button');
-    rainBtn.type = 'button';
-    rainBtn.className = 'mt-rain-btn';
-    rainBtn.addEventListener('click', toggleRainOverlay);
+    const extraRow = document.createElement('div');
+    extraRow.className = 'mt-sound-extra-row';
 
-    soundBox.append(soundHead, moodsGrid, volRow, rainBtn);
+    const zenBtn = document.createElement('button');
+    zenBtn.type = 'button';
+    zenBtn.className = 'mt-zen-btn';
+    zenBtn.addEventListener('click', () => {
+      if (prefs.soundMood === 'zen' && (audioPlaying || audioLoading)) {
+        stopAmbientAudio();
+      } else {
+        prefs.soundMood = 'zen';
+        savePrefs();
+        startAmbientAudio('zen');
+      }
+    });
+
+    const nextStreamBtn = document.createElement('button');
+    nextStreamBtn.type = 'button';
+    nextStreamBtn.className = 'mt-next-stream-btn';
+    nextStreamBtn.addEventListener('click', switchNextRadioStream);
+
+    extraRow.append(zenBtn, nextStreamBtn);
+    soundBox.append(soundHead, moodsGrid, extraRow, volRow);
 
     pop.append(head, grid, customRow, opRow, mRow, soundBox, autoRow, fsWithRow);
 
@@ -1351,7 +1402,6 @@
   function destroyAll({ stopMusic = false } = {}) {
     if (stopMusic) {
       stopAmbientAudio(false);
-      if (audioRain) toggleRainOverlay();
     }
     setCinemaActive(false);
     popoverOpen = false;
@@ -1364,10 +1414,19 @@
     rightCurtain = null;
   }
 
+  function notifyReaderActive() {
+    try {
+      chrome.runtime.sendMessage({ type: 'CINEMA_READER_ACTIVE' }, () => void chrome.runtime.lastError);
+    } catch {
+      // Silencieux
+    }
+  }
+
   function tryMount() {
     if (!featureEnabled) return;
     if (!isLikelyComicReaderPage()) return;
     createDock();
+    notifyReaderActive();
     if (prefs.autoEnable && !cinemaActive) {
       setCinemaActive(true);
     }
@@ -1412,6 +1471,15 @@
 
   window.addEventListener('resize', scheduleLayoutUpdate, { passive: true });
   window.addEventListener('scroll', scheduleLayoutUpdate, { passive: true });
+  window.addEventListener('pagehide', () => {
+    if (audioPlaying || audioLoading) {
+      try {
+        chrome.runtime.sendMessage({ type: 'CINEMA_READER_UNLOAD' }, () => void chrome.runtime.lastError);
+      } catch {
+        // Silencieux
+      }
+    }
+  });
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -1451,7 +1519,7 @@
       featureEnabled = settings.cinemaModeEnabled !== false;
       if (res?.[CINEMA_STORAGE_KEY] && typeof res[CINEMA_STORAGE_KEY] === 'object') {
         prefs = { ...prefs, ...res[CINEMA_STORAGE_KEY] };
-        if (!SOUND_MOODS.includes(prefs.soundMood)) prefs.soundMood = 'lofi';
+        if (!ALL_SOUND_MOODS.includes(prefs.soundMood)) prefs.soundMood = 'lofi';
       }
       chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_GET_STATE' }, (reply) => {
         if (!chrome.runtime.lastError && reply?.ok && reply.state) {
@@ -1464,7 +1532,8 @@
 
     if (!featureEnabled) return;
 
-    // Essaie au chargement + après chargement des planches lazy-loaded
+    // Essaie rapidement (250ms) puis après chargement des planches lazy-loaded
+    setTimeout(tryMount, 250);
     setTimeout(tryMount, 900);
     setTimeout(tryMount, 2400);
 
@@ -1476,6 +1545,13 @@
           setTimeout(() => {
             if (!isLikelyComicReaderPage()) {
               destroyAll();
+              if (audioPlaying || audioLoading) {
+                try {
+                  chrome.runtime.sendMessage({ type: 'CINEMA_READER_LEFT' }, () => void chrome.runtime.lastError);
+                } catch {
+                  // Silencieux
+                }
+              }
             } else {
               tryMount();
               scheduleLayoutUpdate();

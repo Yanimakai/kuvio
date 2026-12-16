@@ -1020,16 +1020,49 @@ let audioState = {
   playing: false,
   loading: false,
   stationId: 'lofi',
+  streamIndex: 0,
+  streamCount: 3,
+  streamLabel: 'SomaFM Fluid',
   volume: 55,
-  rain: false,
   error: null,
+  ownerTabId: null,
+  ownerHost: '',
 };
 
 let ffAudioEl = null;
 let ffStreamIdx = 0;
-let ffRainCtx = null;
-let ffRainGain = null;
-let ffRainSrc = null;
+let ffFailoverAttempts = 0;
+let readerLeaveGraceTimer = null;
+
+function getHostFromUrl(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function cancelReaderLeaveTimer() {
+  if (readerLeaveGraceTimer) {
+    clearTimeout(readerLeaveGraceTimer);
+    readerLeaveGraceTimer = null;
+  }
+}
+
+async function getLiveAudioState() {
+  if (audioState.playing || audioState.loading || audioState.ownerTabId !== null) {
+    return audioState;
+  }
+  try {
+    const res = await chrome.storage.local.get(CINEMA_AUDIO_STATE_KEY);
+    if (res?.[CINEMA_AUDIO_STATE_KEY]) {
+      audioState = { ...audioState, ...res[CINEMA_AUDIO_STATE_KEY] };
+    }
+  } catch {
+    // Silencieux
+  }
+  return audioState;
+}
 
 async function persistAudioState(nextState) {
   audioState = { ...audioState, ...nextState };
@@ -1039,6 +1072,60 @@ async function persistAudioState(nextState) {
     // Silencieux
   }
 }
+
+async function stopCinemaAudioAndClearOwner() {
+  cancelReaderLeaveTimer();
+  audioState.ownerTabId = null;
+  audioState.ownerHost = '';
+  try {
+    await dispatchCinemaAudioCommand('AUDIO_STOP');
+  } catch {
+    // Silencieux
+  }
+  await persistAudioState({
+    playing: false,
+    loading: false,
+    error: null,
+    ownerTabId: null,
+    ownerHost: '',
+  });
+}
+
+function scheduleReaderLeaveStop(delayMs = 6000) {
+  cancelReaderLeaveTimer();
+  readerLeaveGraceTimer = setTimeout(() => {
+    readerLeaveGraceTimer = null;
+    if (audioState.playing || audioState.loading) {
+      stopCinemaAudioAndClearOwner();
+    }
+  }, delayMs);
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  getLiveAudioState().then((st) => {
+    if (st.ownerTabId === tabId && (st.playing || st.loading)) {
+      stopCinemaAudioAndClearOwner();
+    }
+  });
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  getLiveAudioState().then((st) => {
+    if (st.ownerTabId !== tabId || (!st.playing && !st.loading)) return;
+    if (changeInfo.url) {
+      const nextHost = getHostFromUrl(changeInfo.url);
+      if (!nextHost || (st.ownerHost && nextHost !== st.ownerHost)) {
+        // L'utilisateur a quitté le site de lecture -> arrêt immédiat
+        stopCinemaAudioAndClearOwner();
+      } else {
+        // Même site : on laisse 6s au chapitre suivant pour se monter
+        scheduleReaderLeaveStop(6000);
+      }
+    } else if (changeInfo.status === 'loading') {
+      scheduleReaderLeaveStop(6000);
+    }
+  });
+});
 
 async function hasOffscreenAudioDoc() {
   if (!chrome.offscreen?.createDocument) return false;
@@ -1058,7 +1145,7 @@ async function ensureOffscreenAudioDoc() {
     await chrome.offscreen.createDocument({
       url: OFFSCREEN_AUDIO_URL,
       reasons: ['AUDIO_PLAYBACK'],
-      justification: 'Play ambient reading radio in Cinema Mode across chapters.',
+      justification: 'Play ad-free ambient reading radio in Cinema Mode across chapters.',
     });
   } catch (err) {
     if (!String(err?.message || '').includes('single offscreen')) {
@@ -1068,95 +1155,58 @@ async function ensureOffscreenAudioDoc() {
   return true;
 }
 
+function ffTryFailover(errCode) {
+  if (!audioState.playing && !audioState.loading) return;
+  const st = getStationById(audioState.stationId);
+  ffFailoverAttempts++;
+  if (ffFailoverAttempts < st.streams.length) {
+    ffStreamIdx = (ffStreamIdx + 1) % st.streams.length;
+    ffPlayStream(st.id, ffStreamIdx);
+  } else {
+    persistAudioState({ playing: false, loading: false, error: errCode });
+  }
+}
+
 function ffPlayStream(stationId, idx) {
   const station = getStationById(stationId);
+  const entry = station.streams[idx] || station.streams[0];
   if (!ffAudioEl) {
     ffAudioEl = new Audio();
     ffAudioEl.preload = 'none';
     ffAudioEl.addEventListener('playing', () => {
+      ffFailoverAttempts = 0;
       persistAudioState({ playing: true, loading: false, error: null });
     });
     ffAudioEl.addEventListener('error', () => {
-      if (!audioState.playing && !audioState.loading) return;
-      const st = getStationById(audioState.stationId);
-      if (ffStreamIdx + 1 < st.streams.length) {
-        ffStreamIdx++;
-        ffPlayStream(st.id, ffStreamIdx);
-      } else {
-        persistAudioState({ playing: false, loading: false, error: 'stream_unavailable' });
-      }
+      ffTryFailover('stream_unavailable');
     });
   }
+  persistAudioState({
+    stationId: station.id,
+    streamIndex: idx,
+    streamCount: station.streams.length,
+    streamLabel: entry.label,
+    loading: true,
+    playing: false,
+    error: null,
+  });
   ffAudioEl.pause();
-  ffAudioEl.src = station.streams[idx];
+  ffAudioEl.src = entry.url;
   ffAudioEl.volume = Math.max(0, Math.min(1, (Number(audioState.volume) || 55) / 100));
   ffAudioEl.load();
   ffAudioEl.play().catch(() => {
-    if (!audioState.playing && !audioState.loading) return;
-    if (ffStreamIdx + 1 < station.streams.length) {
-      ffStreamIdx++;
-      ffPlayStream(station.id, ffStreamIdx);
-    } else {
-      persistAudioState({ playing: false, loading: false, error: 'playback_failed' });
-    }
+    ffTryFailover('playback_failed');
   });
-}
-
-function ffSetRain(enabled) {
-  if (enabled) {
-    try {
-      const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
-      if (!Ctx) return;
-      if (!ffRainCtx) ffRainCtx = new Ctx();
-      if (ffRainCtx.state === 'suspended') ffRainCtx.resume().catch(() => {});
-      if (!ffRainSrc) {
-        const len = Math.floor(ffRainCtx.sampleRate * 5);
-        const buf = ffRainCtx.createBuffer(1, len, ffRainCtx.sampleRate);
-        const out = buf.getChannelData(0);
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < len; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + w * 0.0555179;
-          b1 = 0.99332 * b1 + w * 0.0750759;
-          b2 = 0.96900 * b2 + w * 0.1538520;
-          b3 = 0.86650 * b3 + w * 0.3104856;
-          b4 = 0.55000 * b4 + w * 0.5329522;
-          b5 = -0.7616 * b5 - w * 0.0168980;
-          out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.042;
-          b6 = w * 0.115926;
-        }
-        const src = ffRainCtx.createBufferSource();
-        src.buffer = buf;
-        src.loop = true;
-        const lp = ffRainCtx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 1050;
-        ffRainGain = ffRainCtx.createGain();
-        ffRainGain.gain.value = Math.max(0.05, (Number(audioState.volume) || 55) / 100) * 0.34;
-        src.connect(lp);
-        lp.connect(ffRainGain);
-        ffRainGain.connect(ffRainCtx.destination);
-        src.start();
-        ffRainSrc = src;
-      }
-      persistAudioState({ rain: true });
-    } catch {
-      persistAudioState({ rain: false });
-    }
-  } else {
-    if (ffRainSrc) {
-      try { ffRainSrc.stop(); ffRainSrc.disconnect(); } catch {}
-      ffRainSrc = null;
-    }
-    persistAudioState({ rain: false });
-  }
 }
 
 async function dispatchCinemaAudioCommand(type, payload = {}) {
   if (chrome.offscreen?.createDocument) {
     if (type === 'AUDIO_GET_STATE') {
       const exists = await hasOffscreenAudioDoc();
-      if (!exists) return { ok: true, state: { ...audioState, playing: false, loading: false, rain: false } };
+      if (!exists) return { ok: true, state: { ...audioState, playing: false, loading: false } };
+    } else if (type === 'AUDIO_STOP') {
+      const exists = await hasOffscreenAudioDoc();
+      if (!exists) return { ok: true, state: { ...audioState, playing: false, loading: false } };
     } else {
       await ensureOffscreenAudioDoc();
     }
@@ -1171,13 +1221,23 @@ async function dispatchCinemaAudioCommand(type, payload = {}) {
 
   if (type === 'AUDIO_PLAY') {
     const stationId = payload.stationId || audioState.stationId || 'lofi';
+    const station = getStationById(stationId);
     const volume = payload.volume !== undefined ? payload.volume : audioState.volume;
-    ffStreamIdx = 0;
-    await persistAudioState({ stationId, volume, loading: true, playing: false, error: null });
-    ffPlayStream(stationId, 0);
+    ffStreamIdx = ((Number(payload.streamIndex) || 0) % station.streams.length + station.streams.length) % station.streams.length;
+    ffFailoverAttempts = 0;
+    audioState.volume = volume;
+    ffPlayStream(stationId, ffStreamIdx);
+    return { ok: true, state: audioState };
+  }
+  if (type === 'AUDIO_NEXT_STREAM') {
+    const station = getStationById(audioState.stationId);
+    ffStreamIdx = (ffStreamIdx + 1) % station.streams.length;
+    ffFailoverAttempts = 0;
+    ffPlayStream(station.id, ffStreamIdx);
     return { ok: true, state: audioState };
   }
   if (type === 'AUDIO_STOP') {
+    ffFailoverAttempts = 0;
     if (ffAudioEl) {
       ffAudioEl.pause();
       ffAudioEl.removeAttribute('src');
@@ -1189,14 +1249,7 @@ async function dispatchCinemaAudioCommand(type, payload = {}) {
   if (type === 'AUDIO_VOLUME') {
     const vol = Math.max(0, Math.min(100, Math.round(Number(payload.volume) || 55)));
     if (ffAudioEl) ffAudioEl.volume = vol / 100;
-    if (ffRainGain && ffRainCtx) {
-      ffRainGain.gain.setTargetAtTime(Math.max(0.04, vol / 100) * 0.34, ffRainCtx.currentTime, 0.05);
-    }
     await persistAudioState({ volume: vol });
-    return { ok: true, state: audioState };
-  }
-  if (type === 'AUDIO_RAIN') {
-    ffSetRain(Boolean(payload.enabled));
     return { ok: true, state: audioState };
   }
   if (type === 'AUDIO_GET_STATE') {
@@ -1410,6 +1463,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === 'CINEMA_AUDIO_PLAY') {
+    cancelReaderLeaveTimer();
+    if (sender.tab?.id !== undefined) {
+      audioState.ownerTabId = sender.tab.id;
+      audioState.ownerHost = getHostFromUrl(sender.tab.url);
+    }
     dispatchCinemaAudioCommand('AUDIO_PLAY', {
       stationId: message.stationId,
       volume: message.volume,
@@ -1419,9 +1477,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message?.type === 'CINEMA_AUDIO_STOP') {
-    dispatchCinemaAudioCommand('AUDIO_STOP')
+  if (message?.type === 'CINEMA_AUDIO_NEXT_STREAM') {
+    cancelReaderLeaveTimer();
+    dispatchCinemaAudioCommand('AUDIO_NEXT_STREAM')
       .then((res) => sendResponse({ ok: true, ...(res || {}) }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message }));
+    return true;
+  }
+
+  if (message?.type === 'CINEMA_AUDIO_STOP') {
+    stopCinemaAudioAndClearOwner()
+      .then(() => sendResponse({ ok: true, state: audioState }))
       .catch((err) => sendResponse({ ok: false, error: err?.message }));
     return true;
   }
@@ -1433,18 +1499,49 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message?.type === 'CINEMA_AUDIO_RAIN') {
-    dispatchCinemaAudioCommand('AUDIO_RAIN', { enabled: Boolean(message.enabled) })
-      .then((res) => sendResponse({ ok: true, ...(res || {}) }))
-      .catch((err) => sendResponse({ ok: false, error: err?.message }));
-    return true;
-  }
-
   if (message?.type === 'CINEMA_AUDIO_GET_STATE') {
     dispatchCinemaAudioCommand('AUDIO_GET_STATE')
       .then((res) => sendResponse({ ok: true, state: res?.state || audioState }))
       .catch(() => sendResponse({ ok: true, state: audioState }));
     return true;
+  }
+
+  if (message?.type === 'CINEMA_READER_ACTIVE') {
+    if (sender.tab?.id !== undefined) {
+      getLiveAudioState().then((st) => {
+        if (st.ownerTabId === sender.tab.id || (st.ownerTabId === null && (st.playing || st.loading))) {
+          cancelReaderLeaveTimer();
+          audioState.ownerTabId = sender.tab.id;
+          audioState.ownerHost = getHostFromUrl(sender.tab.url) || audioState.ownerHost;
+        }
+      });
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message?.type === 'CINEMA_READER_UNLOAD') {
+    if (sender.tab?.id !== undefined) {
+      getLiveAudioState().then((st) => {
+        if (st.ownerTabId === sender.tab.id && (st.playing || st.loading)) {
+          scheduleReaderLeaveStop(6000);
+        }
+      });
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message?.type === 'CINEMA_READER_LEFT') {
+    if (sender.tab?.id !== undefined) {
+      getLiveAudioState().then((st) => {
+        if (st.ownerTabId === sender.tab.id && (st.playing || st.loading)) {
+          stopCinemaAudioAndClearOwner();
+        }
+      });
+    }
+    sendResponse({ ok: true });
+    return false;
   }
 
   if (message?.type === 'FETCH_COVER') {

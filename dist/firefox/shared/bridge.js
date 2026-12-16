@@ -2,7 +2,7 @@ import { CURATED_BRIDGES } from './bridge-data.js';
 import { normalizeTitleKey, sanitizeUrl } from './sanitizer.js';
 
 const ANILIST_ENDPOINT = 'https://graphql.anilist.co';
-const BRIDGE_CACHE_KEY = 'bridge_cache_v1';
+const BRIDGE_CACHE_KEY = 'bridge_cache_v2';
 const CUSTOM_BRIDGES_KEY = 'custom_bridges_v1';
 const BRIDGE_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 jours
 
@@ -11,6 +11,7 @@ const ANILIST_RELATIONS_QUERY = `
     Media(id: $id, search: $search, type: ANIME) {
       id
       siteUrl
+      format
       episodes
       season
       seasonYear
@@ -33,6 +34,18 @@ const ANILIST_RELATIONS_QUERY = `
             title { romaji english native }
             synonyms
             coverImage { large medium }
+            relations {
+              edges {
+                relationType
+                node {
+                  id
+                  type
+                  format
+                  status
+                  title { romaji english }
+                }
+              }
+            }
           }
         }
       }
@@ -106,9 +119,14 @@ function findCuratedBridge(titles, seasonNum) {
       );
     });
     if (matched) {
+      const availableSeasons = Object.keys(entry.seasons || {})
+        .map(Number)
+        .filter((n) => Number.isFinite(n) && n > 0)
+        .sort((a, b) => a - b);
       const seasonData = entry.seasons[seasonNum] || entry.seasons[1] || null;
       return {
         matchedSeason: entry.seasons[seasonNum] ? seasonNum : 1,
+        availableSeasons,
         data: seasonData,
       };
     }
@@ -236,7 +254,12 @@ export async function resolveAdaptationBridge(bm, { force = false } = {}) {
   const seasonNum = inferAnimeSeasonNumber(bm, [media?.title?.english, media?.title?.romaji]);
   const curated = findCuratedBridge(allTitles, seasonNum);
 
+  const isMainSeasonFormat = (fmt) => fmt === 'TV' || fmt === 'TV_SHORT' || fmt === 'ONA';
+  const isAiredOrAiring = (st) => st === 'FINISHED' || st === 'RELEASING';
+
   let sequelAnime = null;
+  let releasedSequelsCount = 0;
+  let releasedPrequelsCount = 0;
   const sourceNodes = [];
   const seenNodeIds = new Set();
 
@@ -244,15 +267,47 @@ export async function resolveAdaptationBridge(bm, { force = false } = {}) {
     const node = edge?.node;
     if (!node || !node.id) continue;
 
-    if (edge.relationType === 'SEQUEL' && node.type === 'ANIME' && !sequelAnime) {
-      sequelAnime = {
-        id: node.id,
-        title: node.title?.english || node.title?.romaji || '',
-        status: node.status || '',
-        startYear: node.startDate?.year || null,
-        siteUrl: sanitizeUrl(node.siteUrl) || `https://anilist.co/anime/${node.id}`,
-        coverUrl: sanitizeUrl(node.coverImage?.large || node.coverImage?.medium) || null,
-      };
+    if (edge.relationType === 'SEQUEL' && node.type === 'ANIME') {
+      if (!sequelAnime) {
+        sequelAnime = {
+          id: node.id,
+          title: node.title?.english || node.title?.romaji || '',
+          status: node.status || '',
+          startYear: node.startDate?.year || null,
+          siteUrl: sanitizeUrl(node.siteUrl) || `https://anilist.co/anime/${node.id}`,
+          coverUrl: sanitizeUrl(node.coverImage?.large || node.coverImage?.medium) || null,
+        };
+      }
+      if (isMainSeasonFormat(node.format) && isAiredOrAiring(node.status)) {
+        let hops = 1;
+        const nextSeq = (node.relations?.edges || []).find(
+          (e2) =>
+            e2?.relationType === 'SEQUEL' &&
+            e2?.node?.type === 'ANIME' &&
+            isMainSeasonFormat(e2?.node?.format) &&
+            isAiredOrAiring(e2?.node?.status)
+        );
+        if (nextSeq) hops = 2;
+        if (hops > releasedSequelsCount) releasedSequelsCount = hops;
+      }
+    }
+
+    if (
+      edge.relationType === 'PREQUEL' &&
+      node.type === 'ANIME' &&
+      isMainSeasonFormat(node.format) &&
+      isAiredOrAiring(node.status)
+    ) {
+      let hops = 1;
+      const prevPre = (node.relations?.edges || []).find(
+        (e2) =>
+          e2?.relationType === 'PREQUEL' &&
+          e2?.node?.type === 'ANIME' &&
+          isMainSeasonFormat(e2?.node?.format) &&
+          isAiredOrAiring(e2?.node?.status)
+      );
+      if (prevPre) hops = 2;
+      if (hops > releasedPrequelsCount) releasedPrequelsCount = hops;
     }
 
     if (
@@ -265,6 +320,30 @@ export async function resolveAdaptationBridge(bm, { force = false } = {}) {
         relationType: edge.relationType,
         node,
       });
+    }
+  }
+
+  // Calcule la liste exacte des saisons existantes pour cet animé (au lieu d'un 1..7 fixe)
+  const baseMediaSeason = inferAnimeSeasonNumber(
+    { title: media?.title?.english || media?.title?.romaji || bm.title },
+    [media?.title?.english, media?.title?.romaji]
+  );
+  const curatedMax = curated?.availableSeasons?.length ? Math.max(...curated.availableSeasons) : 0;
+  const aniListEstimatedMax = Math.max(
+    1 + releasedPrequelsCount + releasedSequelsCount,
+    baseMediaSeason + releasedSequelsCount
+  );
+  const maxSeason = curatedMax > 0
+    ? Math.max(curatedMax, seasonNum, Math.min(aniListEstimatedMax, curatedMax + 1))
+    : Math.max(seasonNum, Math.min(aniListEstimatedMax, 12));
+  const availableSeasons = [];
+  for (let s = 1; s <= maxSeason; s++) availableSeasons.push(s);
+
+  // Si l'utilisateur regarde déjà une saison >= celle du sequel détecté pour S1, masque le doublon
+  if (sequelAnime) {
+    const seqInferred = inferAnimeSeasonNumber({ title: sequelAnime.title });
+    if (seasonNum >= seqInferred && seqInferred > 1) {
+      sequelAnime = null;
     }
   }
 
@@ -377,6 +456,7 @@ export async function resolveAdaptationBridge(bm, { force = false } = {}) {
   return {
     animeTitle: bm.title,
     animeSeason: seasonNum,
+    availableSeasons,
     animeEpisodes: Number(media?.episodes) || null,
     sequelAnime,
     sources,

@@ -2644,21 +2644,32 @@ async function renderBridgePanel(bm, { force = false } = {}) {
   const data = await resolveAdaptationBridge(workingBm, { force });
   if (activeBridgeBookmark?.id !== bm.id) return; // Panneau changé entre-temps
 
-  // Ajoute le sélecteur de saison dans l'en-tête une fois la saison déduite
-  const seasonSelect = document.createElement('select');
-  seasonSelect.className = 'bridge-season-select';
-  for (let s = 1; s <= 7; s++) {
-    const opt = document.createElement('option');
-    opt.value = String(s);
-    opt.textContent = t('bridgeSeasonOption').replace('{n}', String(s));
-    if (s === data.animeSeason) opt.selected = true;
-    seasonSelect.appendChild(opt);
+  // Ajoute le sélecteur de saison adapté exactement au nombre de saisons existantes de l'animé
+  const seasonsList = Array.isArray(data.availableSeasons) && data.availableSeasons.length > 0
+    ? data.availableSeasons
+    : [data.animeSeason || 1];
+
+  if (seasonsList.length > 1) {
+    const seasonSelect = document.createElement('select');
+    seasonSelect.className = 'bridge-season-select';
+    for (const s of seasonsList) {
+      const opt = document.createElement('option');
+      opt.value = String(s);
+      opt.textContent = t('bridgeSeasonOption').replace('{n}', String(s));
+      if (s === data.animeSeason) opt.selected = true;
+      seasonSelect.appendChild(opt);
+    }
+    seasonSelect.addEventListener('change', () => {
+      activeBridgeSeasonOverride = Number(seasonSelect.value) || 1;
+      renderBridgePanel(bm);
+    });
+    subRow.prepend(seasonSelect);
+  } else {
+    const seasonBadge = document.createElement('span');
+    seasonBadge.className = 'bridge-origin-pill';
+    seasonBadge.textContent = t('bridgeSeasonOption').replace('{n}', String(seasonsList[0]));
+    subRow.prepend(seasonBadge);
   }
-  seasonSelect.addEventListener('change', () => {
-    activeBridgeSeasonOverride = Number(seasonSelect.value) || 1;
-    renderBridgePanel(bm);
-  });
-  subRow.prepend(seasonSelect);
 
   bridgeContentEl.replaceChildren();
 
@@ -6056,12 +6067,47 @@ btnTraktImport?.addEventListener('click', () =>
   runConnectedTrackerImport(btnTraktImport, fetchConnectedTraktEntries, 'Trakt')
 );
 
+// --- Mini-barre Radio active dans la popup ---
+const radioMiniBar = document.getElementById('radio-mini-bar');
+const radioMiniLabel = document.getElementById('radio-mini-label');
+const btnRadioMiniNext = document.getElementById('btn-radio-mini-next');
+const btnRadioMiniStop = document.getElementById('btn-radio-mini-stop');
+
+function renderRadioMiniBar(state) {
+  if (!radioMiniBar || !radioMiniLabel) return;
+  const active = Boolean(state?.playing || state?.loading);
+  radioMiniBar.classList.toggle('hidden', !active);
+  if (!active) return;
+  const stationName = state.streamLabel || state.stationId || 'Radio';
+  radioMiniLabel.textContent = state.loading
+    ? `♪ ${stationName}…`
+    : `♪ ${stationName}`;
+}
+
+btnRadioMiniNext?.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_NEXT_STREAM' }).catch(() => {});
+});
+
+btnRadioMiniStop?.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_STOP' }).catch(() => {});
+  renderRadioMiniBar({ playing: false, loading: false });
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.cinema_audio_state_v1?.newValue) {
+    renderRadioMiniBar(changes.cinema_audio_state_v1.newValue);
+  }
+});
+
 // Initialisation
 async function initPopup() {
   populateLanguageSelect();
   appSettings = await getSettings();
   setLanguage(appSettings.language || 'en');
   applyTranslations();
+  chrome.runtime.sendMessage({ type: 'CINEMA_AUDIO_GET_STATE' }).then((res) => {
+    if (res?.ok && res.state) renderRadioMiniBar(res.state);
+  }).catch(() => {});
   const sessionData = await chrome.storage.session?.get('mt_active_filter').catch(() => null);
   if (sessionData?.mt_active_filter) {
     activeFilter = sessionData.mt_active_filter;

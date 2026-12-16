@@ -3813,3 +3813,65 @@ html[data-theme="light"] .affinity-tier {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+
+/* ==========================================================================
+   Mini-barre Radio active (contrôle rapide depuis n'importe quel onglet)
+   ========================================================================== */
+
+.radio-mini-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.radio-mini-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
+  flex-shrink: 0;
+}
+
+.radio-mini-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radio-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.radio-mini-btn,
+.radio-mini-stop {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 1;
+  border-radius: 6px;
+}
+
+.radio-mini-stop {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.radio-mini-stop:hover {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.65);
+}
