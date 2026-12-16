@@ -124,15 +124,58 @@
   border-color: var(--border-strong);
 }
 
-.match-chip.active {
-  background: rgba(245, 184, 65, 0.16);
-  border-color: var(--amber-border);
+.match-chip.active,
+.match-chip.included {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.52);
+  color: #6ee7b7;
+}
+
+.match-chip.excluded {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.52);
+  color: #fca5a5;
+}
+
+.match-logic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-logic-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.match-logic-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.match-logic-btn.active {
+  background: rgba(245, 184, 65, 0.18);
   color: var(--amber-300);
+}
+
+.match-filter-hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
 }
 
 .match-setup-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.25fr 0.75fr;
   gap: 16px;
 }
 
@@ -153,13 +196,14 @@
 }
 
 .match-size-pills {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
 .match-size-btn {
-  padding: 10px 8px;
+  padding: 9px 13px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -174,6 +218,39 @@
   background: rgba(245, 184, 65, 0.16);
   border-color: var(--amber-border);
   color: var(--amber-300);
+}
+
+.match-size-custom-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+}
+
+.match-size-custom-wrap.active {
+  border-color: var(--amber-border);
+  background: rgba(245, 184, 65, 0.1);
+}
+
+.match-size-custom-wrap span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.match-size-custom-input {
+  width: 54px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--amber-300);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
 }
 
 .match-setup-footer {

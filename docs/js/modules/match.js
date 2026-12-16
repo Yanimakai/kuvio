@@ -1,12 +1,19 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=8';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=8';
-import { getLang } from '../i18n.js?v=8';
-import { getHashParams } from '../router.js?v=8';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=9';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=9';
+import { getLang } from '../i18n.js?v=9';
+import { getHashParams } from '../router.js?v=9';
 
-const GENRE_FILTERS = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
+const GENRE_FILTERS = [
+  'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
+  'Horror', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi',
+  'Slice of Life', 'Sports', 'Supernatural', 'Thriller'
+];
+const DECK_PRESETS = [12, 16, 24, 50];
+const MAX_DECK_SIZE = 100;
+const MIN_DECK_SIZE = 4;
 const DYNAMIC_RESOLVE_CACHE = new Map();
 
 const MATCH_STRINGS = {
@@ -22,16 +29,17 @@ const MATCH_STRINGS = {
     packAll: 'Mix Total',
     packAllSub: 'Le meilleur des deux mondes',
     step2: '2. Ambiance / Genres (optionnel)',
-    genreAll: 'Tous les genres',
-    step3: '3. Nombre de titres',
-    size12: '12 · Express',
-    size16: '16 · Classique',
-    size20: '20 · Grand choix',
+    genreAll: 'Réinitialiser',
+    genreHint: '1 clic = Inclure (✓) · 2e clic = Exclure (✕) · 3e clic = Retirer',
+    logicOr: 'OU (au moins un)',
+    logicAnd: 'ET (tous obligatoires)',
+    step3: '3. Taille du deck (4 à 100)',
+    sizeCustom: 'Perso',
     step4: '4. Ton prénom ou pseudo (optionnel)',
     namePh: 'Ex. Alex, Sam, Chloé...',
-    startBtn: 'Lancer les swipes →',
-    poolReady: (n) => `${n} œuvres disponibles pour ce filtre`,
-    poolTooSmall: 'Pas assez d\'œuvres pour cette combinaison de genres, essaie d\'en décocher un.',
+    startBtn: (n) => `Lancer ${n} swipes →`,
+    poolReady: (n, req) => (n < req ? `${n} œuvres trouvées (le deck sera ajusté à ${n})` : `${n} œuvres disponibles pour ce filtre`),
+    poolTooSmall: 'Moins de 4 œuvres pour cette combinaison de genres, assouplis un filtre ou passe en mode OU.',
     swipeOf: (cur, tot) => `Carte ${cur} / ${tot}`,
     yesCount: (n) => `${n} Oui`,
     stampYes: 'OUI ❤️',
@@ -92,16 +100,17 @@ const MATCH_STRINGS = {
     packAll: 'Full Mix',
     packAllSub: 'Best of both worlds',
     step2: '2. Mood / Genres (optional)',
-    genreAll: 'All genres',
-    step3: '3. Deck size',
-    size12: '12 · Quick',
-    size16: '16 · Classic',
-    size20: '20 · Deep dive',
+    genreAll: 'Reset',
+    genreHint: '1st click = Include (✓) · 2nd click = Exclude (✕) · 3rd click = Clear',
+    logicOr: 'OR (any match)',
+    logicAnd: 'AND (must match all)',
+    step3: '3. Deck size (4 to 100)',
+    sizeCustom: 'Custom',
     step4: '4. Your name or nickname (optional)',
     namePh: 'e.g. Alex, Sam, Chloe...',
-    startBtn: 'Start Swiping →',
-    poolReady: (n) => `${n} titles available for this filter`,
-    poolTooSmall: 'Not enough titles for that genre combination, try unselecting one.',
+    startBtn: (n) => `Start ${n} Swipes →`,
+    poolReady: (n, req) => (n < req ? `${n} titles found (deck will adjust to ${n})` : `${n} titles available for this filter`),
+    poolTooSmall: 'Fewer than 4 titles match that genre combination, relax a filter or switch to OR mode.',
     swipeOf: (cur, tot) => `Card ${cur} / ${tot}`,
     yesCount: (n) => `${n} Yes`,
     stampYes: 'YES ❤️',
@@ -216,42 +225,46 @@ async function resolveDeckByIds(ids) {
   });
 
   if (missingAlIds.length) {
-    try {
-      const query = `query ($ids: [Int]) { Page(perPage: 30) { media(id_in: $ids) { id title { english romaji } seasonYear format episodes averageScore popularity genres description(asHtml: false) coverImage { extraLarge large color } studios(isMain: true) { nodes { name } } } } }`;
-      const res = await fetch('https://graphql.anilist.co', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query, variables: { ids: missingAlIds } })
-      });
-      if (res.ok) {
-        const json = await res.json();
-        (json?.data?.Page?.media || []).forEach((m) => {
-          const title = m.title?.english || m.title?.romaji || 'Unknown';
-          const rawDesc = String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-          const pitch = rawDesc.length > 165 ? rawDesc.slice(0, 160).replace(/\s+\S*$/, '') + '...' : rawDesc;
-          DYNAMIC_RESOLVE_CACHE.set(`al_${m.id}`, {
-            id: `al_${m.id}`,
-            title,
-            anilistId: m.id,
-            year: m.seasonYear || 2020,
-            format: m.format || 'TV',
-            length: m.episodes || 12,
-            creator: m.studios?.nodes?.[0]?.name || 'Anime Studio',
-            score: Number(((m.averageScore || 75) / 10).toFixed(1)),
-            members: m.popularity || 50000,
-            genres: (m.genres || []).slice(0, 3),
-            color: m.coverImage?.color || '#1e293b',
-            coverUrl: m.coverImage?.extraLarge || m.coverImage?.large || '',
-            clue: { fr: pitch, en: pitch }
-          });
+    // Batch AniList requests in chunks of 50 so even 100-card decks resolve cleanly
+    for (let i = 0; i < missingAlIds.length; i += 50) {
+      const chunk = missingAlIds.slice(i, i + 50);
+      try {
+        const query = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id title { english romaji } seasonYear format episodes averageScore popularity genres description(asHtml: false) coverImage { extraLarge large color } studios(isMain: true) { nodes { name } } } } }`;
+        const res = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ query, variables: { ids: chunk } })
         });
-      }
-    } catch {}
+        if (res.ok) {
+          const json = await res.json();
+          (json?.data?.Page?.media || []).forEach((m) => {
+            const title = m.title?.english || m.title?.romaji || 'Unknown';
+            const rawDesc = String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            const pitch = rawDesc.length > 165 ? rawDesc.slice(0, 160).replace(/\s+\S*$/, '') + '...' : rawDesc;
+            DYNAMIC_RESOLVE_CACHE.set(`al_${m.id}`, {
+              id: `al_${m.id}`,
+              title,
+              anilistId: m.id,
+              year: m.seasonYear || 2020,
+              format: m.format || 'TV',
+              length: m.episodes || 12,
+              creator: m.studios?.nodes?.[0]?.name || 'Anime Studio',
+              score: Number(((m.averageScore || 75) / 10).toFixed(1)),
+              members: m.popularity || 50000,
+              genres: (m.genres || []).slice(0, 3),
+              color: m.coverImage?.color || '#1e293b',
+              coverUrl: m.coverImage?.extraLarge || m.coverImage?.large || '',
+              clue: { fr: pitch, en: pitch }
+            });
+          });
+        }
+      } catch {}
+    }
   }
 
   if (missingTvIds.length) {
     await Promise.all(
-      missingTvIds.slice(0, 24).map(async (tvId) => {
+      missingTvIds.slice(0, 50).map(async (tvId) => {
         try {
           const res = await fetch(`https://api.tvmaze.com/shows/${tvId}`);
           if (!res.ok) return;
@@ -305,7 +318,9 @@ export function createMatchController(showToast) {
 
   let phase = 'setup'; // 'setup' | 'loading' | 'invite' | 'couch' | 'swiping' | 'share' | 'results' | 'error'
   let pack = 'all'; // 'anime' | 'screen' | 'all'
-  let selectedGenres = new Set();
+  let includedGenres = new Set();
+  let excludedGenres = new Set();
+  let genreMode = 'or'; // 'or' | 'and'
   let deckSize = 16;
   let hostName = '';
   let guestName = '';
@@ -337,37 +352,45 @@ export function createMatchController(showToast) {
       return !id.startsWith('pers_') && it.title;
     });
 
-    if (!selectedGenres.size) return portable;
-    return portable.filter((it) => (it.genres || []).some((g) => selectedGenres.has(g)));
+    return portable.filter((it) => {
+      const itemGenres = (it.genres || []).map((g) => String(g).toLowerCase());
+      // Strict exclusion: drop if it matches ANY excluded genre
+      for (const ex of excludedGenres) {
+        if (itemGenres.includes(ex.toLowerCase())) return false;
+      }
+      // Inclusion: AND (must contain all) or OR (must contain at least one)
+      if (includedGenres.size > 0) {
+        const incArr = [...includedGenres];
+        if (genreMode === 'and') {
+          return incArr.every((inc) => itemGenres.includes(inc.toLowerCase()));
+        }
+        return incArr.some((inc) => itemGenres.includes(inc.toLowerCase()));
+      }
+      return true;
+    });
   }
 
   function buildDeck() {
     const pool = getFilteredPool();
-    // Prioritize higher-quality & recognizable entries mixed with fresh gems
+    const targetCount = Math.max(MIN_DECK_SIZE, Math.min(MAX_DECK_SIZE, Number(deckSize) || 16));
     const shuffled = [...pool];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
-    // Slight preference for items with cover or known catalog so posters load fast
     const withCover = shuffled.filter((it) => getItemCover(it) || it.anilistId || it.tvmazeId);
-    const chosen = (withCover.length >= deckSize ? withCover : shuffled).slice(0, deckSize);
+    const chosen = (withCover.length >= targetCount ? withCover : shuffled).slice(0, targetCount);
     return chosen;
   }
 
   function buildShareLink() {
-    let yesMask = 0;
-    let superMask = 0;
-    p1Votes.forEach((v, idx) => {
-      if (v === 'yes' || v === 'super') yesMask |= (1 << idx);
-      if (v === 'super') superMask |= (1 << idx);
-    });
+    // v2 compact vote string ('0'=no, '1'=yes, '2'=super) supports unlimited deck sizes (e.g. 50-100+) with zero bitmask overflow!
+    const voteStr = p1Votes.map((v) => (v === 'super' ? '2' : v === 'yes' ? '1' : '0')).join('');
     const payload = {
-      v: 1,
+      v: 2,
       h: (hostName || '').trim().slice(0, 18),
       ids: deck.map((d) => d.id),
-      y: yesMask,
-      s: superMask
+      r: voteStr
     };
     const token = encodePayload(payload);
     const base = `${window.location.origin}${window.location.pathname}`;
@@ -380,18 +403,26 @@ export function createMatchController(showToast) {
     render();
     try {
       const data = decodePayload(token);
-      if (!data || !Array.isArray(data.ids) || data.ids.length < 2 || data.ids.length > 24) {
+      if (!data || !Array.isArray(data.ids) || data.ids.length < 2 || data.ids.length > MAX_DECK_SIZE) {
         throw new Error('BAD_PAYLOAD');
       }
       hostName = data.h || '';
       const resolved = await resolveDeckByIds(data.ids);
       if (resolved.length < 2) throw new Error('EMPTY_DECK');
       deck = resolved;
-      p1Votes = deck.map((_, idx) => {
-        const isSuper = Boolean((data.s || 0) & (1 << idx));
-        const isYes = Boolean((data.y || 0) & (1 << idx));
-        return isSuper ? 'super' : isYes ? 'yes' : 'no';
-      });
+      if (typeof data.r === 'string') {
+        p1Votes = deck.map((_, idx) => {
+          const ch = data.r[idx];
+          return ch === '2' ? 'super' : ch === '1' ? 'yes' : 'no';
+        });
+      } else {
+        // Backwards compatible with v1 bitmask links
+        p1Votes = deck.map((_, idx) => {
+          const isSuper = Boolean((data.s || 0) & (1 << idx));
+          const isYes = Boolean((data.y || 0) & (1 << idx));
+          return isSuper ? 'super' : isYes ? 'yes' : 'no';
+        });
+      }
       p2Votes = [];
       cursor = 0;
       activePlayer = 2;
@@ -409,7 +440,7 @@ export function createMatchController(showToast) {
 
   function startHostSwiping() {
     const pool = getFilteredPool();
-    if (pool.length < 6) {
+    if (pool.length < MIN_DECK_SIZE) {
       showToast(mt('poolTooSmall'));
       return;
     }
@@ -584,6 +615,11 @@ export function createMatchController(showToast) {
 
   function renderSetup() {
     const avail = getFilteredPool().length;
+    const clampedDeck = Math.max(MIN_DECK_SIZE, Math.min(MAX_DECK_SIZE, Number(deckSize) || 16));
+    const effectiveCount = Math.min(avail, clampedDeck);
+    const hasAnyGenre = includedGenres.size > 0 || excludedGenres.size > 0;
+    const isCustomSize = !DECK_PRESETS.includes(clampedDeck);
+
     return `
       <div class="match-setup-shell">
         <div class="match-step-group">
@@ -608,10 +644,25 @@ export function createMatchController(showToast) {
         </div>
 
         <div class="match-step-group">
-          <div class="match-step-label"><span>${mt('step2')}</span></div>
+          <div class="match-step-label">
+            <span>${mt('step2')}</span>
+            <div class="match-logic-row">
+              <div class="match-logic-toggle" role="group" aria-label="Genre match logic">
+                <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-m-logic="or">${mt('logicOr')}</button>
+                <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-m-logic="and">${mt('logicAnd')}</button>
+              </div>
+              ${hasAnyGenre ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-m-genre="RESET">${mt('genreAll')}</button>` : ''}
+            </div>
+          </div>
+          <div class="match-filter-hint">${mt('genreHint')}</div>
           <div class="match-chips-row">
-            <button type="button" class="match-chip ${selectedGenres.size === 0 ? 'active' : ''}" data-m-genre="ALL">${mt('genreAll')}</button>
-            ${GENRE_FILTERS.map((g) => `<button type="button" class="match-chip ${selectedGenres.has(g) ? 'active' : ''}" data-m-genre="${g}">${g}</button>`).join('')}
+            ${GENRE_FILTERS.map((g) => {
+              const isInc = includedGenres.has(g);
+              const isExc = excludedGenres.has(g);
+              const cls = isInc ? 'included' : isExc ? 'excluded' : '';
+              const prefix = isInc ? '✓ ' : isExc ? '✕ ' : '';
+              return `<button type="button" class="match-chip ${cls}" data-m-genre="${g}">${prefix}${g}</button>`;
+            }).join('')}
           </div>
         </div>
 
@@ -619,9 +670,11 @@ export function createMatchController(showToast) {
           <div class="match-step-group" style="margin-bottom:0;">
             <div class="match-step-label"><span>${mt('step3')}</span></div>
             <div class="match-size-pills">
-              <button type="button" class="match-size-btn ${deckSize === 12 ? 'active' : ''}" data-m-size="12">${mt('size12')}</button>
-              <button type="button" class="match-size-btn ${deckSize === 16 ? 'active' : ''}" data-m-size="16">${mt('size16')}</button>
-              <button type="button" class="match-size-btn ${deckSize === 20 ? 'active' : ''}" data-m-size="20">${mt('size20')}</button>
+              ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
+              <label class="match-size-custom-wrap ${isCustomSize ? 'active' : ''}">
+                <span>${mt('sizeCustom')}</span>
+                <input type="number" id="match-size-input" class="match-size-custom-input" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
+              </label>
             </div>
           </div>
 
@@ -632,10 +685,10 @@ export function createMatchController(showToast) {
         </div>
 
         <div class="match-setup-footer">
-          <span style="font-size:0.84rem;color:${avail < 6 ? '#fca5a5' : 'var(--text-secondary)'};">
-            ${avail < 6 ? mt('poolTooSmall') : mt('poolReady', avail)}
+          <span style="font-size:0.84rem;color:${avail < MIN_DECK_SIZE ? '#fca5a5' : 'var(--text-secondary)'};">
+            ${avail < MIN_DECK_SIZE ? mt('poolTooSmall') : mt('poolReady', avail, clampedDeck)}
           </span>
-          <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < 6 ? 'disabled' : ''}>${mt('startBtn')}</button>
+          <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < MIN_DECK_SIZE ? 'disabled' : ''}>${mt('startBtn', effectiveCount)}</button>
         </div>
       </div>
     `;
@@ -892,6 +945,30 @@ export function createMatchController(showToast) {
     const hIn = root.querySelector('#match-host-input');
     if (hIn) hIn.addEventListener('input', (e) => { hostName = e.target.value; });
 
+    const szIn = root.querySelector('#match-size-input');
+    if (szIn) {
+      szIn.addEventListener('input', (e) => {
+        const raw = Number(e.target.value);
+        if (Number.isFinite(raw) && raw >= 1) {
+          deckSize = Math.max(MIN_DECK_SIZE, Math.min(MAX_DECK_SIZE, Math.round(raw)));
+          const startBtn = root.querySelector('[data-m-start]');
+          const avail = getFilteredPool().length;
+          if (startBtn && avail >= MIN_DECK_SIZE) {
+            startBtn.textContent = mt('startBtn', Math.min(avail, deckSize));
+          }
+          root.querySelectorAll('[data-m-size]').forEach((b) => {
+            b.classList.toggle('active', Number(b.getAttribute('data-m-size')) === deckSize);
+          });
+          szIn.closest('.match-size-custom-wrap')?.classList.toggle('active', !DECK_PRESETS.includes(deckSize));
+        }
+      });
+      szIn.addEventListener('blur', () => {
+        const clamped = Math.max(MIN_DECK_SIZE, Math.min(MAX_DECK_SIZE, Number(szIn.value) || 16));
+        deckSize = clamped;
+        render();
+      });
+    }
+
     const gIn = root.querySelector('#match-guest-input');
     if (gIn) gIn.addEventListener('input', (e) => { guestName = e.target.value; });
 
@@ -917,12 +994,30 @@ export function createMatchController(showToast) {
         return;
       }
 
+      const logicBtn = e.target.closest('[data-m-logic]');
+      if (logicBtn) {
+        genreMode = logicBtn.getAttribute('data-m-logic') === 'and' ? 'and' : 'or';
+        render();
+        return;
+      }
+
       const genreBtn = e.target.closest('[data-m-genre]');
       if (genreBtn) {
         const g = genreBtn.getAttribute('data-m-genre');
-        if (g === 'ALL') selectedGenres.clear();
-        else if (selectedGenres.has(g)) selectedGenres.delete(g);
-        else selectedGenres.add(g);
+        if (g === 'RESET') {
+          includedGenres.clear();
+          excludedGenres.clear();
+        } else if (includedGenres.has(g)) {
+          // 2nd click: Include -> Exclude
+          includedGenres.delete(g);
+          excludedGenres.add(g);
+        } else if (excludedGenres.has(g)) {
+          // 3rd click: Exclude -> Neutral
+          excludedGenres.delete(g);
+        } else {
+          // 1st click: Neutral -> Include
+          includedGenres.add(g);
+        }
         render();
         return;
       }

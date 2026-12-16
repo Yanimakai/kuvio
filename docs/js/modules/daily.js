@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=8';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=9';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=8';
+} from '../../data/universe-engine.js?v=9';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,8 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=8';
-import { getLang } from '../i18n.js?v=8';
+} from '../../data/pool-engine.js?v=9';
+import { getLang } from '../i18n.js?v=9';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
 const SAVE_PREFIX = 'kuvio_daily_state_v6_';
