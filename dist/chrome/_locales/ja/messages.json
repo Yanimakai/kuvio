@@ -1,14 +1,14 @@
 {
     "extName":  {
-                    "message":  "Manga Tracker：漫画・アニメ・映画・ドラマ記録"
+                    "message":  "Kuvio：漫画・Webtoon・アニメ・映画・ドラマ記録"
                 },
     "extShortName":  {
-                         "message":  "Manga Tracker"
+                         "message":  "Kuvio"
                      },
     "extDesc":  {
                     "message":  "漫画、ウェブトゥーン、ラノベ、アニメ、映画、ドラマ、YouTube再生リストの進捗を自動保存。AniList/MAL/Trakt連携対応。"
                 },
     "cmdOpen":  {
-                    "message":  "Manga Tracker を開く"
+                    "message":  "Kuvio を開く"
                 }
 }

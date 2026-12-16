@@ -1,14 +1,14 @@
 {
     "extName":  {
-                    "message":  "Manga Tracker：漫画、动漫、电影与剧集追踪"
+                    "message":  "Kuvio：漫画、Webtoon、动漫、电影与剧集追踪"
                 },
     "extShortName":  {
-                         "message":  "Manga Tracker"
+                         "message":  "Kuvio"
                      },
     "extDesc":  {
                     "message":  "自动记录漫画、Webtoon、轻小说、动漫、电影、剧集与 YouTube 播放列表进度。支持 AniList/MAL/Trakt 同步与影院模式。"
                 },
     "cmdOpen":  {
-                    "message":  "打开 Manga Tracker"
+                    "message":  "打开 Kuvio"
                 }
 }

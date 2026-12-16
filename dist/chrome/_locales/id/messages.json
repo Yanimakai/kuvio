@@ -1,14 +1,14 @@
 {
     "extName":  {
-                    "message":  "Manga Tracker: Manga, Anime, Film \u0026 Serial"
+                    "message":  "Kuvio: Pelacak Manga, Webtoon, Anime \u0026 Film"
                 },
     "extShortName":  {
-                         "message":  "Manga Tracker"
+                         "message":  "Kuvio"
                      },
     "extDesc":  {
                     "message":  "Simpan otomatis progres manga, webtoon, anime, film, serial, buku \u0026 playlist YouTube. Sinkron AniList/MAL/Trakt \u0026 Mode Bioskop."
                 },
     "cmdOpen":  {
-                    "message":  "Buka Manga Tracker"
+                    "message":  "Buka Kuvio"
                 }
 }

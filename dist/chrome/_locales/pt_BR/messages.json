@@ -1,14 +1,14 @@
 {
     "extName":  {
-                    "message":  "Manga Tracker: Mangá, Anime, Filmes e Séries"
+                    "message":  "Kuvio: Mangá, Webtoon, Anime, Filmes e Séries"
                 },
     "extShortName":  {
-                         "message":  "Manga Tracker"
+                         "message":  "Kuvio"
                      },
     "extDesc":  {
                     "message":  "Salve automaticamente mangá, webtoon, anime, filmes, séries, livros e playlists do YouTube. Sync AniList/MAL/Trakt."
                 },
     "cmdOpen":  {
-                    "message":  "Abrir Manga Tracker"
+                    "message":  "Abrir Kuvio"
                 }
 }

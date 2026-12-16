@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manga & Webtoon Tracker</title>
+  <title>Kuvio</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -30,7 +30,7 @@
             </defs>
           </svg>
         </span>
-        <h1>Manga Tracker</h1>
+        <h1>Kuvio</h1>
         <span id="count-badge" class="badge">0</span>
       </div>
       <div class="header-utils">
@@ -680,10 +680,20 @@
         </label>
       </div>
 
-      <div class="settings-card">
+      <div class="settings-card settings-links-card">
         <button id="btn-open-welcome" class="btn-secondary" type="button" style="width: 100%;" data-i18n="settingsOpenWelcome">
           Open welcome guide
         </button>
+        <a id="link-support-kofi" class="btn-support-kofi" href="https://ko-fi.com/yanimakai" target="_blank" rel="noopener noreferrer">
+          <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
+            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
+            <line x1="6" y1="2" x2="6" y2="4"/>
+            <line x1="10" y1="2" x2="10" y2="4"/>
+            <line x1="14" y1="2" x2="14" y2="4"/>
+          </svg>
+          <span data-i18n="settingsSupportKofi">Support Kuvio (Ko-fi)</span>
+        </a>
       </div>
 
       <div class="settings-card danger-card">
@@ -693,9 +703,10 @@
       </div>
 
       <p class="settings-credits">
-        <span data-i18n="settingsCreditsPrefix">Metadata:</span> <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>
-        &amp;
-        <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVMaze</a>
+        <span data-i18n="settingsCreditsPrefix">Metadata:</span> <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a> ·
+        <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVMaze</a> ·
+        <a href="https://www.imdb.com" target="_blank" rel="noopener noreferrer">IMDb</a> ·
+        <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a>
       </p>
     </div>
 
@@ -788,7 +799,6 @@
         <div id="auth-logged-in" class="cloud-auth-box hidden">
           <div class="cloud-user-row">
             <span id="auth-user-email" class="cloud-user-email"></span>
-            <span id="auth-plan-badge" class="cloud-plan-badge">FREE</span>
           </div>
           <div id="auth-sync-status" class="cloud-sync-status" data-i18n="cloudNeverSynced">Never synced</div>
           <div class="cloud-btn-row">

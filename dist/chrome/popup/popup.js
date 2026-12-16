@@ -5825,7 +5825,6 @@ const authPasswordInput = document.getElementById('auth-password');
 const btnAuthSignIn = document.getElementById('btn-auth-signin');
 const btnAuthSignUp = document.getElementById('btn-auth-signup');
 const authUserEmail = document.getElementById('auth-user-email');
-const authPlanBadge = document.getElementById('auth-plan-badge');
 const authSyncStatus = document.getElementById('auth-sync-status');
 const btnSyncNow = document.getElementById('btn-sync-now');
 const btnAuthSignOut = document.getElementById('btn-auth-signout');
@@ -5844,10 +5843,6 @@ async function refreshAuthUI() {
       authLoggedOutBox.classList.add('hidden');
       authLoggedInBox.classList.remove('hidden');
       authUserEmail.textContent = res.email || '';
-
-      const isPro = res.plan === 'pro';
-      authPlanBadge.textContent = isPro ? 'PRO' : 'FREE';
-      authPlanBadge.classList.toggle('pro', isPro);
 
       if (res.lastError) {
         authSyncStatus.textContent = `${t('cloudErrorPrefix')} ${res.lastError}`;

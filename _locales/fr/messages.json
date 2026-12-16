@@ -1,14 +1,14 @@
 {
     "extName":  {
-                    "message":  "Manga Tracker : Manga, Animé, Films \u0026 Séries"
+                    "message":  "Kuvio : Suivi Manga, Animé, Films \u0026 Séries"
                 },
     "extShortName":  {
-                         "message":  "Manga Tracker"
+                         "message":  "Kuvio"
                      },
     "extDesc":  {
                     "message":  "Suivi auto mangas, webtoons, animés, films, séries, livres et playlists YouTube. Synchro AniList/MAL/Trakt, Mode Cinéma."
                 },
     "cmdOpen":  {
-                    "message":  "Ouvrir Manga Tracker"
+                    "message":  "Ouvrir Kuvio"
                 }
 }

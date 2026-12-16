@@ -1,14 +1,14 @@
 {
     "extName":  {
-                    "message":  "Manga Tracker: مانغا وأنمي وأفلام ومسلسلات"
+                    "message":  "Kuvio: تتبع المانغا والويبتون والأنمي والأفلام"
                 },
     "extShortName":  {
-                         "message":  "Manga Tracker"
+                         "message":  "Kuvio"
                      },
     "extDesc":  {
                     "message":  "حفظ تلقائي لفصول المانغا والويبتون والأنمي والأفلام والمسلسلات والكتب وقوائم يوتيوب مع مزامنة AniList وMAL وTrakt."
                 },
     "cmdOpen":  {
-                    "message":  "فتح Manga Tracker"
+                    "message":  "فتح Kuvio"
                 }
 }

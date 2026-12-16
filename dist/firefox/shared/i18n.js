@@ -138,7 +138,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Enable access',
     ffPermGranted: 'Website access enabled!',
     resumePillText: 'Continue where you left off',
-    watermark: 'Created with Manga Tracker',
+    watermark: 'Created with Kuvio',
   },
 
   fr: {
@@ -266,7 +266,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Autoriser',
     ffPermGranted: 'Accès aux sites activé !',
     resumePillText: "Reprendre où tu t'es arrêté",
-    watermark: 'Créé avec Manga Tracker',
+    watermark: 'Créé avec Kuvio',
   },
 
   zh: {
@@ -394,7 +394,7 @@ export const TRANSLATIONS = {
     ffPermBtn: '立即授权',
     ffPermGranted: '网站权限已开启！',
     resumePillText: '继续上次位置',
-    watermark: '由 Manga Tracker 生成',
+    watermark: '由 Kuvio 生成',
   },
 
   es: {
@@ -522,7 +522,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Permitir',
     ffPermGranted: '¡Acceso a sitios activado!',
     resumePillText: 'Continuar donde lo dejaste',
-    watermark: 'Creado con Manga Tracker',
+    watermark: 'Creado con Kuvio',
   },
 
   ar: {
@@ -650,7 +650,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'سماح',
     ffPermGranted: 'تم تفعيل الوصول إلى المواقع!',
     resumePillText: 'المتابعة من حيث توقفت',
-    watermark: 'تم الإنشاء بواسطة Manga Tracker',
+    watermark: 'تم الإنشاء بواسطة Kuvio',
   },
 
   pt: {
@@ -778,7 +778,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Permitir',
     ffPermGranted: 'Acesso aos sites ativado!',
     resumePillText: 'Continuar de onde parou',
-    watermark: 'Criado com Manga Tracker',
+    watermark: 'Criado com Kuvio',
   },
 
   id: {
@@ -906,7 +906,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Izinkan',
     ffPermGranted: 'Akses situs web diaktifkan!',
     resumePillText: 'Lanjutkan bacaan terakhir',
-    watermark: 'Dibuat dengan Manga Tracker',
+    watermark: 'Dibuat dengan Kuvio',
   },
 
   ja: {
@@ -1034,7 +1034,7 @@ export const TRANSLATIONS = {
     ffPermBtn: '許可する',
     ffPermGranted: 'サイトへのアクセスを許可しました！',
     resumePillText: '前回の続きから読む',
-    watermark: 'Manga Tracker で作成',
+    watermark: 'Kuvio で作成',
   },
 
   ru: {
@@ -1162,7 +1162,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Разрешить',
     ffPermGranted: 'Доступ к сайтам включён!',
     resumePillText: 'Продолжить с места остановки',
-    watermark: 'Создано в Manga Tracker',
+    watermark: 'Создано в Kuvio',
   },
 
   de: {
@@ -1290,7 +1290,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Erlauben',
     ffPermGranted: 'Website-Zugriff aktiviert!',
     resumePillText: 'Dort weitermachen, wo du aufgehört hast',
-    watermark: 'Erstellt mit Manga Tracker',
+    watermark: 'Erstellt mit Kuvio',
   },
 
   it: {
@@ -1418,7 +1418,7 @@ export const TRANSLATIONS = {
     ffPermBtn: 'Consenti',
     ffPermGranted: 'Accesso ai siti attivato!',
     resumePillText: 'Riprendi da dove avevi lasciato',
-    watermark: 'Creato con Manga Tracker',
+    watermark: 'Creato con Kuvio',
   },
 };
 
@@ -4629,6 +4629,24 @@ const POLISH_10_TRANSLATIONS = {
 };
 
 for (const [lang, entries] of Object.entries(POLISH_10_TRANSLATIONS)) {
+  if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
+}
+
+const KOFI_SUPPORT_TRANSLATIONS = {
+  en: { settingsSupportKofi: 'Support Kuvio (Ko-fi)' },
+  fr: { settingsSupportKofi: 'Soutenir Kuvio (Ko-fi)' },
+  zh: { settingsSupportKofi: '支持 Kuvio (Ko-fi)' },
+  es: { settingsSupportKofi: 'Apoyar a Kuvio (Ko-fi)' },
+  ar: { settingsSupportKofi: 'ادعم Kuvio (Ko-fi)' },
+  pt: { settingsSupportKofi: 'Apoiar o Kuvio (Ko-fi)' },
+  id: { settingsSupportKofi: 'Dukung Kuvio (Ko-fi)' },
+  ja: { settingsSupportKofi: 'Kuvio を応援する (Ko-fi)' },
+  ru: { settingsSupportKofi: 'Поддержать Kuvio (Ko-fi)' },
+  de: { settingsSupportKofi: 'Kuvio unterstützen (Ko-fi)' },
+  it: { settingsSupportKofi: 'Supporta Kuvio (Ko-fi)' },
+};
+
+for (const [lang, entries] of Object.entries(KOFI_SUPPORT_TRANSLATIONS)) {
   if (TRANSLATIONS[lang]) Object.assign(TRANSLATIONS[lang], entries);
 }
 
