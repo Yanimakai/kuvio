@@ -238,8 +238,98 @@ async function lookupCoverForTitle(title, mediaType) {
     const meta = await fetchLightNovelFromAniList(cleanTitle);
     return meta?.coverUrl || null;
   }
+  if (mediaType === 'movie') {
+    const meta = await fetchMovieFromImdb(cleanTitle);
+    return meta?.coverUrl || null;
+  }
+  if (mediaType === 'book') {
+    const meta = await fetchBookFromOpenLibrary(cleanTitle);
+    return meta?.coverUrl || null;
+  }
   const resolved = await resolveMediaWithAniList(cleanTitle);
   return resolved?.coverUrl || null;
+}
+
+/**
+ * Résout un film via le CDN public IMDb (0€ / sans clé API) pour récupérer l'affiche HD officielle.
+ */
+async function fetchMovieFromImdb(rawTitle) {
+  const cleanTitle = String(rawTitle || '').trim();
+  const key = normalizeTitleKey(cleanTitle);
+  if (!key) return null;
+
+  const cacheKey = `movie:${key}`;
+  if (videoMetaCache.has(cacheKey)) return videoMetaCache.get(cacheKey);
+
+  try {
+    const firstChar = /^[a-z0-9]/.test(key) ? key[0] : 'x';
+    const q = encodeURIComponent(cleanTitle.toLowerCase().slice(0, 80));
+    const res = await fetchWithTimeout(
+      `https://v3.sg.media-imdb.com/suggestion/${firstChar}/${q}.json`
+    );
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    const candidates = (json?.d || []).filter(
+      (item) => /^tt\d+$/i.test(String(item?.id || '')) && item?.i?.imageUrl
+    );
+    if (candidates.length === 0) return null;
+
+    const exactMovie = candidates.find(
+      (c) =>
+        ['movie', 'tvMovie'].includes(c.qid) &&
+        normalizeTitleKey(c.l || '') === key
+    );
+    const anyMovie = candidates.find((c) => ['movie', 'tvMovie'].includes(c.qid) || c.q === 'feature');
+    const best = exactMovie || anyMovie || candidates[0];
+
+    // Redimensionne proprement via le CDN Amazon (rapide & net)
+    const rawImg = String(best.i.imageUrl);
+    const coverUrl = rawImg.replace(/\._V1_\.jpg$/i, '._V1_UX360_.jpg');
+
+    const result = {
+      id: `imdb_${best.id}`,
+      title: best.l || cleanTitle,
+      aliases: [cleanTitle],
+      coverUrl,
+    };
+    setVideoMetaCache(cacheKey, result);
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Résout la couverture d'un livre via Open Library (0€ / sans clé API).
+ */
+async function fetchBookFromOpenLibrary(rawTitle) {
+  const cleanTitle = String(rawTitle || '').trim();
+  const key = normalizeTitleKey(cleanTitle);
+  if (!key) return null;
+
+  const cacheKey = `book:${key}`;
+  if (videoMetaCache.has(cacheKey)) return videoMetaCache.get(cacheKey);
+
+  try {
+    const res = await fetchWithTimeout(
+      `https://openlibrary.org/search.json?title=${encodeURIComponent(cleanTitle)}&limit=5`
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const docs = Array.isArray(json?.docs) ? json.docs : [];
+    const withCover = docs.find((d) => Number.isFinite(Number(d?.cover_i)) && Number(d.cover_i) > 0);
+    if (!withCover) return null;
+
+    const result = {
+      title: withCover.title || cleanTitle,
+      coverUrl: `https://covers.openlibrary.org/b/id/${withCover.cover_i}-M.jpg`,
+    };
+    setVideoMetaCache(cacheKey, result);
+    return result;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -495,6 +585,11 @@ async function handlePageDetected(payload) {
         return { status: 'ignored_category' };
       }
 
+      const resolvedBook =
+        existing.coverUrl || existing.customCover || pageCoverUrl
+          ? null
+          : await fetchBookFromOpenLibrary(existing.title);
+
       const updated = await upsertBookmark({
         id: existing.id,
         title: existing.title,
@@ -504,7 +599,7 @@ async function handlePageDetected(payload) {
         aliases: [title],
         coverUrl: existing.customCover
           ? existing.coverUrl
-          : (existing.coverUrl || pageCoverUrl || null),
+          : (existing.coverUrl || pageCoverUrl || resolvedBook?.coverUrl || null),
       });
       await recordReadingActivity({
         bookmarkId: updated.id,
@@ -561,7 +656,7 @@ async function handlePageDetected(payload) {
       aliases: [title],
       coverUrl: existing.customCover
         ? existing.coverUrl
-        : (existing.coverUrl || resolved?.coverUrl || null),
+        : (existing.coverUrl || resolved?.coverUrl || pageCoverUrl || null),
     });
     await recordReadingActivity({
       bookmarkId: updated.id,
@@ -572,12 +667,13 @@ async function handlePageDetected(payload) {
     return { status: 'updated', bookmark: updated };
   }
 
-  // Nouvelle entrée Livre / BD / Comics / Fanfiction (Wattpad, AO3, Goodreads, etc.)
+  // Nouvelle entrée Livre / BD / Comics / Fanfiction (Wattpad, AO3, etc.)
   if (isBook) {
     if (!settings.enabledCategories.includes('book')) {
       return { status: 'ignored_category' };
     }
 
+    const resolvedBook = pageCoverUrl ? null : await fetchBookFromOpenLibrary(title);
     const slug = normalizeTitleKey(title) || 'unknown';
     const bookmark = await upsertBookmark({
       id: `book_${slug}`,
@@ -586,7 +682,7 @@ async function handlePageDetected(payload) {
       url,
       type: 'book',
       aliases: [title],
-      coverUrl: pageCoverUrl || null,
+      coverUrl: pageCoverUrl || resolvedBook?.coverUrl || null,
     });
     await recordReadingActivity({
       bookmarkId: bookmark.id,
@@ -647,7 +743,7 @@ async function handlePageDetected(payload) {
     url,
     type: finalType,
     aliases: resolved?.aliases || [title],
-    coverUrl: resolved?.coverUrl,
+    coverUrl: resolved?.coverUrl || pageCoverUrl || null,
   });
   await recordReadingActivity({
     bookmarkId: bookmark.id,
@@ -721,6 +817,16 @@ async function processVideoProgress(payload) {
   }
 
   const skipExternalTvLookup = data.type === 'movie' || data.type === 'youtube';
+
+  // Pour les films sans affiche (ex. Dashflix, 1waves), récupère l'affiche HD officielle via IMDb
+  if (data.type === 'movie' && (!data.coverUrl && !existing?.customCover)) {
+    const movieMeta = await fetchMovieFromImdb(data.title);
+    if (movieMeta) {
+      if (!existing && movieMeta.id) data.id = movieMeta.id;
+      if (movieMeta.coverUrl) data.coverUrl = movieMeta.coverUrl;
+      data.aliases = [...(data.aliases || []), ...(movieMeta.aliases || [])];
+    }
+  }
 
   if (!skipExternalTvLookup && (!existing || (!data.coverUrl && !existing.customCover))) {
     let meta = null;

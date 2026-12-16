@@ -12,7 +12,7 @@
     /(?:^|\.)(novelfrance|chireads|noveldeglace|xiaowaz|royalroad|novelbin|lightnovelworld|lightnovelpub|lightnovelcave|wuxiaworld|webnovel|scribblehub|novelfull|ranobes|freewebnovel|novelfire|readnovelfull|novelcool|mvlempyr|syosetu|kakuyomu|fenrirtranslations|genesistudio|novelhi|boxnovel|allnovel|novelsonline)\./i;
 
   const BOOK_HOST_RE =
-    /(?:^|\.)(wattpad|archiveofourown|fanfiction|fictionpress|inkitt|quotev|fyctia|atramenta|gutenberg|wikisource|readanybook|readonlinefreebook|bookfrom|readcomiconline|readallcomics|getcomics|tapas|izneo|comicsonline|webcomicsapp|ebooksgratuits|standardebooks|manybooks|globalgreyebooks)\./i;
+    /(?:^|\.)(wattpad|archiveofourown|fanfiction|fictionpress|inkitt|quotev|fyctia|atramenta|gutenberg|wikisource|readanybook|readonlinefreebook|bookfrom|readcomiconline|readallcomics|getcomics|izneo|comicsonline|ebooksgratuits|standardebooks|manybooks|globalgreyebooks)\./i;
 
   const NOISE_PATTERNS = [
     /\s*[-|–—·•:]\s*(scan-manga|mangadex|webtoons?|asura\s*scans?|reaper\s*scans?|flame\s*scans?|lelscans?|japscan|crunchyroll|anime-sama|novelfrance|chireads|royal\s*road|novelbin|wuxiaworld|light\s*novel\s*world|lightnovelpub|scribble\s*hub|novelfull|novelfire|webnovel|novel\s*de\s*glace|ranobes|freewebnovel).*$/i,
@@ -162,13 +162,44 @@
   }
 
   function extractPageCoverUrl() {
+    // 1. Sélecteurs de couvertures dédiés (Wattpad, sites de livres/BD)
+    const domSelectors = [
+      'img[src*="wattpad.com/cover"]',
+      '.story-info__cover img',
+      '.story-cover img',
+      '.cover img',
+      '[class*="book-cover" i] img',
+      '[class*="story-cover" i] img',
+    ];
+    for (const sel of domSelectors) {
+      const el = document.querySelector(sel);
+      const src = (el?.currentSrc || el?.getAttribute('src') || el?.getAttribute('data-src') || '').trim();
+      if (/^https?:\/\//i.test(src) && !/(?:logo|favicon|icon|avatar|default|placeholder)/i.test(src)) {
+        return src;
+      }
+    }
+
+    // 2. Métadonnées og:image / twitter:image
     const raw =
       document.querySelector('meta[property="og:image"]')?.getAttribute('content') ||
       document.querySelector('meta[name="twitter:image"]')?.getAttribute('content') ||
       '';
-    if (!raw || !/^https?:\/\//i.test(raw)) return null;
-    if (/(?:logo|favicon|icon|avatar|default|og-default|placeholder)/i.test(raw)) return null;
-    return raw;
+    if (raw && /^https?:\/\//i.test(raw) && !/(?:logo|favicon|icon|avatar|default|og-default|placeholder)/i.test(raw)) {
+      return raw;
+    }
+
+    // 3. Repli : couverture verticale dans l'en-tête / panneau d'info
+    const imgs = Array.from(document.querySelectorAll('header img, aside img, main img'));
+    for (const img of imgs) {
+      const src = (img.currentSrc || img.src || '').trim();
+      if (!/^https?:\/\//i.test(src) || /(?:logo|favicon|icon|avatar|sprite|banner|ad)/i.test(src)) continue;
+      const r = img.getBoundingClientRect();
+      if (r.width >= 60 && r.height >= 90 && r.width <= 420) {
+        const ratio = r.width / r.height;
+        if (ratio >= 0.5 && ratio <= 0.85) return src;
+      }
+    }
+    return null;
   }
 
   function inferMediaType(text, hostname) {
@@ -189,7 +220,7 @@
       return 'book';
     }
 
-    if (/\b(manhwa|webtoon|webtoons)\b/.test(combined)) return 'manhwa';
+    if (/\b(manhwa|webtoon|webtoons|tapas)\b/.test(combined)) return 'manhwa';
     if (/\b(manhua)\b/.test(combined)) return 'manhua';
 
     if (hasNovelTextBody()) return 'ln';
@@ -428,8 +459,39 @@
       },
     },
     {
+      name: 'tapas',
+      match: (host) => host.includes('tapas.io'),
+      extract: () => {
+        const path = window.location.pathname;
+        if (!/\/episode\/\d+/i.test(path)) return { ignored: true };
+        const seriesEl = document.querySelector(
+          '.series-title, a.title[href*="/series/"], .viewer-header a[href*="/series/"]'
+        );
+        const epEl = document.querySelector('.ep-title, .episode-title, h1');
+        const raw = document.title || '';
+        let title = cleanText(seriesEl?.textContent || '');
+        if (!title) {
+          title = extractTitleFromString(raw.replace(/\s*\|\s*tapas.*$/i, ''));
+        }
+        const chapter =
+          extractChapterFromString(epEl?.textContent || '') ??
+          extractChapterFromString(raw) ??
+          1;
+        if (title && chapter !== null) {
+          return {
+            title,
+            chapter,
+            type: 'manhwa',
+            coverUrl: extractPageCoverUrl(),
+            source: 'rule:tapas',
+          };
+        }
+        return null;
+      },
+    },
+    {
       name: 'comics-bd',
-      match: (host) => /(?:^|\.)(readcomiconline\.|tapas\.io|izneo\.com|getcomics\.)/i.test(host),
+      match: (host) => /(?:^|\.)(readcomiconline\.|readallcomics\.|izneo\.com|getcomics\.)/i.test(host),
       extract: () => {
         const path = window.location.pathname;
         if (!/(episode|issue|chapter|chapitre|comic|read|ep)/i.test(path + window.location.search)) {
