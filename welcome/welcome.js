@@ -548,10 +548,10 @@ async function persistSelection() {
 }
 
 async function init() {
-  for (const [code, label] of Object.entries(LANGUAGES)) {
+  for (const lang of LANGUAGES) {
     const opt = document.createElement('option');
-    opt.value = code;
-    opt.textContent = label;
+    opt.value = lang.code;
+    opt.textContent = lang.label;
     langSelect.appendChild(opt);
   }
 
