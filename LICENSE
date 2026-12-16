@@ -1,0 +1,19 @@
+Copyright (c) 2026 Yanimakai (Kuvio). All rights reserved.
+
+This repository is made public for transparency, privacy verification, and
+community bug reporting.
+
+Unless explicitly permitted in writing by the copyright holder, you may NOT:
+- Copy, fork for redistribution, modify, or create derivative works of this
+  software or its visual assets.
+- Package, publish, or distribute this extension (in whole or in part) on any
+  browser add-on store, website, or third-party platform.
+- Use the Kuvio name, icon, branding, or store artwork in any other project.
+
+You MAY:
+- Inspect the source code to verify how Kuvio handles local data and browser
+  permissions.
+- Open bug reports or feature requests through GitHub Issues.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED.
