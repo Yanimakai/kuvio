@@ -55,7 +55,7 @@ export const STRINGS = {
 
     cardDailyBadge: 'Disponible · Jouer maintenant',
     cardDailyTitle: 'Kuvio Daily',
-    cardDailyDesc: 'Défi quotidien façon Loldle (indices progressifs, colonnes vert/orange), Cover floutée et mode infini « Plus ou Moins » sur le nombre de membres et notes.',
+    cardDailyDesc: '5 mini-jeux quotidiens : Perso du Jour (50+ univers ou ta liste), Timeline, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD.',
     cardDailyCta: 'Lancer le défi du jour →',
 
     cardMatchBadge: 'Phase 3 · À deux par lien',
@@ -200,7 +200,7 @@ export const STRINGS = {
 
     cardDailyBadge: 'Live · Play now',
     cardDailyTitle: 'Kuvio Daily',
-    cardDailyDesc: 'Loldle-style daily guessing game with progressive clues and color tiles, Blur Cover Reveal, plus an endless Higher or Lower duel on community members and ratings.',
+    cardDailyDesc: '5 daily mini-games: Character of the Day (50+ universes or your own list), Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal.',
     cardDailyCta: 'Play today\'s challenge →',
 
     cardMatchBadge: 'Phase 3 · 2-Player Link',

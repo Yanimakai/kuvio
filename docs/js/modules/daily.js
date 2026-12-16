@@ -1,18 +1,14 @@
-// Kuvio Daily — Phase 2 Master Engine v5 (7 Complete Studio Mini-Games)
-// 1) Classic (Loldle Works)  2) Personnage du Jour (Daily Anime/Manga Universe)  3) Timeline
-// 4) NoteGuessr (5-Round / 5000 pts)  5) Blur Cover  6) Citation (110+ Quotes)  7) Higher or Lower
+// Kuvio Daily — Phase 2 Master Engine v6 (5 Zero-Filler Studio Mini-Games)
+// 1) Perso du Jour (50+ Anime/Manga Universes + My List)   2) Timeline (3 Lives)
+// 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
+// 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=5';
-import {
-  getQuoteCharactersByPack,
-  getCharPortrait,
-  hydrateCharacterPortraits
-} from '../../data/characters-catalog.js?v=5';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=6';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=5';
+} from '../../data/universe-engine.js?v=6';
 import {
   getMasterPool,
   getPoolStatus,
@@ -25,29 +21,27 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=5';
-import { getLang } from '../i18n.js?v=5';
+} from '../../data/pool-engine.js?v=6';
+import { getLang } from '../i18n.js?v=6';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
-const SAVE_PREFIX = 'kuvio_daily_state_v5_';
-const STREAK_KEY = 'kuvio_daily_streaks_v5';
-const BEST_KEY = 'kuvio_daily_best_v5';
+const SAVE_PREFIX = 'kuvio_daily_state_v6_';
+const STREAK_KEY = 'kuvio_daily_streaks_v6';
+const BEST_KEY = 'kuvio_daily_best_v6';
 
 const MONTHS_FR = ['', 'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
 const MONTHS_EN = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const DTEXT = {
   fr: {
-    kicker: 'Kuvio Daily · 7 Mini-Jeux',
+    kicker: 'Kuvio Daily · 5 Mini-Jeux',
     title: 'Kuvio Daily',
-    sub: 'Un pool de 1 750+ œuvres (70 tirées au sort chaque jour), un univers Personnage du Jour différent chaque matin, Timeline, NoteGuessr et import de ta liste AniList / MAL / Trakt / IMDb / Kuvio !',
-    modeClassic: 'Classic',
+    sub: 'Un univers Personnage du Jour différent chaque matin, Timeline chronologique, Higher or Lower sur 1 750+ œuvres, NoteGuessr et Cover 12 Tuiles HD. Compatible avec ta propre liste AniList, MAL, Trakt, IMDb ou Kuvio !',
     modeUniverse: 'Perso du Jour',
     modeTimeline: 'Timeline',
-    modeNote: 'NoteGuessr',
-    modeCover: 'Cover Floutée',
-    modeQuote: 'Citation',
     modeHL: 'Higher or Lower',
+    modeNote: 'NoteGuessr',
+    modeCover: 'Cover Tuiles',
     packAnime: 'Animé',
     packManga: 'Manga & Manhwa',
     packScreen: 'Films & Séries',
@@ -56,6 +50,7 @@ const DTEXT = {
     runDaily: 'Défi du jour',
     runPractice: 'Infini',
     newRound: 'Nouvelle manche',
+    randomUniverse: 'Univers aléatoire',
     pool70: (total) => `Pool du jour : 70 / ${total}`,
     poolFull: (total) => `Hardcore : ${total}`,
     poolLoading: (n) => `Chargement (${n}...)`,
@@ -63,20 +58,13 @@ const DTEXT = {
     best: 'Record',
     score: 'Score',
     searchPh: 'Tape le nom d\'une œuvre...',
-    searchCharPh: 'Tape le nom d\'un personnage...',
-    clue1: 'Indice 1 · Mots-clés ADN',
-    clue2: 'Indice 2 · Synopsis caviardé',
-    clue3: 'Indice 3 · Silhouette & Structure',
-    cClue1: 'Indice 1 · Profil & Archétype',
-    cClue2: 'Indice 2 · Contexte de l\'œuvre',
-    cClue3: 'Indice 3 · Univers & Initiale',
+    searchCharPh: 'Tape le nom d\'un personnage de cet univers...',
     uClue1: 'Indice 1 · Bio caviardée',
     uClue2: 'Indice 2 · Portrait flouté',
     uClue3: 'Indice 3 · Structure du nom',
     unlockIn: (n) => `Dans ${n} essai${n > 1 ? 's' : ''}`,
     clickReveal: 'Révéler',
     wordsLbl: (n) => `${n} mot${n > 1 ? 's' : ''}`,
-    colWork: 'Œuvre',
     colChar: 'Personnage',
     colRole: 'Rôle',
     colGender: 'Genre',
@@ -84,18 +72,10 @@ const DTEXT = {
     colBirth: 'Naissance',
     colRank: 'Rang Fans',
     colYear: 'Année',
-    colFormat: 'Format',
-    colOrigin: 'Origine',
-    colEp: 'Épisodes',
-    colCh: 'Chapitres',
-    colLen: 'Durée / Ép.',
-    colCreator: 'Studio / Auteur',
-    colScore: 'Note',
-    colGenres: 'Genres',
     roleMain: 'Principal',
     roleSupp: 'Secondaire',
     legExact: 'Exact',
-    legClose: 'Proche / Partiel',
+    legClose: 'Proche',
     legWrong: 'Différent',
     legArrows: '▲ Plus grand · ▼ Plus petit',
     wonTitle: 'Trouvé !',
@@ -105,9 +85,8 @@ const DTEXT = {
     copiedToast: 'Résultat copié dans le presse-papiers !',
     nextGame: 'Mini-jeu suivant →',
     giveUp: 'Abandonner',
-    blurLevel: (n) => `Flou niveau ${n}/6`,
-    blurClear: 'Affiche révélée !',
-    quotePrompt: 'Qui a prononcé cette réplique culte ?',
+    tilesShown: (n) => `${n} / 12 tuiles révélées`,
+    tilesClear: 'Affiche révélée !',
     uniToday: 'Univers du jour',
     uniPick: 'Univers :',
     uniLoading: 'Chargement des 25 personnages depuis AniList...',
@@ -160,16 +139,14 @@ const DTEXT = {
     extBtn: 'Installer Kuvio'
   },
   en: {
-    kicker: 'Kuvio Daily · 7 Mini-Games',
+    kicker: 'Kuvio Daily · 5 Mini-Games',
     title: 'Kuvio Daily',
-    sub: 'A 1,750+ work pool (70 shuffled daily), a new Character-of-the-Day universe every morning, Timeline, NoteGuessr, and personal list import from AniList / MAL / Trakt / IMDb / Kuvio!',
-    modeClassic: 'Classic',
+    sub: 'A fresh Character-of-the-Day universe every morning, chronological Timeline, Higher or Lower across 1,750+ works, NoteGuessr and 12-Tile HD Cover Reveal. Works with your own AniList, MAL, Trakt, IMDb or Kuvio library!',
     modeUniverse: 'Daily Character',
     modeTimeline: 'Timeline',
-    modeNote: 'NoteGuessr',
-    modeCover: 'Blur Cover',
-    modeQuote: 'Quote',
     modeHL: 'Higher or Lower',
+    modeNote: 'NoteGuessr',
+    modeCover: 'Tile Cover',
     packAnime: 'Anime',
     packManga: 'Manga & Manhwa',
     packScreen: 'Movies & TV',
@@ -178,6 +155,7 @@ const DTEXT = {
     runDaily: 'Daily Puzzle',
     runPractice: 'Endless',
     newRound: 'New Round',
+    randomUniverse: 'Random Universe',
     pool70: (total) => `Today's Pool: 70 / ${total}`,
     poolFull: (total) => `Hardcore: ${total}`,
     poolLoading: (n) => `Loading (${n}...)`,
@@ -185,20 +163,13 @@ const DTEXT = {
     best: 'Best',
     score: 'Score',
     searchPh: 'Type any title...',
-    searchCharPh: 'Type a character name...',
-    clue1: 'Clue 1 · DNA Keywords',
-    clue2: 'Clue 2 · Redacted Synopsis',
-    clue3: 'Clue 3 · Silhouette & Structure',
-    cClue1: 'Clue 1 · Profile & Archetype',
-    cClue2: 'Clue 2 · Work Context',
-    cClue3: 'Clue 3 · Universe & Initial',
+    searchCharPh: 'Type a character from this universe...',
     uClue1: 'Clue 1 · Redacted Bio',
     uClue2: 'Clue 2 · Blurred Portrait',
     uClue3: 'Clue 3 · Name Structure',
     unlockIn: (n) => `In ${n} guess${n > 1 ? 'es' : ''}`,
     clickReveal: 'Reveal',
     wordsLbl: (n) => `${n} word${n > 1 ? 's' : ''}`,
-    colWork: 'Title',
     colChar: 'Character',
     colRole: 'Role',
     colGender: 'Gender',
@@ -206,18 +177,10 @@ const DTEXT = {
     colBirth: 'Birth Month',
     colRank: 'Fan Rank',
     colYear: 'Year',
-    colFormat: 'Format',
-    colOrigin: 'Origin',
-    colEp: 'Episodes',
-    colCh: 'Chapters',
-    colLen: 'Min / Ep.',
-    colCreator: 'Studio / Author',
-    colScore: 'Rating',
-    colGenres: 'Genres',
     roleMain: 'Main',
     roleSupp: 'Supporting',
     legExact: 'Exact',
-    legClose: 'Close / Partial',
+    legClose: 'Close',
     legWrong: 'Miss',
     legArrows: '▲ Higher · ▼ Lower',
     wonTitle: 'Solved!',
@@ -227,9 +190,8 @@ const DTEXT = {
     copiedToast: 'Result copied to clipboard!',
     nextGame: 'Next Mini-Game →',
     giveUp: 'Give Up',
-    blurLevel: (n) => `Blur level ${n}/6`,
-    blurClear: 'Cover revealed!',
-    quotePrompt: 'Who said this iconic quote?',
+    tilesShown: (n) => `${n} / 12 tiles revealed`,
+    tilesClear: 'Cover revealed!',
     uniToday: 'Today\'s Universe',
     uniPick: 'Universe:',
     uniLoading: 'Loading top 25 characters from AniList...',
@@ -364,38 +326,6 @@ function saveBestScore(key, score) {
   } catch {}
 }
 
-function evaluateClassicGuess(guess, target) {
-  const yearDiff = target.year - guess.year;
-  const yearState = yearDiff === 0 ? 'exact' : Math.abs(yearDiff) <= 3 ? 'close' : 'wrong';
-  const yearArrow = yearDiff === 0 ? '' : yearDiff > 0 ? '▲' : '▼';
-
-  const formatState = guess.format === target.format ? 'exact' : 'wrong';
-
-  const lenDiff = target.length - guess.length;
-  const lenTol = Math.max(5, Math.round(target.length * 0.2));
-  const lenState = lenDiff === 0 ? 'exact' : Math.abs(lenDiff) <= lenTol ? 'close' : 'wrong';
-  const lenArrow = lenDiff === 0 ? '' : lenDiff > 0 ? '▲' : '▼';
-
-  const creatorState = guess.creator === target.creator ? 'exact' : 'wrong';
-
-  const scoreDiff = Number((target.score - guess.score).toFixed(1));
-  const scoreState = scoreDiff === 0 ? 'exact' : Math.abs(scoreDiff) <= 0.3 ? 'close' : 'wrong';
-  const scoreArrow = scoreDiff === 0 ? '' : scoreDiff > 0 ? '▲' : '▼';
-
-  const matches = guess.genres.filter((g) => target.genres.includes(g)).length;
-  const genreState = matches === target.genres.length && guess.genres.length === target.genres.length
-    ? 'exact' : matches > 0 ? 'close' : 'wrong';
-
-  return {
-    year: { state: yearState, arrow: yearArrow },
-    format: { state: formatState },
-    length: { state: lenState, arrow: lenArrow },
-    creator: { state: creatorState },
-    score: { state: scoreState, arrow: scoreArrow },
-    genres: { state: genreState }
-  };
-}
-
 function evaluateUniverseCharGuess(guess, target) {
   const roleState = guess.role === target.role ? 'exact' : 'wrong';
   const genderState = guess.gender === target.gender ? 'exact' : 'wrong';
@@ -418,7 +348,6 @@ function evaluateUniverseCharGuess(guess, target) {
     birthArrow = diff === 0 ? '' : diff > 0 ? '▲' : '▼';
   }
 
-  // Popularity rank: #1 is MORE popular than #10 -> if target.rank < guess.rank, target is HIGHER (# closer to 1)
   const rankDiff = guess.rank - target.rank;
   const rankState = rankDiff === 0 ? 'exact' : Math.abs(rankDiff) <= 3 ? 'close' : 'wrong';
   const rankArrow = rankDiff === 0 ? '' : rankDiff > 0 ? '▲' : '▼';
@@ -450,14 +379,28 @@ function renderWorkThumb(item, cls) {
 }
 
 function renderCharThumb(ch, cls) {
-  const url = getCharPortrait(ch);
+  const url = ch.imageUrl || '';
   if (url) return `<div class="${cls}" style="background:${ch.color || '#1e293b'}"><img src="${url}" alt="" loading="lazy" /></div>`;
   return `<div class="${cls}" style="background:${ch.color || '#1e293b'}">${(ch.name || '?').slice(0, 2).toUpperCase()}</div>`;
 }
 
+function getRevealedTileIndices(targetId, wrongCount, finished) {
+  if (finished) return new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  // Deterministic order of 12 tiles starting with interesting interior tiles first!
+  const order = [4, 7, 1, 10, 3, 8, 5, 6, 2, 9, 0, 11];
+  const rng = mulberry32(hashSeed(`kuvio:tiles:${targetId}`));
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const count = Math.min(12, 2 + wrongCount * 2);
+  return new Set(order.slice(0, count));
+}
+
 export function createDailyController(showToast) {
   const root = document.getElementById('route-daily');
-  let mode = 'classic'; // 'classic' | 'universe' | 'timeline' | 'note' | 'cover' | 'quote' | 'hl'
+  // Perso du Jour is now the flagship default mode!
+  let mode = 'universe'; // 'universe' | 'timeline' | 'hl' | 'note' | 'cover'
   let pack = 'anime'; // 'anime' | 'manga' | 'screen' | 'personal' | 'all'
   let runType = 'daily';
   let poolScope = 'deck70';
@@ -480,7 +423,6 @@ export function createDailyController(showToast) {
   let universeError = '';
   let activeUniverseData = null;
 
-  // Game sessions
   const sessions = new Map();
   let hlState = null;
   let tlState = null;
@@ -491,7 +433,6 @@ export function createDailyController(showToast) {
   let countdownTimer = null;
 
   function normalizePackForMode() {
-    if (mode === 'quote' && !['anime', 'manga', 'screen'].includes(pack)) pack = 'anime';
     if (mode === 'universe' && !['anime', 'manga', 'personal'].includes(pack)) pack = 'anime';
     if (mode !== 'hl' && pack === 'all') pack = 'anime';
   }
@@ -514,7 +455,7 @@ export function createDailyController(showToast) {
       if (found) return found;
     }
     const { key } = getUtcDateInfo();
-    const idx = hashSeed(`kuvio:universe:v5:${pack}:${key}`) % list.length;
+    const idx = hashSeed(`kuvio:universe:v6:${pack}:${key}`) % list.length;
     return list[idx];
   }
 
@@ -546,7 +487,6 @@ export function createDailyController(showToast) {
   }
 
   function effectivePackId() {
-    if (mode === 'quote') return `quote_${pack}`;
     if (mode === 'universe') return `uni_${pack}_${activeUniverseData?.anilistId || '0'}`;
     if (pack === 'personal') return `personal_${(personalMeta?.source || 'none').toLowerCase()}_${(personalMeta?.label || '').toLowerCase()}`;
     return `${pack}_${poolScope}`;
@@ -563,11 +503,7 @@ export function createDailyController(showToast) {
   function pickDailyTarget(items) {
     const { key } = getUtcDateInfo();
     const pId = effectivePackId();
-    const idx = hashSeed(`kuvio:v5:${mode}:${pId}:${key}`) % items.length;
-    if (mode === 'cover') {
-      const otherIdx = hashSeed(`kuvio:v5:classic:${pId}:${key}`) % items.length;
-      if (idx === otherIdx && items.length > 1) return items[(idx + 7) % items.length];
-    }
+    const idx = hashSeed(`kuvio:v6:${mode}:${pId}:${key}`) % items.length;
     return items[idx];
   }
 
@@ -583,10 +519,7 @@ export function createDailyController(showToast) {
   }
 
   function loadOrCreateSession(forceNewPractice = false) {
-    let items = [];
-    if (mode === 'quote') items = getQuoteCharactersByPack(pack);
-    else if (mode === 'universe') items = activeUniverseData?.characters || [];
-    else items = getActiveWorkPool();
+    const items = mode === 'universe' ? (activeUniverseData?.characters || []) : getActiveWorkPool();
     if (!items.length) return null;
 
     const sKey = sessionKey();
@@ -603,7 +536,7 @@ export function createDailyController(showToast) {
         const raw = localStorage.getItem(SAVE_PREFIX + sKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          const lookup = mode === 'quote' || mode === 'universe' ? items : (pack === 'personal' ? personalItems : getMasterPool(pack));
+          const lookup = mode === 'universe' ? items : (pack === 'personal' ? personalItems : getMasterPool(pack));
           const target = lookup.find((i) => i.id === parsed.targetId) || pickDailyTarget(items);
           const guesses = (parsed.guessIds || []).map((id) => lookup.find((i) => i.id === id)).filter(Boolean);
           const sess = { target, guesses, won: Boolean(parsed.won), gaveUp: Boolean(parsed.gaveUp), revealedClues: parsed.revealedClues || {}, lastAddedId: null };
@@ -654,7 +587,7 @@ export function createDailyController(showToast) {
       lives: 3,
       score: 0,
       best: getBestScore(`tl_${pack}`),
-      feedback: null, // { ok, text, itemId }
+      feedback: null,
       over: false
     };
     return tlState;
@@ -671,30 +604,22 @@ export function createDailyController(showToast) {
     if (isOk) {
       st.placed.splice(slotIndex, 0, card);
       st.score += 1;
-      if (st.score > st.best) {
-        st.best = st.score;
-        saveBestScore(st.bestKey, st.best);
-      }
+      if (st.score > st.best) { st.best = st.score; saveBestScore(st.bestKey, st.best); }
       st.feedback = { ok: true, text: dt('tlOk', card.title, card.year), itemId: card.id };
     } else {
       st.lives -= 1;
-      // Insert in true chronological slot so player learns!
       let trueIdx = st.placed.findIndex((p) => p.year > card.year);
       if (trueIdx === -1) trueIdx = st.placed.length;
       st.placed.splice(trueIdx, 0, card);
       st.feedback = { ok: false, text: dt('tlBad', card.title, card.year), itemId: card.id };
     }
 
-    if (st.lives <= 0 || !st.deck.length) {
-      st.over = true;
-      st.current = null;
-    } else {
-      st.current = st.deck.shift();
-    }
+    if (st.lives <= 0 || !st.deck.length) { st.over = true; st.current = null; }
+    else st.current = st.deck.shift();
     render();
   }
 
-  // --- NoteGuessr State (5 Rounds / 5000 pts) ---
+  // --- NoteGuessr State ---
   function initNoteGuessr(reset = false) {
     const items = getActiveWorkPool().filter((x) => Number(x.score) >= 5.0 && Number(x.score) <= 10.0);
     if (items.length < 5) return null;
@@ -733,23 +658,15 @@ export function createDailyController(showToast) {
     st.locked = true;
     st.totalScore += pts;
     st.history.push({ item: cur, guess: st.guessVal, actual: cur.score, diff, pts });
-    if (st.idx === 4 && st.totalScore > st.best) {
-      st.best = st.totalScore;
-      saveBestScore(st.bestKey, st.best);
-    }
+    if (st.idx === 4 && st.totalScore > st.best) { st.best = st.totalScore; saveBestScore(st.bestKey, st.best); }
     render();
   }
 
   function nextNoteRound() {
     const st = initNoteGuessr();
     if (!st || !st.locked) return;
-    if (st.idx >= 4) {
-      st.finished = true;
-    } else {
-      st.idx += 1;
-      st.guessVal = 8.0;
-      st.locked = false;
-    }
+    if (st.idx >= 4) st.finished = true;
+    else { st.idx += 1; st.guessVal = 8.0; st.locked = false; }
     render();
   }
 
@@ -785,15 +702,13 @@ export function createDailyController(showToast) {
   function getFilteredOptions(sess) {
     const guessedIds = new Set(sess.guesses.map((g) => g.id));
     const q = searchQuery.trim().toLowerCase();
-    if (mode === 'quote' || mode === 'universe') {
-      const pool = mode === 'quote' ? getQuoteCharactersByPack(pack) : (activeUniverseData?.characters || []);
-      return pool
+    if (mode === 'universe') {
+      return (activeUniverseData?.characters || [])
         .filter((ch) => !guessedIds.has(ch.id))
-        .filter((ch) => !q || ch.name.toLowerCase().includes(q) || (ch.work || '').toLowerCase().includes(q) || (ch.aliases || []).some((a) => a.toLowerCase().includes(q)))
+        .filter((ch) => !q || ch.name.toLowerCase().includes(q) || (ch.aliases || []).some((a) => a.toLowerCase().includes(q)))
         .slice(0, 9);
     }
-    const pool = getActiveWorkPool();
-    return pool
+    return getActiveWorkPool()
       .filter((it) => !guessedIds.has(it.id))
       .filter((it) => !q || it.title.toLowerCase().includes(q) || (it.creator || '').toLowerCase().includes(q) || (it.aliases || []).some((a) => a.toLowerCase().includes(q)))
       .slice(0, 9);
@@ -894,18 +809,10 @@ export function createDailyController(showToast) {
         const sq = (s) => (s === 'exact' ? '🟩' : s === 'close' ? '🟧' : '🟥');
         return [ev.role.state, ev.gender.state, ev.age.state, ev.birth.state, ev.rank.state].map(sq).join('');
       });
-      return `Kuvio Character #${dayNum} (${activeUniverseData?.title || ''})\n${sess.won ? `${sess.guesses.length} tries` : '🏳️'}\n${rows.join('\n')}\n${url}`;
-    }
-    if (mode === 'classic') {
-      const rows = [...sess.guesses].reverse().map((g) => {
-        const ev = evaluateClassicGuess(g, sess.target);
-        const sq = (s) => (s === 'exact' ? '🟩' : s === 'close' ? '🟧' : '🟥');
-        return [ev.year.state, ev.format.state, ev.length.state, ev.creator.state, ev.score.state, ev.genres.state].map(sq).join('');
-      });
-      return `Kuvio Daily #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} tries` : '🏳️'}\n${rows.join('\n')}\n${url}`;
+      return `Kuvio Daily Character #${dayNum} (${activeUniverseData?.title || ''})\n${sess.won ? `${sess.guesses.length} tries` : '🏳️'}\n${rows.join('\n')}\n${url}`;
     }
     const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
-    return `Kuvio ${mode === 'quote' ? 'Quote' : 'Cover'} #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} tries ${bar}` : '🏳️'}\n${url}`;
+    return `Kuvio Tile Cover #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} tries ${bar}` : '🏳️'}\n${url}`;
   }
 
   function copyShare(text) {
@@ -915,7 +822,7 @@ export function createDailyController(showToast) {
   }
 
   function renderPersonalBar() {
-    if (pack !== 'personal' || mode === 'quote') return '';
+    if (pack !== 'personal') return '';
     if (!trackerEditing && personalMeta && personalItems.length) {
       return `
         <div class="tracker-bar">
@@ -996,9 +903,9 @@ export function createDailyController(showToast) {
   }
 
   function renderVictoryBanner(sess) {
-    const order = ['classic', 'universe', 'timeline', 'note', 'cover', 'quote', 'hl'];
+    const order = ['universe', 'timeline', 'hl', 'note', 'cover'];
     const nextMode = order[(order.indexOf(mode) + 1) % order.length];
-    const isChar = mode === 'quote' || mode === 'universe';
+    const isChar = mode === 'universe';
     const title = isChar ? sess.target.name : sess.target.title;
     const meta = isChar ? sess.target.work : `${sess.target.year} · ${sess.target.creator} · ⭐ ${sess.target.score.toFixed(1)}`;
     const thumb = isChar ? renderCharThumb(sess.target, 'daily-victory-cover') : renderWorkThumb(sess.target, 'daily-victory-cover');
@@ -1022,71 +929,7 @@ export function createDailyController(showToast) {
     `;
   }
 
-  // --- MODE 1: CLASSIC WORKS ---
-  function renderClassic(sess) {
-    if (!sess) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
-    const tries = sess.guesses.length;
-    const finished = sess.won || sess.gaveUp;
-    const isMangaLike = pack === 'manga' || (pack === 'personal' && personalMeta?.mediaType === 'MANGA');
-    const colFormat = isMangaLike ? dt('colOrigin') : dt('colFormat');
-    const colLength = isMangaLike ? dt('colCh') : pack === 'screen' ? dt('colLen') : dt('colEp');
-    const lang = getLang();
-
-    const c1U = tries >= 2 || finished, c2U = tries >= 4 || finished, c3U = tries >= 6 || finished;
-    const c1R = Boolean(sess.revealedClues.c1) || finished, c2R = Boolean(sess.revealedClues.c2) || finished, c3R = Boolean(sess.revealedClues.c3) || finished;
-    const dnaTags = (sess.target.dnaTags?.length) ? sess.target.dnaTags : (sess.target.genres || []).slice(0, 3);
-    const synopsisText = sess.target.redacted || sess.target.clue?.[lang] || sess.target.clue?.en || '';
-    const coverUrl = getCachedCover(sess.target);
-    const opts = !finished ? getFilteredOptions(sess) : [];
-
-    return `
-      ${finished ? renderVictoryBanner(sess) : ''}
-      <div class="clues-bar">
-        <button type="button" class="clue-card ${c1U ? 'unlocked' : ''} ${c1R ? 'revealed' : ''}" data-clue="c1" ${!c1U ? 'disabled' : ''}>
-          <div class="clue-head"><span>${dt('clue1')}</span><span>${c1R ? '✓' : c1U ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
-          ${c1R ? `<div class="clue-dna-tags">${dnaTags.map((tg) => `<span class="clue-dna-chip">${tg}</span>`).join('')}</div>` : ''}
-        </button>
-        <button type="button" class="clue-card ${c2U ? 'unlocked' : ''} ${c2R ? 'revealed' : ''}" data-clue="c2" ${!c2U ? 'disabled' : ''}>
-          <div class="clue-head"><span>${dt('clue2')}</span><span>${c2R ? '✓' : c2U ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
-          ${c2R ? `<div class="clue-text">${formatRedactedHtml(synopsisText)}</div>` : ''}
-        </button>
-        <button type="button" class="clue-card ${c3U ? 'unlocked' : ''} ${c3R ? 'revealed' : ''}" data-clue="c3" ${!c3U ? 'disabled' : ''}>
-          <div class="clue-head"><span>${dt('clue3')}</span><span>${c3R ? '✓' : c3U ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
-          ${c3R ? `<div class="clue-blur-row">${coverUrl ? `<div class="clue-blur-thumb"><img src="${coverUrl}" alt="" /></div>` : ''}<div class="clue-text" style="margin-top:0;font-family:var(--font-mono);color:var(--amber-300);">${structureHint(sess.target.title)}</div></div>` : ''}
-        </button>
-      </div>
-      ${!finished ? renderSearchBox(opts, false) : ''}
-      ${sess.guesses.length > 0 ? `
-        <div class="loldle-scroll"><div class="loldle-grid">
-          <div class="loldle-head">
-            <span>${dt('colWork')}</span><span>${dt('colYear')}</span><span>${colFormat}</span><span>${colLength}</span><span>${dt('colCreator')}</span><span>${dt('colScore')}</span><span>${dt('colGenres')}</span>
-          </div>
-          ${sess.guesses.map((g, idx) => {
-            const ev = evaluateClassicGuess(g, sess.target);
-            const lenUnit = pack === 'screen' ? (g.format === 'Movie' ? ' min' : ' ep') : '';
-            return `
-              <div class="loldle-row ${idx === 0 && g.id === sess.lastAddedId ? 'is-new' : ''}">
-                <div class="loldle-cell work-cell">${renderWorkThumb(g, 'loldle-work-thumb')}<span>${g.title}</span></div>
-                <div class="loldle-cell ${ev.year.state}"><span>${g.year}</span>${ev.year.arrow ? `<span class="loldle-arrow">${ev.year.arrow}</span>` : ''}</div>
-                <div class="loldle-cell ${ev.format.state}"><span>${g.format}</span></div>
-                <div class="loldle-cell ${ev.length.state}"><span>${g.length}${lenUnit}</span>${ev.length.arrow ? `<span class="loldle-arrow">${ev.length.arrow}</span>` : ''}</div>
-                <div class="loldle-cell ${ev.creator.state}"><span>${g.creator}</span></div>
-                <div class="loldle-cell ${ev.score.state}"><span>${g.score.toFixed(1)}</span>${ev.score.arrow ? `<span class="loldle-arrow">${ev.score.arrow}</span>` : ''}</div>
-                <div class="loldle-cell ${ev.genres.state}"><span style="font-size:0.76rem;">${g.genres.join(' · ')}</span></div>
-              </div>`;
-          }).join('')}
-        </div></div>
-        <div class="loldle-legend">
-          <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span>${dt('legExact')}</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:#f59e0b;"></span>${dt('legClose')}</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span>${dt('legWrong')}</span>
-          <span class="legend-item">${dt('legArrows')}</span>
-        </div>
-      ` : ''}
-    `;
-  }
-
-  // --- MODE 2: PERSONNAGE DU JOUR (DAILY ANIME / MANGA UNIVERSE) ---
+  // --- MODE 1: PERSO DU JOUR (50+ UNIVERSES + MY LIST) ---
   function renderUniverseMode(sess) {
     const list = getUniverseListForPack();
     if (pack === 'personal' && !list.length) {
@@ -1116,9 +959,12 @@ export function createDailyController(showToast) {
             <div style="font-size:0.78rem;color:var(--text-secondary);">${activeUniverseData.characters.length} ${getLang() === 'fr' ? 'personnages dans ce pool' : 'characters in this pool'}</div>
           </div>
         </div>
-        <select id="universe-select" class="universe-select" aria-label="Choose universe">
-          ${list.map((u) => `<option value="${u.anilistId}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${u.title}</option>`).join('')}
-        </select>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <select id="universe-select" class="universe-select" aria-label="Choose universe">
+            ${list.map((u) => `<option value="${u.anilistId}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${u.title}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-surface btn-sm" data-uni-random>🎲 ${dt('randomUniverse')}</button>
+        </div>
       </div>
 
       ${finished ? renderVictoryBanner(sess) : ''}
@@ -1172,7 +1018,7 @@ export function createDailyController(showToast) {
     `;
   }
 
-  // --- MODE 3: TIMELINE ---
+  // --- MODE 2: TIMELINE ---
   function renderTimelineMode() {
     const st = initTimeline();
     if (!st) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
@@ -1230,162 +1076,7 @@ export function createDailyController(showToast) {
     `;
   }
 
-  // --- MODE 4: NOTEGUESSR (5 ROUNDS / 5000 PTS) ---
-  function renderNoteGuessrMode() {
-    const st = initNoteGuessr();
-    if (!st) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
-
-    if (st.finished) {
-      const rank = st.totalScore >= 4500 ? 'S' : st.totalScore >= 3800 ? 'A' : st.totalScore >= 3000 ? 'B' : 'C';
-      return `
-        <div class="hl-gameover" style="max-width:620px;">
-          <span class="kicker"><span class="kicker-dot"></span>${dt('ngSummaryTitle')} · Rang ${rank}</span>
-          <div class="hl-gameover-score">${formatNumber(st.totalScore)} <span style="font-size:1.2rem;color:var(--text-muted);">/ 5 000</span></div>
-          <p style="color:var(--text-secondary);font-size:0.9rem;">${dt('best')} : <strong style="color:var(--amber-300);">${formatNumber(st.best)}</strong></p>
-          <div class="ng-summary-list">
-            ${st.history.map((h) => `
-              <div class="ng-summary-row">
-                <strong style="color:var(--text-primary);">${h.item.title}</strong>
-                <span style="font-family:var(--font-mono);color:var(--text-secondary);">${h.guess.toFixed(1)} vs <strong style="color:var(--amber-300);">${h.actual.toFixed(1)}</strong> · <strong style="color:var(--green-400);">+${h.pts}</strong></span>
-              </div>
-            `).join('')}
-          </div>
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-            <button type="button" class="btn btn-amber-solid" data-ng-replay>${dt('hlReplay')}</button>
-            <button type="button" class="btn btn-surface" data-daily-share>${dt('hlShare')}</button>
-          </div>
-        </div>
-      `;
-    }
-
-    const cur = st.rounds[st.idx];
-    const lastRes = st.locked ? st.history[st.history.length - 1] : null;
-    return `
-      <div class="ng-arena">
-        <div class="timeline-hud">
-          <span class="badge badge-amber">${dt('ngRound', st.idx + 1)}</span>
-          <div class="daily-stats-strip">
-            <span class="daily-stat-pill">${dt('score')} <strong>${formatNumber(st.totalScore)}</strong></span>
-            <span class="daily-stat-pill">${dt('best')} <strong>${formatNumber(st.best)}</strong></span>
-          </div>
-        </div>
-
-        <div class="ng-card">
-          <div class="ng-work-row">
-            ${renderWorkThumb(cur, 'ng-poster')}
-            <div>
-              <span class="badge" style="margin-bottom:8px;">${cur.year} · ${cur.format}</span>
-              <h2 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;">${cur.title}</h2>
-              <p style="margin-top:6px;color:var(--text-secondary);font-size:0.9rem;">${cur.creator} · ${(cur.genres || []).join(' · ')}</p>
-              <p style="margin-top:10px;color:var(--amber-300);font-size:0.86rem;font-weight:600;">${dt('ngPrompt')}</p>
-            </div>
-          </div>
-
-          <div class="ng-slider-wrap">
-            <div class="ng-score-readout">
-              <span style="font-size:0.84rem;color:var(--text-secondary);font-weight:600;">${dt('ngYourGuess')}</span>
-              <span class="ng-big-num" id="ng-slider-val">${st.guessVal.toFixed(1)} <span style="font-size:1rem;color:var(--text-muted);">/ 10</span></span>
-            </div>
-            <input type="range" id="ng-slider" class="ng-range" min="5.0" max="10.0" step="0.1" value="${st.guessVal.toFixed(1)}" ${st.locked ? 'disabled' : ''} />
-            <div class="ng-scale-ticks"><span>5.0</span><span>6.0</span><span>7.0</span><span>8.0</span><span>9.0</span><span>10.0</span></div>
-          </div>
-
-          ${
-            !st.locked
-              ? `<div style="margin-top:18px;text-align:center;"><button type="button" class="btn btn-amber-solid btn-lg" data-ng-lock>${dt('ngSubmit')}</button></div>`
-              : `
-                <div class="ng-result-box">
-                  <div style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap;align-items:baseline;">
-                    <div><span style="font-size:0.76rem;color:var(--text-muted);display:block;">${dt('ngReal')}</span><strong style="font-family:var(--font-display);font-size:1.8rem;color:var(--green-400);">${lastRes.actual.toFixed(1)} / 10</strong></div>
-                    <div><span style="font-size:0.76rem;color:var(--text-muted);display:block;">${dt('ngDiff')}</span><strong style="font-family:var(--font-mono);font-size:1.25rem;color:var(--text-primary);">±${lastRes.diff.toFixed(1)}</strong></div>
-                    <div><span style="font-size:0.76rem;color:var(--text-muted);display:block;">Points</span><strong style="font-family:var(--font-display);font-size:1.6rem;color:var(--amber-300);">+${lastRes.pts}</strong></div>
-                  </div>
-                  <div style="margin-top:16px;">
-                    <button type="button" class="btn btn-amber-solid" data-ng-next>${st.idx >= 4 ? dt('ngFinish') : dt('ngNext')}</button>
-                  </div>
-                </div>
-              `
-          }
-        </div>
-      </div>
-    `;
-  }
-
-  // --- MODE 5: BLUR COVER ---
-  function renderCoverMode(sess) {
-    if (!sess) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
-    const wrongCount = sess.guesses.filter((g) => g.id !== sess.target.id).length;
-    const finished = sess.won || sess.gaveUp;
-    const blurSteps = [25, 18, 12, 7.5, 4, 1.8];
-    const scaleSteps = [1.4, 1.3, 1.22, 1.14, 1.07, 1.02];
-    const stepIdx = Math.min(wrongCount, blurSteps.length - 1);
-    const blurPx = finished ? 0 : blurSteps[stepIdx];
-    const scaleVal = finished ? 1 : scaleSteps[stepIdx];
-    const coverUrl = getCachedCover(sess.target);
-    const opts = !finished ? getFilteredOptions(sess) : [];
-    const lang = getLang();
-
-    const metaClues = [];
-    if (wrongCount >= 1 || finished) metaClues.push(`${dt('colYear')}: ${sess.target.year}`);
-    if (wrongCount >= 2 || finished) metaClues.push(`${sess.target.format}`);
-    if (wrongCount >= 3 || finished) metaClues.push(((sess.target.dnaTags?.length) ? sess.target.dnaTags : sess.target.genres).join(' · '));
-    if (wrongCount >= 4 || finished) metaClues.push(sess.target.creator);
-    const redactedText = sess.target.redacted || sess.target.clue?.[lang] || sess.target.clue?.en || '';
-
-    return `
-      ${finished ? renderVictoryBanner(sess) : ''}
-      <div class="cover-arena">
-        <div class="cover-frame" style="background:${sess.target.color || '#1e293b'}">
-          ${coverUrl ? `<img src="${coverUrl}" alt="Mystery Cover" style="filter:blur(${blurPx}px);transform:scale(${scaleVal});" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2rem;">?</div>`}
-          <span class="cover-blur-badge">${finished ? dt('blurClear') : dt('blurLevel', Math.max(1, 6 - wrongCount))}</span>
-        </div>
-        ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
-        ${wrongCount >= 5 && !finished && redactedText ? `<p style="max-width:540px;text-align:center;color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;line-height:1.55;">${formatRedactedHtml(redactedText)}</p>` : ''}
-        ${!finished ? `<div style="width:100%;">${renderSearchBox(opts, false)}</div>` : ''}
-        ${sess.guesses.length > 0 ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.title}</span>`).join('')}</div>` : ''}
-      </div>
-    `;
-  }
-
-  // --- MODE 6: CITATION (110+ QUOTES) ---
-  function renderQuoteMode(sess) {
-    if (!sess) return '';
-    const tries = sess.guesses.length;
-    const finished = sess.won || sess.gaveUp;
-    const lang = getLang();
-    const c1U = tries >= 2 || finished, c2U = tries >= 4 || finished, c3U = tries >= 6 || finished;
-    const c1R = Boolean(sess.revealedClues.c1) || finished, c2R = Boolean(sess.revealedClues.c2) || finished, c3R = Boolean(sess.revealedClues.c3) || finished;
-    const opts = !finished ? getFilteredOptions(sess) : [];
-
-    return `
-      ${finished ? renderVictoryBanner(sess) : ''}
-      <div class="quote-arena">
-        <div class="quote-card">
-          <div class="quote-mark">“</div>
-          <p class="quote-text">${sess.target.quote?.[lang] || sess.target.quote?.en || ''}</p>
-          <div class="quote-sub">${dt('quotePrompt')}</div>
-        </div>
-        <div class="clues-bar" style="width:100%;">
-          <button type="button" class="clue-card ${c1U ? 'unlocked' : ''} ${c1R ? 'revealed' : ''}" data-clue="c1" ${!c1U ? 'disabled' : ''}>
-            <div class="clue-head"><span>${dt('cClue1')}</span><span>${c1R ? '✓' : c1U ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
-            ${c1R ? `<div class="clue-text">${sess.target.profile?.[lang] || sess.target.profile?.en || ''}</div>` : ''}
-          </button>
-          <button type="button" class="clue-card ${c2U ? 'unlocked' : ''} ${c2R ? 'revealed' : ''}" data-clue="c2" ${!c2U ? 'disabled' : ''}>
-            <div class="clue-head"><span>${dt('cClue2')}</span><span>${c2R ? '✓' : c2U ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
-            ${c2R ? `<div class="clue-text">${sess.target.context?.[lang] || sess.target.context?.en || ''}</div>` : ''}
-          </button>
-          <button type="button" class="clue-card ${c3U ? 'unlocked' : ''} ${c3R ? 'revealed' : ''}" data-clue="c3" ${!c3U ? 'disabled' : ''}>
-            <div class="clue-head"><span>${dt('cClue3')}</span><span>${c3R ? '✓' : c3U ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
-            ${c3R ? `<div class="clue-text"><strong style="color:var(--amber-300);">${sess.target.work}</strong> · <span style="font-family:var(--font-mono);">${structureHint(sess.target.name)}</span></div>` : ''}
-          </button>
-        </div>
-        ${!finished ? `<div style="width:100%;">${renderSearchBox(opts, true)}</div>` : ''}
-        ${sess.guesses.length > 0 ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.name} (${g.work})</span>`).join('')}</div>` : ''}
-      </div>
-    `;
-  }
-
-  // --- MODE 7: HIGHER OR LOWER ---
+  // --- MODE 3: HIGHER OR LOWER ---
   function renderHigherLower() {
     const st = initHL();
     if (!st) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
@@ -1477,15 +1168,123 @@ export function createDailyController(showToast) {
     }
   }
 
-  function renderPackButtons() {
-    if (mode === 'quote') {
+  // --- MODE 4: NOTEGUESSR ---
+  function renderNoteGuessrMode() {
+    const st = initNoteGuessr();
+    if (!st) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
+
+    if (st.finished) {
+      const rank = st.totalScore >= 4500 ? 'S' : st.totalScore >= 3800 ? 'A' : st.totalScore >= 3000 ? 'B' : 'C';
       return `
-        <div class="daily-pack-row">
-          <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${getQuoteCharactersByPack('anime').length})</button>
-          <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${getQuoteCharactersByPack('manga').length})</button>
-          <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${getQuoteCharactersByPack('screen').length})</button>
-        </div>`;
+        <div class="hl-gameover" style="max-width:620px;">
+          <span class="kicker"><span class="kicker-dot"></span>${dt('ngSummaryTitle')} · Rang ${rank}</span>
+          <div class="hl-gameover-score">${formatNumber(st.totalScore)} <span style="font-size:1.2rem;color:var(--text-muted);">/ 5 000</span></div>
+          <p style="color:var(--text-secondary);font-size:0.9rem;">${dt('best')} : <strong style="color:var(--amber-300);">${formatNumber(st.best)}</strong></p>
+          <div class="ng-summary-list">
+            ${st.history.map((h) => `
+              <div class="ng-summary-row">
+                <strong style="color:var(--text-primary);">${h.item.title}</strong>
+                <span style="font-family:var(--font-mono);color:var(--text-secondary);">${h.guess.toFixed(1)} vs <strong style="color:var(--amber-300);">${h.actual.toFixed(1)}</strong> · <strong style="color:var(--green-400);">+${h.pts}</strong></span>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+            <button type="button" class="btn btn-amber-solid" data-ng-replay>${dt('hlReplay')}</button>
+            <button type="button" class="btn btn-surface" data-daily-share>${dt('hlShare')}</button>
+          </div>
+        </div>
+      `;
     }
+
+    const cur = st.rounds[st.idx];
+    const lastRes = st.locked ? st.history[st.history.length - 1] : null;
+    return `
+      <div class="ng-arena">
+        <div class="timeline-hud">
+          <span class="badge badge-amber">${dt('ngRound', st.idx + 1)}</span>
+          <div class="daily-stats-strip">
+            <span class="daily-stat-pill">${dt('score')} <strong>${formatNumber(st.totalScore)}</strong></span>
+            <span class="daily-stat-pill">${dt('best')} <strong>${formatNumber(st.best)}</strong></span>
+          </div>
+        </div>
+
+        <div class="ng-card">
+          <div class="ng-work-row">
+            ${renderWorkThumb(cur, 'ng-poster')}
+            <div>
+              <span class="badge" style="margin-bottom:8px;">${cur.year} · ${cur.format}</span>
+              <h2 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;">${cur.title}</h2>
+              <p style="margin-top:6px;color:var(--text-secondary);font-size:0.9rem;">${cur.creator} · ${(cur.genres || []).join(' · ')}</p>
+              <p style="margin-top:10px;color:var(--amber-300);font-size:0.86rem;font-weight:600;">${dt('ngPrompt')}</p>
+            </div>
+          </div>
+
+          <div class="ng-slider-wrap">
+            <div class="ng-score-readout">
+              <span style="font-size:0.84rem;color:var(--text-secondary);font-weight:600;">${dt('ngYourGuess')}</span>
+              <span class="ng-big-num" id="ng-slider-val">${st.guessVal.toFixed(1)} <span style="font-size:1rem;color:var(--text-muted);">/ 10</span></span>
+            </div>
+            <input type="range" id="ng-slider" class="ng-range" min="5.0" max="10.0" step="0.1" value="${st.guessVal.toFixed(1)}" ${st.locked ? 'disabled' : ''} />
+            <div class="ng-scale-ticks"><span>5.0</span><span>6.0</span><span>7.0</span><span>8.0</span><span>9.0</span><span>10.0</span></div>
+          </div>
+
+          ${
+            !st.locked
+              ? `<div style="margin-top:18px;text-align:center;"><button type="button" class="btn btn-amber-solid btn-lg" data-ng-lock>${dt('ngSubmit')}</button></div>`
+              : `
+                <div class="ng-result-box">
+                  <div style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap;align-items:baseline;">
+                    <div><span style="font-size:0.76rem;color:var(--text-muted);display:block;">${dt('ngReal')}</span><strong style="font-family:var(--font-display);font-size:1.8rem;color:var(--green-400);">${lastRes.actual.toFixed(1)} / 10</strong></div>
+                    <div><span style="font-size:0.76rem;color:var(--text-muted);display:block;">${dt('ngDiff')}</span><strong style="font-family:var(--font-mono);font-size:1.25rem;color:var(--text-primary);">±${lastRes.diff.toFixed(1)}</strong></div>
+                    <div><span style="font-size:0.76rem;color:var(--text-muted);display:block;">Points</span><strong style="font-family:var(--font-display);font-size:1.6rem;color:var(--amber-300);">+${lastRes.pts}</strong></div>
+                  </div>
+                  <div style="margin-top:16px;">
+                    <button type="button" class="btn btn-amber-solid" data-ng-next>${st.idx >= 4 ? dt('ngFinish') : dt('ngNext')}</button>
+                  </div>
+                </div>
+              `
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  // --- MODE 5: 12-TILE HD COVER REVEAL (ZERO BLUR!) ---
+  function renderCoverMode(sess) {
+    if (!sess) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
+    const wrongCount = sess.guesses.filter((g) => g.id !== sess.target.id).length;
+    const finished = sess.won || sess.gaveUp;
+    const revealed = getRevealedTileIndices(sess.target.id, wrongCount, finished);
+    const coverUrl = getCachedCover(sess.target);
+    const opts = !finished ? getFilteredOptions(sess) : [];
+    const lang = getLang();
+
+    const metaClues = [];
+    if (wrongCount >= 1 || finished) metaClues.push(`${dt('colYear')}: ${sess.target.year}`);
+    if (wrongCount >= 2 || finished) metaClues.push(`${sess.target.format}`);
+    if (wrongCount >= 3 || finished) metaClues.push(((sess.target.dnaTags?.length) ? sess.target.dnaTags : sess.target.genres).join(' · '));
+    if (wrongCount >= 4 || finished) metaClues.push(sess.target.creator);
+    const redactedText = sess.target.redacted || sess.target.clue?.[lang] || sess.target.clue?.en || '';
+
+    return `
+      ${finished ? renderVictoryBanner(sess) : ''}
+      <div class="cover-arena">
+        <div class="cover-frame" style="background:${sess.target.color || '#1e293b'}">
+          ${coverUrl ? `<img src="${coverUrl}" alt="Mystery Cover" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2rem;">?</div>`}
+          <div class="cover-tiles-grid">
+            ${Array.from({ length: 12 }, (_, idx) => `<div class="cover-tile ${revealed.has(idx) ? 'revealed' : ''}">${idx + 1}</div>`).join('')}
+          </div>
+          <span class="cover-blur-badge">${finished ? dt('tilesClear') : dt('tilesShown', revealed.size)}</span>
+        </div>
+        ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
+        ${wrongCount >= 5 && !finished && redactedText ? `<p style="max-width:540px;text-align:center;color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;line-height:1.55;">${formatRedactedHtml(redactedText)}</p>` : ''}
+        ${!finished ? `<div style="width:100%;">${renderSearchBox(opts, false)}</div>` : ''}
+        ${sess.guesses.length > 0 ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.title}</span>`).join('')}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function renderPackButtons() {
     if (mode === 'universe') {
       return `
         <div class="daily-pack-row">
@@ -1516,10 +1315,10 @@ export function createDailyController(showToast) {
     const { dayNum } = getUtcDateInfo();
     const streaks = getStreaks();
     const activeStreak = streaks[`${mode}_${effectivePackId()}`]?.count || 0;
-    const isGuessMode = ['classic', 'universe', 'cover', 'quote'].includes(mode);
+    const isGuessMode = mode === 'universe' || mode === 'cover';
     const sess = isGuessMode ? loadOrCreateSession() : null;
-    const showPoolToggle = (mode === 'classic' || mode === 'cover') && pack !== 'personal';
-    const curPoolStatus = !['quote', 'universe'].includes(mode) && pack !== 'personal' ? getPoolStatus(pack) : null;
+    const showPoolToggle = mode === 'cover' && pack !== 'personal';
+    const curPoolStatus = mode !== 'universe' && pack !== 'personal' ? getPoolStatus(pack) : null;
 
     root.innerHTML = `
       <section class="daily-page">
@@ -1538,13 +1337,11 @@ export function createDailyController(showToast) {
 
           <div class="daily-controls">
             <div class="daily-mode-tabs">
-              <button type="button" class="daily-mode-btn ${mode === 'classic' ? 'active' : ''}" data-daily-mode="classic">🎯 ${dt('modeClassic')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'universe' ? 'active' : ''}" data-daily-mode="universe">👤 ${dt('modeUniverse')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'timeline' ? 'active' : ''}" data-daily-mode="timeline">📅 ${dt('modeTimeline')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'note' ? 'active' : ''}" data-daily-mode="note">⭐ ${dt('modeNote')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'cover' ? 'active' : ''}" data-daily-mode="cover">👁️ ${dt('modeCover')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'quote' ? 'active' : ''}" data-daily-mode="quote">💬 ${dt('modeQuote')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'hl' ? 'active' : ''}" data-daily-mode="hl">⚡ ${dt('modeHL')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'note' ? 'active' : ''}" data-daily-mode="note">⭐ ${dt('modeNote')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'cover' ? 'active' : ''}" data-daily-mode="cover">🧩 ${dt('modeCover')}</button>
             </div>
             ${renderPackButtons()}
           </div>
@@ -1573,13 +1370,11 @@ export function createDailyController(showToast) {
           }
 
           ${
-            mode === 'classic' ? renderClassic(sess)
-            : mode === 'universe' ? renderUniverseMode(sess)
+            mode === 'universe' ? renderUniverseMode(sess)
             : mode === 'timeline' ? renderTimelineMode()
+            : mode === 'hl' ? renderHigherLower()
             : mode === 'note' ? renderNoteGuessrMode()
-            : mode === 'cover' ? renderCoverMode(sess)
-            : mode === 'quote' ? renderQuoteMode(sess)
-            : renderHigherLower()
+            : renderCoverMode(sess)
           }
 
           <div class="daily-ext-strip">
@@ -1602,7 +1397,6 @@ export function createDailyController(showToast) {
       }
     }
 
-    // Bind universe dropdown
     const uniSelect = root.querySelector('#universe-select');
     if (uniSelect) {
       uniSelect.addEventListener('change', (e) => {
@@ -1612,7 +1406,6 @@ export function createDailyController(showToast) {
       });
     }
 
-    // Bind NoteGuessr slider live feedback
     const ngSlider = root.querySelector('#ng-slider');
     if (ngSlider) {
       ngSlider.addEventListener('input', (e) => {
@@ -1624,7 +1417,6 @@ export function createDailyController(showToast) {
       });
     }
 
-    // Bind tracker form & file input
     const uForm = root.querySelector('#tracker-user-form');
     if (uForm) {
       uForm.addEventListener('submit', (e) => {
@@ -1639,10 +1431,9 @@ export function createDailyController(showToast) {
       if (file) runFileImport(file);
     });
 
-    // Bind autocomplete input
     const input = root.querySelector('#daily-search-input');
     if (input && sess) {
-      const isChar = mode === 'quote' || mode === 'universe';
+      const isChar = mode === 'universe';
       input.addEventListener('input', (e) => {
         searchQuery = e.target.value;
         highlightIdx = 0;
@@ -1682,10 +1473,6 @@ export function createDailyController(showToast) {
   }
 
   function hydrateActiveView() {
-    if (mode === 'quote') {
-      hydrateCharacterPortraits(() => { if (root?.classList.contains('active')) render(); });
-      return;
-    }
     if (mode === 'universe') {
       ensureActiveUniverse().then(() => { if (root?.classList.contains('active')) render(); });
       return;
@@ -1719,6 +1506,23 @@ export function createDailyController(showToast) {
         return;
       }
 
+      if (e.target.closest('[data-uni-random]')) {
+        const list = getUniverseListForPack();
+        if (list.length > 1) {
+          const curId = activeUniverseData?.anilistId;
+          const others = list.filter((u) => u.anilistId !== curId);
+          const pick = others[Math.floor(Math.random() * others.length)] || list[0];
+          customUniverseId = pick.anilistId;
+          runType = 'practice';
+          searchQuery = '';
+          ensureActiveUniverse().then(() => {
+            loadOrCreateSession(true);
+            render();
+          });
+        }
+        return;
+      }
+
       const scopeBtn = e.target.closest('[data-pool-scope]');
       if (scopeBtn) { poolScope = scopeBtn.getAttribute('data-pool-scope'); searchQuery = ''; render(); return; }
 
@@ -1746,9 +1550,11 @@ export function createDailyController(showToast) {
       const runBtn = e.target.closest('[data-daily-run]');
       if (runBtn) {
         runType = runBtn.getAttribute('data-daily-run');
+        if (runType === 'daily') customUniverseId = null;
         searchQuery = '';
         tlState = null; ngState = null;
-        render();
+        if (mode === 'universe') ensureActiveUniverse().then(render);
+        else render();
         return;
       }
 
@@ -1762,7 +1568,7 @@ export function createDailyController(showToast) {
       const optBtn = e.target.closest('[data-pick-id]');
       if (optBtn) {
         const id = optBtn.getAttribute('data-pick-id');
-        const pool = mode === 'quote' ? getQuoteCharactersByPack(pack) : mode === 'universe' ? (activeUniverseData?.characters || []) : getActiveWorkPool();
+        const pool = mode === 'universe' ? (activeUniverseData?.characters || []) : getActiveWorkPool();
         const item = pool.find((i) => i.id === id);
         if (item) submitGuess(item);
         return;
@@ -1782,7 +1588,7 @@ export function createDailyController(showToast) {
       }
 
       if (e.target.closest('[data-daily-share]')) {
-        const sess = ['classic', 'universe', 'cover', 'quote'].includes(mode) ? loadOrCreateSession() : null;
+        const sess = mode === 'universe' || mode === 'cover' ? loadOrCreateSession() : null;
         copyShare(buildShareText(sess));
         return;
       }
@@ -1807,7 +1613,6 @@ export function createDailyController(showToast) {
     mount() {
       render();
       hydrateActiveView();
-      hydrateCharacterPortraits(() => { if (root?.classList.contains('active') && mode === 'quote') render(); });
       if (!countdownTimer) {
         countdownTimer = setInterval(() => {
           const el = document.getElementById('daily-countdown');

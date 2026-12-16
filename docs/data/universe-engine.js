@@ -2,7 +2,7 @@
 // Each day picks a curated Anime or Manga/Manhwa universe (or one from the player's own AniList!)
 // and fetches its top 25 characters with live metadata (Role, Gender, Age, Popularity, Redacted Bio, HD Portrait).
 
-import { redactSynopsis } from './pool-engine.js?v=5';
+import { redactSynopsis } from './pool-engine.js?v=6';
 
 export const UNIVERSES_CATALOG = {
   anime: [
@@ -29,7 +29,17 @@ export const UNIVERSES_CATALOG = {
     { id: 'u_rezero', anilistId: 21355, title: 'Re:ZERO', type: 'ANIME' },
     { id: 'u_sg', anilistId: 9253, title: 'Steins;Gate', type: 'ANIME' },
     { id: 'u_opm', anilistId: 21087, title: 'One-Punch Man', type: 'ANIME' },
-    { id: 'u_mob', anilistId: 21507, title: 'Mob Psycho 100', type: 'ANIME' }
+    { id: 'u_mob', anilistId: 21507, title: 'Mob Psycho 100', type: 'ANIME' },
+    { id: 'u_bluelock', anilistId: 137822, title: 'Blue Lock', type: 'ANIME' },
+    { id: 'u_blackclover', anilistId: 97940, title: 'Black Clover', type: 'ANIME' },
+    { id: 'u_oshinoko', anilistId: 150672, title: 'Oshi no Ko', type: 'ANIME' },
+    { id: 'u_kaguya', anilistId: 101921, title: 'Kaguya-sama: Love Is War', type: 'ANIME' },
+    { id: 'u_bsd', anilistId: 21311, title: 'Bungo Stray Dogs', type: 'ANIME' },
+    { id: 'u_mushoku', anilistId: 108465, title: 'Mushoku Tensei', type: 'ANIME' },
+    { id: 'u_eva', anilistId: 30, title: 'Neon Genesis Evangelion', type: 'ANIME' },
+    { id: 'u_gintama', anilistId: 918, title: 'Gintama', type: 'ANIME' },
+    { id: 'u_drstone', anilistId: 105333, title: 'Dr. Stone', type: 'ANIME' },
+    { id: 'u_apothecary', anilistId: 161645, title: 'The Apothecary Diaries', type: 'ANIME' }
   ],
   manga: [
     { id: 'um_berserk', anilistId: 30002, title: 'Berserk', type: 'MANGA' },
@@ -45,7 +55,9 @@ export const UNIVERSES_CATALOG = {
     { id: 'um_sakamoto', anilistId: 125828, title: 'Sakamoto Days', type: 'MANGA' },
     { id: 'um_eleceed', anilistId: 106929, title: 'Eleceed', type: 'MANGA' },
     { id: 'um_kubera', anilistId: 72579, title: 'Kubera', type: 'MANGA' },
-    { id: 'um_tbate', anilistId: 109457, title: 'The Beginning After the End', type: 'MANGA' }
+    { id: 'um_tbate', anilistId: 109457, title: 'The Beginning After the End', type: 'MANGA' },
+    { id: 'um_lookism', anilistId: 87423, title: 'Lookism', type: 'MANGA' },
+    { id: 'um_boxer', anilistId: 118508, title: 'The Boxer', type: 'MANGA' }
   ]
 };
 
