@@ -1,43 +1,67 @@
-// Kuvio Daily — Phase 2 Interactive Engine (v2: 150+ Works, Subtle Emoji Clues & AniList Personal Mode)
-// 3 Modes: Classic (Loldle), Blur Cover Reveal, Endless Higher or Lower
+// Kuvio Daily — Phase 2 Master Engine
+// 5 Playable Mini-Games:
+// 1) Classic (Loldle)   2) Blur Cover   3) Character Quote   4) Character Eye-Zoom   5) Endless Higher or Lower
+// + 750+ Anime / 500+ Manga & Manhwa / 540+ TV & Movies with Daily 70-Title Shuffled Pool
+// + Multi-Tracker Personal Mode (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON)
+
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=3';
 import {
-  DAILY_CATALOG,
-  getCachedCover,
-  hydratePackCovers,
-  getSavedAniListProfile,
-  clearSavedAniListProfile,
-  getCachedAniListPack,
-  fetchAniListUserPack
-} from '../../data/daily-catalog.js?v=2';
-import { getLang } from '../i18n.js?v=2';
+  CHARACTERS_CATALOG,
+  getCharPortrait,
+  hydrateCharacterPortraits,
+  getEyeZoomCharacters
+} from '../../data/characters-catalog.js?v=3';
+import {
+  getMasterPool,
+  getPoolStatus,
+  ensureMasterPool,
+  buildDailySubset,
+  getSavedPersonalLibrary,
+  clearPersonalLibrary,
+  importFromAniList,
+  importFromTrakt,
+  importFromMalXml,
+  importFromImdbCsv,
+  importFromKuvioJson
+} from '../../data/pool-engine.js?v=3';
+import { getLang } from '../i18n.js?v=3';
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
-const SAVE_PREFIX = 'kuvio_daily_state_v2_';
-const STREAK_KEY = 'kuvio_daily_streaks_v2';
-const HL_BEST_KEY = 'kuvio_hl_best_v2';
+const SAVE_PREFIX = 'kuvio_daily_state_v3_';
+const STREAK_KEY = 'kuvio_daily_streaks_v3';
+const HL_BEST_KEY = 'kuvio_hl_best_v3';
 
 const DTEXT = {
   fr: {
-    kicker: 'Kuvio Daily · Défi Mondial',
+    kicker: 'Kuvio Daily · 5 Mini-Jeux',
     title: 'Kuvio Daily',
-    sub: 'Un nouveau défi chaque jour à minuit (UTC) sur 150+ œuvres (classiques & pépites niches), ou joue uniquement sur ta propre liste AniList !',
+    sub: 'Un pool de 1 750+ œuvres (70 tirées au sort chaque jour), 5 mini-jeux façon Loldle et import de ta propre liste AniList, MAL, Trakt, IMDb ou Kuvio !',
     modeClassic: 'Classic (Loldle)',
     modeCover: 'Cover Floutée',
+    modeQuote: 'Citation',
+    modeEye: 'Zoom Œil',
     modeHL: 'Higher or Lower',
     packAnime: 'Animé',
     packManga: 'Manga & Manhwa',
     packScreen: 'Films & Séries',
-    packAniList: 'Ma liste AniList',
+    packPersonal: 'Ma Liste',
     packAll: 'Mix Total',
     runDaily: 'Défi du jour',
     runPractice: 'Entraînement infini',
     newRound: 'Nouvelle manche',
+    pool70: (total) => `Pool du jour : 70 / ${total}`,
+    poolFull: (total) => `Hardcore : ${total} œuvres`,
+    poolLoading: (n) => `Chargement du pool (${n}...)`,
     streak: 'Streak',
     best: 'Record',
-    searchPh: 'Tape le nom d\'une œuvre (ex. Mushishi, Kubera, Vinland, Oldboy)...',
+    searchPh: 'Tape le nom d\'une œuvre dans le pool actif...',
+    searchCharPh: 'Tape le nom d\'un personnage (ex. Gojo, Levi, Thorfinn, Walter)...',
     clue1: 'Indice 1 · Emojis',
     clue2: 'Indice 2 · Ambiance',
     clue3: 'Indice 3 · Structure',
+    qClue1: 'Indice 1 · Emojis & Média',
+    qClue2: 'Indice 2 · Œuvre',
+    qClue3: 'Indice 3 · Structure',
     unlockIn: (n) => `Dans ${n} essai${n > 1 ? 's' : ''}`,
     clickReveal: 'Révéler',
     wordsLbl: (n) => `${n} mot${n > 1 ? 's' : ''}`,
@@ -60,11 +84,13 @@ const DTEXT = {
     inTries: (n) => `En ${n} essai${n > 1 ? 's' : ''}`,
     shareBtn: 'Copier mon résultat',
     copiedToast: 'Résultat copié dans le presse-papiers !',
-    nextModeCover: 'Essayer Cover Floutée →',
-    nextModeHL: 'Jouer à Higher or Lower →',
+    nextGame: 'Mini-jeu suivant →',
     giveUp: 'Abandonner',
     blurLevel: (n) => `Flou niveau ${n}/6`,
     blurClear: 'Affiche révélée !',
+    zoomLevel: (z) => `Zoom ${z.toFixed(1)}×`,
+    zoomClear: 'Personnage révélé !',
+    quotePrompt: 'Qui a prononcé cette réplique culte ?',
     hlMembers: 'Membres / Fans',
     hlScore: 'Note moyenne',
     hlHigher: '▲ Plus',
@@ -77,41 +103,55 @@ const DTEXT = {
     hlReplay: 'Rejouer',
     hlShare: 'Copier mon score',
     nextDailyIn: 'Prochain défi dans',
-    alDesc: 'Joue uniquement sur les animés ou mangas de ton compte AniList public (zéro mot de passe).',
-    alPh: 'Pseudo AniList (ex. Yanimakai)',
-    alLoad: 'Charger ma liste',
-    alLoading: 'Chargement...',
-    alLoaded: (u, n, t) => `Connecté : @${u} · ${n} ${t === 'MANGA' ? 'mangas' : 'animés'}`,
-    alSwitch: (t) => (t === 'ANIME' ? 'Passer en Manga' : 'Passer en Animé'),
-    alChange: 'Changer',
-    alErrNotFound: 'Pseudo AniList introuvable ou profil privé.',
-    alErrFew: 'Il faut au moins 6 œuvres vues/lues sur cette liste pour jouer.',
-    alErrApi: 'Impossible de joindre AniList pour le moment.',
-    alEmptyPrompt: 'Entre ton pseudo AniList ci-dessus pour lancer le jeu sur ta propre bibliothèque !',
+    srcAnilistPh: 'Pseudo AniList (ex. Alex, Nao...)',
+    srcTraktPh: 'Pseudo Trakt.tv public',
+    srcLoad: 'Importer',
+    srcLoading: 'Import...',
+    srcFileBtn: 'Choisir le fichier',
+    srcMalHelp: 'Exporte ta liste sur myanimelist.net/panel.php?go=export puis importe le fichier .xml ici (affiches HD ajoutées automatiquement).',
+    srcImdbHelp: 'Exporte tes notes/watchlist IMDb en .csv puis importe le fichier ici.',
+    srcKuvioHelp: 'Exporte ton backup JSON depuis les Paramètres de l\'extension Kuvio puis importe-le ici !',
+    srcLoaded: (src, lbl, n) => `${src} · ${lbl} (${n} œuvres)`,
+    srcChange: 'Changer de source',
+    srcClear: 'Effacer',
+    srcEmptyPrompt: 'Importe ta liste AniList, Trakt, MyAnimeList (XML), IMDb (CSV) ou un backup Kuvio ci-dessus pour jouer uniquement sur tes œuvres !',
+    errNotFound: 'Compte introuvable ou profil privé.',
+    errFew: 'Il faut au moins 4 œuvres vues/lues dans cette liste pour jouer.',
+    errFile: 'Format de fichier non reconnu.',
+    errApi: 'Impossible de contacter le service pour le moment.',
     extStrip: '<strong>Tu regardes ou lis ces œuvres ?</strong> L\'extension gratuite Kuvio sauvegarde automatiquement tes chapitres, épisodes et films en arrière-plan.',
     extBtn: 'Installer Kuvio'
   },
   en: {
-    kicker: 'Kuvio Daily · Global Challenge',
+    kicker: 'Kuvio Daily · 5 Mini-Games',
     title: 'Kuvio Daily',
-    sub: 'A fresh global puzzle every day at midnight UTC across 150+ works (classics & niche gems), or play strictly on your own AniList library!',
+    sub: 'A 1,750+ work master pool (70 shuffled daily), 5 Loldle-style mini-games, and personal import from AniList, MAL, Trakt, IMDb or Kuvio!',
     modeClassic: 'Classic (Loldle)',
     modeCover: 'Blur Cover',
+    modeQuote: 'Quote',
+    modeEye: 'Eye Zoom',
     modeHL: 'Higher or Lower',
     packAnime: 'Anime',
     packManga: 'Manga & Manhwa',
     packScreen: 'Movies & TV',
-    packAniList: 'My AniList',
+    packPersonal: 'My List',
     packAll: 'All Mix',
     runDaily: 'Daily Puzzle',
     runPractice: 'Endless Practice',
     newRound: 'New Round',
+    pool70: (total) => `Today's Pool: 70 / ${total}`,
+    poolFull: (total) => `Hardcore: ${total} works`,
+    poolLoading: (n) => `Loading pool (${n}...)`,
     streak: 'Streak',
     best: 'Best',
-    searchPh: 'Type any title (e.g. Mushishi, Kubera, Vinland, Oldboy)...',
+    searchPh: 'Type any title from the active pool...',
+    searchCharPh: 'Type a character name (e.g. Gojo, Levi, Thorfinn, Walter)...',
     clue1: 'Clue 1 · Emojis',
     clue2: 'Clue 2 · Vibe',
     clue3: 'Clue 3 · Structure',
+    qClue1: 'Clue 1 · Emojis & Media',
+    qClue2: 'Clue 2 · Source Work',
+    qClue3: 'Clue 3 · Structure',
     unlockIn: (n) => `In ${n} guess${n > 1 ? 'es' : ''}`,
     clickReveal: 'Reveal',
     wordsLbl: (n) => `${n} word${n > 1 ? 's' : ''}`,
@@ -134,11 +174,13 @@ const DTEXT = {
     inTries: (n) => `In ${n} guess${n > 1 ? 'es' : ''}`,
     shareBtn: 'Copy Result',
     copiedToast: 'Result copied to clipboard!',
-    nextModeCover: 'Try Blur Cover →',
-    nextModeHL: 'Play Higher or Lower →',
+    nextGame: 'Next Mini-Game →',
     giveUp: 'Reveal Answer',
     blurLevel: (n) => `Blur level ${n}/6`,
     blurClear: 'Cover revealed!',
+    zoomLevel: (z) => `Zoom ${z.toFixed(1)}×`,
+    zoomClear: 'Character revealed!',
+    quotePrompt: 'Who said this iconic quote?',
     hlMembers: 'Members / Fans',
     hlScore: 'Average Rating',
     hlHigher: '▲ Higher',
@@ -151,17 +193,22 @@ const DTEXT = {
     hlReplay: 'Play Again',
     hlShare: 'Copy Score',
     nextDailyIn: 'Next puzzle in',
-    alDesc: 'Play strictly on the anime or manga from your public AniList profile (no password needed).',
-    alPh: 'AniList username',
-    alLoad: 'Load my list',
-    alLoading: 'Loading...',
-    alLoaded: (u, n, t) => `Linked: @${u} · ${n} ${t === 'MANGA' ? 'manga' : 'anime'}`,
-    alSwitch: (t) => (t === 'ANIME' ? 'Switch to Manga' : 'Switch to Anime'),
-    alChange: 'Change',
-    alErrNotFound: 'AniList user not found or profile is private.',
-    alErrFew: 'Need at least 6 watched/read entries on this list to play.',
-    alErrApi: 'Could not reach AniList right now.',
-    alEmptyPrompt: 'Enter your public AniList username above to play exclusively with your own watched/read library!',
+    srcAnilistPh: 'AniList username (e.g. Alex, Nao...)',
+    srcTraktPh: 'Public Trakt.tv username',
+    srcLoad: 'Import',
+    srcLoading: 'Importing...',
+    srcFileBtn: 'Choose file',
+    srcMalHelp: 'Export your list at myanimelist.net/panel.php?go=export and drop the .xml file here (HD covers fetched automatically).',
+    srcImdbHelp: 'Export your IMDb ratings or watchlist as .csv and upload it here.',
+    srcKuvioHelp: 'Export your JSON backup from Kuvio Extension Settings and drop it here!',
+    srcLoaded: (src, lbl, n) => `${src} · ${lbl} (${n} works)`,
+    srcChange: 'Switch source',
+    srcClear: 'Clear',
+    srcEmptyPrompt: 'Import your AniList, Trakt, MyAnimeList (XML), IMDb (CSV) or Kuvio backup above to play strictly on your own library!',
+    errNotFound: 'Account not found or profile is private.',
+    errFew: 'Need at least 4 watched/read entries in this list to play.',
+    errFile: 'Unrecognized file format.',
+    errApi: 'Could not reach the service right now.',
     extStrip: '<strong>Reading or watching these works?</strong> The free Kuvio browser extension tracks every chapter, episode and movie automatically.',
     extBtn: 'Install Kuvio'
   }
@@ -215,13 +262,12 @@ function getStreaks() {
   }
 }
 
-function recordDailyWin(mode, packId) {
+function recordDailyWin(modeKey, packId) {
   const { key } = getUtcDateInfo();
   const streaks = getStreaks();
-  const k = `${mode}_${packId}`;
+  const k = `${modeKey}_${packId}`;
   const entry = streaks[k] || { count: 0, lastDate: '' };
   if (entry.lastDate === key) return entry.count;
-
   const yest = new Date(Date.now() - 86400000);
   const yKey = `${yest.getUTCFullYear()}-${String(yest.getUTCMonth() + 1).padStart(2, '0')}-${String(yest.getUTCDate()).padStart(2, '0')}`;
   entry.count = entry.lastDate === yKey ? entry.count + 1 : 1;
@@ -287,37 +333,48 @@ function evaluateClassicGuess(guess, target) {
   };
 }
 
-// Subtle Clue 3: ONLY first letter + word count (no full initials giveaway!)
 function structureHint(title) {
   const words = title.trim().split(/\s+/);
   const firstLetter = title.trim()[0]?.toUpperCase() || '?';
   return `"${firstLetter}..." · ${dt('wordsLbl', words.length)}`;
 }
 
-function renderThumb(item, cls) {
+function renderWorkThumb(item, cls) {
   const url = getCachedCover(item);
   if (url) {
-    return `<div class="${cls}" style="background:${item.color}"><img src="${url}" alt="" loading="lazy" /></div>`;
+    return `<div class="${cls}" style="background:${item.color || '#1e293b'}"><img src="${url}" alt="" loading="lazy" /></div>`;
   }
-  const abbr = item.title.slice(0, 2).toUpperCase();
-  return `<div class="${cls}" style="background:${item.color}">${abbr}</div>`;
+  const abbr = (item.title || '?').slice(0, 2).toUpperCase();
+  return `<div class="${cls}" style="background:${item.color || '#1e293b'}">${abbr}</div>`;
+}
+
+function renderCharThumb(ch, cls) {
+  const url = getCharPortrait(ch);
+  if (url) {
+    return `<div class="${cls}" style="background:${ch.color}"><img src="${url}" alt="" loading="lazy" /></div>`;
+  }
+  const abbr = ch.name.slice(0, 2).toUpperCase();
+  return `<div class="${cls}" style="background:${ch.color}">${abbr}</div>`;
 }
 
 export function createDailyController(showToast) {
   const root = document.getElementById('route-daily');
-  let mode = 'classic'; // 'classic' | 'cover' | 'hl'
-  let pack = 'anime'; // 'anime' | 'manga' | 'screen' | 'anilist' | 'all'
+  let mode = 'classic'; // 'classic' | 'cover' | 'quote' | 'eye' | 'hl'
+  let pack = 'anime'; // 'anime' | 'manga' | 'screen' | 'personal' | 'all'
   let runType = 'daily'; // 'daily' | 'practice'
+  let poolScope = 'deck70'; // 'deck70' (70 shuffled/day) | 'full' (all 750+)
   let hlMetric = 'members'; // 'members' | 'score'
 
-  // Personal AniList pack state
-  const savedAL = getSavedAniListProfile();
-  let alUsername = savedAL?.username || '';
-  let alMediaType = savedAL?.mediaType || 'ANIME';
-  let alItems = alUsername ? getCachedAniListPack(alUsername, alMediaType) || [] : [];
-  let alLoading = false;
-  let alError = '';
-  let alEditing = !alItems.length;
+  // Personal Multi-Tracker State
+  const savedPers = getSavedPersonalLibrary();
+  let personalMeta = savedPers?.meta || null;
+  let personalItems = savedPers?.items || [];
+  let trackerSource = 'anilist'; // 'anilist' | 'trakt' | 'mal' | 'imdb' | 'kuvio'
+  let trackerInput = '';
+  let trackerSubType = 'ANIME'; // AniList: ANIME/MANGA, Trakt: shows/movies
+  let trackerLoading = false;
+  let trackerError = '';
+  let trackerEditing = !personalItems.length;
 
   const sessions = new Map();
   let hlState = null;
@@ -325,25 +382,39 @@ export function createDailyController(showToast) {
   let highlightIdx = 0;
   let countdownTimer = null;
 
-  function effectivePackId() {
-    return pack === 'anilist' ? `anilist_${alUsername.toLowerCase()}_${alMediaType}` : pack;
+  function isCharMode() {
+    return mode === 'quote' || mode === 'eye';
   }
 
-  function getPackItems() {
-    if (pack === 'anilist') return alItems;
-    if (pack === 'all') {
-      return [...DAILY_CATALOG.anime, ...DAILY_CATALOG.manga, ...DAILY_CATALOG.screen];
+  function effectivePackId() {
+    if (isCharMode()) return 'chars';
+    if (pack === 'personal') {
+      return `personal_${(personalMeta?.source || 'none').toLowerCase()}_${(personalMeta?.label || '').toLowerCase()}`;
     }
-    return DAILY_CATALOG[pack] || DAILY_CATALOG.anime;
+    return `${pack}_${poolScope}`;
+  }
+
+  // Returns active searchable items (for Classic / Cover: 70 shuffled today or Full 750+; for HL: Full 750+!)
+  function getActiveWorkPool() {
+    if (pack === 'personal') return personalItems;
+    const master = getMasterPool(pack);
+    if (mode === 'hl' || poolScope === 'full') return master;
+    const { key } = getUtcDateInfo();
+    return buildDailySubset(master, pack, key, 70);
+  }
+
+  function getActiveCharPool() {
+    return mode === 'eye' ? getEyeZoomCharacters() : CHARACTERS_CATALOG;
   }
 
   function pickDailyTarget(items) {
     const { key } = getUtcDateInfo();
     const pId = effectivePackId();
-    const idx = hashSeed(`kuvio:v2:${mode}:${pId}:${key}`) % items.length;
-    if (mode === 'cover') {
-      const classicIdx = hashSeed(`kuvio:v2:classic:${pId}:${key}`) % items.length;
-      if (idx === classicIdx && items.length > 1) return items[(idx + 7) % items.length];
+    const idx = hashSeed(`kuvio:v3:${mode}:${pId}:${key}`) % items.length;
+    if (mode === 'cover' || mode === 'eye') {
+      const otherMode = mode === 'cover' ? 'classic' : 'quote';
+      const otherIdx = hashSeed(`kuvio:v3:${otherMode}:${pId}:${key}`) % items.length;
+      if (idx === otherIdx && items.length > 1) return items[(idx + 7) % items.length];
     }
     return items[idx];
   }
@@ -360,20 +431,28 @@ export function createDailyController(showToast) {
   }
 
   function loadOrCreateSession(forceNewPractice = false) {
-    const items = getPackItems();
+    const items = isCharMode() ? getActiveCharPool() : getActiveWorkPool();
     if (!items.length) return null;
 
     const sKey = sessionKey();
-    if (!forceNewPractice && sessions.has(sKey)) return sessions.get(sKey);
+    if (!forceNewPractice && sessions.has(sKey)) {
+      const existing = sessions.get(sKey);
+      // Keep target in active pool if daily deck finished hydrating and no guesses yet
+      if (existing.guesses.length === 0 && runType === 'daily' && !items.some((x) => x.id === existing.target.id)) {
+        existing.target = pickDailyTarget(items);
+      }
+      return existing;
+    }
 
     if (runType === 'daily') {
       try {
         const raw = localStorage.getItem(SAVE_PREFIX + sKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          const target = items.find((i) => i.id === parsed.targetId) || pickDailyTarget(items);
+          const allLookup = isCharMode() ? items : (pack === 'personal' ? personalItems : getMasterPool(pack));
+          const target = allLookup.find((i) => i.id === parsed.targetId) || pickDailyTarget(items);
           const guesses = (parsed.guessIds || [])
-            .map((id) => items.find((i) => i.id === id))
+            .map((id) => allLookup.find((i) => i.id === id))
             .filter(Boolean);
           const sess = {
             target,
@@ -421,7 +500,7 @@ export function createDailyController(showToast) {
   }
 
   function initHL(reset = false) {
-    const items = getPackItems();
+    const items = getActiveWorkPool();
     if (items.length < 2) return null;
     const key = `${effectivePackId()}_${hlMetric}`;
     if (!reset && hlState && hlState.key === key) return hlState;
@@ -447,7 +526,7 @@ export function createDailyController(showToast) {
   function pickNextHLItem(st) {
     st.cursor += 1;
     if (st.cursor >= st.pool.length) {
-      const pool = [...getPackItems()];
+      const pool = [...getActiveWorkPool()];
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -458,8 +537,8 @@ export function createDailyController(showToast) {
     return st.pool[st.cursor];
   }
 
-  function getFilteredOptions(sess) {
-    const items = getPackItems();
+  function getFilteredWorkOptions(sess) {
+    const items = getActiveWorkPool();
     const guessedIds = new Set(sess.guesses.map((g) => g.id));
     const q = searchQuery.trim().toLowerCase();
     return items
@@ -467,10 +546,25 @@ export function createDailyController(showToast) {
       .filter((it) => {
         if (!q) return true;
         if (it.title.toLowerCase().includes(q)) return true;
-        if (it.creator.toLowerCase().includes(q)) return true;
+        if ((it.creator || '').toLowerCase().includes(q)) return true;
         return (it.aliases || []).some((a) => a.toLowerCase().includes(q));
       })
-      .slice(0, 8);
+      .slice(0, 9);
+  }
+
+  function getFilteredCharOptions(sess) {
+    const items = getActiveCharPool();
+    const guessedIds = new Set(sess.guesses.map((g) => g.id));
+    const q = searchQuery.trim().toLowerCase();
+    return items
+      .filter((ch) => !guessedIds.has(ch.id))
+      .filter((ch) => {
+        if (!q) return true;
+        if (ch.name.toLowerCase().includes(q)) return true;
+        if (ch.work.toLowerCase().includes(q)) return true;
+        return (ch.aliases || []).some((a) => a.toLowerCase().includes(q));
+      })
+      .slice(0, 9);
   }
 
   function submitGuess(item) {
@@ -491,38 +585,74 @@ export function createDailyController(showToast) {
     render();
   }
 
-  async function loadAniListList(username, mediaType) {
-    alLoading = true;
-    alError = '';
+  function handleError(err) {
+    if (err.message === 'USER_NOT_FOUND') trackerError = dt('errNotFound');
+    else if (err.message === 'TOO_FEW_ITEMS') trackerError = dt('errFew');
+    else if (err.message === 'INVALID_FILE') trackerError = dt('errFile');
+    else trackerError = dt('errApi');
+  }
+
+  async function runUsernameImport() {
+    if (!trackerInput.trim()) return;
+    trackerLoading = true;
+    trackerError = '';
     render();
     try {
-      const result = await fetchAniListUserPack(username, mediaType);
-      alUsername = result.username;
-      alMediaType = result.mediaType;
-      alItems = result.items;
-      alEditing = false;
+      const res = trackerSource === 'trakt'
+        ? await importFromTrakt(trackerInput, trackerSubType === 'movies' ? 'movies' : 'shows')
+        : await importFromAniList(trackerInput, trackerSubType === 'MANGA' ? 'MANGA' : 'ANIME');
+      personalMeta = res.meta;
+      personalItems = res.items;
+      trackerEditing = false;
       hlState = null;
-      showToast(dt('alLoaded', alUsername, alItems.length, alMediaType));
+      showToast(dt('srcLoaded', personalMeta.source, personalMeta.label, personalMeta.count));
     } catch (err) {
-      if (err.message === 'USER_NOT_FOUND') alError = dt('alErrNotFound');
-      else if (err.message === 'TOO_FEW_ITEMS') alError = dt('alErrFew');
-      else alError = dt('alErrApi');
+      handleError(err);
     } finally {
-      alLoading = false;
+      trackerLoading = false;
+      render();
+    }
+  }
+
+  async function runFileImport(file) {
+    if (!file) return;
+    trackerLoading = true;
+    trackerError = '';
+    render();
+    try {
+      const text = await file.text();
+      const res = trackerSource === 'mal'
+        ? await importFromMalXml(text)
+        : trackerSource === 'imdb'
+          ? await importFromImdbCsv(text)
+          : await importFromKuvioJson(text);
+      personalMeta = res.meta;
+      personalItems = res.items;
+      trackerEditing = false;
+      hlState = null;
+      showToast(dt('srcLoaded', personalMeta.source, personalMeta.label, personalMeta.count));
+    } catch (err) {
+      handleError(err);
+    } finally {
+      trackerLoading = false;
       render();
     }
   }
 
   function buildShareText(sess) {
     const { dayNum } = getUtcDateInfo();
-    const packName = pack === 'anilist'
-      ? `@${alUsername}`
-      : pack === 'anime'
-        ? dt('packAnime')
-        : pack === 'manga'
-          ? dt('packManga')
-          : dt('packScreen');
     const url = 'https://yanimakai.github.io/kuvio/#/daily';
+    if (mode === 'quote') {
+      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
+      return `Kuvio Quote #${dayNum}\n💬 ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
+    }
+    if (mode === 'eye') {
+      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
+      return `Kuvio Eye Zoom #${dayNum}\n👀 ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
+    }
+    const packName = pack === 'personal'
+      ? `${personalMeta?.source || 'My List'}`
+      : pack === 'anime' ? dt('packAnime') : pack === 'manga' ? dt('packManga') : dt('packScreen');
     if (mode === 'classic') {
       const rows = [...sess.guesses].reverse().map((g) => {
         const ev = evaluateClassicGuess(g, sess.target);
@@ -532,13 +662,8 @@ export function createDailyController(showToast) {
       return `Kuvio Daily #${dayNum} (${packName})\n${sess.won ? `🔥 ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'}` : '🏳️'}\n${rows.join('\n')}\n${url}`;
     }
     if (mode === 'cover') {
-      const tries = sess.guesses.length;
-      const bar = sess.guesses
-        .slice()
-        .reverse()
-        .map((g) => (g.id === sess.target.id ? '🟩' : '🟥'))
-        .join('');
-      return `Kuvio Cover #${dayNum} (${packName})\n👁️ ${tries} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
+      const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
+      return `Kuvio Cover #${dayNum} (${packName})\n👁️ ${sess.guesses.length} ${getLang() === 'fr' ? 'essais' : 'tries'} ${bar}\n${url}`;
     }
     const st = initHL();
     const mLbl = hlMetric === 'members' ? dt('hlMembers') : dt('hlScore');
@@ -553,50 +678,162 @@ export function createDailyController(showToast) {
     }
   }
 
-  function renderAniListBar() {
-    if (pack !== 'anilist') return '';
-    if (!alEditing && alItems.length > 0) {
+  function renderPersonalBar() {
+    if (pack !== 'personal' || isCharMode()) return '';
+    if (!trackerEditing && personalMeta && personalItems.length) {
       return `
-        <div class="anilist-bar">
-          <div class="anilist-bar-left">
-            <span class="anilist-badge">AL</span>
-            <strong style="font-size:0.9rem;color:var(--text-primary);">${dt('alLoaded', alUsername, alItems.length, alMediaType)}</strong>
+        <div class="tracker-bar">
+          <div class="tracker-row">
+            <div class="anilist-bar-left">
+              <span class="badge badge-green">✓ ${dt('srcLoaded', personalMeta.source, personalMeta.label, personalMeta.count)}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-surface btn-sm" data-tracker-edit>${dt('srcChange')}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-tracker-clear>${dt('srcClear')}</button>
+            </div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="btn btn-surface btn-sm" data-al-switch ${alLoading ? 'disabled' : ''}>${alLoading ? dt('alLoading') : dt('alSwitch', alMediaType)}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-al-edit>${dt('alChange')}</button>
-          </div>
-          ${alError ? `<div class="anilist-error">${alError}</div>` : ''}
         </div>
       `;
     }
 
+    const isFileMode = trackerSource === 'mal' || trackerSource === 'imdb' || trackerSource === 'kuvio';
+    const acceptAttr = trackerSource === 'mal' ? '.xml' : trackerSource === 'imdb' ? '.csv' : '.json';
+    const helpText = trackerSource === 'mal' ? dt('srcMalHelp') : trackerSource === 'imdb' ? dt('srcImdbHelp') : dt('srcKuvioHelp');
+
     return `
-      <div class="anilist-bar">
-        <div class="anilist-bar-left">
-          <span class="anilist-badge">AL</span>
-          <span style="font-size:0.88rem;color:var(--text-secondary);">${dt('alDesc')}</span>
+      <div class="tracker-bar">
+        <div class="tracker-tabs">
+          <button type="button" class="tracker-tab-btn ${trackerSource === 'anilist' ? 'active' : ''}" data-tracker-src="anilist">AniList</button>
+          <button type="button" class="tracker-tab-btn ${trackerSource === 'trakt' ? 'active' : ''}" data-tracker-src="trakt">Trakt.tv</button>
+          <button type="button" class="tracker-tab-btn ${trackerSource === 'mal' ? 'active' : ''}" data-tracker-src="mal">MyAnimeList (XML)</button>
+          <button type="button" class="tracker-tab-btn ${trackerSource === 'imdb' ? 'active' : ''}" data-tracker-src="imdb">IMDb (CSV)</button>
+          <button type="button" class="tracker-tab-btn ${trackerSource === 'kuvio' ? 'active' : ''}" data-tracker-src="kuvio">Backup Kuvio (JSON)</button>
         </div>
-        <form class="anilist-form" id="anilist-pack-form">
-          <input type="text" id="anilist-username-input" class="anilist-input" value="${alUsername.replace(/"/g, '&quot;')}" placeholder="${dt('alPh')}" autocomplete="off" />
-          <div class="daily-run-toggle">
-            <button type="button" class="daily-run-btn ${alMediaType === 'ANIME' ? 'active' : ''}" data-al-type="ANIME">${dt('packAnime')}</button>
-            <button type="button" class="daily-run-btn ${alMediaType === 'MANGA' ? 'active' : ''}" data-al-type="MANGA">Manga</button>
+
+        ${
+          isFileMode
+            ? `
+          <div class="tracker-row">
+            <span style="font-size:0.86rem;color:var(--text-secondary);max-width:620px;">${helpText}</span>
+            <label class="file-upload-btn">
+              <span>${trackerLoading ? dt('srcLoading') : dt('srcFileBtn')} (${acceptAttr})</span>
+              <input type="file" id="tracker-file-input" accept="${acceptAttr}" ${trackerLoading ? 'disabled' : ''} />
+            </label>
           </div>
-          <button type="submit" class="btn btn-amber-solid btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? dt('alLoading') : dt('alLoad')}</button>
-        </form>
-        ${alError ? `<div class="anilist-error">${alError}</div>` : ''}
+        `
+            : `
+          <form class="anilist-form" id="tracker-user-form">
+            <input type="text" id="tracker-username-input" class="anilist-input" value="${trackerInput.replace(/"/g, '&quot;')}" placeholder="${trackerSource === 'trakt' ? dt('srcTraktPh') : dt('srcAnilistPh')}" autocomplete="off" />
+            <div class="daily-run-toggle">
+              ${
+                trackerSource === 'trakt'
+                  ? `
+                <button type="button" class="daily-run-btn ${trackerSubType !== 'movies' ? 'active' : ''}" data-tracker-sub="shows">${getLang() === 'fr' ? 'Séries' : 'Shows'}</button>
+                <button type="button" class="daily-run-btn ${trackerSubType === 'movies' ? 'active' : ''}" data-tracker-sub="movies">${getLang() === 'fr' ? 'Films' : 'Movies'}</button>
+              `
+                  : `
+                <button type="button" class="daily-run-btn ${trackerSubType !== 'MANGA' ? 'active' : ''}" data-tracker-sub="ANIME">${dt('packAnime')}</button>
+                <button type="button" class="daily-run-btn ${trackerSubType === 'MANGA' ? 'active' : ''}" data-tracker-sub="MANGA">Manga</button>
+              `
+              }
+            </div>
+            <button type="submit" class="btn btn-amber-solid btn-sm" ${trackerLoading ? 'disabled' : ''}>${trackerLoading ? dt('srcLoading') : dt('srcLoad')}</button>
+          </form>
+        `
+        }
+        ${trackerError ? `<div class="anilist-error">${trackerError}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function renderWorkSearchBox(opts, showGiveUp) {
+    return `
+      <div class="daily-search-wrap">
+        <div class="daily-search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="${dt('searchPh')}" />
+          ${showGiveUp ? `<button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>${dt('giveUp')}</button>` : ''}
+        </div>
+        <div class="daily-dropdown ${searchQuery.trim().length > 0 && opts.length > 0 ? 'open' : ''}" id="daily-dropdown">
+          ${opts
+            .map(
+              (o, i) => `
+            <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${o.id}">
+              ${renderWorkThumb(o, 'daily-opt-thumb')}
+              <div>
+                <div class="daily-opt-title">${o.title}</div>
+                <div class="daily-opt-meta">${o.year} · ${o.format} · ${o.creator}</div>
+              </div>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCharSearchBox(opts, showGiveUp) {
+    return `
+      <div class="daily-search-wrap">
+        <div class="daily-search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="${dt('searchCharPh')}" />
+          ${showGiveUp ? `<button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>${dt('giveUp')}</button>` : ''}
+        </div>
+        <div class="daily-dropdown ${searchQuery.trim().length > 0 && opts.length > 0 ? 'open' : ''}" id="daily-dropdown">
+          ${opts
+            .map(
+              (ch, i) => `
+            <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${ch.id}">
+              ${renderCharThumb(ch, 'daily-opt-thumb')}
+              <div>
+                <div class="daily-opt-title">${ch.name}</div>
+                <div class="daily-opt-meta">${ch.work} · ${ch.media}</div>
+              </div>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderVictoryBanner(sess) {
+    const order = ['classic', 'cover', 'quote', 'eye', 'hl'];
+    const nextMode = order[(order.indexOf(mode) + 1) % order.length];
+    const isChar = isCharMode();
+    const title = isChar ? sess.target.name : sess.target.title;
+    const meta = isChar
+      ? `${sess.target.work} · ${sess.target.media}`
+      : `${sess.target.year} · ${sess.target.creator} · ⭐ ${sess.target.score.toFixed(1)}`;
+    const thumb = isChar ? renderCharThumb(sess.target, 'daily-victory-cover') : renderWorkThumb(sess.target, 'daily-victory-cover');
+
+    return `
+      <div class="daily-victory ${sess.gaveUp ? 'gave-up' : ''}">
+        ${thumb}
+        <div>
+          <h2>${sess.won ? dt('wonTitle') : dt('gaveUpTitle')} ${title}</h2>
+          <p class="daily-victory-sub">
+            ${sess.won ? dt('inTries', sess.guesses.length) + ' · ' : ''}${meta}
+            ${runType === 'daily' ? ` · ${dt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdownToMidnightUtc()}</strong>` : ''}
+          </p>
+          <div class="daily-victory-actions">
+            <button type="button" class="btn btn-amber-solid btn-sm" data-daily-share>${dt('shareBtn')}</button>
+            ${runType === 'practice' ? `<button type="button" class="btn btn-amber btn-sm" data-daily-new-round>${dt('newRound')}</button>` : ''}
+            <button type="button" class="btn btn-surface btn-sm" data-daily-mode="${nextMode}">${dt('nextGame')}</button>
+          </div>
+        </div>
       </div>
     `;
   }
 
   function renderClassic(sess) {
-    if (!sess) {
-      return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('alEmptyPrompt')}</p></div>`;
-    }
+    if (!sess) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
     const tries = sess.guesses.length;
     const finished = sess.won || sess.gaveUp;
-    const isMangaLike = pack === 'manga' || (pack === 'anilist' && alMediaType === 'MANGA');
+    const isMangaLike = pack === 'manga' || (pack === 'personal' && personalMeta?.mediaType === 'MANGA');
     const colFormat = isMangaLike ? dt('colOrigin') : dt('colFormat');
     const colLength = isMangaLike ? dt('colCh') : pack === 'screen' ? dt('colLen') : dt('colEp');
     const lang = getLang();
@@ -604,12 +841,11 @@ export function createDailyController(showToast) {
     const clue1Unlocked = tries >= 3 || finished;
     const clue2Unlocked = tries >= 5 || finished;
     const clue3Unlocked = tries >= 7 || finished;
-
     const c1Rev = Boolean(sess.revealedClues.c1) || finished;
     const c2Rev = Boolean(sess.revealedClues.c2) || finished;
     const c3Rev = Boolean(sess.revealedClues.c3) || finished;
 
-    const opts = !finished ? getFilteredOptions(sess) : [];
+    const opts = !finished ? getFilteredWorkOptions(sess) : [];
 
     return `
       ${finished ? renderVictoryBanner(sess) : ''}
@@ -640,7 +876,7 @@ export function createDailyController(showToast) {
         </button>
       </div>
 
-      ${!finished ? renderSearchBox(opts, tries >= 5) : ''}
+      ${!finished ? renderWorkSearchBox(opts, tries >= 5) : ''}
 
       ${
         sess.guesses.length > 0
@@ -664,23 +900,19 @@ export function createDailyController(showToast) {
                 return `
                   <div class="loldle-row ${isNew ? 'is-new' : ''}">
                     <div class="loldle-cell work-cell">
-                      ${renderThumb(g, 'loldle-work-thumb')}
+                      ${renderWorkThumb(g, 'loldle-work-thumb')}
                       <span>${g.title}</span>
                     </div>
                     <div class="loldle-cell ${ev.year.state}">
                       <span>${g.year}</span>
                       ${ev.year.arrow ? `<span class="loldle-arrow">${ev.year.arrow}</span>` : ''}
                     </div>
-                    <div class="loldle-cell ${ev.format.state}">
-                      <span>${g.format}</span>
-                    </div>
+                    <div class="loldle-cell ${ev.format.state}"><span>${g.format}</span></div>
                     <div class="loldle-cell ${ev.length.state}">
                       <span>${g.length}${lenUnit}</span>
                       ${ev.length.arrow ? `<span class="loldle-arrow">${ev.length.arrow}</span>` : ''}
                     </div>
-                    <div class="loldle-cell ${ev.creator.state}">
-                      <span>${g.creator}</span>
-                    </div>
+                    <div class="loldle-cell ${ev.creator.state}"><span>${g.creator}</span></div>
                     <div class="loldle-cell ${ev.score.state}">
                       <span>${g.score.toFixed(1)}</span>
                       ${ev.score.arrow ? `<span class="loldle-arrow">${ev.score.arrow}</span>` : ''}
@@ -707,9 +939,7 @@ export function createDailyController(showToast) {
   }
 
   function renderCoverMode(sess) {
-    if (!sess) {
-      return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('alEmptyPrompt')}</p></div>`;
-    }
+    if (!sess) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
     const wrongCount = sess.guesses.filter((g) => g.id !== sess.target.id).length;
     const finished = sess.won || sess.gaveUp;
     const blurSteps = [25, 18, 12, 7.5, 4, 1.8];
@@ -718,7 +948,7 @@ export function createDailyController(showToast) {
     const blurPx = finished ? 0 : blurSteps[stepIdx];
     const scaleVal = finished ? 1 : scaleSteps[stepIdx];
     const coverUrl = getCachedCover(sess.target);
-    const opts = !finished ? getFilteredOptions(sess) : [];
+    const opts = !finished ? getFilteredWorkOptions(sess) : [];
 
     const metaClues = [];
     if (wrongCount >= 1 || finished) metaClues.push(`${dt('colYear')}: ${sess.target.year}`);
@@ -729,9 +959,8 @@ export function createDailyController(showToast) {
 
     return `
       ${finished ? renderVictoryBanner(sess) : ''}
-
       <div class="cover-arena">
-        <div class="cover-frame" style="background:${sess.target.color}">
+        <div class="cover-frame" style="background:${sess.target.color || '#1e293b'}">
           ${
             coverUrl
               ? `<img src="${coverUrl}" alt="Mystery Cover" style="filter:blur(${blurPx}px);transform:scale(${scaleVal});" />`
@@ -739,23 +968,102 @@ export function createDailyController(showToast) {
           }
           <span class="cover-blur-badge">${finished ? dt('blurClear') : dt('blurLevel', Math.max(1, 6 - wrongCount))}</span>
         </div>
-
+        ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
+        ${!finished ? `<div style="width:100%;">${renderWorkSearchBox(opts, wrongCount >= 4)}</div>` : ''}
         ${
-          metaClues.length
-            ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>`
+          sess.guesses.length > 0
+            ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.title}</span>`).join('')}</div>`
             : ''
         }
+      </div>
+    `;
+  }
 
-        ${!finished ? `<div style="width:100%;">${renderSearchBox(opts, wrongCount >= 4)}</div>` : ''}
+  function renderQuoteMode(sess) {
+    const tries = sess.guesses.length;
+    const finished = sess.won || sess.gaveUp;
+    const lang = getLang();
+    const quoteText = sess.target.quote?.[lang] || sess.target.quote?.en || '';
+
+    const c1Un = tries >= 2 || finished;
+    const c2Un = tries >= 4 || finished;
+    const c3Un = tries >= 6 || finished;
+    const c1Rev = Boolean(sess.revealedClues.c1) || finished;
+    const c2Rev = Boolean(sess.revealedClues.c2) || finished;
+    const c3Rev = Boolean(sess.revealedClues.c3) || finished;
+    const opts = !finished ? getFilteredCharOptions(sess) : [];
+
+    return `
+      ${finished ? renderVictoryBanner(sess) : ''}
+      <div class="quote-arena">
+        <div class="quote-card">
+          <div class="quote-mark">“</div>
+          <p class="quote-text">${quoteText}</p>
+          <div class="quote-sub">${dt('quotePrompt')}</div>
+        </div>
+
+        <div class="clues-bar" style="width:100%;">
+          <button type="button" class="clue-card ${c1Un ? 'unlocked' : ''} ${c1Rev ? 'revealed' : ''}" data-clue="c1" ${!c1Un ? 'disabled' : ''}>
+            <div class="clue-head"><span>${dt('qClue1')}</span><span>${c1Rev ? '✓' : c1Un ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
+            ${c1Rev ? `<div class="clue-emojis">${sess.target.emojis}</div><div class="clue-text" style="color:var(--text-secondary);">${sess.target.media}</div>` : ''}
+          </button>
+
+          <button type="button" class="clue-card ${c2Un ? 'unlocked' : ''} ${c2Rev ? 'revealed' : ''}" data-clue="c2" ${!c2Un ? 'disabled' : ''}>
+            <div class="clue-head"><span>${dt('qClue2')}</span><span>${c2Rev ? '✓' : c2Un ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
+            ${c2Rev ? `<div class="clue-text" style="font-weight:700;color:var(--amber-300);">${sess.target.work}</div>` : ''}
+          </button>
+
+          <button type="button" class="clue-card ${c3Un ? 'unlocked' : ''} ${c3Rev ? 'revealed' : ''}" data-clue="c3" ${!c3Un ? 'disabled' : ''}>
+            <div class="clue-head"><span>${dt('qClue3')}</span><span>${c3Rev ? '✓' : c3Un ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
+            ${c3Rev ? `<div class="clue-text" style="font-family:var(--font-mono);color:var(--amber-300);">${structureHint(sess.target.name)}</div>` : ''}
+          </button>
+        </div>
+
+        ${!finished ? `<div style="width:100%;">${renderCharSearchBox(opts, tries >= 4)}</div>` : ''}
 
         ${
           sess.guesses.length > 0
-            ? `<div class="cover-wrong-list">
-                ${sess.guesses
-                  .filter((g) => g.id !== sess.target.id)
-                  .map((g) => `<span class="cover-wrong-chip">✕ ${g.title}</span>`)
-                  .join('')}
-              </div>`
+            ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.name} (${g.work})</span>`).join('')}</div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  function renderEyeZoomMode(sess) {
+    const wrongCount = sess.guesses.filter((g) => g.id !== sess.target.id).length;
+    const finished = sess.won || sess.gaveUp;
+    const zoomSteps = [4.4, 3.5, 2.8, 2.2, 1.7, 1.3];
+    const zoomVal = finished ? 1 : zoomSteps[Math.min(wrongCount, zoomSteps.length - 1)];
+    const portraitUrl = getCharPortrait(sess.target);
+    const origin = sess.target.eyePos || '50% 35%';
+    const opts = !finished ? getFilteredCharOptions(sess) : [];
+
+    const clues = [];
+    if (wrongCount >= 2 || finished) clues.push(sess.target.emojis);
+    if (wrongCount >= 4 || finished) clues.push(sess.target.work);
+    if (wrongCount >= 5 && !finished) clues.push(structureHint(sess.target.name));
+
+    return `
+      ${finished ? renderVictoryBanner(sess) : ''}
+      <div class="cover-arena">
+        <div class="eye-frame" style="background:${sess.target.color}">
+          ${
+            portraitUrl
+              ? `<img src="${portraitUrl}" alt="Character Eye Zoom" style="transform-origin:${origin};transform:scale(${zoomVal});" />`
+              : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.4rem;color:var(--text-secondary);">...</div>`
+          }
+          ${!finished ? '<div class="eye-crosshair"></div>' : ''}
+          <span class="cover-blur-badge">${finished ? dt('zoomClear') : dt('zoomLevel', zoomVal)}</span>
+        </div>
+
+        ${clues.length ? `<div class="cover-clues-row">${clues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
+
+        ${!finished ? `<div style="width:100%;">${renderCharSearchBox(opts, wrongCount >= 4)}</div>` : ''}
+
+        ${
+          sess.guesses.length > 0
+            ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.name}</span>`).join('')}</div>`
             : ''
         }
       </div>
@@ -764,9 +1072,7 @@ export function createDailyController(showToast) {
 
   function renderHigherLower() {
     const st = initHL();
-    if (!st) {
-      return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('alEmptyPrompt')}</p></div>`;
-    }
+    if (!st) return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('srcEmptyPrompt')}</p></div>`;
     const isMembers = hlMetric === 'members';
     const leftVal = isMembers ? formatNumber(st.left.members) : st.left.score.toFixed(1);
     const rightVal = isMembers ? formatNumber(st.right.members) : st.right.score.toFixed(1);
@@ -805,10 +1111,10 @@ export function createDailyController(showToast) {
 
       <div class="hl-arena">
         <div class="hl-card">
-          <div class="hl-card-bg" style="${leftUrl ? `background-image:url('${leftUrl}')` : `background:${st.left.color}`}"></div>
+          <div class="hl-card-bg" style="${leftUrl ? `background-image:url('${leftUrl}')` : `background:${st.left.color || '#1e293b'}`}"></div>
           <div class="hl-card-scrim"></div>
           <div class="hl-card-content">
-            ${renderThumb(st.left, 'hl-poster-mini')}
+            ${renderWorkThumb(st.left, 'hl-poster-mini')}
             <div class="hl-title">${st.left.title}</div>
             <div class="hl-meta">${st.left.year} · ${st.left.creator}</div>
             <div class="hl-value">${leftVal}</div>
@@ -821,10 +1127,10 @@ export function createDailyController(showToast) {
         </div>
 
         <div class="hl-card">
-          <div class="hl-card-bg" style="${rightUrl ? `background-image:url('${rightUrl}')` : `background:${st.right.color}`}"></div>
+          <div class="hl-card-bg" style="${rightUrl ? `background-image:url('${rightUrl}')` : `background:${st.right.color || '#1e293b'}`}"></div>
           <div class="hl-card-scrim"></div>
           <div class="hl-card-content">
-            ${renderThumb(st.right, 'hl-poster-mini')}
+            ${renderWorkThumb(st.right, 'hl-poster-mini')}
             <div class="hl-title">${st.right.title}</div>
             <div class="hl-meta">${st.right.year} · ${st.right.creator}</div>
             ${
@@ -838,56 +1144,6 @@ export function createDailyController(showToast) {
                   </div>
                 `
             }
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderSearchBox(opts, showGiveUp) {
-    return `
-      <div class="daily-search-wrap">
-        <div class="daily-search-box">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="${dt('searchPh')}" />
-          ${showGiveUp ? `<button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>${dt('giveUp')}</button>` : ''}
-        </div>
-        <div class="daily-dropdown ${searchQuery.trim().length > 0 && opts.length > 0 ? 'open' : ''}" id="daily-dropdown">
-          ${opts
-            .map(
-              (o, i) => `
-            <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${o.id}">
-              ${renderThumb(o, 'daily-opt-thumb')}
-              <div>
-                <div class="daily-opt-title">${o.title}</div>
-                <div class="daily-opt-meta">${o.year} · ${o.format} · ${o.creator}</div>
-              </div>
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-      </div>
-    `;
-  }
-
-  function renderVictoryBanner(sess) {
-    const nextAction = mode === 'classic'
-      ? `<button type="button" class="btn btn-surface btn-sm" data-daily-mode="cover">${dt('nextModeCover')}</button>`
-      : `<button type="button" class="btn btn-surface btn-sm" data-daily-mode="hl">${dt('nextModeHL')}</button>`;
-    return `
-      <div class="daily-victory ${sess.gaveUp ? 'gave-up' : ''}">
-        ${renderThumb(sess.target, 'daily-victory-cover')}
-        <div>
-          <h2>${sess.won ? dt('wonTitle') : dt('gaveUpTitle')} ${sess.target.title}</h2>
-          <p class="daily-victory-sub">
-            ${sess.won ? dt('inTries', sess.guesses.length) + ' · ' : ''}${sess.target.year} · ${sess.target.creator} · ⭐ ${sess.target.score.toFixed(1)}
-            ${runType === 'daily' ? ` · ${dt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdownToMidnightUtc()}</strong>` : ''}
-          </p>
-          <div class="daily-victory-actions">
-            <button type="button" class="btn btn-amber-solid btn-sm" data-daily-share>${dt('shareBtn')}</button>
-            ${runType === 'practice' ? `<button type="button" class="btn btn-amber btn-sm" data-daily-new-round>${dt('newRound')}</button>` : ''}
-            ${nextAction}
           </div>
         </div>
       </div>
@@ -931,18 +1187,22 @@ export function createDailyController(showToast) {
 
   function render() {
     if (!root) return;
-    const wasSearchFocused = document.activeElement?.id === 'daily-search-input';
+    const activeId = document.activeElement?.id;
+    const wasSearchFocused = activeId === 'daily-search-input' || activeId === 'tracker-username-input';
     const selStart = wasSearchFocused ? document.activeElement.selectionStart : null;
     const selEnd = wasSearchFocused ? document.activeElement.selectionEnd : null;
 
-    if (mode !== 'hl' && pack === 'all') {
-      pack = 'anime';
-    }
+    if (mode !== 'hl' && pack === 'all') pack = 'anime';
 
     const { dayNum } = getUtcDateInfo();
     const streaks = getStreaks();
     const activeStreak = streaks[`${mode}_${effectivePackId()}`]?.count || 0;
     const sess = mode !== 'hl' ? loadOrCreateSession() : null;
+
+    const animeCount = getMasterPool('anime').length;
+    const mangaCount = getMasterPool('manga').length;
+    const screenCount = getMasterPool('screen').length;
+    const curPoolStatus = !isCharMode() && pack !== 'personal' ? getPoolStatus(pack) : null;
 
     root.innerHTML = `
       <section class="daily-page">
@@ -954,11 +1214,7 @@ export function createDailyController(showToast) {
               <p>${dt('sub')}</p>
             </div>
             <div class="daily-stats-strip">
-              ${
-                mode !== 'hl'
-                  ? `<span class="daily-stat-pill">🔥 ${dt('streak')} <strong>${activeStreak}</strong></span>`
-                  : ''
-              }
+              ${mode !== 'hl' ? `<span class="daily-stat-pill">🔥 ${dt('streak')} <strong>${activeStreak}</strong></span>` : ''}
               <button type="button" class="btn btn-surface btn-sm" data-route="home">← ${getLang() === 'fr' ? 'Accueil' : 'Home'}</button>
             </div>
           </div>
@@ -967,43 +1223,70 @@ export function createDailyController(showToast) {
             <div class="daily-mode-tabs">
               <button type="button" class="daily-mode-btn ${mode === 'classic' ? 'active' : ''}" data-daily-mode="classic">🎯 ${dt('modeClassic')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'cover' ? 'active' : ''}" data-daily-mode="cover">👁️ ${dt('modeCover')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'quote' ? 'active' : ''}" data-daily-mode="quote">💬 ${dt('modeQuote')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'eye' ? 'active' : ''}" data-daily-mode="eye">👀 ${dt('modeEye')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'hl' ? 'active' : ''}" data-daily-mode="hl">⚡ ${dt('modeHL')}</button>
             </div>
 
-            <div class="daily-pack-row">
-              <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${DAILY_CATALOG.anime.length})</button>
-              <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${DAILY_CATALOG.manga.length})</button>
-              <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${DAILY_CATALOG.screen.length})</button>
-              <button type="button" class="daily-pack-btn ${pack === 'anilist' ? 'active' : ''}" data-daily-pack="anilist">🎯 ${dt('packAniList')}</button>
-              ${
-                mode === 'hl'
-                  ? `<button type="button" class="daily-pack-btn ${pack === 'all' ? 'active' : ''}" data-daily-pack="all">${dt('packAll')}</button>`
-                  : ''
-              }
-            </div>
+            ${
+              !isCharMode()
+                ? `
+              <div class="daily-pack-row">
+                <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${animeCount})</button>
+                <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${mangaCount})</button>
+                <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${screenCount})</button>
+                <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
+                ${mode === 'hl' ? `<button type="button" class="daily-pack-btn ${pack === 'all' ? 'active' : ''}" data-daily-pack="all">${dt('packAll')}</button>` : ''}
+              </div>
+            `
+                : ''
+            }
           </div>
 
-          ${renderAniListBar()}
+          ${renderPersonalBar()}
 
           ${
             mode !== 'hl' && sess
               ? `
             <div class="daily-subbar">
-              <div class="daily-run-toggle">
-                <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">📅 ${dt('runDaily')} #${dayNum}</button>
-                <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">♾️ ${dt('runPractice')}</button>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                <div class="daily-run-toggle">
+                  <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">📅 ${dt('runDaily')} #${dayNum}</button>
+                  <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">♾️ ${dt('runPractice')}</button>
+                </div>
+                ${
+                  curPoolStatus
+                    ? `
+                  <div class="daily-run-toggle">
+                    <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">🎲 ${dt('pool70', curPoolStatus.count)}</button>
+                    <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">🔥 ${dt('poolFull', curPoolStatus.count)}</button>
+                  </div>
+                `
+                    : ''
+                }
+                ${
+                  curPoolStatus?.loading
+                    ? `<span class="pool-info-chip">⏳ ${dt('poolLoading', curPoolStatus.count)}</span>`
+                    : ''
+                }
               </div>
-              ${
-                runType === 'practice'
-                  ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>↻ ${dt('newRound')}</button>`
-                  : ''
-              }
+              ${runType === 'practice' ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>↻ ${dt('newRound')}</button>` : ''}
             </div>
           `
               : ''
           }
 
-          ${mode === 'classic' ? renderClassic(sess) : mode === 'cover' ? renderCoverMode(sess) : renderHigherLower()}
+          ${
+            mode === 'classic'
+              ? renderClassic(sess)
+              : mode === 'cover'
+                ? renderCoverMode(sess)
+                : mode === 'quote'
+                  ? renderQuoteMode(sess)
+                  : mode === 'eye'
+                    ? renderEyeZoomMode(sess)
+                    : renderHigherLower()
+          }
 
           <div class="daily-ext-strip">
             <p>${dt('extStrip')}</p>
@@ -1015,54 +1298,87 @@ export function createDailyController(showToast) {
 
     if (sess) sess.lastAddedId = null;
 
-    // Bind AniList form submit
-    const alForm = root.querySelector('#anilist-pack-form');
-    if (alForm) {
-      alForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const uInput = root.querySelector('#anilist-username-input');
-        const val = uInput?.value.trim() || '';
-        if (!val) return;
-        loadAniListList(val, alMediaType);
-      });
-    }
-
-    // Bind search input
-    const input = root.querySelector('#daily-search-input');
-    if (input) {
-      if (wasSearchFocused) {
-        input.focus();
+    // Restore focus cleanly if background pool hydration re-rendered
+    if (wasSearchFocused && activeId) {
+      const el = root.querySelector(`#${activeId}`);
+      if (el) {
+        el.focus();
         if (selStart !== null && selEnd !== null) {
           try {
-            input.setSelectionRange(selStart, selEnd);
+            el.setSelectionRange(selStart, selEnd);
           } catch {}
         }
       }
+    }
+
+    // Bind tracker username form
+    const uForm = root.querySelector('#tracker-user-form');
+    if (uForm) {
+      uForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const uEl = root.querySelector('#tracker-username-input');
+        trackerInput = uEl?.value.trim() || '';
+        runUsernameImport();
+      });
+      const uEl = root.querySelector('#tracker-username-input');
+      if (uEl) {
+        uEl.addEventListener('input', (e) => {
+          trackerInput = e.target.value;
+        });
+      }
+    }
+
+    // Bind tracker file input
+    const fInput = root.querySelector('#tracker-file-input');
+    if (fInput) {
+      fInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) runFileImport(file);
+      });
+    }
+
+    // Bind search autocomplete input
+    const input = root.querySelector('#daily-search-input');
+    if (input && sess) {
+      const charMode = isCharMode();
       input.addEventListener('input', (e) => {
         searchQuery = e.target.value;
         highlightIdx = 0;
         const dd = root.querySelector('#daily-dropdown');
-        if (!dd || !sess) return;
-        const opts = getFilteredOptions(sess);
+        if (!dd) return;
+        const opts = charMode ? getFilteredCharOptions(sess) : getFilteredWorkOptions(sess);
         dd.classList.toggle('open', searchQuery.trim().length > 0 && opts.length > 0);
-        dd.innerHTML = opts
-          .map(
-            (o, i) => `
-          <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${o.id}">
-            ${renderThumb(o, 'daily-opt-thumb')}
-            <div>
-              <div class="daily-opt-title">${o.title}</div>
-              <div class="daily-opt-meta">${o.year} · ${o.format} · ${o.creator}</div>
-            </div>
-          </button>
-        `
-          )
-          .join('');
+        dd.innerHTML = charMode
+          ? opts
+              .map(
+                (ch, i) => `
+              <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${ch.id}">
+                ${renderCharThumb(ch, 'daily-opt-thumb')}
+                <div>
+                  <div class="daily-opt-title">${ch.name}</div>
+                  <div class="daily-opt-meta">${ch.work} · ${ch.media}</div>
+                </div>
+              </button>
+            `
+              )
+              .join('')
+          : opts
+              .map(
+                (o, i) => `
+              <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${o.id}">
+                ${renderWorkThumb(o, 'daily-opt-thumb')}
+                <div>
+                  <div class="daily-opt-title">${o.title}</div>
+                  <div class="daily-opt-meta">${o.year} · ${o.format} · ${o.creator}</div>
+                </div>
+              </button>
+            `
+              )
+              .join('');
       });
 
       input.addEventListener('keydown', (e) => {
-        if (!sess) return;
-        const opts = getFilteredOptions(sess);
+        const opts = charMode ? getFilteredCharOptions(sess) : getFilteredWorkOptions(sess);
         if (!opts.length) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
@@ -1081,6 +1397,23 @@ export function createDailyController(showToast) {
     }
   }
 
+  function hydrateActiveView() {
+    if (isCharMode()) {
+      hydrateCharacterPortraits(() => {
+        if (root?.classList.contains('active')) render();
+      });
+      return;
+    }
+    if (pack !== 'personal') {
+      hydratePackCovers(pack, () => {
+        if (root?.classList.contains('active')) render();
+      });
+      ensureMasterPool(pack, () => {
+        if (root?.classList.contains('active')) render();
+      });
+    }
+  }
+
   if (root) {
     root.addEventListener('click', (e) => {
       const modeBtn = e.target.closest('[data-daily-mode]');
@@ -1089,7 +1422,7 @@ export function createDailyController(showToast) {
         searchQuery = '';
         if (mode !== 'hl' && pack === 'all') pack = 'anime';
         render();
-        hydratePackCovers(pack, render);
+        hydrateActiveView();
         return;
       }
 
@@ -1099,36 +1432,47 @@ export function createDailyController(showToast) {
         searchQuery = '';
         hlState = null;
         render();
-        hydratePackCovers(pack, render);
+        hydrateActiveView();
         return;
       }
 
-      const alTypeBtn = e.target.closest('[data-al-type]');
-      if (alTypeBtn) {
-        const uInput = root.querySelector('#anilist-username-input');
-        if (uInput) alUsername = uInput.value.trim();
-        alMediaType = alTypeBtn.getAttribute('data-al-type');
+      const scopeBtn = e.target.closest('[data-pool-scope]');
+      if (scopeBtn) {
+        poolScope = scopeBtn.getAttribute('data-pool-scope');
+        searchQuery = '';
         render();
         return;
       }
 
-      if (e.target.closest('[data-al-switch]')) {
-        const nextType = alMediaType === 'ANIME' ? 'MANGA' : 'ANIME';
-        const cached = getCachedAniListPack(alUsername, nextType);
-        if (cached) {
-          alMediaType = nextType;
-          alItems = cached;
-          hlState = null;
-          render();
-        } else {
-          loadAniListList(alUsername, nextType);
-        }
+      const srcBtn = e.target.closest('[data-tracker-src]');
+      if (srcBtn) {
+        trackerSource = srcBtn.getAttribute('data-tracker-src');
+        trackerSubType = trackerSource === 'trakt' ? 'shows' : 'ANIME';
+        trackerError = '';
+        render();
         return;
       }
 
-      if (e.target.closest('[data-al-edit]')) {
-        alEditing = true;
-        alError = '';
+      const subBtn = e.target.closest('[data-tracker-sub]');
+      if (subBtn) {
+        trackerSubType = subBtn.getAttribute('data-tracker-sub');
+        render();
+        return;
+      }
+
+      if (e.target.closest('[data-tracker-edit]')) {
+        trackerEditing = true;
+        trackerError = '';
+        render();
+        return;
+      }
+
+      if (e.target.closest('[data-tracker-clear]')) {
+        clearPersonalLibrary();
+        personalMeta = null;
+        personalItems = [];
+        trackerEditing = true;
+        hlState = null;
         render();
         return;
       }
@@ -1151,7 +1495,8 @@ export function createDailyController(showToast) {
       const optBtn = e.target.closest('[data-pick-id]');
       if (optBtn) {
         const id = optBtn.getAttribute('data-pick-id');
-        const item = getPackItems().find((i) => i.id === id);
+        const pool = isCharMode() ? getActiveCharPool() : getActiveWorkPool();
+        const item = pool.find((i) => i.id === id);
         if (item) submitGuess(item);
         return;
       }
@@ -1207,8 +1552,10 @@ export function createDailyController(showToast) {
   return {
     mount() {
       render();
-      hydratePackCovers(pack, () => {
-        if (root?.classList.contains('active')) render();
+      hydrateActiveView();
+      // Pre-warm character portraits in background too
+      hydrateCharacterPortraits(() => {
+        if (root?.classList.contains('active') && isCharMode()) render();
       });
       if (!countdownTimer) {
         countdownTimer = setInterval(() => {

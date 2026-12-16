@@ -403,6 +403,168 @@
   color: #fca5a5;
 }
 
+/* Multi-Tracker Source Tabs */
+.tracker-bar {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse 65% 85% at 0% 50%, rgba(245, 184, 65, 0.08), transparent 70%),
+    var(--bg-elevated);
+  border: 1px solid var(--amber-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tracker-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tracker-tab-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.16s ease;
+}
+
+.tracker-tab-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.tracker-tab-btn.active {
+  color: var(--amber-300);
+  background: var(--amber-soft);
+  border-color: var(--amber-border-strong);
+}
+
+.tracker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.file-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #fcd34d 0%, #f5b841 100%);
+  color: #0b0c10;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.file-upload-btn input {
+  display: none;
+}
+
+/* Pool Info Strip */
+.pool-info-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.pool-info-chip strong {
+  color: var(--amber-300);
+  font-family: var(--font-mono);
+}
+
+/* Quote Mode (Loldle Citation) */
+.quote-arena {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.quote-card {
+  width: 100%;
+  padding: 36px 32px;
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 0%, rgba(245, 184, 65, 0.12), transparent 72%),
+    var(--bg-elevated);
+  border: 1px solid var(--amber-border);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.quote-mark {
+  font-family: Georgia, serif;
+  font-size: 3.4rem;
+  line-height: 0.6;
+  color: rgba(245, 184, 65, 0.45);
+  margin-bottom: 10px;
+}
+
+.quote-text {
+  font-family: var(--font-display);
+  font-size: clamp(1.18rem, 2.2vw, 1.56rem);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.quote-sub {
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Eye-Zoom Portrait Mode */
+.eye-frame {
+  width: 270px;
+  height: 270px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 2px solid var(--amber-border-strong);
+  background: #0e1016;
+  box-shadow: 0 26px 72px rgba(0, 0, 0, 0.72);
+  position: relative;
+  margin-bottom: 18px;
+}
+
+.eye-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.52s var(--ease-studio);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.eye-crosshair {
+  position: absolute;
+  inset: 14px;
+  border: 1px dashed rgba(245, 184, 65, 0.25);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
 /* Classic Loldle Grid */
 .loldle-scroll {
   overflow-x: auto;
