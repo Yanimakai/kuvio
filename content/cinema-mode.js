@@ -27,6 +27,8 @@
     en: {
       title: 'Cinema Mode',
       toggleTip: 'Cinema Mode (Alt + C)',
+      fullscreenTip: 'Fullscreen (Alt + F)',
+      exitFullscreenTip: 'Exit fullscreen (Esc / Alt + F)',
       customizeTip: 'Customize ambiance',
       obsidian: 'Obsidian',
       ambient: 'Ambient',
@@ -38,10 +40,13 @@
       margin: 'Edge trim',
       customColor: 'Color',
       autoEnable: 'Auto-enable on chapters',
+      fullscreenWithCinema: 'Fullscreen with Cinema',
     },
     fr: {
       title: 'Mode Cinéma',
       toggleTip: 'Mode Cinéma (Alt + C)',
+      fullscreenTip: 'Plein écran (Alt + F)',
+      exitFullscreenTip: 'Quitter le plein écran (Échap / Alt + F)',
       customizeTip: "Personnaliser l'ambiance",
       obsidian: 'Obsidian',
       ambient: 'Ambilight',
@@ -53,10 +58,13 @@
       margin: 'Cadrage',
       customColor: 'Couleur',
       autoEnable: 'Activer auto sur les chapitres',
+      fullscreenWithCinema: 'Plein écran avec Cinéma',
     },
     zh: {
       title: '影院模式',
       toggleTip: '影院模式 (Alt + C)',
+      fullscreenTip: '全屏阅读 (Alt + F)',
+      exitFullscreenTip: '退出全屏 (Esc / Alt + F)',
       customizeTip: '自定义氛围',
       obsidian: '曜石黑',
       ambient: '流光溢彩',
@@ -68,10 +76,13 @@
       margin: '边距微调',
       customColor: '颜色',
       autoEnable: '打开章节时自动开启',
+      fullscreenWithCinema: '开启影院模式时同步全屏',
     },
     es: {
       title: 'Modo Cine',
       toggleTip: 'Modo Cine (Alt + C)',
+      fullscreenTip: 'Pantalla completa (Alt + F)',
+      exitFullscreenTip: 'Salir de pantalla completa (Esc / Alt + F)',
       customizeTip: 'Personalizar ambiente',
       obsidian: 'Obsidiana',
       ambient: 'Ambilight',
@@ -83,10 +94,13 @@
       margin: 'Encuadre',
       customColor: 'Color',
       autoEnable: 'Activar auto en capítulos',
+      fullscreenWithCinema: 'Pantalla completa con Cine',
     },
     ar: {
       title: 'وضع السينما',
       toggleTip: 'وضع السينما (Alt + C)',
+      fullscreenTip: 'ملء الشاشة (Alt + F)',
+      exitFullscreenTip: 'إنهاء ملء الشاشة (Esc / Alt + F)',
       customizeTip: 'تخصيص الخلفية',
       obsidian: 'أسود داكن',
       ambient: 'توهج تفاعلي',
@@ -98,10 +112,13 @@
       margin: 'الحواف',
       customColor: 'اللون',
       autoEnable: 'تفعيل تلقائي على الفصول',
+      fullscreenWithCinema: 'ملء الشاشة مع السينما',
     },
     pt: {
       title: 'Modo Cinema',
       toggleTip: 'Modo Cinema (Alt + C)',
+      fullscreenTip: 'Tela cheia (Alt + F)',
+      exitFullscreenTip: 'Sair da tela cheia (Esc / Alt + F)',
       customizeTip: 'Personalizar ambiente',
       obsidian: 'Obsidiana',
       ambient: 'Ambilight',
@@ -113,10 +130,13 @@
       margin: 'Enquadramento',
       customColor: 'Cor',
       autoEnable: 'Ativar auto nos capítulos',
+      fullscreenWithCinema: 'Tela cheia com Cinema',
     },
     id: {
       title: 'Mode Bioskop',
       toggleTip: 'Mode Bioskop (Alt + C)',
+      fullscreenTip: 'Layar penuh (Alt + F)',
+      exitFullscreenTip: 'Keluar layar penuh (Esc / Alt + F)',
       customizeTip: 'Atur suasana',
       obsidian: 'Obsidian',
       ambient: 'Ambilight',
@@ -128,10 +148,13 @@
       margin: 'Batas tepi',
       customColor: 'Warna',
       autoEnable: 'Aktif otomatis di chapter',
+      fullscreenWithCinema: 'Layar penuh bersama Bioskop',
     },
     ja: {
       title: 'シネマモード',
       toggleTip: 'シネマモード (Alt + C)',
+      fullscreenTip: 'フルスクリーン (Alt + F)',
+      exitFullscreenTip: 'フルスクリーン解除 (Esc / Alt + F)',
       customizeTip: '背景をカスタマイズ',
       obsidian: 'オブシディアン',
       ambient: 'アンビエント',
@@ -143,10 +166,13 @@
       margin: '余白調整',
       customColor: 'カラー',
       autoEnable: 'チャプターで自動ON',
+      fullscreenWithCinema: 'シネマと同時に全画面化',
     },
     ru: {
       title: 'Режим кино',
       toggleTip: 'Режим кино (Alt + C)',
+      fullscreenTip: 'Полный экран (Alt + F)',
+      exitFullscreenTip: 'Выйти из полного экрана (Esc / Alt + F)',
       customizeTip: 'Настроить фон',
       obsidian: 'Обсидиан',
       ambient: 'Эмбилайт',
@@ -158,10 +184,13 @@
       margin: 'Отступ',
       customColor: 'Цвет',
       autoEnable: 'Включать авто на главах',
+      fullscreenWithCinema: 'Полный экран с Режимом кино',
     },
     de: {
       title: 'Kinomodus',
       toggleTip: 'Kinomodus (Alt + C)',
+      fullscreenTip: 'Vollbild (Alt + F)',
+      exitFullscreenTip: 'Vollbild beenden (Esc / Alt + F)',
       customizeTip: 'Ambiente anpassen',
       obsidian: 'Obsidian',
       ambient: 'Ambilight',
@@ -173,10 +202,13 @@
       margin: 'Randabstand',
       customColor: 'Farbe',
       autoEnable: 'Bei Kapiteln automatisch an',
+      fullscreenWithCinema: 'Vollbild mit Kinomodus',
     },
     it: {
       title: 'Modalità Cinema',
       toggleTip: 'Modalità Cinema (Alt + C)',
+      fullscreenTip: 'Schermo intero (Alt + F)',
+      exitFullscreenTip: 'Esci da schermo intero (Esc / Alt + F)',
       customizeTip: 'Personalizza sfondo',
       obsidian: 'Ossidiana',
       ambient: 'Ambilight',
@@ -188,6 +220,7 @@
       margin: 'Margini',
       customColor: 'Colore',
       autoEnable: 'Attiva auto sui capitoli',
+      fullscreenWithCinema: 'Schermo intero con Cinema',
     },
   };
 
@@ -203,7 +236,35 @@
     margin: 0,
     customColor: '#12101a',
     autoEnable: false,
+    fullscreenWithCinema: false,
   };
+
+  function isPageFullscreen() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  async function togglePageFullscreen(forceState = null) {
+    const currentlyFs = isPageFullscreen();
+    const target = forceState === null ? !currentlyFs : Boolean(forceState);
+    if (target === currentlyFs) return;
+
+    try {
+      if (target) {
+        const root = document.documentElement;
+        if (root.requestFullscreen) {
+          await root.requestFullscreen();
+        } else if (root.webkitRequestFullscreen) {
+          await root.webkitRequestFullscreen();
+        }
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) {
+        await document.webkitExitFullscreen();
+      }
+    } catch {
+      // Peut être bloqué hors geste utilisateur direct
+    }
+  }
 
   let backdropHost = null;
   let leftCurtain = null;
@@ -464,16 +525,22 @@
     }
   }
 
-  function setCinemaActive(active) {
+  function setCinemaActive(active, { fromUserGesture = false } = {}) {
     cinemaActive = Boolean(active);
     if (cinemaActive) {
       ensureBackdrop();
       updateBackdropLayout();
       startAmbientLoop();
+      if (fromUserGesture && prefs.fullscreenWithCinema && !isPageFullscreen()) {
+        togglePageFullscreen(true);
+      }
     } else {
       stopAmbientLoop();
       leftCurtain?.classList.remove('is-visible');
       rightCurtain?.classList.remove('is-visible');
+      if (fromUserGesture && prefs.fullscreenWithCinema && isPageFullscreen()) {
+        togglePageFullscreen(false);
+      }
     }
     syncDockUI();
   }
@@ -497,6 +564,14 @@
       const p1 = document.createElementNS(ns, 'path');
       p1.setAttribute('d', 'M7 5v14M17 5v14');
       svg.append(r, p1);
+    } else if (kind === 'fs-enter') {
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3');
+      svg.appendChild(p);
+    } else if (kind === 'fs-exit') {
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3');
+      svg.appendChild(p);
     } else {
       const p = document.createElementNS(ns, 'path');
       p.setAttribute('d', 'M12 6V4m0 16v-2M4.93 7.93 3.51 6.51m16.98 10.98-1.42-1.42M6 12H4m16 0h-2M7.93 19.07l-1.42 1.42M19.07 7.93l1.42-1.42');
@@ -514,6 +589,7 @@
     const pill = dockRoot.querySelector('.mt-cinema-pill');
     const pop = dockRoot.querySelector('.mt-cinema-popover');
     const btnMain = dockRoot.querySelector('.mt-cinema-toggle');
+    const btnFs = dockRoot.querySelector('.mt-cinema-fs');
     const titleEl = dockRoot.querySelector('.mt-pop-title');
     const btnConfig = dockRoot.querySelector('.mt-cinema-config');
     const opVal = dockRoot.querySelector('.mt-op-val');
@@ -523,11 +599,18 @@
     const customRow = dockRoot.querySelector('.mt-custom-row');
     const colorInput = dockRoot.querySelector('.mt-color-input');
     const autoCheck = dockRoot.querySelector('.mt-auto-check');
+    const fsWithCheck = dockRoot.querySelector('.mt-fs-with-check');
 
-    pill?.classList.toggle('is-active', cinemaActive);
+    const fsActive = isPageFullscreen();
+    pill?.classList.toggle('is-active', cinemaActive || fsActive);
     pop?.classList.toggle('is-open', popoverOpen);
     if (btnMain) btnMain.title = ct('toggleTip');
     if (btnConfig) btnConfig.title = ct('customizeTip');
+    if (btnFs) {
+      btnFs.classList.toggle('is-fs-active', fsActive);
+      btnFs.title = fsActive ? ct('exitFullscreenTip') : ct('fullscreenTip');
+      btnFs.replaceChildren(createSvgIcon(fsActive ? 'fs-exit' : 'fs-enter'));
+    }
     if (titleEl) titleEl.textContent = ct('title');
 
     dockRoot.querySelectorAll('.mt-preset-btn').forEach((btn) => {
@@ -544,15 +627,18 @@
     if (customRow) customRow.style.display = prefs.preset === 'custom' ? 'flex' : 'none';
     if (colorInput) colorInput.value = prefs.customColor || '#12101a';
     if (autoCheck) autoCheck.checked = Boolean(prefs.autoEnable);
+    if (fsWithCheck) fsWithCheck.checked = Boolean(prefs.fullscreenWithCinema);
 
     const lblOp = dockRoot.querySelector('[data-lbl="opacity"]');
     const lblMargin = dockRoot.querySelector('[data-lbl="margin"]');
     const lblColor = dockRoot.querySelector('[data-lbl="customColor"]');
     const lblAuto = dockRoot.querySelector('[data-lbl="autoEnable"]');
+    const lblFsWith = dockRoot.querySelector('[data-lbl="fullscreenWithCinema"]');
     if (lblOp) lblOp.textContent = ct('opacity');
     if (lblMargin) lblMargin.textContent = ct('margin');
     if (lblColor) lblColor.textContent = ct('customColor');
     if (lblAuto) lblAuto.textContent = ct('autoEnable');
+    if (lblFsWith) lblFsWith.textContent = ct('fullscreenWithCinema');
   }
 
   function createDock() {
@@ -614,7 +700,8 @@
       .mt-icon-btn:active {
         transform: scale(0.94);
       }
-      .mt-cinema-pill.is-active .mt-cinema-toggle {
+      .mt-cinema-pill.is-active .mt-cinema-toggle,
+      .mt-cinema-fs.is-fs-active {
         background: #f5b841;
         color: #0b0c10;
       }
@@ -867,7 +954,7 @@
     mRange.addEventListener('change', savePrefs);
     mRow.append(mHead, mRange);
 
-    // Auto-activation
+    // Auto-activation + Plein écran avec Cinéma
     const autoRow = document.createElement('label');
     autoRow.className = 'mt-auto-row';
     const autoCheck = document.createElement('input');
@@ -881,9 +968,24 @@
     autoLbl.dataset.lbl = 'autoEnable';
     autoRow.append(autoCheck, autoLbl);
 
-    pop.append(head, grid, customRow, opRow, mRow, autoRow);
+    const fsWithRow = document.createElement('label');
+    fsWithRow.className = 'mt-auto-row';
+    fsWithRow.style.borderTop = 'none';
+    fsWithRow.style.paddingTop = '0';
+    const fsWithCheck = document.createElement('input');
+    fsWithCheck.type = 'checkbox';
+    fsWithCheck.className = 'mt-fs-with-check';
+    fsWithCheck.addEventListener('change', () => {
+      prefs.fullscreenWithCinema = fsWithCheck.checked;
+      savePrefs();
+    });
+    const fsWithLbl = document.createElement('span');
+    fsWithLbl.dataset.lbl = 'fullscreenWithCinema';
+    fsWithRow.append(fsWithCheck, fsWithLbl);
 
-    // Pilule flottante compacte
+    pop.append(head, grid, customRow, opRow, mRow, autoRow, fsWithRow);
+
+    // Pilule flottante compacte (Cinéma + Plein écran + Réglages)
     const pill = document.createElement('div');
     pill.className = 'mt-cinema-pill';
 
@@ -893,7 +995,19 @@
     btnToggle.appendChild(createSvgIcon('cinema'));
     btnToggle.addEventListener('click', (e) => {
       e.stopPropagation();
-      setCinemaActive(!cinemaActive);
+      setCinemaActive(!cinemaActive, { fromUserGesture: true });
+    });
+
+    const btnFs = document.createElement('button');
+    btnFs.type = 'button';
+    btnFs.className = 'mt-icon-btn mt-cinema-fs';
+    btnFs.appendChild(createSvgIcon('fs-enter'));
+    btnFs.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!cinemaActive && !isPageFullscreen()) {
+        setCinemaActive(true);
+      }
+      togglePageFullscreen();
     });
 
     const btnConfig = document.createElement('button');
@@ -906,7 +1020,7 @@
       syncDockUI();
     });
 
-    pill.append(btnToggle, btnConfig);
+    pill.append(btnToggle, btnFs, btnConfig);
     wrap.append(pop, pill);
     dockRoot.append(style, wrap);
     document.documentElement.appendChild(dockHost);
@@ -934,15 +1048,30 @@
     }
   }
 
-  // Raccourci clavier Alt + C
+  // Raccourcis clavier Alt + C (Cinéma) et Alt + F (Plein écran)
   document.addEventListener('keydown', (e) => {
     if (!featureEnabled || !dockHost) return;
     if (isTypingInField(e.target)) return;
-    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'c') {
-      e.preventDefault();
-      setCinemaActive(!cinemaActive);
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'c') {
+        e.preventDefault();
+        setCinemaActive(!cinemaActive, { fromUserGesture: true });
+      } else if (k === 'f') {
+        e.preventDefault();
+        if (!cinemaActive && !isPageFullscreen()) setCinemaActive(true);
+        togglePageFullscreen();
+      }
     }
   });
+
+  const onFsChange = () => {
+    syncDockUI();
+    scheduleLayoutUpdate();
+    setTimeout(scheduleLayoutUpdate, 250);
+  };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
 
   // Ferme le popover au clic à l'extérieur
   document.addEventListener('click', (e) => {

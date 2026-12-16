@@ -30,6 +30,10 @@ import {
   getOrBuildTasteProfile,
   rankSeasonalForUser,
 } from '../shared/discover.js';
+import {
+  resolveAdaptationBridge,
+  saveCustomBridgePoint,
+} from '../shared/bridge.js';
 import { applyTranslations, getLanguage, LANGUAGES, setLanguage, t } from '../shared/i18n.js';
 import {
   fetchConnectedAniListEntries,
@@ -106,6 +110,11 @@ const manualUrl = document.getElementById('manual-url');
 const mergePanel = document.getElementById('merge-panel');
 const mergeInfo = document.getElementById('merge-info');
 const mergeTarget = document.getElementById('merge-target');
+
+const bridgePanel = document.getElementById('bridge-panel');
+const btnCloseBridge = document.getElementById('btn-close-bridge');
+const bridgeAnimeHeader = document.getElementById('bridge-anime-header');
+const bridgeContentEl = document.getElementById('bridge-content');
 
 const reviewPanel = document.getElementById('review-panel');
 const reviewTargetTitle = document.getElementById('review-target-title');
@@ -1061,12 +1070,26 @@ function renderList() {
     const bmFolders = (Array.isArray(bm.folders) ? bm.folders : [])
       .map((fid) => foldersById.get(fid))
       .filter(Boolean);
+    const showBridgePill = bm.type === 'anime' && effectiveStatus === 'completed';
 
-    if (statusBadge || releaseBadge || hasRating || bmFolders.length > 0) {
+    if (statusBadge || releaseBadge || hasRating || bmFolders.length > 0 || showBridgePill) {
       const badgesRow = document.createElement('div');
       badgesRow.className = 'card-badges';
       if (statusBadge) badgesRow.appendChild(statusBadge);
       if (releaseBadge) badgesRow.appendChild(releaseBadge);
+
+      if (showBridgePill) {
+        const bridgeBtn = document.createElement('button');
+        bridgeBtn.type = 'button';
+        bridgeBtn.className = 'card-bridge-pill';
+        bridgeBtn.textContent = t('bridgeCardPill');
+        bridgeBtn.title = t('bridgeHeading');
+        bridgeBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openBridgePanel(bm);
+        });
+        badgesRow.appendChild(bridgeBtn);
+      }
 
       for (const folder of bmFolders.slice(0, 3)) {
         const tag = document.createElement('button');
@@ -1115,7 +1138,7 @@ function renderList() {
       if (hasRating) {
         const ratingRow = document.createElement('div');
         ratingRow.className =
-          statusBadge || releaseBadge || bmFolders.length > 0
+          statusBadge || releaseBadge || bmFolders.length > 0 || showBridgePill
             ? 'card-rating-row card-rating-inline'
             : 'card-rating-row';
 
@@ -1183,6 +1206,19 @@ function renderList() {
         openEditPanel(bm);
       });
       menu.appendChild(itemEdit);
+
+      if (bm.type === 'anime') {
+        const itemBridge = document.createElement('button');
+        itemBridge.type = 'button';
+        itemBridge.className = 'status-menu-item';
+        itemBridge.textContent = t('bridgeMenuBtn');
+        itemBridge.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          closeAllStatusMenus();
+          openBridgePanel(bm);
+        });
+        menu.appendChild(itemBridge);
+      }
 
       const availableFolders = getFoldersList();
       if (availableFolders.length > 0) {
@@ -1289,6 +1325,7 @@ function renderList() {
 const ALL_PANELS = [
   manualPanel,
   discoverPanel,
+  bridgePanel,
   editPanel,
   foldersPanel,
   mergePanel,
@@ -2454,6 +2491,420 @@ btnDiscoverRefresh?.addEventListener('click', async () => {
   } else {
     await loadAndRenderSeasonalPane({ force: true });
   }
+});
+
+// --- Pont Fin de saison Animé -> Manga / Light Novel ---
+let activeBridgeBookmark = null;
+let activeBridgeSeasonOverride = null;
+
+function findExistingSourceBookmark(source) {
+  const sourceKeys = new Set(
+    [source.title, ...(source.allTitles || [])].map(normalizeTitleKey).filter(Boolean)
+  );
+  return (
+    allBookmarks.find((b) => {
+      if (b.type === 'anime' || b.type === 'series') return false;
+      if (source.anilistId && (Number(b.anilistId) === source.anilistId || b.id === `anilist_${source.anilistId}`)) {
+        return true;
+      }
+      const bKeys = [b.title, ...(b.aliases || [])].map(normalizeTitleKey);
+      return bKeys.some((k) => k && sourceKeys.has(k));
+    }) || null
+  );
+}
+
+function findExistingSequelBookmark(sequel) {
+  if (!sequel) return null;
+  const seqKey = normalizeTitleKey(sequel.title);
+  return (
+    allBookmarks.find((b) => {
+      if (b.type !== 'anime') return false;
+      if (sequel.id && (Number(b.anilistId) === sequel.id || b.id === `anilist_anime_${sequel.id}`)) {
+        return true;
+      }
+      return normalizeTitleKey(b.title) === seqKey;
+    }) || null
+  );
+}
+
+function formatBridgePointLabel(source) {
+  const hasCh = source.startChapter !== null && source.startChapter !== undefined;
+  const hasVol = source.startVolume !== null && source.startVolume !== undefined;
+  if (source.kind === 'ln' && hasVol && hasCh) {
+    return t('bridgeResumeVolCh')
+      .replace('{vol}', String(source.startVolume))
+      .replace('{ch}', String(source.startChapter));
+  }
+  if (source.kind === 'ln' && hasVol) {
+    return t('bridgeResumeVol').replace('{vol}', String(source.startVolume));
+  }
+  if (hasCh) {
+    return t('bridgeResumeCh').replace('{ch}', String(source.startChapter));
+  }
+  return t('bridgeUnknownPoint');
+}
+
+async function renderBridgePanel(bm, { force = false } = {}) {
+  if (!bm || !bridgePanel || !bridgeAnimeHeader || !bridgeContentEl) return;
+
+  const workingBm = activeBridgeSeasonOverride
+    ? { ...bm, season: activeBridgeSeasonOverride }
+    : bm;
+
+  // En-tête de l'animé
+  bridgeAnimeHeader.replaceChildren();
+  const safeCover = sanitizeCoverUrl(bm.coverUrl);
+  if (safeCover) {
+    const img = document.createElement('img');
+    img.className = 'bridge-anime-cover';
+    img.src = safeCover;
+    img.alt = bm.title;
+    img.referrerPolicy = 'no-referrer';
+    bridgeAnimeHeader.appendChild(img);
+  } else {
+    const ph = document.createElement('div');
+    ph.className = 'cal-cover-ph';
+    ph.textContent = (bm.title || '?').slice(0, 2).toUpperCase();
+    bridgeAnimeHeader.appendChild(ph);
+  }
+
+  const metaWrap = document.createElement('div');
+  metaWrap.className = 'bridge-anime-meta';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'bridge-anime-title';
+  titleEl.textContent = bm.title;
+  const subRow = document.createElement('div');
+  subRow.className = 'bridge-anime-sub';
+
+  const epTxt = document.createElement('span');
+  epTxt.textContent = `${t('unitEpShort')} ${bm.chapter ?? 0}`;
+  subRow.appendChild(epTxt);
+
+  metaWrap.append(titleEl, subRow);
+  bridgeAnimeHeader.appendChild(metaWrap);
+
+  bridgeContentEl.replaceChildren();
+  const loadingBox = document.createElement('div');
+  loadingBox.className = 'discover-empty-box';
+  loadingBox.textContent = t('bridgeLoading');
+  bridgeContentEl.appendChild(loadingBox);
+
+  const data = await resolveAdaptationBridge(workingBm, { force });
+  if (activeBridgeBookmark?.id !== bm.id) return; // Panneau changé entre-temps
+
+  // Ajoute le sélecteur de saison dans l'en-tête une fois la saison déduite
+  const seasonSelect = document.createElement('select');
+  seasonSelect.className = 'bridge-season-select';
+  for (let s = 1; s <= 7; s++) {
+    const opt = document.createElement('option');
+    opt.value = String(s);
+    opt.textContent = t('bridgeSeasonOption').replace('{n}', String(s));
+    if (s === data.animeSeason) opt.selected = true;
+    seasonSelect.appendChild(opt);
+  }
+  seasonSelect.addEventListener('change', () => {
+    activeBridgeSeasonOverride = Number(seasonSelect.value) || 1;
+    renderBridgePanel(bm);
+  });
+  subRow.prepend(seasonSelect);
+
+  bridgeContentEl.replaceChildren();
+
+  // 1. Suite animé (Sequel) si existante / annoncée
+  if (data.sequelAnime) {
+    const seq = data.sequelAnime;
+    const seqCard = document.createElement('div');
+    seqCard.className = 'bridge-sequel-card';
+
+    const seqBody = document.createElement('div');
+    seqBody.className = 'bridge-sequel-body';
+    const kicker = document.createElement('span');
+    kicker.className = 'bridge-sequel-kicker';
+    kicker.textContent = seq.startYear
+      ? `${t('bridgeSequelAnime')} · ${seq.startYear}`
+      : t('bridgeSequelAnime');
+    const seqTitle = document.createElement('div');
+    seqTitle.className = 'bridge-sequel-title';
+    seqTitle.textContent = seq.title;
+    seqBody.append(kicker, seqTitle);
+
+    const existingSeq = findExistingSequelBookmark(seq);
+    const btnSeq = document.createElement('button');
+    btnSeq.type = 'button';
+    btnSeq.className = existingSeq ? 'btn-small' : 'btn-primary btn-small';
+    btnSeq.textContent = existingSeq ? `✓ ${t('discoverInLibrary')}` : `+ ${t('discoverPlanBtn')}`;
+    if (existingSeq) {
+      btnSeq.disabled = true;
+    } else {
+      btnSeq.addEventListener('click', async () => {
+        btnSeq.disabled = true;
+        try {
+          const saved = await upsertBookmark({
+            id: `anilist_anime_${seq.id}`,
+            anilistId: seq.id,
+            title: seq.title,
+            chapter: 0,
+            type: 'anime',
+            status: 'planning',
+            url: seq.siteUrl,
+            coverUrl: seq.coverUrl,
+          });
+          notifyTrackerSync(saved, { allowAutoComplete: false });
+          await loadBookmarks();
+          btnSeq.textContent = `✓ ${t('discoverInLibrary')}`;
+          btnSeq.className = 'btn-small';
+          showStatus(t('discoverPlannedToast').replace('{title}', seq.title));
+        } catch (err) {
+          btnSeq.disabled = false;
+          showStatus(err?.message || t('errSave'), true);
+        }
+      });
+    }
+
+    seqCard.append(seqBody, btnSeq);
+    bridgeContentEl.appendChild(seqCard);
+  }
+
+  // 2. Adaptations sources : Manga / Manhwa / Manhua / Light Novel
+  if (data.sources.length === 0) {
+    const emptyBox = document.createElement('div');
+    emptyBox.className = 'discover-empty-box';
+    const msg = document.createElement('span');
+    msg.textContent = t('bridgeOriginalAnime');
+    const btnMu = document.createElement('button');
+    btnMu.type = 'button';
+    btnMu.className = 'btn-secondary btn-small';
+    btnMu.textContent = `${t('bridgeCheckMangaUpdates')} ↗`;
+    btnMu.addEventListener('click', () => {
+      chrome.tabs.create({ url: data.mangaUpdatesUrl });
+    });
+    emptyBox.append(msg, btnMu);
+    bridgeContentEl.appendChild(emptyBox);
+    return;
+  }
+
+  for (const src of data.sources) {
+    const card = document.createElement('div');
+    card.className = 'bridge-source-card';
+
+    // Top row : poster + titre + badges
+    const topRow = document.createElement('div');
+    topRow.className = 'bridge-source-top';
+
+    if (src.coverUrl) {
+      const img = document.createElement('img');
+      img.className = 'bridge-source-cover';
+      img.src = src.coverUrl;
+      img.alt = src.title;
+      img.referrerPolicy = 'no-referrer';
+      topRow.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.className = 'cal-cover-ph';
+      ph.style.width = '52px';
+      ph.style.height = '76px';
+      ph.textContent = src.title.slice(0, 2).toUpperCase();
+      topRow.appendChild(ph);
+    }
+
+    const infoCol = document.createElement('div');
+    infoCol.className = 'bridge-source-info';
+
+    const badges = document.createElement('div');
+    badges.className = 'bridge-source-badges';
+    const kindPill = document.createElement('span');
+    kindPill.className = 'bridge-kind-pill';
+    kindPill.textContent = getCategoryLabel(src.kind);
+    badges.appendChild(kindPill);
+
+    const originPill = document.createElement('span');
+    originPill.className = 'bridge-origin-pill';
+    originPill.textContent = src.relationType === 'SOURCE' ? t('bridgeOriginSource') : t('bridgeOriginAdaptation');
+    badges.appendChild(originPill);
+
+    const srcTitle = document.createElement('div');
+    srcTitle.className = 'bridge-source-title';
+    srcTitle.textContent = src.title;
+
+    const counts = [];
+    if (src.totalChapters) counts.push(`${src.totalChapters} ${t('statsActivityChUnit')}`);
+    if (src.totalVolumes) counts.push(`${src.totalVolumes} vol.`);
+    if (src.status === 'FINISHED') counts.push(t('statusCompleted'));
+    else if (src.status === 'RELEASING') counts.push(t('statusWatching'));
+
+    infoCol.append(badges, srcTitle);
+    if (counts.length > 0) {
+      const countsEl = document.createElement('div');
+      countsEl.className = 'bridge-source-counts';
+      countsEl.textContent = counts.join(' · ');
+      infoCol.appendChild(countsEl);
+    }
+    topRow.appendChild(infoCol);
+    card.appendChild(topRow);
+
+    // Callout point de reprise
+    const hasPoint = src.startChapter !== null || src.startVolume !== null;
+    const callout = document.createElement('div');
+    callout.className = `bridge-callout${hasPoint ? '' : ' is-unknown'}`;
+
+    const calloutMain = document.createElement('div');
+    calloutMain.className = 'bridge-callout-main';
+    const calloutVal = document.createElement('span');
+    calloutVal.className = 'bridge-callout-value';
+    calloutVal.textContent = formatBridgePointLabel(src);
+    calloutMain.appendChild(calloutVal);
+
+    if (src.arcName) {
+      const arcEl = document.createElement('span');
+      arcEl.className = 'bridge-callout-sub';
+      arcEl.textContent = src.arcName;
+      calloutMain.appendChild(arcEl);
+    }
+
+    const calloutRight = document.createElement('div');
+    calloutRight.className = 'bridge-callout-right';
+    if (src.confidence === 'verified' || src.confidence === 'user') {
+      const vBadge = document.createElement('span');
+      vBadge.className = 'bridge-verified-badge';
+      vBadge.textContent = src.confidence === 'user' ? t('bridgeBadgeCustom') : t('bridgeBadgeVerified');
+      calloutRight.appendChild(vBadge);
+    }
+
+    const btnEditPoint = document.createElement('button');
+    btnEditPoint.type = 'button';
+    btnEditPoint.className = 'btn-small';
+    btnEditPoint.textContent = hasPoint ? '✎' : t('bridgeSetPointBtn');
+    btnEditPoint.title = t('bridgeSetPointBtn');
+    calloutRight.appendChild(btnEditPoint);
+
+    callout.append(calloutMain, calloutRight);
+    card.appendChild(callout);
+
+    // Mini éditeur inline (caché par défaut)
+    const editRow = document.createElement('div');
+    editRow.className = 'bridge-edit-row hidden';
+
+    const chInput = document.createElement('input');
+    chInput.type = 'number';
+    chInput.step = '0.5';
+    chInput.min = '0';
+    chInput.placeholder = t('statsActivityChUnit');
+    chInput.value = src.startChapter ?? '';
+
+    const volInput = document.createElement('input');
+    volInput.type = 'number';
+    volInput.step = '1';
+    volInput.min = '1';
+    volInput.placeholder = 'Vol.';
+    volInput.value = src.startVolume ?? '';
+
+    const btnSavePoint = document.createElement('button');
+    btnSavePoint.type = 'button';
+    btnSavePoint.className = 'btn-primary btn-small';
+    btnSavePoint.textContent = t('btnSave');
+    btnSavePoint.addEventListener('click', async () => {
+      await saveCustomBridgePoint(bm.id, src.sourceKey, {
+        chapter: chInput.value.trim() ? Number(chInput.value) : null,
+        volume: src.kind === 'ln' && volInput.value.trim() ? Number(volInput.value) : null,
+        arc: src.arcName || '',
+      });
+      showStatus(t('bridgePointSaved'));
+      await renderBridgePanel(bm);
+    });
+
+    if (src.kind === 'ln') editRow.append(volInput, chInput, btnSavePoint);
+    else editRow.append(chInput, btnSavePoint);
+    card.appendChild(editRow);
+
+    btnEditPoint.addEventListener('click', () => {
+      editRow.classList.toggle('hidden');
+      if (!editRow.classList.contains('hidden')) {
+        (src.kind === 'ln' ? volInput : chInput).focus();
+      }
+    });
+
+    // Boutons d'action : + Reprendre dans ma liste | AniList | MangaUpdates
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'bridge-actions';
+
+    const existingSrc = findExistingSourceBookmark(src);
+    const targetChapter = src.startChapter ?? src.startVolume ?? 1;
+
+    const btnTransfer = document.createElement('button');
+    btnTransfer.type = 'button';
+    btnTransfer.className = existingSrc ? 'btn-secondary btn-small' : 'btn-primary';
+    if (existingSrc) {
+      btnTransfer.textContent = `✓ ${t('bridgeAlreadyTracking').replace('{ch}', String(existingSrc.chapter ?? 0))}`;
+      btnTransfer.addEventListener('click', () => {
+        const safe = sanitizeUrl(existingSrc.url);
+        if (safe) chrome.tabs.create({ url: safe });
+      });
+    } else {
+      btnTransfer.textContent = hasPoint
+        ? t('bridgeAddAtBtn').replace('{ch}', String(targetChapter))
+        : t('bridgeAddListBtn');
+      btnTransfer.addEventListener('click', async () => {
+        btnTransfer.disabled = true;
+        try {
+          const saved = await upsertBookmark({
+            id: src.anilistId ? `anilist_${src.anilistId}` : undefined,
+            anilistId: src.anilistId || undefined,
+            title: src.title,
+            chapter: targetChapter,
+            type: src.kind,
+            status: 'watching',
+            url: src.siteUrl,
+            coverUrl: src.coverUrl,
+            aliases: src.allTitles,
+          });
+          notifyTrackerSync(saved, { allowAutoComplete: false });
+          await loadBookmarks();
+          showStatus(t('bridgeAddedToast').replace('{title}', src.title).replace('{ch}', String(targetChapter)));
+          await renderBridgePanel(bm);
+        } catch (err) {
+          btnTransfer.disabled = false;
+          showStatus(err?.message || t('errSave'), true);
+        }
+      });
+    }
+
+    const btnAni = document.createElement('button');
+    btnAni.type = 'button';
+    btnAni.className = 'btn-small';
+    btnAni.textContent = 'AniList ↗';
+    btnAni.addEventListener('click', () => {
+      const safe = sanitizeUrl(src.siteUrl);
+      if (safe) chrome.tabs.create({ url: safe });
+    });
+
+    const btnMu = document.createElement('button');
+    btnMu.type = 'button';
+    btnMu.className = 'btn-small';
+    btnMu.textContent = 'MU ↗';
+    btnMu.title = t('bridgeCheckMangaUpdates');
+    btnMu.addEventListener('click', () => {
+      chrome.tabs.create({ url: src.mangaUpdatesUrl });
+    });
+
+    actionsRow.append(btnTransfer, btnAni, btnMu);
+    card.appendChild(actionsRow);
+    bridgeContentEl.appendChild(card);
+  }
+}
+
+function openBridgePanel(bm) {
+  if (!bm || !bridgePanel) return;
+  closeAllPanels();
+  activeBridgeBookmark = bm;
+  activeBridgeSeasonOverride = null;
+  bridgePanel.classList.remove('hidden');
+  renderBridgePanel(bm);
+}
+
+btnCloseBridge?.addEventListener('click', () => {
+  activeBridgeBookmark = null;
+  activeBridgeSeasonOverride = null;
+  bridgePanel?.classList.add('hidden');
 });
 
 // --- Ajout manuel ---
