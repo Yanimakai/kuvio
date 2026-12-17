@@ -10,6 +10,15 @@
   const IGNORED_HOSTS = /(twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
   let youtubeTrackingEnabled = false;
   let youtubeLongVideosEnabled = false;
+  let youtubeMisclickEnabled = true;
+
+  function isNonPlaylistYouTube() {
+    const host = (window.location.hostname || '').toLowerCase();
+    if (!/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/i.test(host)) return false;
+    const listId = new URLSearchParams(window.location.search).get('list');
+    const isValidPlaylist = Boolean(listId && !/^(RD|LL|LM)/i.test(listId));
+    return !isValidPlaylist;
+  }
 
   const VIDEO_I18N = {
     en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here' },
@@ -37,6 +46,7 @@
     const cats = res?.settings_v1?.enabledCategories;
     youtubeTrackingEnabled = Array.isArray(cats) && cats.includes('youtube');
     youtubeLongVideosEnabled = Boolean(res?.settings_v1?.youtubeLongVideosEnabled);
+    youtubeMisclickEnabled = res?.settings_v1?.youtubeMisclickEnabled !== false;
   }).catch(() => {});
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -47,6 +57,7 @@
         youtubeTrackingEnabled = next.enabledCategories.includes('youtube');
       }
       youtubeLongVideosEnabled = Boolean(next.youtubeLongVideosEnabled);
+      youtubeMisclickEnabled = next.youtubeMisclickEnabled !== false;
     }
   });
 
@@ -271,6 +282,7 @@
       if (duration > 0 && duration < 180) return; // Ignore les pubs courtes
 
       if (
+        (youtubeMisclickEnabled || !isNonPlaylistYouTube()) &&
         Date.now() > ignoreJumpUntil &&
         stableTime >= 15 &&
         Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC
@@ -1274,6 +1286,7 @@ function cleanVideoTitle(raw) {
     if (duration > 0 && duration < 180) return;
 
     if (
+      (youtubeMisclickEnabled || !isNonPlaylistYouTube()) &&
       Date.now() > localIgnoreJumpUntil &&
       localStableTime >= 15 &&
       Math.abs(current - localStableTime) >= JUMP_THRESHOLD_SEC
