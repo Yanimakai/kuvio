@@ -1199,15 +1199,14 @@ export function createDailyController(showToast) {
                 <div class="loldle-cell ${ev.rank.state}"><span>#${g.rank}</span>${ev.rank.arrow ? `<span class="loldle-arrow">${ev.rank.arrow}</span>` : ''}</div>
               </div>`;
           }).join('')}
-        </div></div>`;
-      })() : ''}
+        </div></div>
         <div class="loldle-legend">
           <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span>${dt('legExact')}</span>
           <span class="legend-item"><span class="legend-swatch" style="background:#f59e0b;"></span>${dt('legClose')}</span>
           <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span>${dt('legWrong')}</span>
           <span class="legend-item">${dt('legArrows')}</span>
-        </div>
-      ` : ''}
+        </div>`;
+      })() : ''}
     `;
   }
 
