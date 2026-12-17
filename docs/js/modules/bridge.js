@@ -1,9 +1,9 @@
 // Kuvio Studio Web — Where to Continue? (Anime -> Manga / Manhwa / Light Novel Bridge, Phase 3B)
 // Combines 75+ verified spoiler-free season bridges + live AniList GraphQL adaptation lookup for ANY anime.
 
-import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=12';
-import { getLang } from '../i18n.js?v=12';
-import { getHashParams } from '../router.js?v=12';
+import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=13';
+import { getLang } from '../i18n.js?v=13';
+import { getHashParams } from '../router.js?v=13';
 
 const ANILIST_DETAIL_CACHE = new Map();
 
@@ -182,8 +182,9 @@ function findCuratedByQueryOrId(q, anilistId = null) {
   );
 }
 
-export function createBridgeController(showToast) {
-  const root = document.getElementById('route-bridge');
+export function createBridgeController(showToast, options = {}) {
+  const embedded = Boolean(options.embedded);
+  const root = options.container || document.getElementById('route-bridge');
 
   let searchInput = '';
   let dropdownOpen = false;
@@ -198,7 +199,8 @@ export function createBridgeController(showToast) {
 
   function syncUrlHash() {
     if (!selectedCurated) return;
-    const next = `#/bridge?q=${encodeURIComponent(selectedCurated.slug)}&s=${selectedSeason}`;
+    const prefix = embedded ? '#/tools?tab=bridge&' : '#/bridge?';
+    const next = `${prefix}q=${encodeURIComponent(selectedCurated.slug)}&s=${selectedSeason}`;
     if (window.location.hash !== next) {
       try { history.replaceState(null, '', next); } catch {}
     }
@@ -443,17 +445,17 @@ export function createBridgeController(showToast) {
     const popItems = POPULAR_BRIDGE_SLUGS.map((slug) => BRIDGE_CATALOG.find((b) => b.slug === slug)).filter(Boolean);
     const showDropdown = dropdownOpen && (localHits.length > 0 || liveResults.length > 0 || liveSearching || Boolean(liveError));
 
-    root.innerHTML = `
-      <section class="bridge-page">
-        <div class="container">
-          <div class="bridge-header">
-            <div>
-              <span class="kicker"><span class="kicker-dot"></span>${bt('kicker')}</span>
-              <h1>${bt('title')}</h1>
-              <p>${bt('sub')}</p>
-            </div>
-            <button type="button" class="btn btn-surface btn-sm" data-route="home">${bt('backHome')}</button>
+    const innerHtml = `
+      ${!embedded ? `
+        <div class="bridge-header">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>${bt('kicker')}</span>
+            <h1>${bt('title')}</h1>
+            <p>${bt('sub')}</p>
           </div>
+          <button type="button" class="btn btn-surface btn-sm" data-route="home">${bt('backHome')}</button>
+        </div>
+      ` : ''}
 
           <div class="bridge-search-shell">
             <form class="bridge-search-bar" id="bridge-search-form">
@@ -528,9 +530,9 @@ export function createBridgeController(showToast) {
             <p>${bt('extBanner')}</p>
             <button type="button" class="btn btn-amber btn-sm" data-install-trigger="chrome">${bt('extBtn')}</button>
           </div>
-        </div>
-      </section>
     `;
+
+    root.innerHTML = embedded ? `<div style="margin-top:8px;">${innerHtml}</div>` : `<section class="bridge-page"><div class="container">${innerHtml}</div></section>`;
 
     const inputEl = root.querySelector('#bridge-search-input');
     if (inputEl) {
@@ -618,7 +620,7 @@ export function createBridgeController(showToast) {
       selectCurated(selectedCurated || BRIDGE_CATALOG[3], selectedSeason);
     },
     rerender() {
-      if (root?.classList.contains('active')) render();
+      if (embedded || root?.classList.contains('active')) render();
     }
   };
 }

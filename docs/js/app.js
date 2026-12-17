@@ -1,14 +1,13 @@
 // Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=12';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=12';
-import { initDemoWidget } from './demo-widget.js?v=12';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=12';
-import { createDailyController } from './modules/daily.js?v=12';
-import { createMatchController } from './modules/match.js?v=12';
-import { createBridgeController } from './modules/bridge.js?v=12';
-import { createAffinityController } from './modules/affinity.js?v=12';
-import { createStudioController } from './modules/studio.js?v=12';
-import { createToolsController } from './modules/tools.js?v=12';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=13';
+import { initLang, setLang, applyTranslations } from './i18n.js?v=13';
+import { initDemoWidget } from './demo-widget.js?v=13';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=13';
+import { createDailyController } from './modules/daily.js?v=13';
+import { createMatchController } from './modules/match.js?v=13';
+import { createAffinityController } from './modules/affinity.js?v=13';
+import { createStudioController } from './modules/studio.js?v=13';
+import { createToolsController } from './modules/tools.js?v=13';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
@@ -112,13 +111,12 @@ function bootstrap() {
   const rerenderDemo = initDemoWidget(showToast);
   const dailyController = createDailyController(showToast);
   const matchController = createMatchController(showToast);
-  const bridgeController = createBridgeController(showToast);
   const affinityController = createAffinityController(showToast);
   const studioController = createStudioController(showToast);
   const toolsController = createToolsController(showToast);
   registerRouteHook('daily', () => dailyController.mount());
   registerRouteHook('match', () => matchController.mount());
-  registerRouteHook('bridge', () => bridgeController.mount());
+  registerRouteHook('bridge', () => toolsController.mount('bridge'));
   registerRouteHook('affinity', () => affinityController.mount());
   registerRouteHook('studio', () => studioController.mount());
   registerRouteHook('tools', () => toolsController.mount());
@@ -135,7 +133,6 @@ function bootstrap() {
       rerenderDemo();
       dailyController.rerender();
       matchController.rerender();
-      bridgeController.rerender();
       affinityController.rerender();
       studioController.rerender();
       toolsController.rerender();

@@ -79,8 +79,8 @@ export const STRINGS = {
     cardStudioCta: 'Ouvrir le studio →',
 
     cardToolsBadge: 'Disponible · Quotidien',
-    cardToolsTitle: 'Boîte à Outils & Radio Web',
-    cardToolsDesc: 'Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge, Radio Lecture sans pub utilisable sur téléphone et guides Watch Order interactifs.',
+    cardToolsTitle: 'Boîte à Outils',
+    cardToolsDesc: 'Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge et pont « Où reprendre ? » pour trouver le chapitre manga exact après un animé.',
     cardToolsCta: 'Ouvrir les outils →',
 
     showcaseKicker: 'L\'extension en images',
@@ -224,8 +224,8 @@ export const STRINGS = {
     cardStudioCta: 'Open studio →',
 
     cardToolsBadge: 'Live · Everyday',
-    cardToolsTitle: 'Daily Toolbox & Web Radio',
-    cardToolsDesc: 'Seasonal release calendar in your local timezone, Binge Calculator, ad-free Reading Radio usable on any phone and checkable Watch Order guides.',
+    cardToolsTitle: 'Daily Toolbox',
+    cardToolsDesc: 'Seasonal release calendar in your local timezone, Binge Calculator and spoiler-free Where to Continue bridge after any anime season.',
     cardToolsCta: 'Open tools →',
 
     showcaseKicker: 'Inside the extension',
