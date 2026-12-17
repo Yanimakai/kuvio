@@ -430,6 +430,23 @@ export function computeTasteDNA(profile) {
   const totalHours = Math.round(totalMinutes / 60);
   const totalDays = Number((totalHours / 24).toFixed(1));
 
+  // Top Studio + Highs & Lows (merged from Replay highlights)
+  const studioMap = new Map();
+  items.forEach((it) => {
+    if (it.creator) studioMap.set(it.creator, (studioMap.get(it.creator) || 0) + 1);
+  });
+  const topStudioEntry = [...studioMap.entries()].sort((a, b) => b[1] - a[1])[0] || null;
+  const topStudio = topStudioEntry
+    ? { name: topStudioEntry[0], count: topStudioEntry[1], pct: Math.round((topStudioEntry[1] / Math.max(1, items.length)) * 100) }
+    : null;
+
+  const byBest = [...rated].sort((a, b) => b.userScore - a.userScore || (b.commScore || 0) - (a.commScore || 0));
+  const byWorst = [...rated].sort((a, b) => a.userScore - b.userScore || (b.popularity || 0) - (a.popularity || 0));
+  const byNiche = [...items].filter((x) => (x.popularity || 0) > 0).sort((a, b) => a.popularity - b.popularity);
+  const bestDiscovery = byBest[0] || null;
+  const biggestLetdown = byWorst.length >= 2 && byWorst[0].key !== bestDiscovery?.key ? byWorst[0] : null;
+  const mostNiche = byNiche[0] || null;
+
   // Determine Viewer Archetype (10 distinct, sharp archetypes)
   const topG = topGenres[0]?.name || '';
   const secondG = topGenres[1]?.name || '';
@@ -457,6 +474,10 @@ export function computeTasteDNA(profile) {
     undergroundPct,
     mainstreamPct: 100 - undergroundPct,
     topGenres,
+    topStudio,
+    bestDiscovery,
+    biggestLetdown,
+    mostNiche,
     hotTakes,
     histogram,
     topWorks,
@@ -616,16 +637,21 @@ export function computeAffinityDuel(profileA, profileB) {
   };
 }
 
-// --- ANILIST PLANNING / WATCHLIST FETCHER (For Solo Roulette) ---
+// --- ANILIST WATCHLIST FETCHER (For Solo Pick / Tirage Solo) ---
+// Fetches ALL lists for the user (PLANNING, CURRENT, PAUSED, COMPLETED, etc.) so users can pick any status!
 export async function fetchAniListPlanning(username, mediaType = 'ANIME') {
   const cleanUser = String(username || '').trim();
   if (!cleanUser) throw new Error('USER_NOT_FOUND');
 
   const query = `query ($userName: String, $type: MediaType) {
-    MediaListCollection(userName: $userName, type: $type, status_in: [PLANNING]) {
+    MediaListCollection(userName: $userName, type: $type) {
       user { name }
       lists {
+        name
+        status
+        isCustomList
         entries {
+          status
           media {
             id
             type
@@ -658,18 +684,26 @@ export async function fetchAniListPlanning(username, mediaType = 'ANIME') {
   if (json.errors && !json.data?.MediaListCollection) throw new Error('USER_NOT_FOUND');
 
   const coll = json?.data?.MediaListCollection;
+  if (!coll) throw new Error('USER_NOT_FOUND');
+
   const seen = new Set();
   const items = [];
-  (coll?.lists || []).forEach((list) => {
+  const counts = { PLANNING: 0, CURRENT: 0, PAUSED: 0, COMPLETED: 0, DROPPED: 0, REPEATING: 0, ALL: 0 };
+
+  (coll.lists || []).forEach((list) => {
     (list.entries || []).forEach((e) => {
       const m = e.media;
       if (!m || !m.id || seen.has(m.id)) return;
       seen.add(m.id);
+      const st = String(e.status || list.status || 'PLANNING').toUpperCase();
+      if (counts[st] !== undefined) counts[st] += 1;
+      counts.ALL += 1;
       const rawDesc = String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const pitch = rawDesc.length > 180 ? rawDesc.slice(0, 175).replace(/\s+\S*$/, '') + '...' : rawDesc;
       items.push({
         id: `al_${m.id}`,
         anilistId: m.id,
+        listStatus: st,
         title: m.title?.english || m.title?.romaji || 'Unknown',
         format: m.format || (mediaType === 'ANIME' ? 'TV' : 'MANGA'),
         length: mediaType === 'ANIME' ? (m.episodes || (m.format === 'MOVIE' ? 1 : 0)) : (m.chapters || 0),
@@ -687,7 +721,7 @@ export async function fetchAniListPlanning(username, mediaType = 'ANIME') {
   });
 
   if (!items.length) throw new Error('TOO_FEW_ITEMS');
-  return { name: coll?.user?.name || cleanUser, items };
+  return { name: coll.user?.name || cleanUser, items, counts };
 }
 
 // --- KUVIO REPLAY (YEARLY WRAPPED ENGINE) ---

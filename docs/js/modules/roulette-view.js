@@ -1,11 +1,11 @@
-// Kuvio Studio Web - Solo Watchlist Roulette (inside #/match -> Roulette tab)
-// Picks 1 anime/show from your AniList PLANNING list, Kuvio Extension, or Kuvio Catalog
-// using a silky-smooth horizontal studio reel with length & genre filters + 1-click veto.
+// Kuvio Studio Web - Solo Pick / Tirage Solo (inside #/match -> 3rd tab)
+// Picks 1 anime/manga from your AniList (PLANNING, CURRENT, PAUSED, COMPLETED or ALL),
+// Kuvio extension, or Kuvio catalog using a horizontal reel with length, genre (AND/OR) & veto.
 
-import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=19';
-import { getMasterPool } from '../../data/pool-engine.js?v=19';
-import { getLang } from '../i18n.js?v=19';
-import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=19';
+import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=20';
+import { getMasterPool } from '../../data/pool-engine.js?v=20';
+import { getLang } from '../i18n.js?v=20';
+import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=20';
 
 const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',
@@ -15,65 +15,85 @@ const GENRES = [
 
 const COPY = {
   fr: {
-    srcCatalog: '🎲 Catalogue Kuvio',
-    srcAnilist: '🎯 AniList (À voir)',
-    srcExt: 'Sync Extension (1 clic)',
-    alPh: 'Pseudo AniList (liste PLANNING)...',
+    srcCatalog: 'Catalogue',
+    srcAnilist: 'AniList',
+    srcExt: 'Kuvio',
+    alPh: 'Pseudo AniList...',
     alLoad: 'Charger',
     loading: 'Chargement...',
+    stPlanning: 'À voir',
+    stCurrent: 'En cours',
+    stPaused: 'En pause',
+    stCompleted: 'Terminés',
+    stAll: 'Tout',
     lenLabel: 'Format / Durée max',
     lenAll: 'Tous',
     lenMovie: 'Film',
     lenShort: 'Court (≤ 13)',
     lenMed: 'Moyen (≤ 26)',
     lenLong: 'Long (27+)',
-    genreLabel: 'Ambiance / Genres (optionnel)',
+    genreLabel: 'Genres (optionnel)',
+    logicOr: 'OU',
+    logicAnd: 'ET',
     reset: 'Réinitialiser',
     avail: (n, src) => `${n} titre${n > 1 ? 's' : ''} éligible${n > 1 ? 's' : ''} (${src})`,
-    empty: 'Aucun titre ne correspond à ces filtres. Élargis la durée ou retire un genre.',
-    spin: '🎰 Lancer la Roulette',
+    empty: 'Aucun titre ne correspond à ces filtres. Élargis la durée ou change le filtre OU/ET.',
+    spin: '🎯 Lancer le tirage',
     spinning: 'Tirage en cours...',
     winnerKicker: 'TON CHOIX DE CE SOIR',
     watch: 'Où regarder ↗',
     spinAgain: 'Relancer',
     veto: 'Pas ce soir (exclure)',
     vetoReset: (n) => `Rétablir ${n} exclu${n > 1 ? 's' : ''}`,
-    errUser: 'Compte AniList introuvable ou liste « À voir » vide.',
-    errExt: 'Extension Kuvio v1.0.1+ non détectée. Utilise AniList ou le Catalogue !',
+    errUser: 'Compte AniList introuvable ou profil privé.',
+    errEmptyList: 'Aucune œuvre trouvée sur ce compte AniList.',
+    errExt: 'Extension Kuvio non détectée. Recharge l\'extension ou utilise AniList / le Catalogue.',
     errExtEmpty: 'Aucun favori trouvé dans l\'extension Kuvio.',
-    loadedToast: (n, lbl) => `${n} titres chargés depuis ${lbl} !`,
+    fallbackToast: (lbl) => `Liste « À voir » vide : affichage de « ${lbl} ».`,
+    loadedToast: (n, lbl) => `${n} titres chargés (${lbl}).`,
     eps: (n) => `${n} ép.`,
+    chs: (n) => `${n} ch.`,
     catalogLabel: 'Catalogue Kuvio'
   },
   en: {
-    srcCatalog: '🎲 Kuvio Catalog',
-    srcAnilist: '🎯 AniList (Planning)',
-    srcExt: 'Extension Sync (1-click)',
-    alPh: 'AniList username (PLANNING list)...',
+    srcCatalog: 'Catalog',
+    srcAnilist: 'AniList',
+    srcExt: 'Kuvio',
+    alPh: 'AniList username...',
     alLoad: 'Load',
     loading: 'Loading...',
+    stPlanning: 'Planning',
+    stCurrent: 'Watching',
+    stPaused: 'Paused',
+    stCompleted: 'Completed',
+    stAll: 'All',
     lenLabel: 'Format / Max Length',
     lenAll: 'Any',
     lenMovie: 'Movie',
     lenShort: 'Short (≤ 13)',
     lenMed: 'Medium (≤ 26)',
     lenLong: 'Long (27+)',
-    genreLabel: 'Mood / Genres (optional)',
+    genreLabel: 'Genres (optional)',
+    logicOr: 'OR',
+    logicAnd: 'AND',
     reset: 'Reset',
     avail: (n, src) => `${n} eligible title${n > 1 ? 's' : ''} (${src})`,
-    empty: 'No titles match these filters. Widen the length or remove a genre.',
-    spin: '🎰 Spin the Roulette',
+    empty: 'No titles match these filters. Widen the length or switch OR/AND.',
+    spin: '🎯 Spin & Pick',
     spinning: 'Spinning...',
     winnerKicker: 'TONIGHT\'S SOLO PICK',
     watch: 'Where to Watch ↗',
     spinAgain: 'Spin Again',
     veto: 'Not Tonight (Exclude)',
     vetoReset: (n) => `Restore ${n} excluded`,
-    errUser: 'AniList account not found or Planning list is empty.',
-    errExt: 'Kuvio Extension v1.0.1+ not detected. Use AniList or Kuvio Catalog!',
+    errUser: 'AniList account not found or profile is private.',
+    errEmptyList: 'No entries found on this AniList account.',
+    errExt: 'Kuvio extension not detected. Reload the extension or use AniList / Catalog.',
     errExtEmpty: 'No bookmarks found inside Kuvio extension.',
-    loadedToast: (n, lbl) => `Loaded ${n} titles from ${lbl}!`,
+    fallbackToast: (lbl) => `Planning list is empty: showing "${lbl}" instead.`,
+    loadedToast: (n, lbl) => `Loaded ${n} titles (${lbl}).`,
     eps: (n) => `${n} ep`,
+    chs: (n) => `${n} ch`,
     catalogLabel: 'Kuvio Catalog'
   }
 };
@@ -96,12 +116,17 @@ export function createRouletteController(showToast) {
   let hostEl = null;
   let source = 'catalog'; // 'catalog' | 'anilist' | 'ext'
   let alUser = '';
+  let alType = 'ANIME'; // 'ANIME' | 'MANGA'
+  let alStatus = 'PLANNING'; // 'PLANNING' | 'CURRENT' | 'PAUSED' | 'COMPLETED' | 'ALL'
+  let alCounts = null;
   let alLoading = false;
   let sourceLabel = '';
   let customPool = [];
+
   let lenFilter = 'all'; // 'all' | 'movie' | 'short' | 'med' | 'long'
   let includedGenres = new Set();
   let excludedGenres = new Set();
+  let genreMode = 'or'; // 'or' | 'and'
   let vetoIds = new Set();
 
   let spinning = false;
@@ -110,7 +135,11 @@ export function createRouletteController(showToast) {
   let spinTimer = null;
 
   function getBasePool() {
-    if (source === 'anilist' || source === 'ext') return customPool;
+    if (source === 'anilist') {
+      if (alStatus === 'ALL') return customPool;
+      return customPool.filter((it) => it.listStatus === alStatus);
+    }
+    if (source === 'ext') return customPool;
     return getMasterPool('anime').map((it) => ({
       id: it.id,
       title: it.title,
@@ -127,21 +156,28 @@ export function createRouletteController(showToast) {
   }
 
   function getFilteredPool() {
+    const isManga = source === 'anilist' && alType === 'MANGA';
     return getBasePool().filter((it) => {
       if (vetoIds.has(it.id)) return false;
-      const fmt = String(it.format || '').toUpperCase();
-      const len = Number(it.length) || 0;
-      if (lenFilter === 'movie' && fmt !== 'MOVIE') return false;
-      if (lenFilter === 'short' && (fmt === 'MOVIE' || (len > 13 || len === 0))) return false;
-      if (lenFilter === 'med' && (fmt === 'MOVIE' || len <= 13 || len > 26)) return false;
-      if (lenFilter === 'long' && (fmt === 'MOVIE' || len <= 26)) return false;
+      if (!isManga) {
+        const fmt = String(it.format || '').toUpperCase();
+        const len = Number(it.length) || 0;
+        if (lenFilter === 'movie' && fmt !== 'MOVIE') return false;
+        if (lenFilter === 'short' && (fmt === 'MOVIE' || len > 13 || len === 0)) return false;
+        if (lenFilter === 'med' && (fmt === 'MOVIE' || len <= 13 || len > 26)) return false;
+        if (lenFilter === 'long' && (fmt === 'MOVIE' || len <= 26)) return false;
+      }
 
       const ig = (it.genres || []).map((g) => String(g).toLowerCase());
       for (const ex of excludedGenres) {
         if (ig.includes(ex.toLowerCase())) return false;
       }
       if (includedGenres.size > 0) {
-        return [...includedGenres].some((inc) => ig.includes(inc.toLowerCase()));
+        const incArr = [...includedGenres];
+        if (genreMode === 'and') {
+          return incArr.every((inc) => ig.includes(inc.toLowerCase()));
+        }
+        return incArr.some((inc) => ig.includes(inc.toLowerCase()));
       }
       return true;
     });
@@ -152,15 +188,29 @@ export function createRouletteController(showToast) {
     alLoading = true;
     render();
     try {
-      const res = await fetchAniListPlanning(alUser, 'ANIME');
+      const res = await fetchAniListPlanning(alUser, alType);
       customPool = res.items;
+      alCounts = res.counts;
       source = 'anilist';
-      sourceLabel = `@${res.name} (PLANNING)`;
+      sourceLabel = `@${res.name}`;
       vetoIds.clear();
       winner = null;
-      showToast(rt('loadedToast', res.items.length, sourceLabel));
-    } catch {
-      showToast(rt('errUser'));
+
+      if (res.counts.PLANNING > 0) {
+        alStatus = 'PLANNING';
+        showToast(rt('loadedToast', res.counts.PLANNING, `${sourceLabel} · ${rt('stPlanning')}`));
+      } else if (res.counts.CURRENT > 0) {
+        alStatus = 'CURRENT';
+        showToast(rt('fallbackToast', rt('stCurrent')));
+      } else if (res.counts.PAUSED > 0) {
+        alStatus = 'PAUSED';
+        showToast(rt('fallbackToast', rt('stPaused')));
+      } else {
+        alStatus = 'ALL';
+        showToast(rt('fallbackToast', rt('stAll')));
+      }
+    } catch (err) {
+      showToast(err?.message === 'TOO_FEW_ITEMS' ? rt('errEmptyList') : rt('errUser'));
     } finally {
       alLoading = false;
       render();
@@ -191,10 +241,11 @@ export function createRouletteController(showToast) {
           pitch: ''
         }));
         source = 'ext';
-        sourceLabel = planned.length ? 'Kuvio (Planning)' : 'Kuvio Extension';
+        alCounts = null;
+        sourceLabel = 'Kuvio';
         vetoIds.clear();
         winner = null;
-        showToast(rt('loadedToast', customPool.length, sourceLabel));
+        showToast(rt('loadedToast', customPool.length, 'Kuvio'));
       }
     } catch {
       showToast(rt('errExt'));
@@ -259,44 +310,72 @@ export function createRouletteController(showToast) {
   function render() {
     if (!hostEl) return;
     const pool = getFilteredPool();
+    const isManga = source === 'anilist' && alType === 'MANGA';
     const srcLbl = source === 'catalog' ? rt('catalogLabel') : sourceLabel;
     const hasGenres = includedGenres.size > 0 || excludedGenres.size > 0;
+
+    const statusOptions = alCounts ? [
+      ['PLANNING', rt('stPlanning'), alCounts.PLANNING],
+      ['CURRENT', rt('stCurrent'), alCounts.CURRENT],
+      ['PAUSED', rt('stPaused'), alCounts.PAUSED],
+      ['COMPLETED', rt('stCompleted'), alCounts.COMPLETED],
+      ['ALL', rt('stAll'), alCounts.ALL]
+    ].filter(([, , c]) => c > 0) : [];
 
     hostEl.innerHTML = `
       <div class="rl-wrap">
         <div class="rl-source-row">
           <button type="button" class="match-chip ${source === 'catalog' ? 'active' : ''}" data-rl-src="catalog">${rt('srcCatalog')}</button>
           <button type="button" class="match-chip ${source === 'anilist' ? 'active' : ''}" data-rl-src="anilist">${rt('srcAnilist')}</button>
-          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-rl-ext ${alLoading ? 'disabled' : ''}>
+          <button type="button" class="btn-ext-sync ${source === 'ext' ? 'active' : ''} ${isExtensionConnected() ? 'connected' : ''}" style="${source === 'ext' ? 'background:rgba(245,184,65,0.16);border-color:var(--amber-border);color:var(--amber-300);' : ''}" data-rl-ext ${alLoading ? 'disabled' : ''}>
             <span class="ext-sync-dot" aria-hidden="true"></span>
             <span>${rt('srcExt')}</span>
           </button>
         </div>
 
         ${source === 'anilist' ? `
-          <form class="aff-form-row" id="rl-al-form" style="margin-bottom:18px;max-width:460px;">
-            <input type="text" id="rl-al-input" class="match-input" style="flex:1;" value="${esc(alUser)}" placeholder="${rt('alPh')}" autocomplete="off" />
+          <form class="aff-form-row" id="rl-al-form" style="margin-bottom:${statusOptions.length ? '10px' : '18px'};max-width:520px;">
+            <input type="text" id="rl-al-input" class="match-input" style="flex:1;min-width:160px;" value="${esc(alUser)}" placeholder="${rt('alPh')}" autocomplete="off" />
+            <div class="daily-run-toggle">
+              <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-rl-altype="ANIME">Anime</button>
+              <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-rl-altype="MANGA">Manga</button>
+            </div>
             <button type="submit" class="btn btn-amber-solid btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? rt('loading') : rt('alLoad')}</button>
           </form>
+          ${statusOptions.length ? `
+            <div class="match-chips-row" style="margin-bottom:18px;">
+              ${statusOptions.map(([k, lbl, c]) => `
+                <button type="button" class="match-chip ${alStatus === k ? 'active' : ''}" style="font-size:0.76rem;padding:5px 11px;" data-rl-status="${k}">${lbl} (${c})</button>
+              `).join('')}
+            </div>
+          ` : ''}
         ` : ''}
 
-        <div class="match-step-group" style="margin-bottom:18px;">
-          <div class="match-step-label"><span>${rt('lenLabel')}</span></div>
-          <div class="match-chips-row">
-            ${[
-              ['all', rt('lenAll')],
-              ['movie', rt('lenMovie')],
-              ['short', rt('lenShort')],
-              ['med', rt('lenMed')],
-              ['long', rt('lenLong')]
-            ].map(([k, lbl]) => `<button type="button" class="match-chip ${lenFilter === k ? 'active' : ''}" data-rl-len="${k}">${lbl}</button>`).join('')}
+        ${!isManga ? `
+          <div class="match-step-group" style="margin-bottom:18px;">
+            <div class="match-step-label"><span>${rt('lenLabel')}</span></div>
+            <div class="match-chips-row">
+              ${[
+                ['all', rt('lenAll')],
+                ['movie', rt('lenMovie')],
+                ['short', rt('lenShort')],
+                ['med', rt('lenMed')],
+                ['long', rt('lenLong')]
+              ].map(([k, lbl]) => `<button type="button" class="match-chip ${lenFilter === k ? 'active' : ''}" data-rl-len="${k}">${lbl}</button>`).join('')}
+            </div>
           </div>
-        </div>
+        ` : ''}
 
         <div class="match-step-group" style="margin-bottom:20px;">
           <div class="match-step-label">
             <span>${rt('genreLabel')}</span>
-            ${hasGenres ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-rl-genre="RESET">${rt('reset')}</button>` : ''}
+            <div class="match-logic-row">
+              <div class="match-logic-toggle">
+                <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-rl-logic="or">${rt('logicOr')}</button>
+                <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-rl-logic="and">${rt('logicAnd')}</button>
+              </div>
+              ${hasGenres ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-rl-genre="RESET">${rt('reset')}</button>` : ''}
+            </div>
           </div>
           <div class="match-chips-row">
             ${GENRES.map((g) => {
@@ -330,7 +409,7 @@ export function createRouletteController(showToast) {
               <span class="kicker" style="margin-bottom:8px;"><span class="kicker-dot"></span>${rt('winnerKicker')}</span>
               <h3 style="font-family:var(--font-display);font-size:1.55rem;font-weight:800;line-height:1.18;">${esc(winner.title)}</h3>
               <div style="margin-top:6px;font-size:0.84rem;color:var(--text-secondary);">
-                ${[winner.year, winner.format, winner.length ? rt('eps', winner.length) : '', winner.score ? `⭐ ${winner.score}` : ''].filter(Boolean).join(' · ')}
+                ${[winner.year, winner.format, winner.length ? (isManga ? rt('chs', winner.length) : rt('eps', winner.length)) : '', winner.score ? `⭐ ${winner.score}` : ''].filter(Boolean).join(' · ')}
               </div>
               ${winner.genres?.length ? `<div class="swipe-genres" style="margin-top:10px;">${winner.genres.slice(0, 4).map((g) => `<span class="swipe-genre-tag">${esc(g)}</span>`).join('')}</div>` : ''}
               ${winner.pitch ? `<p style="margin-top:10px;font-size:0.85rem;color:var(--text-secondary);line-height:1.5;">${esc(winner.pitch)}</p>` : ''}
@@ -372,8 +451,14 @@ export function createRouletteController(showToast) {
       return;
     }
     if (e.target.closest('[data-rl-ext]')) { loadFromExtension(); return; }
+    const typeBtn = e.target.closest('[data-rl-altype]');
+    if (typeBtn) { alType = typeBtn.getAttribute('data-rl-altype'); render(); return; }
+    const stBtn = e.target.closest('[data-rl-status]');
+    if (stBtn) { alStatus = stBtn.getAttribute('data-rl-status'); winner = null; vetoIds.clear(); render(); return; }
     const lenBtn = e.target.closest('[data-rl-len]');
     if (lenBtn) { lenFilter = lenBtn.getAttribute('data-rl-len'); winner = null; render(); return; }
+    const logicBtn = e.target.closest('[data-rl-logic]');
+    if (logicBtn) { genreMode = logicBtn.getAttribute('data-rl-logic') === 'and' ? 'and' : 'or'; winner = null; render(); return; }
     const gBtn = e.target.closest('[data-rl-genre]');
     if (gBtn) {
       const g = gBtn.getAttribute('data-rl-genre');

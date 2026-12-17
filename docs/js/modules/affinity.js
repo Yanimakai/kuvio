@@ -8,11 +8,10 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=19';
-import { getLang } from '../i18n.js?v=19';
-import { getHashParams } from '../router.js?v=19';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=19';
-import { createReplayController } from './replay-view.js?v=19';
+} from '../../data/affinity-engine.js?v=20';
+import { getLang } from '../i18n.js?v=20';
+import { getHashParams } from '../router.js?v=20';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=20';
 
 const AFF_STRINGS = {
   fr: {
@@ -21,7 +20,6 @@ const AFF_STRINGS = {
     sub: 'Compare tes goûts avec un ami (score d\'affinité, plus gros clashs 10/10 vs 3/10, recommandations croisées) ou génère ta carte ADN culturelle en PNG HD.',
     tabDuel: '⚔️ Duel d\'Affinité (2 amis)',
     tabDna: '🧬 Mon Profil DNA',
-    tabReplay: '✨ Kuvio Replay',
     slotA: 'Profil A (Toi)',
     slotB: 'Profil B (Ton ami)',
     slotSingle: 'Ton Profil',
@@ -56,6 +54,13 @@ const AFF_STRINGS = {
     genresTitle: 'Genres Dominants',
     histTitle: 'Distribution de tes Notes (1 à 10)',
     topWorksTitle: '⭐ Tes Chefs-d\'œuvre',
+    topGenreLbl: 'Genre #1',
+    topStudioLbl: 'Studio #1',
+    shareOf: (c, p) => `${c} œuvres (${p} %)`,
+    extremesTitle: '🎯 Tes Grands Extrêmes',
+    extBest: 'Meilleure note',
+    extWorst: 'Pire déception',
+    extNiche: 'Pépite la plus niche',
     exportDnaPng: 'Télécharger ma Carte DNA (PNG HD)',
     copyDnaLink: 'Copier le lien de mon profil',
     copiedLink: 'Lien copié dans le presse-papiers !',
@@ -99,7 +104,6 @@ const AFF_STRINGS = {
     sub: 'Compare tastes with a friend (compatibility %, biggest 10/10 vs 3/10 clashes, cross-recommendations) or generate your HD PNG Taste DNA card.',
     tabDuel: '⚔️ Friend Duel (2 Players)',
     tabDna: '🧬 My Taste DNA',
-    tabReplay: '✨ Kuvio Replay',
     slotA: 'Profile A (You)',
     slotB: 'Profile B (Friend)',
     slotSingle: 'Your Profile',
@@ -134,6 +138,13 @@ const AFF_STRINGS = {
     genresTitle: 'Dominant Genres',
     histTitle: 'Your Rating Distribution (1 to 10)',
     topWorksTitle: '⭐ Your All-Time Favorites',
+    topGenreLbl: '#1 Genre',
+    topStudioLbl: '#1 Studio',
+    shareOf: (c, p) => `${c} works (${p}%)`,
+    extremesTitle: '🎯 Your Biggest Highs & Lows',
+    extBest: 'Highest Rated',
+    extWorst: 'Biggest Letdown',
+    extNiche: 'Most Niche Gem',
     exportDnaPng: 'Download DNA Card (HD PNG)',
     copyDnaLink: 'Copy Shareable Profile Link',
     copiedLink: 'Link copied to clipboard!',
@@ -450,8 +461,7 @@ function downloadDuelPng(profileA, profileB, duel, verdictLabel) {
 export function createAffinityController(showToast) {
   const root = document.getElementById('route-affinity');
 
-  let activeTab = 'duel'; // 'duel' | 'dna' | 'replay'
-  const replay = createReplayController(showToast);
+  let activeTab = 'duel'; // 'duel' | 'dna'
   const slots = {
     a: { source: 'anilist', input: '', mediaType: 'ANIME', loading: false, error: '', profile: null, editing: true },
     b: { source: 'anilist', input: '', mediaType: 'ANIME', loading: false, error: '', profile: null, editing: true }
@@ -566,9 +576,9 @@ export function createAffinityController(showToast) {
           <button type="button" class="aff-src-btn ${st.source === 'mal' ? 'active' : ''}" data-aff-src="${slotKey}:mal">MAL (.xml)</button>
           <button type="button" class="aff-src-btn ${st.source === 'kuvio' ? 'active' : ''}" data-aff-src="${slotKey}:kuvio">Kuvio (.json)</button>
           <button type="button" class="aff-src-btn ${st.source === 'imdb' ? 'active' : ''}" data-aff-src="${slotKey}:imdb">IMDb (.csv)</button>
-          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" style="padding:4px 10px;font-size:0.74rem;" data-aff-ext="${slotKey}" ${st.loading ? 'disabled' : ''}>
+          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" style="padding:5px 11px;font-size:0.76rem;" data-aff-ext="${slotKey}" ${st.loading ? 'disabled' : ''} title="${getLang() === 'fr' ? 'Importer depuis l\'extension Kuvio' : 'Import from Kuvio extension'}">
             <span class="ext-sync-dot" aria-hidden="true"></span>
-            <span>${getLang() === 'fr' ? 'Extension (1 clic)' : 'Extension (1-click)'}</span>
+            <span>Kuvio</span>
           </button>
         </div>
 
@@ -655,6 +665,51 @@ export function createAffinityController(showToast) {
           <div class="dna-spectrum-pin" style="left:${dna.undergroundPct}%"></div>
         </div>
       </div>
+
+      ${(dna.topGenres[0] || dna.topStudio) ? `
+        <div class="dna-sig-row">
+          ${dna.topGenres[0] ? `
+            <div class="dna-kpi">
+              <div class="dna-kpi-lbl">${at('topGenreLbl')}</div>
+              <div class="dna-kpi-val" style="color:var(--amber-300);font-size:1.5rem;">${esc(dna.topGenres[0].name)}</div>
+              <div class="dna-kpi-sub">${at('shareOf', dna.topGenres[0].count, dna.topGenres[0].pct)}</div>
+            </div>
+          ` : ''}
+          ${dna.topStudio ? `
+            <div class="dna-kpi">
+              <div class="dna-kpi-lbl">${at('topStudioLbl')}</div>
+              <div class="dna-kpi-val" style="color:var(--amber-300);font-size:1.5rem;">${esc(dna.topStudio.name)}</div>
+              <div class="dna-kpi-sub">${at('shareOf', dna.topStudio.count, dna.topStudio.pct)}</div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      ${(dna.bestDiscovery || dna.biggestLetdown || dna.mostNiche) ? `
+        <div class="aff-section">
+          <div class="aff-section-head"><h3>${at('extremesTitle')}</h3></div>
+          <div class="hottakes-grid">
+            ${[
+              dna.bestDiscovery ? { lbl: `🏆 ${at('extBest')}`, item: dna.bestDiscovery, sub: `⭐ ${dna.bestDiscovery.userScore}/10`, cls: 'pos' } : null,
+              dna.biggestLetdown ? { lbl: `💀 ${at('extWorst')}`, item: dna.biggestLetdown, sub: `⭐ ${dna.biggestLetdown.userScore}/10`, cls: 'neg' } : null,
+              dna.mostNiche ? { lbl: `💎 ${at('extNiche')}`, item: dna.mostNiche, sub: `${(dna.mostNiche.popularity || 0).toLocaleString(loc)} fans`, cls: 'pos' } : null
+            ].filter(Boolean).map((ex) => `
+              <article class="hottake-card">
+                <div class="hottake-poster" style="background:${ex.item.color || '#1e293b'}">
+                  ${ex.item.coverUrl ? `<img src="${ex.item.coverUrl}" alt="" loading="lazy" />` : esc(ex.item.title.slice(0, 2).toUpperCase())}
+                </div>
+                <div style="min-width:0;">
+                  <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--amber-300);margin-bottom:3px;">${ex.lbl}</div>
+                  <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(ex.item.title)}</div>
+                  <div style="margin-top:6px;">
+                    <span class="delta-pill ${ex.cls}">${ex.sub}</span>
+                  </div>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       ${dna.hotTakes.length ? `
         <div class="aff-section">
@@ -895,23 +950,17 @@ export function createAffinityController(showToast) {
           <div class="aff-mode-tabs" role="tablist">
             <button type="button" class="aff-mode-btn ${activeTab === 'duel' ? 'active' : ''}" data-aff-tab="duel">${at('tabDuel')}</button>
             <button type="button" class="aff-mode-btn ${activeTab === 'dna' ? 'active' : ''}" data-aff-tab="dna">${at('tabDna')}</button>
-            <button type="button" class="aff-mode-btn ${activeTab === 'replay' ? 'active' : ''}" data-aff-tab="replay">${at('tabReplay')}</button>
           </div>
 
-          <div class="aff-slots-grid ${activeTab !== 'duel' ? 'single' : ''}">
-            ${renderSlotCard('a', activeTab !== 'duel' ? at('slotSingle') : at('slotA'))}
+          <div class="aff-slots-grid ${activeTab === 'dna' ? 'single' : ''}">
+            ${renderSlotCard('a', activeTab === 'dna' ? at('slotSingle') : at('slotA'))}
             ${activeTab === 'duel' ? renderSlotCard('b', at('slotB')) : ''}
           </div>
 
-          ${activeTab === 'duel' ? renderDuelReport() : activeTab === 'dna' ? renderDnaReport() : '<div id="aff-replay-host"></div>'}
+          ${activeTab === 'duel' ? renderDuelReport() : renderDnaReport()}
         </div>
       </section>
     `;
-
-    const rpHost = root.querySelector('#aff-replay-host');
-    if (rpHost && activeTab === 'replay') {
-      replay.mount(rpHost, slots.a.profile);
-    }
 
     root.querySelectorAll('[data-aff-form]').forEach((form) => {
       const key = form.getAttribute('data-aff-form');
@@ -938,8 +987,7 @@ export function createAffinityController(showToast) {
     root.addEventListener('click', (e) => {
       const tabBtn = e.target.closest('[data-aff-tab]');
       if (tabBtn) {
-        const val = tabBtn.getAttribute('data-aff-tab');
-        activeTab = val === 'dna' ? 'dna' : val === 'replay' ? 'replay' : 'duel';
+        activeTab = tabBtn.getAttribute('data-aff-tab') === 'dna' ? 'dna' : 'duel';
         render();
         return;
       }
@@ -1022,8 +1070,7 @@ export function createAffinityController(showToast) {
     mount() {
       const params = getHashParams();
       const tab = params.get('tab');
-      if (tab === 'replay') activeTab = 'replay';
-      else if (tab === 'dna') activeTab = 'dna';
+      if (tab === 'dna') activeTab = 'dna';
       const u = params.get('u');
       const a = params.get('a');
       const b = params.get('b');

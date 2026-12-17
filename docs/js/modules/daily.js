@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=19';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=20';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=19';
+} from '../../data/universe-engine.js?v=20';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,11 +21,12 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=19';
-import { getLang } from '../i18n.js?v=19';
-import { getHashParams } from '../router.js?v=19';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=19';
-import { createBlindTestController } from './blindtest-view.js?v=19';
+} from '../../data/pool-engine.js?v=20';
+import { getLang } from '../i18n.js?v=20';
+import { getHashParams } from '../router.js?v=20';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=20';
+import { createBlindTestController } from './blindtest-view.js?v=20';
+import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=20';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 
@@ -1046,10 +1047,10 @@ export function createDailyController(showToast) {
           <button type="button" class="tracker-tab-btn ${trackerSource === 'trakt' ? 'active' : ''}" data-tracker-src="trakt">Trakt.tv</button>
           <button type="button" class="tracker-tab-btn ${trackerSource === 'mal' ? 'active' : ''}" data-tracker-src="mal">MyAnimeList (XML)</button>
           <button type="button" class="tracker-tab-btn ${trackerSource === 'imdb' ? 'active' : ''}" data-tracker-src="imdb">IMDb (CSV)</button>
-          <button type="button" class="tracker-tab-btn ${trackerSource === 'kuvio' ? 'active' : ''}" data-tracker-src="kuvio">Backup Kuvio (JSON)</button>
-          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-tracker-ext ${trackerLoading ? 'disabled' : ''}>
+          <button type="button" class="tracker-tab-btn ${trackerSource === 'kuvio' ? 'active' : ''}" data-tracker-src="kuvio">Backup (JSON)</button>
+          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-tracker-ext ${trackerLoading ? 'disabled' : ''} title="${getLang() === 'fr' ? 'Importer depuis l\'extension Kuvio' : 'Import from Kuvio extension'}">
             <span class="ext-sync-dot" aria-hidden="true"></span>
-            <span>${getLang() === 'fr' ? 'Sync Extension (1 clic)' : 'Extension Sync (1-click)'}</span>
+            <span>Kuvio</span>
           </button>
         </div>
         ${
@@ -1555,7 +1556,7 @@ export function createDailyController(showToast) {
     if (mode === 'blindtest') {
       return `
         <div class="daily-pack-row">
-          <button type="button" class="daily-pack-btn ${pack !== 'personal' ? 'active' : ''}" data-daily-pack="anime">Global (${getLang() === 'fr' ? '100+ OP/ED' : '100+ OP/ED'})</button>
+          <button type="button" class="daily-pack-btn ${pack !== 'personal' ? 'active' : ''}" data-daily-pack="anime">Global (${BLINDTEST_CATALOG.length})</button>
           <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
         </div>`;
     }

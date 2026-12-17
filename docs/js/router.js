@@ -1,5 +1,5 @@
 // Kuvio Studio Web — Hash SPA Router (wired for Phases 1–5)
-import { getLang, STAGE_MODULES, t } from './i18n.js?v=19';
+import { getLang, STAGE_MODULES, t } from './i18n.js?v=20';
 
 const VALID_ROUTES = ['home', 'daily', 'match', 'bridge', 'affinity', 'studio', 'tools'];
 const DEDICATED_VIEWS = ['home', 'daily', 'match', 'affinity', 'studio', 'tools'];

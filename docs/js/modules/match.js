@@ -1,12 +1,12 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=19';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=19';
-import { getLang } from '../i18n.js?v=19';
-import { getHashParams } from '../router.js?v=19';
-import { createRouletteController } from './roulette-view.js?v=19';
-import { onExtensionStatusChange } from '../ext-bridge.js?v=19';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=20';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=20';
+import { getLang } from '../i18n.js?v=20';
+import { getHashParams } from '../router.js?v=20';
+import { createRouletteController } from './roulette-view.js?v=20';
+import { onExtensionStatusChange } from '../ext-bridge.js?v=20';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -24,9 +24,9 @@ const MATCH_STRINGS = {
     title: 'Match Soirée',
     sub: 'Fini les 40 minutes à débattre devant le catalogue. Swipe une pile d\'affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone : découvrez instantanément vos matchs communs.',
     step1: '1. Que voulez-vous regarder ce soir ?',
-    modeAutoTab: '🎲 Deck Automatique',
+    modeAutoTab: '🎲 Deck Auto',
     modeCustomTab: '✨ Ma Sélection',
-    modeRouletteTab: '🎰 Roulette Solo',
+    modeRouletteTab: '🎯 Tirage Solo',
     customSearchPh: 'Cherche un animé, un film ou une série à ajouter...',
     customSearchBtn: 'Chercher',
     customSearching: 'Recherche...',
@@ -102,6 +102,7 @@ const MATCH_STRINGS = {
     guestDefault: 'Joueur 2',
     hostDefault: 'Joueur 1',
     backHome: '← Accueil',
+    backSetup: '← Retour',
     waShareText: (host, url) => `🍿 ${host} t'invite à un Match Soirée sur Kuvio ! Swipe les mêmes titres pour décider quoi regarder ce soir : ${url}`
   },
   en: {
@@ -111,7 +112,7 @@ const MATCH_STRINGS = {
     step1: '1. What are you in the mood for tonight?',
     modeAutoTab: '🎲 Auto Deck',
     modeCustomTab: '✨ Custom List',
-    modeRouletteTab: '🎰 Solo Roulette',
+    modeRouletteTab: '🎯 Solo Pick',
     customSearchPh: 'Search any anime, movie or TV show to add...',
     customSearchBtn: 'Search',
     customSearching: 'Searching...',
@@ -187,6 +188,7 @@ const MATCH_STRINGS = {
     guestDefault: 'Player 2',
     hostDefault: 'Player 1',
     backHome: '← Home',
+    backSetup: '← Back',
     waShareText: (host, url) => `🍿 ${host} invited you to a Kuvio Movie Night Match! Swipe the same titles to pick what to watch tonight: ${url}`
   }
 };
@@ -967,6 +969,9 @@ export function createMatchController(showToast) {
 
     return `
       <div class="match-arena">
+        <div style="width:100%;display:flex;justify-content:flex-start;margin-bottom:10px;">
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:5px 10px;font-size:0.8rem;" data-m-reset>${mt('backSetup')}</button>
+        </div>
         <div class="match-progress-bar-wrap">
           <div class="match-progress-meta">
             <span>${escapeHtml(who)} · <strong>${mt('swipeOf', Math.min(cursor + 1, deck.length), deck.length)}</strong></span>

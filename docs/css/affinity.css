@@ -234,6 +234,13 @@
   margin-bottom: 22px;
 }
 
+.dna-sig-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
 .dna-kpi {
   padding: 18px 20px;
   border-radius: var(--radius-lg);
@@ -917,7 +924,8 @@
 }
 
 @media (max-width: 900px) {
-  .replay-sig-grid {
+  .replay-sig-grid,
+  .dna-sig-row {
     grid-template-columns: 1fr;
   }
   .aff-slots-grid,

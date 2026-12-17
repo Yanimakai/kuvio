@@ -1,14 +1,14 @@
 // Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=19';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=19';
-import { initDemoWidget } from './demo-widget.js?v=19';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=19';
-import { createDailyController } from './modules/daily.js?v=19';
-import { createMatchController } from './modules/match.js?v=19';
-import { createAffinityController } from './modules/affinity.js?v=19';
-import { createStudioController } from './modules/studio.js?v=19';
-import { createToolsController } from './modules/tools.js?v=19';
-import { initExtensionBridge } from './ext-bridge.js?v=19';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=20';
+import { initLang, setLang, applyTranslations } from './i18n.js?v=20';
+import { initDemoWidget } from './demo-widget.js?v=20';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=20';
+import { createDailyController } from './modules/daily.js?v=20';
+import { createMatchController } from './modules/match.js?v=20';
+import { createAffinityController } from './modules/affinity.js?v=20';
+import { createStudioController } from './modules/studio.js?v=20';
+import { createToolsController } from './modules/tools.js?v=20';
+import { initExtensionBridge } from './ext-bridge.js?v=20';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
