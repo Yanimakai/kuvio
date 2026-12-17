@@ -73,15 +73,15 @@ export const STRINGS = {
     cardAffinityDesc: 'Compare 2 pseudos AniList ou exports MAL/IMDb : score d\'affinité, plus gros clashs (10/10 vs 3/10), indice Mainstream vs Underground et Top 3 Hot Takes.',
     cardAffinityCta: 'Lancer un duel ou mon DNA →',
 
-    cardStudioBadge: 'Phase 5 · Création HD',
+    cardStudioBadge: 'Disponible · Création HD',
     cardStudioTitle: 'Tier List, 3×3 & Tournoi',
     cardStudioDesc: 'Crée des Tier Lists HD sans pub avec recherche auto d\'affiches, des collages 3×3 / 4×4 pour Reddit & Discord, et des tournois 1v1 générés depuis ta propre liste.',
-    cardStudioCta: 'Voir le studio →',
+    cardStudioCta: 'Ouvrir le studio →',
 
-    cardToolsBadge: 'Phase 5 · Quotidien',
+    cardToolsBadge: 'Disponible · Quotidien',
     cardToolsTitle: 'Boîte à Outils & Radio Web',
-    cardToolsDesc: 'Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge, Radio Lecture sans pub utilisable sur téléphone, guides Watch Order et convertisseur de listes.',
-    cardToolsCta: 'Voir les outils →',
+    cardToolsDesc: 'Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge, Radio Lecture sans pub utilisable sur téléphone et guides Watch Order interactifs.',
+    cardToolsCta: 'Ouvrir les outils →',
 
     showcaseKicker: 'L\'extension en images',
     showcaseTitle1: 'Pensée pour disparaître',
@@ -218,15 +218,15 @@ export const STRINGS = {
     cardAffinityDesc: 'Compare 2 AniList usernames or MAL/IMDb exports for compatibility %, biggest clashes (10/10 vs 3/10), Mainstream vs Underground index and Top 3 Hot Takes.',
     cardAffinityCta: 'Start a duel or check DNA →',
 
-    cardStudioBadge: 'Phase 5 · HD Creation',
+    cardStudioBadge: 'Live · HD Creation',
     cardStudioTitle: 'Tier List, 3×3 & Tournament',
-    cardStudioDesc: 'Build ad-free HD Tier Lists with instant cover lookup, crisp 3×3 / 4×4 grids for Reddit and Discord, and 16/32-entry elimination brackets from your own library.',
-    cardStudioCta: 'Preview studio →',
+    cardStudioDesc: 'Build ad-free HD Tier Lists with instant cover lookup, crisp 3×3 / 4×4 grids for Reddit and Discord, and 8/16-entry elimination brackets from your own library.',
+    cardStudioCta: 'Open studio →',
 
-    cardToolsBadge: 'Phase 5 · Everyday',
+    cardToolsBadge: 'Live · Everyday',
     cardToolsTitle: 'Daily Toolbox & Web Radio',
-    cardToolsDesc: 'Seasonal release calendar in your local timezone, Binge Calculator, ad-free Reading Radio usable on any phone, Watch Order timelines and list format converter.',
-    cardToolsCta: 'Browse tools →',
+    cardToolsDesc: 'Seasonal release calendar in your local timezone, Binge Calculator, ad-free Reading Radio usable on any phone and checkable Watch Order guides.',
+    cardToolsCta: 'Open tools →',
 
     showcaseKicker: 'Inside the extension',
     showcaseTitle1: 'Designed to stay out of the way',

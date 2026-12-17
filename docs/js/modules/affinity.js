@@ -8,9 +8,9 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=11';
-import { getLang } from '../i18n.js?v=11';
-import { getHashParams } from '../router.js?v=11';
+} from '../../data/affinity-engine.js?v=12';
+import { getLang } from '../i18n.js?v=12';
+import { getHashParams } from '../router.js?v=12';
 
 const AFF_STRINGS = {
   fr: {
@@ -666,13 +666,18 @@ export function createAffinityController(showToast) {
             <h3>${at('histTitle')}</h3>
           </div>
           <div class="dna-hist-bars">
-            ${dna.histogram.map((h) => `
-              <div class="dna-hist-col" title="${h.score}/10 : ${h.count}">
-                <span style="font-size:0.68rem;color:var(--text-muted);">${h.count || ''}</span>
-                <div class="dna-hist-bar" style="height:${Math.max(4, Math.round((h.count / maxHist) * 100))}%"></div>
-                <span class="dna-hist-lbl">${h.score}</span>
-              </div>
-            `).join('')}
+            ${dna.histogram.map((h) => {
+              const pct = h.count ? Math.max(6, Math.round((h.count / maxHist) * 100)) : 4;
+              return `
+                <div class="dna-hist-col" title="${h.score}/10 : ${h.count}">
+                  <span style="font-size:0.7rem;font-family:var(--font-mono);color:${h.count ? 'var(--amber-300)' : 'var(--text-muted)'};">${h.count || '0'}</span>
+                  <div class="dna-hist-bar-track">
+                    <div class="dna-hist-bar ${h.count ? '' : 'empty'}" style="height:${pct}%"></div>
+                  </div>
+                  <span class="dna-hist-lbl">${h.score}</span>
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
       </div>

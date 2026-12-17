@@ -433,10 +433,10 @@
 }
 
 .dna-hist-bars {
-  height: 145px;
+  height: 168px;
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px;
   align-items: end;
   margin-top: 14px;
 }
@@ -450,16 +450,35 @@
   justify-content: flex-end;
 }
 
+.dna-hist-bar-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  overflow: hidden;
+  padding: 2px;
+}
+
 .dna-hist-bar {
   width: 100%;
   min-height: 4px;
-  border-radius: 5px 5px 2px 2px;
-  background: linear-gradient(180deg, var(--amber-300), var(--amber-600));
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fcd36a 0%, #f5b841 55%, #b87c14 100%);
+  box-shadow: 0 0 12px rgba(245, 184, 65, 0.25);
+  transition: height 0.35s var(--ease-studio);
+}
+
+.dna-hist-bar.empty {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
 }
 
 .dna-hist-lbl {
   font-family: var(--font-mono);
   font-size: 0.72rem;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
