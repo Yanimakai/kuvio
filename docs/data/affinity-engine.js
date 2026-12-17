@@ -58,6 +58,9 @@ export async function fetchAniListProfile(username, mediaType = 'ANIME') {
           status
           score(format: POINT_100)
           progress
+          updatedAt
+          completedAt { year month day }
+          startedAt { year month day }
           media {
             id
             idMal
@@ -109,6 +112,12 @@ export async function fetchAniListProfile(username, mediaType = 'ANIME') {
         ? prog * (m.duration || 24)
         : prog * 7;
 
+      const compY = Number(e.completedAt?.year) || 0;
+      const compM = Number(e.completedAt?.month) || 0;
+      const updDate = e.updatedAt ? new Date(e.updatedAt * 1000) : null;
+      const updY = updDate && !Number.isNaN(updDate.getTime()) ? updDate.getFullYear() : 0;
+      const updM = updDate && !Number.isNaN(updDate.getTime()) ? updDate.getMonth() + 1 : 0;
+
       byId.set(m.id, {
         key: `al:${m.id}`,
         anilistId: m.id,
@@ -127,7 +136,9 @@ export async function fetchAniListProfile(username, mediaType = 'ANIME') {
         genres: (m.genres || []).slice(0, 4),
         creator: m.studios?.nodes?.[0]?.name || '',
         coverUrl: m.coverImage?.extraLarge || m.coverImage?.large || '',
-        color: m.coverImage?.color || '#1e293b'
+        color: m.coverImage?.color || '#1e293b',
+        finishedYear: compY || updY || 0,
+        finishedMonth: compY ? (compM || 1) : (updM || 0)
       });
     });
   });
@@ -164,8 +175,12 @@ export async function parseMalXmlProfile(xmlText, fallbackName = 'MAL User') {
     const title = (n.querySelector(isManga ? 'manga_title' : 'series_title')?.textContent || '').trim();
     const userScore = Number(n.querySelector('my_score')?.textContent) || 0;
     const progress = Number(n.querySelector(isManga ? 'my_read_chapters' : 'my_watched_episodes')?.textContent) || 0;
+    const finishRaw = (n.querySelector('my_finish_date')?.textContent || '').trim();
+    const fMatch = finishRaw.match(/^(\d{4})-(\d{2})/);
+    const finishedYear = fMatch && Number(fMatch[1]) > 1990 ? Number(fMatch[1]) : 0;
+    const finishedMonth = finishedYear && fMatch ? (Number(fMatch[2]) || 1) : 0;
     if (!title) return;
-    rawEntries.push({ malId, title, userScore, progress, status });
+    rawEntries.push({ malId, title, userScore, progress, status, finishedYear, finishedMonth });
   });
 
   if (rawEntries.length < 3) throw new Error('TOO_FEW_ITEMS');
@@ -219,7 +234,9 @@ export async function parseMalXmlProfile(xmlText, fallbackName = 'MAL User') {
       genres: (m?.genres || []).slice(0, 4),
       creator: m?.studios?.nodes?.[0]?.name || '',
       coverUrl: m?.coverImage?.extraLarge || m?.coverImage?.large || '',
-      color: m?.coverImage?.color || '#1e293b'
+      color: m?.coverImage?.color || '#1e293b',
+      finishedYear: e.finishedYear || 0,
+      finishedMonth: e.finishedMonth || 0
     };
   });
 
@@ -323,7 +340,19 @@ export function parseKuvioJsonProfile(jsonText, fallbackName = 'Kuvio User') {
         genres: Array.isArray(b.genres) ? b.genres.slice(0, 4) : [],
         creator: b.studio || '',
         coverUrl: b.cover || b.coverUrl || b.image || '',
-        color: '#1e293b'
+        color: '#1e293b',
+        finishedYear: (() => {
+          const ts = b.completedAt || b.updatedAt;
+          if (!ts) return 0;
+          const dt = new Date(ts);
+          return !Number.isNaN(dt.getTime()) && dt.getFullYear() > 1990 ? dt.getFullYear() : 0;
+        })(),
+        finishedMonth: (() => {
+          const ts = b.completedAt || b.updatedAt;
+          if (!ts) return 0;
+          const dt = new Date(ts);
+          return !Number.isNaN(dt.getTime()) ? dt.getMonth() + 1 : 0;
+        })()
       };
     });
 
@@ -584,5 +613,160 @@ export function computeAffinityDuel(profileA, profileB) {
     agreements,
     recForA,
     recForB
+  };
+}
+
+// --- ANILIST PLANNING / WATCHLIST FETCHER (For Solo Roulette) ---
+export async function fetchAniListPlanning(username, mediaType = 'ANIME') {
+  const cleanUser = String(username || '').trim();
+  if (!cleanUser) throw new Error('USER_NOT_FOUND');
+
+  const query = `query ($userName: String, $type: MediaType) {
+    MediaListCollection(userName: $userName, type: $type, status_in: [PLANNING]) {
+      user { name }
+      lists {
+        entries {
+          media {
+            id
+            type
+            format
+            episodes
+            chapters
+            duration
+            seasonYear
+            averageScore
+            genres
+            siteUrl
+            description(asHtml: false)
+            title { english romaji }
+            coverImage { extraLarge large color }
+            studios(isMain: true) { nodes { name } }
+          }
+        }
+      }
+    }
+  }`;
+
+  const res = await fetch('https://graphql.anilist.co', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query, variables: { userName: cleanUser, type: mediaType } })
+  });
+  if (res.status === 404) throw new Error('USER_NOT_FOUND');
+  if (!res.ok) throw new Error('API_ERROR');
+  const json = await res.json();
+  if (json.errors && !json.data?.MediaListCollection) throw new Error('USER_NOT_FOUND');
+
+  const coll = json?.data?.MediaListCollection;
+  const seen = new Set();
+  const items = [];
+  (coll?.lists || []).forEach((list) => {
+    (list.entries || []).forEach((e) => {
+      const m = e.media;
+      if (!m || !m.id || seen.has(m.id)) return;
+      seen.add(m.id);
+      const rawDesc = String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const pitch = rawDesc.length > 180 ? rawDesc.slice(0, 175).replace(/\s+\S*$/, '') + '...' : rawDesc;
+      items.push({
+        id: `al_${m.id}`,
+        anilistId: m.id,
+        title: m.title?.english || m.title?.romaji || 'Unknown',
+        format: m.format || (mediaType === 'ANIME' ? 'TV' : 'MANGA'),
+        length: mediaType === 'ANIME' ? (m.episodes || (m.format === 'MOVIE' ? 1 : 0)) : (m.chapters || 0),
+        duration: m.duration || 24,
+        year: m.seasonYear || 0,
+        score: m.averageScore ? Number((m.averageScore / 10).toFixed(1)) : 0,
+        genres: (m.genres || []).slice(0, 4),
+        creator: m.studios?.nodes?.[0]?.name || '',
+        coverUrl: m.coverImage?.extraLarge || m.coverImage?.large || '',
+        color: m.coverImage?.color || '#1e293b',
+        siteUrl: m.siteUrl || '',
+        pitch
+      });
+    });
+  });
+
+  if (!items.length) throw new Error('TOO_FEW_ITEMS');
+  return { name: coll?.user?.name || cleanUser, items };
+}
+
+// --- KUVIO REPLAY (YEARLY WRAPPED ENGINE) ---
+export function computeYearlyReplay(profile, requestedYear = null) {
+  const all = profile?.items || [];
+  const yearCounts = new Map();
+  all.forEach((it) => {
+    if (it.finishedYear && it.finishedYear >= 2000 && it.finishedYear <= 2030) {
+      yearCounts.set(it.finishedYear, (yearCounts.get(it.finishedYear) || 0) + 1);
+    }
+  });
+  const availableYears = [...yearCounts.entries()]
+    .filter(([, c]) => c >= 1)
+    .sort((a, b) => b[0] - a[0])
+    .map(([y]) => y);
+
+  let activeYear = requestedYear;
+  if (activeYear !== 'ALL') {
+    const numY = Number(activeYear);
+    if (!numY || !yearCounts.has(numY)) {
+      const richYear = availableYears.find((y) => (yearCounts.get(y) || 0) >= 2);
+      activeYear = richYear || availableYears[0] || 'ALL';
+    } else {
+      activeYear = numY;
+    }
+  }
+
+  const subset = activeYear === 'ALL' ? all : all.filter((it) => it.finishedYear === activeYear);
+  const rated = subset.filter((it) => it.userScore > 0);
+  const avgScore = rated.length ? Number((rated.reduce((s, x) => s + x.userScore, 0) / rated.length).toFixed(2)) : 0;
+  const totalMinutes = subset.reduce((s, x) => s + (x.minutes || 0), 0);
+  const totalHours = Math.round(totalMinutes / 60);
+  const totalDays = Number((totalHours / 24).toFixed(1));
+  const totalProgress = subset.reduce((s, x) => s + (Number(x.progress) || 0), 0);
+  const completedCount = subset.filter((x) => String(x.status || '').toUpperCase().includes('COMPLET')).length;
+
+  const monthlyCounts = Array(12).fill(0);
+  subset.forEach((it) => {
+    if (it.finishedMonth >= 1 && it.finishedMonth <= 12) {
+      monthlyCounts[it.finishedMonth - 1] += 1;
+    }
+  });
+  let peakMonthIdx = 0;
+  let peakMonthCount = 0;
+  monthlyCounts.forEach((c, idx) => {
+    if (c > peakMonthCount) { peakMonthCount = c; peakMonthIdx = idx; }
+  });
+
+  const genreMap = new Map();
+  const studioMap = new Map();
+  subset.forEach((it) => {
+    (it.genres || []).forEach((g) => genreMap.set(g, (genreMap.get(g) || 0) + 1));
+    if (it.creator) studioMap.set(it.creator, (studioMap.get(it.creator) || 0) + 1);
+  });
+  const topGenreEntry = [...genreMap.entries()].sort((a, b) => b[1] - a[1])[0] || null;
+  const topStudioEntry = [...studioMap.entries()].sort((a, b) => b[1] - a[1])[0] || null;
+
+  const byBest = [...rated].sort((a, b) => b.userScore - a.userScore || (b.commScore || 0) - (a.commScore || 0));
+  const byWorst = [...rated].sort((a, b) => a.userScore - b.userScore || (b.popularity || 0) - (a.popularity || 0));
+  const byNiche = [...subset].filter((x) => (x.popularity || 0) > 0).sort((a, b) => a.popularity - b.popularity);
+
+  return {
+    year: activeYear,
+    availableYears,
+    count: subset.length,
+    completedCount,
+    ratedCount: rated.length,
+    totalProgress,
+    totalHours,
+    totalDays,
+    avgScore,
+    monthlyCounts,
+    peakMonthIdx,
+    peakMonthCount,
+    topGenre: topGenreEntry ? { name: topGenreEntry[0], count: topGenreEntry[1], pct: Math.round((topGenreEntry[1] / Math.max(1, subset.length)) * 100) } : null,
+    topStudio: topStudioEntry ? { name: topStudioEntry[0], count: topStudioEntry[1], pct: Math.round((topStudioEntry[1] / Math.max(1, subset.length)) * 100) } : null,
+    bestDiscovery: byBest[0] || null,
+    biggestLetdown: byWorst.length >= 2 && byWorst[0].key !== byBest[0]?.key ? byWorst[0] : null,
+    mostNiche: byNiche[0] || null,
+    top3: byBest.slice(0, 3)
   };
 }

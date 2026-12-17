@@ -1,13 +1,14 @@
 // Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=18';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=18';
-import { initDemoWidget } from './demo-widget.js?v=18';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=18';
-import { createDailyController } from './modules/daily.js?v=18';
-import { createMatchController } from './modules/match.js?v=18';
-import { createAffinityController } from './modules/affinity.js?v=18';
-import { createStudioController } from './modules/studio.js?v=18';
-import { createToolsController } from './modules/tools.js?v=18';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=19';
+import { initLang, setLang, applyTranslations } from './i18n.js?v=19';
+import { initDemoWidget } from './demo-widget.js?v=19';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=19';
+import { createDailyController } from './modules/daily.js?v=19';
+import { createMatchController } from './modules/match.js?v=19';
+import { createAffinityController } from './modules/affinity.js?v=19';
+import { createStudioController } from './modules/studio.js?v=19';
+import { createToolsController } from './modules/tools.js?v=19';
+import { initExtensionBridge } from './ext-bridge.js?v=19';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
@@ -84,8 +85,45 @@ function initFaq() {
   });
 }
 
+function initNavbarScrollDepth() {
+  const nav = document.querySelector('.navbar');
+  if (!nav) return;
+  const update = () => nav.classList.toggle('scrolled', window.scrollY > 12);
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+}
+
+function initSpotlightCards() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const selector = '.bento-card, .pillar-card, .dna-kpi, .match-pack-card, .hottake-card, .clash-card, .blind-stage, .replay-stage';
+  let rafId = null;
+  let lastEvt = null;
+
+  const paint = () => {
+    rafId = null;
+    if (!lastEvt) return;
+    const card = lastEvt.target?.closest?.(selector);
+    if (!card) return;
+    if (!card.classList.contains('spotlight-card')) card.classList.add('spotlight-card');
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${lastEvt.clientX - rect.left}px`);
+    card.style.setProperty('--my', `${lastEvt.clientY - rect.top}px`);
+  };
+
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    lastEvt = e;
+    if (!rafId) rafId = requestAnimationFrame(paint);
+  }, { passive: true });
+}
+
 function initScrollReveal() {
   const nodes = document.querySelectorAll('.reveal');
+  nodes.forEach((n, idx) => {
+    if (n.classList.contains('bento-card')) {
+      n.style.setProperty('--reveal-delay', `${Math.min(idx % 6, 5) * 55}ms`);
+    }
+  });
   if (!('IntersectionObserver' in window)) {
     nodes.forEach((n) => n.classList.add('visible'));
     return;
@@ -99,7 +137,7 @@ function initScrollReveal() {
         }
       });
     },
-    { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
+    { threshold: 0.08, rootMargin: '0px 0px -28px 0px' }
   );
   nodes.forEach((n) => io.observe(n));
 }
@@ -124,6 +162,9 @@ function bootstrap() {
   initShowcase();
   initFaq();
   initScrollReveal();
+  initNavbarScrollDepth();
+  initSpotlightCards();
+  initExtensionBridge();
 
   // Language switcher
   document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
@@ -195,7 +236,10 @@ function bootstrap() {
     }
   });
 
-  window.addEventListener('hashchange', () => renderRoute(parseRoute()));
+  window.addEventListener('hashchange', () => {
+    if (parseRoute() !== 'daily') window.dispatchEvent(new CustomEvent('kuvio:stop-audio'));
+    renderRoute(parseRoute());
+  });
   renderRoute(parseRoute());
 }
 

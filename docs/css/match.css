@@ -808,10 +808,10 @@
   margin-top: 4px;
 }
 
-/* Setup Mode Switch (Auto Deck vs Custom Pick List) */
+/* Setup Mode Switch (Auto Deck vs Custom Pick List vs Solo Roulette) */
 .match-mode-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   padding: 5px;
   border-radius: var(--radius-lg);
@@ -1005,7 +1005,167 @@
   margin-bottom: 20px;
 }
 
+/* Solo Watchlist Roulette */
+.rl-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.rl-viewport {
+  position: relative;
+  height: 204px;
+  margin: 20px 0 8px;
+  border-radius: var(--radius-lg);
+  background: #0b0d14;
+  border: 1px solid var(--amber-border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.78);
+}
+
+.rl-viewport::before,
+.rl-viewport::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 90px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rl-viewport::before {
+  left: 0;
+  background: linear-gradient(90deg, #0b0d14 0%, transparent 100%);
+}
+
+.rl-viewport::after {
+  right: 0;
+  background: linear-gradient(270deg, #0b0d14 0%, transparent 100%);
+}
+
+.rl-needle {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--amber-400);
+  box-shadow: 0 0 18px rgba(245, 184, 65, 0.85);
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rl-needle::before,
+.rl-needle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+}
+
+.rl-needle::before {
+  top: 0;
+  border-top: 9px solid var(--amber-300);
+}
+
+.rl-needle::after {
+  bottom: 0;
+  border-bottom: 9px solid var(--amber-300);
+}
+
+.rl-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  will-change: transform;
+}
+
+.rl-card {
+  position: relative;
+  width: 126px;
+  height: 174px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.rl-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rl-card-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 6px 5px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.94), transparent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rl-winner-card {
+  margin: 20px 0 8px;
+  padding: 22px;
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(ellipse 80% 75% at 0% 0%, rgba(245, 184, 65, 0.16), transparent 70%),
+    var(--bg-surface);
+  border: 1.5px solid var(--amber-border-strong);
+  box-shadow: 0 20px 56px rgba(245, 184, 65, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  animation: viewFadeIn 0.3s var(--ease-studio);
+}
+
+.rl-winner-poster {
+  width: 124px;
+  height: 176px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid var(--amber-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.rl-winner-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 @media (max-width: 720px) {
+  .rl-winner-card {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
   .match-setup-shell {
     padding: 22px 18px;
   }

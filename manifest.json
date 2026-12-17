@@ -55,6 +55,15 @@
       "all_frames": true,
       "js": ["content/video-tracker.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://yanimakai.github.io/kuvio/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["content/kuvio-web-bridge.js"],
+      "run_at": "document_idle"
     }
   ],
   "action": {

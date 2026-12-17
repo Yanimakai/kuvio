@@ -8,9 +8,11 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=18';
-import { getLang } from '../i18n.js?v=18';
-import { getHashParams } from '../router.js?v=18';
+} from '../../data/affinity-engine.js?v=19';
+import { getLang } from '../i18n.js?v=19';
+import { getHashParams } from '../router.js?v=19';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=19';
+import { createReplayController } from './replay-view.js?v=19';
 
 const AFF_STRINGS = {
   fr: {
@@ -19,6 +21,7 @@ const AFF_STRINGS = {
     sub: 'Compare tes goûts avec un ami (score d\'affinité, plus gros clashs 10/10 vs 3/10, recommandations croisées) ou génère ta carte ADN culturelle en PNG HD.',
     tabDuel: '⚔️ Duel d\'Affinité (2 amis)',
     tabDna: '🧬 Mon Profil DNA',
+    tabReplay: '✨ Kuvio Replay',
     slotA: 'Profil A (Toi)',
     slotB: 'Profil B (Ton ami)',
     slotSingle: 'Ton Profil',
@@ -96,6 +99,7 @@ const AFF_STRINGS = {
     sub: 'Compare tastes with a friend (compatibility %, biggest 10/10 vs 3/10 clashes, cross-recommendations) or generate your HD PNG Taste DNA card.',
     tabDuel: '⚔️ Friend Duel (2 Players)',
     tabDna: '🧬 My Taste DNA',
+    tabReplay: '✨ Kuvio Replay',
     slotA: 'Profile A (You)',
     slotB: 'Profile B (Friend)',
     slotSingle: 'Your Profile',
@@ -446,7 +450,8 @@ function downloadDuelPng(profileA, profileB, duel, verdictLabel) {
 export function createAffinityController(showToast) {
   const root = document.getElementById('route-affinity');
 
-  let activeTab = 'duel'; // 'duel' | 'dna'
+  let activeTab = 'duel'; // 'duel' | 'dna' | 'replay'
+  const replay = createReplayController(showToast);
   const slots = {
     a: { source: 'anilist', input: '', mediaType: 'ANIME', loading: false, error: '', profile: null, editing: true },
     b: { source: 'anilist', input: '', mediaType: 'ANIME', loading: false, error: '', profile: null, editing: true }
@@ -470,6 +475,31 @@ export function createAffinityController(showToast) {
       st.editing = false;
     } catch (err) {
       st.error = mapError(err);
+    } finally {
+      st.loading = false;
+      render();
+    }
+  }
+
+  async function loadExtensionSlot(slotKey) {
+    const st = slots[slotKey];
+    if (!st) return;
+    st.loading = true;
+    st.error = '';
+    render();
+    try {
+      const { bookmarks, username } = await requestExtensionLibrary();
+      st.profile = parseKuvioJsonProfile(toKuvioBackupJson(bookmarks, username), 'Kuvio');
+      st.profile.source = 'Kuvio Extension';
+      st.editing = false;
+    } catch (err) {
+      if (err?.message === 'EXT_NOT_INSTALLED') {
+        st.error = getLang() === 'fr'
+          ? 'Extension Kuvio v1.0.1+ non détectée. Utilise l\'onglet Kuvio (.json) ou installe l\'extension.'
+          : 'Kuvio Extension v1.0.1+ not detected. Use Kuvio (.json) or install the extension.';
+      } else {
+        st.error = mapError(err);
+      }
     } finally {
       st.loading = false;
       render();
@@ -536,6 +566,10 @@ export function createAffinityController(showToast) {
           <button type="button" class="aff-src-btn ${st.source === 'mal' ? 'active' : ''}" data-aff-src="${slotKey}:mal">MAL (.xml)</button>
           <button type="button" class="aff-src-btn ${st.source === 'kuvio' ? 'active' : ''}" data-aff-src="${slotKey}:kuvio">Kuvio (.json)</button>
           <button type="button" class="aff-src-btn ${st.source === 'imdb' ? 'active' : ''}" data-aff-src="${slotKey}:imdb">IMDb (.csv)</button>
+          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" style="padding:4px 10px;font-size:0.74rem;" data-aff-ext="${slotKey}" ${st.loading ? 'disabled' : ''}>
+            <span class="ext-sync-dot" aria-hidden="true"></span>
+            <span>${getLang() === 'fr' ? 'Extension (1 clic)' : 'Extension (1-click)'}</span>
+          </button>
         </div>
 
         ${
@@ -861,17 +895,23 @@ export function createAffinityController(showToast) {
           <div class="aff-mode-tabs" role="tablist">
             <button type="button" class="aff-mode-btn ${activeTab === 'duel' ? 'active' : ''}" data-aff-tab="duel">${at('tabDuel')}</button>
             <button type="button" class="aff-mode-btn ${activeTab === 'dna' ? 'active' : ''}" data-aff-tab="dna">${at('tabDna')}</button>
+            <button type="button" class="aff-mode-btn ${activeTab === 'replay' ? 'active' : ''}" data-aff-tab="replay">${at('tabReplay')}</button>
           </div>
 
-          <div class="aff-slots-grid ${activeTab === 'dna' ? 'single' : ''}">
-            ${renderSlotCard('a', activeTab === 'dna' ? at('slotSingle') : at('slotA'))}
+          <div class="aff-slots-grid ${activeTab !== 'duel' ? 'single' : ''}">
+            ${renderSlotCard('a', activeTab !== 'duel' ? at('slotSingle') : at('slotA'))}
             ${activeTab === 'duel' ? renderSlotCard('b', at('slotB')) : ''}
           </div>
 
-          ${activeTab === 'duel' ? renderDuelReport() : renderDnaReport()}
+          ${activeTab === 'duel' ? renderDuelReport() : activeTab === 'dna' ? renderDnaReport() : '<div id="aff-replay-host"></div>'}
         </div>
       </section>
     `;
+
+    const rpHost = root.querySelector('#aff-replay-host');
+    if (rpHost && activeTab === 'replay') {
+      replay.mount(rpHost, slots.a.profile);
+    }
 
     root.querySelectorAll('[data-aff-form]').forEach((form) => {
       const key = form.getAttribute('data-aff-form');
@@ -898,8 +938,15 @@ export function createAffinityController(showToast) {
     root.addEventListener('click', (e) => {
       const tabBtn = e.target.closest('[data-aff-tab]');
       if (tabBtn) {
-        activeTab = tabBtn.getAttribute('data-aff-tab') === 'dna' ? 'dna' : 'duel';
+        const val = tabBtn.getAttribute('data-aff-tab');
+        activeTab = val === 'dna' ? 'dna' : val === 'replay' ? 'replay' : 'duel';
         render();
+        return;
+      }
+
+      const extBtn = e.target.closest('[data-aff-ext]');
+      if (extBtn) {
+        loadExtensionSlot(extBtn.getAttribute('data-aff-ext'));
         return;
       }
 
@@ -967,9 +1014,16 @@ export function createAffinityController(showToast) {
     });
   }
 
+  onExtensionStatusChange(() => {
+    if (root?.classList.contains('active')) render();
+  });
+
   return {
     mount() {
       const params = getHashParams();
+      const tab = params.get('tab');
+      if (tab === 'replay') activeTab = 'replay';
+      else if (tab === 'dna') activeTab = 'dna';
       const u = params.get('u');
       const a = params.get('a');
       const b = params.get('b');

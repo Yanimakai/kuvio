@@ -1,10 +1,12 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=18';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=18';
-import { getLang } from '../i18n.js?v=18';
-import { getHashParams } from '../router.js?v=18';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=19';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=19';
+import { getLang } from '../i18n.js?v=19';
+import { getHashParams } from '../router.js?v=19';
+import { createRouletteController } from './roulette-view.js?v=19';
+import { onExtensionStatusChange } from '../ext-bridge.js?v=19';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -23,7 +25,8 @@ const MATCH_STRINGS = {
     sub: 'Fini les 40 minutes à débattre devant le catalogue. Swipe une pile d\'affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone : découvrez instantanément vos matchs communs.',
     step1: '1. Que voulez-vous regarder ce soir ?',
     modeAutoTab: '🎲 Deck Automatique',
-    modeCustomTab: '✨ Ma Sélection (mes propositions)',
+    modeCustomTab: '✨ Ma Sélection',
+    modeRouletteTab: '🎰 Roulette Solo',
     customSearchPh: 'Cherche un animé, un film ou une série à ajouter...',
     customSearchBtn: 'Chercher',
     customSearching: 'Recherche...',
@@ -107,7 +110,8 @@ const MATCH_STRINGS = {
     sub: 'End the 40-minute scroll debate. Swipe a stack of HD posters, send a short link over WhatsApp or hand over your phone, and instantly see every title you both said yes to.',
     step1: '1. What are you in the mood for tonight?',
     modeAutoTab: '🎲 Auto Deck',
-    modeCustomTab: '✨ Custom List (my picks)',
+    modeCustomTab: '✨ Custom List',
+    modeRouletteTab: '🎰 Solo Roulette',
     customSearchPh: 'Search any anime, movie or TV show to add...',
     customSearchBtn: 'Search',
     customSearching: 'Searching...',
@@ -424,7 +428,8 @@ export function createMatchController(showToast) {
   const root = document.getElementById('route-match');
 
   let phase = 'setup'; // 'setup' | 'loading' | 'invite' | 'couch' | 'swiping' | 'share' | 'results' | 'error'
-  let setupMode = 'auto'; // 'auto' | 'custom'
+  let setupMode = 'auto'; // 'auto' | 'custom' | 'roulette'
+  const roulette = createRouletteController(showToast);
   let pack = 'all'; // 'anime' | 'screen' | 'all'
   let includedGenres = new Set();
   let excludedGenres = new Set();
@@ -808,6 +813,7 @@ export function createMatchController(showToast) {
         <div class="match-mode-switch" role="tablist">
           <button type="button" class="match-mode-tab ${setupMode === 'auto' ? 'active' : ''}" data-m-setup-mode="auto">${mt('modeAutoTab')}</button>
           <button type="button" class="match-mode-tab ${setupMode === 'custom' ? 'active' : ''}" data-m-setup-mode="custom">${mt('modeCustomTab')}</button>
+          <button type="button" class="match-mode-tab ${setupMode === 'roulette' ? 'active' : ''}" data-m-setup-mode="roulette">${mt('modeRouletteTab')}</button>
         </div>
 
         ${
@@ -881,7 +887,9 @@ export function createMatchController(showToast) {
             <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < MIN_DECK_SIZE ? 'disabled' : ''}>${mt('startBtn', effectiveCount)}</button>
           </div>
         `
-            : `
+            : setupMode === 'roulette'
+              ? '<div id="match-roulette-host"></div>'
+              : `
           <div class="match-custom-search-wrap">
             <form class="match-custom-search-bar" id="match-custom-search-form">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -1203,6 +1211,11 @@ export function createMatchController(showToast) {
       </section>
     `;
 
+    const rlHost = root.querySelector('#match-roulette-host');
+    if (rlHost && phase === 'setup' && setupMode === 'roulette') {
+      roulette.mount(rlHost);
+    }
+
     const hIn = root.querySelector('#match-host-input');
     if (hIn) hIn.addEventListener('input', (e) => { hostName = e.target.value; });
 
@@ -1291,7 +1304,8 @@ export function createMatchController(showToast) {
     root.addEventListener('click', (e) => {
       const setupModeBtn = e.target.closest('[data-m-setup-mode]');
       if (setupModeBtn) {
-        setupMode = setupModeBtn.getAttribute('data-m-setup-mode') === 'custom' ? 'custom' : 'auto';
+        const val = setupModeBtn.getAttribute('data-m-setup-mode');
+        setupMode = val === 'custom' ? 'custom' : val === 'roulette' ? 'roulette' : 'auto';
         customDropdownOpen = false;
         render();
         return;
@@ -1464,10 +1478,19 @@ export function createMatchController(showToast) {
     });
   }
 
+  onExtensionStatusChange(() => {
+    if (root?.classList.contains('active') && phase === 'setup' && setupMode === 'roulette') {
+      roulette.rerender();
+    }
+  });
+
   return {
     mount() {
       const params = getHashParams();
       const token = params.get('s');
+      const tab = params.get('tab');
+      if (tab === 'roulette') setupMode = 'roulette';
+      else if (tab === 'custom') setupMode = 'custom';
       // Pre-warm anime & screen master pools silently
       ensureMasterPool('anime', () => { if (root?.classList.contains('active') && phase === 'setup') render(); });
       ensureMasterPool('screen', () => { if (root?.classList.contains('active') && phase === 'setup') render(); });

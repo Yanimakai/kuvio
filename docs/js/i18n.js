@@ -55,12 +55,12 @@ export const STRINGS = {
 
     cardDailyBadge: 'Disponible · Jouer maintenant',
     cardDailyTitle: 'Kuvio Daily',
-    cardDailyDesc: '5 mini-jeux quotidiens : Perso du Jour (50+ univers ou ta liste), Timeline, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD.',
+    cardDailyDesc: '6 mini-jeux quotidiens : Perso du Jour (50+ univers), Blind Test OP/OST audio, Timeline, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD.',
     cardDailyCta: 'Lancer le défi du jour →',
 
     cardMatchBadge: 'Disponible · À deux par lien',
-    cardMatchTitle: 'Match Soirée',
-    cardMatchDesc: 'Fini les 40 minutes à chercher un film ou un animé. Swipe 16 affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone et découvrez instantanément vos matchs.',
+    cardMatchTitle: 'Match Soirée & Roulette',
+    cardMatchDesc: 'Swipe 16 affiches HD à deux par lien WhatsApp, crée ta sélection ou lance la Roulette Solo sur ta liste AniList « À voir » pour choisir quoi regarder en 5 secondes.',
     cardMatchCta: 'Lancer un Match Soirée →',
 
     cardBridgeBadge: 'Disponible · 88+ vérifiés',
@@ -69,9 +69,9 @@ export const STRINGS = {
     cardBridgeCta: 'Chercher un animé →',
 
     cardAffinityBadge: 'Disponible · Social & DNA',
-    cardAffinityTitle: 'Duel d\'Affinité & Profil DNA',
-    cardAffinityDesc: 'Compare 2 pseudos AniList ou exports MAL/IMDb : score d\'affinité, plus gros clashs (10/10 vs 3/10), indice Mainstream vs Underground et Top 3 Hot Takes.',
-    cardAffinityCta: 'Lancer un duel ou mon DNA →',
+    cardAffinityTitle: 'Duel d\'Affinité, DNA & Replay',
+    cardAffinityDesc: 'Compare 2 pseudos AniList ou imports MAL/IMDb/Kuvio : score d\'affinité, clashs, indice Underground et ton Kuvio Replay annuel exportable en Story PNG.',
+    cardAffinityCta: 'Lancer un duel, DNA ou Replay →',
 
     cardStudioBadge: 'Disponible · Création HD',
     cardStudioTitle: 'Tier List, 3×3 & Tournoi',
@@ -85,6 +85,7 @@ export const STRINGS = {
     tagChar: 'Perso du Jour',
     tagCover: 'Cover Tuiles',
     tagSwipe: 'Swipe HD',
+    tagRoulette: 'Roulette Solo',
     tagCouch: 'Mode Canapé',
     tagWheel: 'Roue du destin',
     tagCal: 'Calendrier',
@@ -207,12 +208,12 @@ export const STRINGS = {
 
     cardDailyBadge: 'Live · Play now',
     cardDailyTitle: 'Kuvio Daily',
-    cardDailyDesc: '5 daily mini-games: Character of the Day (50+ universes or your own list), Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal.',
+    cardDailyDesc: '6 daily mini-games: Character of the Day (50+ universes), Audio OP/OST Blind Test, Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal.',
     cardDailyCta: 'Play today\'s challenge →',
 
     cardMatchBadge: 'Live · 2-Player Link',
-    cardMatchTitle: 'Movie Night Match',
-    cardMatchDesc: 'End the 40-minute scroll debate. Swipe 16 HD posters, send a short link over WhatsApp or use Couch Mode, and instantly see every title you both said yes to.',
+    cardMatchTitle: 'Movie Night Match & Roulette',
+    cardMatchDesc: 'Swipe 16 HD posters with a friend via WhatsApp link, curate a custom list, or spin the Solo Roulette on your AniList Planning list in 5 seconds.',
     cardMatchCta: 'Start Movie Match →',
 
     cardBridgeBadge: 'Live · 88+ Verified',
@@ -221,9 +222,9 @@ export const STRINGS = {
     cardBridgeCta: 'Look up an anime →',
 
     cardAffinityBadge: 'Live · Social & DNA',
-    cardAffinityTitle: 'Friend Affinity & Taste DNA',
-    cardAffinityDesc: 'Compare 2 AniList usernames or MAL/IMDb exports for compatibility %, biggest clashes (10/10 vs 3/10), Mainstream vs Underground index and Top 3 Hot Takes.',
-    cardAffinityCta: 'Start a duel or check DNA →',
+    cardAffinityTitle: 'Friend Affinity, DNA & Replay',
+    cardAffinityDesc: 'Compare 2 AniList usernames or MAL/IMDb/Kuvio imports for affinity %, clashes, Underground index and your annual Kuvio Replay exported as a Story PNG.',
+    cardAffinityCta: 'Start a duel, DNA or Replay →',
 
     cardStudioBadge: 'Live · HD Creation',
     cardStudioTitle: 'Tier List, 3×3 & Tournament',
@@ -237,6 +238,7 @@ export const STRINGS = {
     tagChar: 'Daily Character',
     tagCover: 'Tile Cover',
     tagSwipe: 'HD Swipe',
+    tagRoulette: 'Solo Roulette',
     tagCouch: 'Couch Mode',
     tagWheel: 'Tie-Breaker Wheel',
     tagCal: 'Calendar',

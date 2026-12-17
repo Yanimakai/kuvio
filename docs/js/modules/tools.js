@@ -3,9 +3,9 @@
 // 2) Binge Calculator (live AniList/TVMaze lookup + Skip OP/ED + exact finish date)
 // 3) Where to Continue? Bridge (embedded Anime -> Manga / LN lookup, 76+ verified + live AniList)
 
-import { getLang } from '../i18n.js?v=18';
-import { getHashParams } from '../router.js?v=18';
-import { createBridgeController } from './bridge.js?v=18';
+import { getLang } from '../i18n.js?v=19';
+import { getHashParams } from '../router.js?v=19';
+import { createBridgeController } from './bridge.js?v=19';
 
 const TOOLS_STRINGS = {
   fr: {

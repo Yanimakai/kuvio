@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=18';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=19';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=18';
+} from '../../data/universe-engine.js?v=19';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,11 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=18';
-import { getLang } from '../i18n.js?v=18';
+} from '../../data/pool-engine.js?v=19';
+import { getLang } from '../i18n.js?v=19';
+import { getHashParams } from '../router.js?v=19';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=19';
+import { createBlindTestController } from './blindtest-view.js?v=19';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 
@@ -61,10 +64,11 @@ const MONTHS_EN = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 
 const DTEXT = {
   fr: {
-    kicker: 'Kuvio Daily · 5 Mini-Jeux',
+    kicker: 'Kuvio Daily · 6 Mini-Jeux',
     title: 'Kuvio Daily',
-    sub: 'Un univers Personnage du Jour différent chaque matin, Timeline chronologique, Higher or Lower sur 1 750+ œuvres, NoteGuessr et Cover 12 Tuiles HD. Compatible avec ta propre liste AniList, MAL, Trakt, IMDb ou Kuvio !',
+    sub: 'Un univers Personnage du Jour chaque matin, Blind Test OP/OST audio, Timeline chronologique, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD. Compatible avec ta propre liste AniList, MAL, Trakt, IMDb ou Kuvio !',
     modeUniverse: 'Perso du Jour',
+    modeBlind: 'Blind Test',
     modeTimeline: 'Timeline',
     modeHL: 'Higher or Lower',
     modeNote: 'NoteGuessr',
@@ -175,10 +179,11 @@ const DTEXT = {
     extBtn: 'Installer Kuvio'
   },
   en: {
-    kicker: 'Kuvio Daily · 5 Mini-Games',
+    kicker: 'Kuvio Daily · 6 Mini-Games',
     title: 'Kuvio Daily',
-    sub: 'A fresh Character-of-the-Day universe every morning, chronological Timeline, Higher or Lower across 1,750+ works, NoteGuessr and 12-Tile HD Cover Reveal. Works with your own AniList, MAL, Trakt, IMDb or Kuvio library!',
+    sub: 'A fresh Character-of-the-Day universe every morning, OP/OST Audio Blind Test, chronological Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal. Works with your own AniList, MAL, Trakt, IMDb or Kuvio library!',
     modeUniverse: 'Daily Character',
+    modeBlind: 'Blind Test',
     modeTimeline: 'Timeline',
     modeHL: 'Higher or Lower',
     modeNote: 'NoteGuessr',
@@ -506,12 +511,20 @@ export function createDailyController(showToast) {
   let tlState = null;
   let ngState = null;
 
+  const blindTest = createBlindTestController({
+    showToast,
+    getUtcDateInfo,
+    getCountdown: getCountdownToMidnightUtc,
+    getPersonalItems: () => personalItems
+  });
+
   let searchQuery = '';
   let highlightIdx = 0;
   let countdownTimer = null;
 
   function normalizePackForMode() {
     if (mode === 'universe' && !['anime', 'manga', 'personal'].includes(pack)) pack = 'anime';
+    if (mode === 'blindtest' && !['anime', 'personal'].includes(pack)) pack = 'anime';
     if (mode !== 'hl' && pack === 'all') pack = 'anime';
   }
 
@@ -916,6 +929,33 @@ export function createDailyController(showToast) {
     }
   }
 
+  async function runExtensionImport() {
+    trackerLoading = true;
+    trackerError = '';
+    render();
+    try {
+      const { bookmarks, username } = await requestExtensionLibrary();
+      const res = await importFromKuvioJson(toKuvioBackupJson(bookmarks, username));
+      personalMeta = { ...res.meta, source: 'Kuvio Extension' };
+      personalItems = res.items;
+      trackerEditing = false;
+      hlState = null; tlState = null; ngState = null; customUniverseId = null;
+      showToast(dt('srcLoaded', personalMeta.source, personalMeta.label, personalMeta.count));
+      if (mode === 'universe') await ensureActiveUniverse();
+    } catch (err) {
+      if (err?.message === 'EXT_NOT_INSTALLED') {
+        showToast(getLang() === 'fr'
+          ? 'Extension Kuvio v1.0.1+ non détectée. Utilise l\'onglet Backup Kuvio (JSON) ou installe l\'extension.'
+          : 'Kuvio Extension v1.0.1+ not detected. Use Backup Kuvio (JSON) or install the extension.');
+      } else {
+        handleError(err);
+      }
+    } finally {
+      trackerLoading = false;
+      render();
+    }
+  }
+
   async function runFileImport(file) {
     if (!file) return;
     trackerLoading = true;
@@ -1007,6 +1047,10 @@ export function createDailyController(showToast) {
           <button type="button" class="tracker-tab-btn ${trackerSource === 'mal' ? 'active' : ''}" data-tracker-src="mal">MyAnimeList (XML)</button>
           <button type="button" class="tracker-tab-btn ${trackerSource === 'imdb' ? 'active' : ''}" data-tracker-src="imdb">IMDb (CSV)</button>
           <button type="button" class="tracker-tab-btn ${trackerSource === 'kuvio' ? 'active' : ''}" data-tracker-src="kuvio">Backup Kuvio (JSON)</button>
+          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-tracker-ext ${trackerLoading ? 'disabled' : ''}>
+            <span class="ext-sync-dot" aria-hidden="true"></span>
+            <span>${getLang() === 'fr' ? 'Sync Extension (1 clic)' : 'Extension Sync (1-click)'}</span>
+          </button>
         </div>
         ${
           isFileMode
@@ -1508,6 +1552,13 @@ export function createDailyController(showToast) {
   }
 
   function renderPackButtons() {
+    if (mode === 'blindtest') {
+      return `
+        <div class="daily-pack-row">
+          <button type="button" class="daily-pack-btn ${pack !== 'personal' ? 'active' : ''}" data-daily-pack="anime">Global (${getLang() === 'fr' ? '100+ OP/ED' : '100+ OP/ED'})</button>
+          <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
+        </div>`;
+    }
     if (mode === 'universe') {
       return `
         <div class="daily-pack-row">
@@ -1541,7 +1592,7 @@ export function createDailyController(showToast) {
     const isGuessMode = mode === 'universe' || mode === 'cover';
     const sess = isGuessMode ? loadOrCreateSession() : null;
     const showPoolToggle = mode === 'cover' && pack !== 'personal';
-    const curPoolStatus = mode !== 'universe' && pack !== 'personal' ? getPoolStatus(pack) : null;
+    const curPoolStatus = mode !== 'universe' && mode !== 'blindtest' && pack !== 'personal' ? getPoolStatus(pack) : null;
 
     root.innerHTML = `
       <section class="daily-page">
@@ -1561,6 +1612,7 @@ export function createDailyController(showToast) {
           <div class="daily-controls">
             <div class="daily-mode-tabs">
               <button type="button" class="daily-mode-btn ${mode === 'universe' ? 'active' : ''}" data-daily-mode="universe">👤 ${dt('modeUniverse')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'blindtest' ? 'active' : ''}" data-daily-mode="blindtest">🎵 ${dt('modeBlind')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'timeline' ? 'active' : ''}" data-daily-mode="timeline">📅 ${dt('modeTimeline')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'hl' ? 'active' : ''}" data-daily-mode="hl">⚡ ${dt('modeHL')}</button>
               <button type="button" class="daily-mode-btn ${mode === 'note' ? 'active' : ''}" data-daily-mode="note">⭐ ${dt('modeNote')}</button>
@@ -1589,6 +1641,7 @@ export function createDailyController(showToast) {
 
           ${
             mode === 'universe' ? renderUniverseMode(sess)
+            : mode === 'blindtest' ? '<div id="daily-blindtest-host"></div>'
             : mode === 'timeline' ? renderTimelineMode()
             : mode === 'hl' ? renderHigherLower()
             : mode === 'note' ? renderNoteGuessrMode()
@@ -1604,6 +1657,13 @@ export function createDailyController(showToast) {
     `;
 
     if (sess) sess.lastAddedId = null;
+
+    if (mode === 'blindtest') {
+      const btHost = root.querySelector('#daily-blindtest-host');
+      if (btHost) blindTest.mount(btHost, { nextRunType: runType, usePersonal: pack === 'personal' });
+    } else {
+      blindTest.stop();
+    }
 
     if (wasFocused && activeId) {
       const el = root.querySelector(`#${activeId}`);
@@ -1691,6 +1751,7 @@ export function createDailyController(showToast) {
   }
 
   function hydrateActiveView() {
+    if (mode === 'blindtest') return;
     if (mode === 'universe') {
       ensureActiveUniverse().then(() => { if (root?.classList.contains('active')) render(); });
       return;
@@ -1775,6 +1836,11 @@ export function createDailyController(showToast) {
         return;
       }
 
+      if (e.target.closest('[data-tracker-ext]')) {
+        runExtensionImport();
+        return;
+      }
+
       const subBtn = e.target.closest('[data-tracker-sub]');
       if (subBtn) { trackerSubType = subBtn.getAttribute('data-tracker-sub'); render(); return; }
 
@@ -1849,8 +1915,17 @@ export function createDailyController(showToast) {
     });
   }
 
+  onExtensionStatusChange(() => {
+    if (root?.classList.contains('active') && pack === 'personal') render();
+  });
+
   return {
     mount() {
+      const params = getHashParams();
+      const m = params.get('mode');
+      if (m && ['universe', 'blindtest', 'timeline', 'hl', 'note', 'cover'].includes(m)) {
+        mode = m;
+      }
       render();
       hydrateActiveView();
       if (!countdownTimer) {
@@ -1861,7 +1936,10 @@ export function createDailyController(showToast) {
       }
     },
     rerender() {
-      if (root?.classList.contains('active')) render();
+      if (root?.classList.contains('active')) {
+        render();
+        if (mode === 'blindtest') blindTest.rerender();
+      }
     }
   };
 }

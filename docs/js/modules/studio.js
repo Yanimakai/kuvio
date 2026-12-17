@@ -3,10 +3,11 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8 or 16 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=18';
-import { getMasterPool } from '../../data/pool-engine.js?v=18';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=18';
-import { getLang } from '../i18n.js?v=18';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=19';
+import { getMasterPool } from '../../data/pool-engine.js?v=19';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=19';
+import { getLang } from '../i18n.js?v=19';
+import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=19';
 
 // Refined Obsidian & Smoked Glass Studio Tier Palette (Default S through E)
 const DEFAULT_TIER_CONFIGS = [
@@ -714,6 +715,49 @@ export function createStudioController(showToast) {
     render();
   }
 
+  async function importExtensionIntoActiveTool() {
+    alLoading = true;
+    render();
+    try {
+      const { bookmarks } = await requestExtensionLibrary();
+      const allMapped = bookmarks
+        .filter((b) => b && b.title)
+        .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0))
+        .map((it, i) => ({
+          id: `ext_${it.id || i}`,
+          title: it.title,
+          userScore: Number(it.rating) || 0,
+          coverUrl: it.cover || '',
+          color: '#1e293b'
+        }));
+      if (!allMapped.length) {
+        showToast(getLang() === 'fr' ? 'Aucun favori trouvé dans Kuvio.' : 'No bookmarks found in Kuvio.');
+      } else if (activeTab === 'tier') {
+        if (alImportMode === 'dock') {
+          tiers = makeEmptyTiersMap();
+          dock = allMapped;
+        } else {
+          applyScoreRules(allMapped);
+        }
+        tierTitle = 'My Kuvio Tier List';
+        showToast(st('alImportedToast', 'Kuvio Extension', allMapped.length));
+      } else if (activeTab === 'grid') {
+        const total = gridSize * gridSize;
+        gridCells = Array(16).fill(null);
+        allMapped.slice(0, total).forEach((it, idx) => { gridCells[idx] = it; });
+        gridTitle = `My Kuvio ${gridSize}×${gridSize}`;
+        showToast(st('alImportedToast', 'Kuvio Extension', allMapped.length));
+      }
+    } catch {
+      showToast(getLang() === 'fr'
+        ? 'Extension Kuvio v1.0.1+ non détectée.'
+        : 'Kuvio Extension v1.0.1+ not detected.');
+    } finally {
+      alLoading = false;
+      render();
+    }
+  }
+
   async function importAniListIntoActiveTool() {
     if (!alUser.trim()) return;
     alLoading = true;
@@ -955,6 +999,10 @@ export function createStudioController(showToast) {
             <button type="button" class="daily-run-btn ${alImportMode === 'dock' ? 'active' : ''}" data-st-almode="dock">${st('alModeDock')}</button>
           </div>
           <button type="submit" class="btn btn-surface btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? st('alLoading') : st('alImportBtn')}</button>
+          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-st-ext-import ${alLoading ? 'disabled' : ''} title="Kuvio Extension">
+            <span class="ext-sync-dot" aria-hidden="true"></span>
+            <span>Kuvio</span>
+          </button>
         </form>
       </div>
 
@@ -1056,6 +1104,10 @@ export function createStudioController(showToast) {
             <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-st-altype="MANGA">Manga</button>
           </div>
           <button type="submit" class="btn btn-surface btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? st('alLoading') : st('alImportBtn')}</button>
+          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-st-ext-import ${alLoading ? 'disabled' : ''} title="Kuvio Extension">
+            <span class="ext-sync-dot" aria-hidden="true"></span>
+            <span>Kuvio</span>
+          </button>
         </form>
       </div>
 
@@ -1446,6 +1498,7 @@ export function createStudioController(showToast) {
       if (alModeBtn) { alImportMode = alModeBtn.getAttribute('data-st-almode') === 'dock' ? 'dock' : 'auto'; render(); return; }
 
       if (e.target.closest('[data-st-load-top]')) { loadTopStarter(); return; }
+      if (e.target.closest('[data-st-ext-import]')) { importExtensionIntoActiveTool(); return; }
 
       if (e.target.closest('[data-st-toggle-rules]')) { showRulesBar = !showRulesBar; render(); return; }
 
@@ -1595,6 +1648,10 @@ export function createStudioController(showToast) {
       }
     });
   }
+
+  onExtensionStatusChange(() => {
+    if (root?.classList.contains('active')) render();
+  });
 
   return {
     mount() {
