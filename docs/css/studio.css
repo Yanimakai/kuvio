@@ -124,44 +124,103 @@
   border-color: var(--amber-border);
 }
 
-/* Collapsible Auto-Sort Threshold Rules Bar */
+/* Collapsible Dynamic Tiers & Rating Rules Panel */
 .studio-rules-bar {
-  padding: 14px 18px;
-  border-radius: var(--radius-lg);
-  background: rgba(245, 184, 65, 0.05);
+  padding: 18px 20px;
+  border-radius: var(--radius-xl);
+  background: #10131c;
   border: 1px solid var(--amber-border);
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.studio-rules-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
-.studio-rule-pill {
-  display: inline-flex;
+.studio-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.studio-rule-card {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 8px;
+  padding: 8px 10px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  font-size: 0.8rem;
-  font-weight: 700;
+  border-left: 3px solid var(--rule-accent, #f5b841);
 }
 
-.studio-rule-pill input {
-  width: 48px;
-  padding: 3px 4px;
-  border-radius: 5px;
-  background: #0d0f16;
+.studio-rule-color {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.studio-rule-name {
+  width: 62px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #0b0d14;
   border: 1px solid var(--border-strong);
   color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-align: center;
+  outline: none;
+}
+
+.studio-rule-score {
+  width: 48px;
+  padding: 4px 4px;
+  border-radius: 6px;
+  background: #0b0d14;
+  border: 1px solid var(--border-strong);
+  color: var(--amber-300);
   font-family: var(--font-mono);
   font-size: 0.8rem;
   font-weight: 700;
   text-align: center;
   outline: none;
+}
+
+.studio-rule-del {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.14s ease;
+}
+
+.studio-rule-del:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.studio-rule-del:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
 }
 
 /* Live Search Bar inside Studio */

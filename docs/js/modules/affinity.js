@@ -8,9 +8,9 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=13';
-import { getLang } from '../i18n.js?v=13';
-import { getHashParams } from '../router.js?v=13';
+} from '../../data/affinity-engine.js?v=14';
+import { getLang } from '../i18n.js?v=14';
+import { getHashParams } from '../router.js?v=14';
 
 const AFF_STRINGS = {
   fr: {

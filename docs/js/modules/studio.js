@@ -3,28 +3,54 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8 or 16 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=13';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=13';
-import { getLang } from '../i18n.js?v=13';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=14';
+import { getMasterPool } from '../../data/pool-engine.js?v=14';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=14';
+import { getLang } from '../i18n.js?v=14';
 
-// Refined Obsidian & Smoked Glass Studio Tier Palette
-const TIER_DEFS = [
-  { id: 'S', label: 'S', accent: '#f5b841', tint: 'rgba(245, 184, 65, 0.18)', text: '#fde68a', pngBg: '#1d1911' },
-  { id: 'A', label: 'A', accent: '#10b981', tint: 'rgba(16, 185, 129, 0.15)', text: '#a7f3d0', pngBg: '#101c18' },
-  { id: 'B', label: 'B', accent: '#38bdf8', tint: 'rgba(56, 189, 248, 0.14)', text: '#bae6fd', pngBg: '#101a21' },
-  { id: 'C', label: 'C', accent: '#818cf8', tint: 'rgba(129, 140, 248, 0.14)', text: '#c7d2fe', pngBg: '#151624' },
-  { id: 'D', label: 'D', accent: '#64748b', tint: 'rgba(148, 163, 184, 0.12)', text: '#cbd5e1', pngBg: '#15171d' }
+// Refined Obsidian & Smoked Glass Studio Tier Palette (Default S through E)
+const DEFAULT_TIER_CONFIGS = [
+  { id: 't_s', label: 'S', minScore: 9, accent: '#f5b841' },
+  { id: 't_a', label: 'A', minScore: 8, accent: '#10b981' },
+  { id: 't_b', label: 'B', minScore: 7, accent: '#38bdf8' },
+  { id: 't_c', label: 'C', minScore: 6, accent: '#818cf8' },
+  { id: 't_d', label: 'D', minScore: 4.5, accent: '#c084fc' },
+  { id: 't_e', label: 'E', minScore: 0, accent: '#64748b' }
 ];
+
+const EXTRA_TIER_ACCENTS = ['#f472b6', '#fb923c', '#2dd4bf', '#a3e635', '#f87171', '#94a3b8'];
+
+function hexToRgb(hex) {
+  const clean = String(hex || '#f5b841').replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return { r: 245, g: 184, b: 65 };
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+
+function tierStyleVars(accent) {
+  const { r, g, b } = hexToRgb(accent);
+  const tint = `rgba(${r}, ${g}, ${b}, 0.17)`;
+  const text = `rgb(${Math.min(255, r + 65)}, ${Math.min(255, g + 65)}, ${Math.min(255, b + 65)})`;
+  const pngBg = `rgb(${Math.round(11 + r * 0.08)}, ${Math.round(13 + g * 0.08)}, ${Math.round(19 + b * 0.08)})`;
+  return { accent, tint, text, pngBg };
+}
 
 const TOURNEY_THEMES = [
   { id: 'best', icon: '🏆', fr: 'Meilleur tout court', en: 'Best Overall' },
-  { id: 'ost', icon: '🎵', fr: 'Meilleures OST', en: 'Best OST / Soundtrack' },
+  { id: 'ost', icon: '🎵', fr: 'Meilleures OST', en: 'Best OST' },
   { id: 'opening', icon: '🎬', fr: 'Meilleur Opening', en: 'Best Opening' },
   { id: 'chars', icon: '👤', fr: 'Meilleurs personnages', en: 'Best Characters' },
+  { id: 'protag', icon: '⚔️', fr: 'Meilleur protagoniste', en: 'Best Protagonist' },
+  { id: 'antag', icon: '😈', fr: 'Meilleur antagoniste', en: 'Best Antagonist' },
   { id: 'anim', icon: '🎨', fr: 'Meilleure animation', en: 'Best Animation' },
-  { id: 'story', icon: '📖', fr: 'Meilleur scénario', en: 'Best Story' },
-  { id: 'sad', icon: '💔', fr: 'Plus émouvant', en: 'Most Emotional' },
-  { id: 'funny', icon: '😂', fr: 'Plus drôle', en: 'Funniest' }
+  { id: 'story', icon: '📖', fr: 'Meilleur scénario', en: 'Best Story' }
+];
+
+const TOURNEY_GENRES = [
+  'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',
+  'Horror', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi',
+  'Slice of Life', 'Sports', 'Supernatural', 'Thriller'
 ];
 
 const STUDIO_STRINGS = {
@@ -52,9 +78,10 @@ const STUDIO_STRINGS = {
     loadTopBtn: 'Charger le Top',
     loadingTop: 'Chargement...',
     topLoadedToast: (n) => `${n} œuvres ajoutées dans la réserve !`,
-    rulesBtn: 'Règles de notes',
-    rulesApply: 'Ré-appliquer',
-    rulesLabel: 'Seuils auto-classement (sur 10) :',
+    rulesBtn: 'Tiers & Règles',
+    rulesApply: 'Ré-appliquer les notes',
+    rulesAddTier: '+ Ajouter un tiers',
+    rulesLabel: 'Personnalise tes tiers et leurs seuils de notes (sur 10)',
     sendAllDock: '↓ Tout en bas',
     exportPng: 'Télécharger PNG HD',
     pngDone: 'Image PNG HD téléchargée !',
@@ -70,9 +97,14 @@ const STUDIO_STRINGS = {
     tThemeLabel: '1. Thème du tournoi',
     tThemeCustomPh: 'Ou écris ton propre thème (ex. Meilleur méchant)...',
     tSizeLabel: '2. Taille du tournoi',
-    tSize8: '8 participants (Quarts → Finale)',
-    tSize16: '16 participants (Huitièmes → Finale)',
+    tSize8: '8 · Quarts',
+    tSize16: '16 · Huitièmes',
+    tSize32: '32 · Seizièmes',
     tSrcLabel: '3. Participants',
+    tGenreLabel: '4. Filtrer par genres (optionnel)',
+    tLogicOr: 'OU',
+    tLogicAnd: 'ET',
+    tGenreReset: 'Réinitialiser',
     tSrcAnime: 'Animés populaires',
     tSrcManga: 'Mangas & Manhwas',
     tSrcScreen: 'Films & Séries',
@@ -83,6 +115,7 @@ const STUDIO_STRINGS = {
     tCustomFill: 'Compléter avec les plus populaires',
     tCustomClear: 'Vider',
     tStart: 'Lancer le Tournoi →',
+    tRound32: 'Seizièmes de finale',
     tRound16: 'Huitièmes de finale',
     tRound8: 'Quarts de finale',
     tRound4: 'Demi-finales',
@@ -123,9 +156,10 @@ const STUDIO_STRINGS = {
     loadTopBtn: 'Load Top',
     loadingTop: 'Loading...',
     topLoadedToast: (n) => `${n} works added to your unranked pool!`,
-    rulesBtn: 'Rating Rules',
-    rulesApply: 'Re-Apply',
-    rulesLabel: 'Auto-rank thresholds (out of 10):',
+    rulesBtn: 'Tiers & Rules',
+    rulesApply: 'Re-Apply Rules',
+    rulesAddTier: '+ Add Tier',
+    rulesLabel: 'Customize your tiers and auto-rank thresholds (out of 10)',
     sendAllDock: '↓ Move All to Pool',
     exportPng: 'Download HD PNG',
     pngDone: 'HD PNG downloaded!',
@@ -141,9 +175,14 @@ const STUDIO_STRINGS = {
     tThemeLabel: '1. Tournament Theme',
     tThemeCustomPh: 'Or type a custom theme (e.g. Best Villain)...',
     tSizeLabel: '2. Bracket Size',
-    tSize8: '8 Entries (Quarters → Final)',
-    tSize16: '16 Entries (Round of 16 → Final)',
+    tSize8: '8 · Quarters',
+    tSize16: '16 · Round of 16',
+    tSize32: '32 · Round of 32',
     tSrcLabel: '3. Entries',
+    tGenreLabel: '4. Filter by Genres (optional)',
+    tLogicOr: 'OR',
+    tLogicAnd: 'AND',
+    tGenreReset: 'Reset',
     tSrcAnime: 'Popular Anime',
     tSrcManga: 'Manga & Manhwa',
     tSrcScreen: 'Movies & TV',
@@ -154,6 +193,7 @@ const STUDIO_STRINGS = {
     tCustomFill: 'Auto-fill remaining with popular',
     tCustomClear: 'Clear',
     tStart: 'Start Tournament →',
+    tRound32: 'Round of 32',
     tRound16: 'Round of 16',
     tRound8: 'Quarter-Finals',
     tRound4: 'Semi-Finals',
@@ -187,34 +227,40 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-async function fetchTopAniList(mediaType, sortMode, count) {
-  const total = Math.max(4, Math.min(100, Number(count) || 24));
+async function fetchTopAniList(mediaType, sortMode, count, genreIn = [], genreNotIn = []) {
+  const total = Math.max(4, Math.min(150, Number(count) || 24));
   const pages = Math.ceil(total / 50);
   const out = [];
   for (let p = 1; p <= pages; p++) {
     const perPage = Math.min(50, total - out.length);
-    const query = `query ($page: Int, $perPage: Int, $type: MediaType, $sort: [MediaSort]) {
+    const query = `query ($page: Int, $perPage: Int, $type: MediaType, $sort: [MediaSort], $gIn: [String], $gNot: [String]) {
       Page(page: $page, perPage: $perPage) {
-        media(type: $type, sort: $sort, isAdult: false) {
-          id type format seasonYear averageScore
+        media(type: $type, sort: $sort, isAdult: false, genre_in: $gIn, genre_not_in: $gNot) {
+          id type format seasonYear averageScore genres
           title { english romaji }
           coverImage { extraLarge large color }
         }
       }
     }`;
+    const variables = { page: p, perPage, type: mediaType, sort: [sortMode] };
+    if (genreIn.length) variables.gIn = genreIn;
+    if (genreNotIn.length) variables.gNot = genreNotIn;
     const res = await fetch('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables: { page: p, perPage, type: mediaType, sort: [sortMode] } })
+      body: JSON.stringify({ query, variables })
     });
     if (!res.ok) break;
     const json = await res.json();
-    (json?.data?.Page?.media || []).forEach((m) => {
+    const batch = json?.data?.Page?.media || [];
+    if (!batch.length) break;
+    batch.forEach((m) => {
       out.push({
         id: `al_${m.id}`,
         title: m.title?.english || m.title?.romaji || 'Work',
         year: m.seasonYear || '',
         format: m.type === 'MANGA' ? 'MANGA' : (m.format || 'TV'),
+        genres: m.genres || [],
         userScore: 0,
         coverUrl: m.coverImage?.extraLarge || m.coverImage?.large || '',
         color: m.coverImage?.color || '#1e293b'
@@ -312,20 +358,20 @@ function drawCoverFit(ctx, img, x, y, w, h, fallbackColor, fallbackTitle) {
   ctx.restore();
 }
 
-async function exportTierListPng(title, tiers) {
+async function exportTierListPng(title, tierConfigs, tiers) {
   const cardW = 104;
   const cardH = 148;
   const gap = 10;
-  const labelW = 122;
+  const labelW = 128;
   const padX = 28;
   const maxPerRow = 10;
   const width = padX * 2 + labelW + maxPerRow * (cardW + gap) + 28;
 
-  const rowLayouts = TIER_DEFS.map((t) => {
+  const rowLayouts = tierConfigs.map((t) => {
     const list = tiers[t.id] || [];
     const lines = Math.max(1, Math.ceil(list.length / maxPerRow));
     const h = Math.max(cardH + 28, lines * (cardH + gap) + 22);
-    return { def: t, list, h };
+    return { def: t, list, h, vars: tierStyleVars(t.accent) };
   });
   const headerH = 92;
   const footerH = 44;
@@ -357,7 +403,7 @@ async function exportTierListPng(title, tiers) {
   );
 
   let y = headerH + 8;
-  rowLayouts.forEach(({ def, list, h }) => {
+  rowLayouts.forEach(({ def, list, h, vars }) => {
     // Smoked obsidian row card
     ctx.fillStyle = '#11131b';
     ctx.fillRect(padX, y, width - padX * 2, h);
@@ -366,16 +412,17 @@ async function exportTierListPng(title, tiers) {
     ctx.strokeRect(padX, y, width - padX * 2, h);
 
     // Smoked tinted tier label box + crisp left accent bar
-    ctx.fillStyle = def.pngBg;
+    ctx.fillStyle = vars.pngBg;
     ctx.fillRect(padX, y, labelW, h);
-    ctx.fillStyle = def.accent;
+    ctx.fillStyle = vars.accent;
     ctx.fillRect(padX, y, 6, h);
 
-    ctx.fillStyle = def.text;
-    ctx.font = '800 44px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.fillStyle = vars.text;
+    const lblText = (def.label || '?').slice(0, 8);
+    ctx.font = `800 ${lblText.length <= 2 ? 42 : lblText.length <= 4 ? 26 : 18}px "Plus Jakarta Sans", Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(def.label, padX + labelW / 2 + 2, y + h / 2);
+    ctx.fillText(lblText, padX + labelW / 2 + 2, y + h / 2);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
@@ -497,11 +544,11 @@ export function createStudioController(showToast) {
   let topCount = 24;
   let topLoading = false;
 
-  // 1) Tier List state + editable score thresholds
+  // 1) Dynamic Tier List state (default S through E, user can add/remove/rename/recolor)
   let tierTitle = 'My Top Anime Tier List';
-  let tiers = { S: [], A: [], B: [], C: [], D: [] };
+  let tierConfigs = DEFAULT_TIER_CONFIGS.map((t) => ({ ...t }));
+  let tiers = Object.fromEntries(tierConfigs.map((t) => [t.id, []]));
   let dock = [];
-  let rules = { S: 9, A: 8, B: 7, C: 5.5 };
   let showRulesBar = false;
   let selectedItemId = null;
   let draggingItemId = null;
@@ -514,15 +561,48 @@ export function createStudioController(showToast) {
   let activeGridSlot = 0;
 
   // 3) Tournament state
-  let tSize = 16; // 8 | 16
+  let tSize = 16; // 8 | 16 | 32
   let tSource = 'anime'; // 'anime' | 'manga' | 'screen' | 'anilist' | 'custom'
   let tThemeId = 'best';
   let tCustomTheme = '';
+  let tIncludedGenres = new Set();
+  let tExcludedGenres = new Set();
+  let tGenreMode = 'or'; // 'or' | 'and'
   let tAlUser = '';
   let tCustomPicks = [];
   let tLoading = false;
   let tErr = '';
   let tBracket = null;
+
+  function makeEmptyTiersMap() {
+    return Object.fromEntries(tierConfigs.map((t) => [t.id, []]));
+  }
+
+  function addCustomTier() {
+    const used = new Set(tierConfigs.map((t) => t.label.toUpperCase()));
+    const candidates = ['F', 'G', 'H', 'S+', 'SS', 'D-', 'NEW'];
+    const nextLbl = candidates.find((c) => !used.has(c)) || `T${tierConfigs.length + 1}`;
+    const prevLast = tierConfigs[tierConfigs.length - 1];
+    if (prevLast && prevLast.minScore === 0) {
+      const prevPrev = tierConfigs[tierConfigs.length - 2];
+      prevLast.minScore = prevPrev ? Math.max(1, Number((prevPrev.minScore - 1.5).toFixed(1))) : 3;
+    }
+    const accent = EXTRA_TIER_ACCENTS[tierConfigs.length % EXTRA_TIER_ACCENTS.length];
+    const id = `t_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+    tierConfigs.push({ id, label: nextLbl, minScore: 0, accent });
+    tiers[id] = [];
+    render();
+  }
+
+  function removeCustomTier(tierId) {
+    if (tierConfigs.length <= 2) return;
+    const removedItems = tiers[tierId] || [];
+    dock = [...removedItems, ...dock];
+    delete tiers[tierId];
+    tierConfigs = tierConfigs.filter((t) => t.id !== tierId);
+    tierConfigs[tierConfigs.length - 1].minScore = 0;
+    render();
+  }
 
   function getActiveThemeLabel() {
     if (tCustomTheme.trim()) return tCustomTheme.trim();
@@ -532,22 +612,28 @@ export function createStudioController(showToast) {
   }
 
   function applyScoreRules(allItems) {
-    tiers = { S: [], A: [], B: [], C: [], D: [] };
+    tiers = makeEmptyTiersMap();
     dock = [];
     allItems.forEach((it) => {
       const sc = Number(it.userScore) || 0;
-      if (sc <= 0) dock.push(it);
-      else if (sc >= rules.S) tiers.S.push(it);
-      else if (sc >= rules.A) tiers.A.push(it);
-      else if (sc >= rules.B) tiers.B.push(it);
-      else if (sc >= rules.C) tiers.C.push(it);
-      else tiers.D.push(it);
+      if (sc <= 0) { dock.push(it); return; }
+      let placed = false;
+      for (let i = 0; i < tierConfigs.length; i++) {
+        const cfg = tierConfigs[i];
+        const isLast = i === tierConfigs.length - 1;
+        if (isLast || sc >= Number(cfg.minScore)) {
+          tiers[cfg.id].push(it);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) dock.push(it);
     });
   }
 
   function sendAllToDock() {
     const all = [...Object.values(tiers).flat(), ...dock];
-    tiers = { S: [], A: [], B: [], C: [], D: [] };
+    tiers = makeEmptyTiersMap();
     dock = all;
     selectedItemId = null;
     render();
@@ -558,7 +644,7 @@ export function createStudioController(showToast) {
     render();
     try {
       const items = await fetchTopAniList(topType, topSort, topCount);
-      tiers = { S: [], A: [], B: [], C: [], D: [] };
+      tiers = makeEmptyTiersMap();
       dock = items;
       tierTitle = `Top ${items.length} ${topType === 'MANGA' ? 'Manga' : 'Anime'}`;
       selectedItemId = null;
@@ -568,7 +654,7 @@ export function createStudioController(showToast) {
       const kind = topType === 'MANGA' ? 'manga' : 'anime';
       const src = (DAILY_CATALOG[kind] || []).slice(0, topCount);
       dock = src.map((s) => ({ id: s.id, title: s.title, userScore: 0, coverUrl: getCachedCover(s) || '', color: s.color || '#1e293b' }));
-      tiers = { S: [], A: [], B: [], C: [], D: [] };
+      tiers = makeEmptyTiersMap();
       hydratePackCovers(kind, () => {
         dock.forEach((it) => {
           const orig = src.find((s) => s.id === it.id);
@@ -647,7 +733,7 @@ export function createStudioController(showToast) {
 
       if (activeTab === 'tier') {
         if (alImportMode === 'dock') {
-          tiers = { S: [], A: [], B: [], C: [], D: [] };
+          tiers = makeEmptyTiersMap();
           dock = allMapped;
         } else {
           applyScoreRules(allMapped);
@@ -692,6 +778,19 @@ export function createStudioController(showToast) {
     }
   }
 
+  function matchesTourneyGenres(item) {
+    const itemGenres = (item.genres || []).map((g) => String(g).toLowerCase());
+    for (const ex of tExcludedGenres) {
+      if (itemGenres.includes(ex.toLowerCase())) return false;
+    }
+    if (tIncludedGenres.size > 0) {
+      const inc = [...tIncludedGenres];
+      if (tGenreMode === 'and') return inc.every((g) => itemGenres.includes(g.toLowerCase()));
+      return inc.some((g) => itemGenres.includes(g.toLowerCase()));
+    }
+    return true;
+  }
+
   async function startTournament() {
     tErr = '';
     let pool = [];
@@ -709,8 +808,8 @@ export function createStudioController(showToast) {
       try {
         const prof = await fetchAniListProfile(tAlUser, 'ANIME');
         pool = prof.items
+          .filter(matchesTourneyGenres)
           .sort((a, b) => (b.userScore || 0) - (a.userScore || 0) || (b.popularity || 0) - (a.popularity || 0))
-          .slice(0, Math.max(32, tSize * 2))
           .map((x) => ({ id: `al_${x.anilistId || x.key}`, title: x.title, year: x.year, coverUrl: x.coverUrl, color: x.color }));
       } catch {
         tErr = st('tErrUser');
@@ -719,9 +818,24 @@ export function createStudioController(showToast) {
         return;
       }
       tLoading = false;
+    } else if (tSource === 'anime' || tSource === 'manga') {
+      tLoading = true;
+      render();
+      try {
+        const inc = [...tIncludedGenres];
+        const exc = [...tExcludedGenres];
+        const fetchTarget = tGenreMode === 'and' && inc.length > 1 ? 150 : Math.max(80, tSize * 2);
+        const raw = await fetchTopAniList(tSource === 'manga' ? 'MANGA' : 'ANIME', 'POPULARITY_DESC', fetchTarget, inc, exc);
+        pool = raw.filter(matchesTourneyGenres);
+      } catch {
+        pool = (DAILY_CATALOG[tSource] || []).filter(matchesTourneyGenres).map((c) => ({
+          id: c.id, title: c.title, year: c.year, coverUrl: getCachedCover(c) || '', color: c.color
+        }));
+      }
+      tLoading = false;
     } else {
-      const cat = DAILY_CATALOG[tSource] || DAILY_CATALOG.anime;
-      hydratePackCovers(tSource, () => {
+      const cat = getMasterPool('screen').length ? getMasterPool('screen') : (DAILY_CATALOG.screen || []);
+      hydratePackCovers('screen', () => {
         if (!tBracket) return;
         const patch = (it) => {
           const orig = cat.find((c) => c.id === it.id);
@@ -732,7 +846,9 @@ export function createStudioController(showToast) {
         if (tBracket.champion) patch(tBracket.champion);
         if (root?.classList.contains('active') && activeTab === 'tourney') render();
       });
-      pool = cat.map((c) => ({ id: c.id, title: c.title, year: c.year, coverUrl: getCachedCover(c) || '', color: c.color }));
+      pool = cat.filter(matchesTourneyGenres).map((c) => ({
+        id: c.id, title: c.title, year: c.year, coverUrl: c.coverUrl || getCachedCover(c) || '', color: c.color || '#1e293b'
+      }));
     }
 
     if (pool.length < tSize) {
@@ -812,14 +928,6 @@ export function createStudioController(showToast) {
   }
 
   function renderTierTab() {
-    const ruleText = {
-      S: `≥ ${rules.S}`,
-      A: `≥ ${rules.A}`,
-      B: `≥ ${rules.B}`,
-      C: `≥ ${rules.C}`,
-      D: `< ${rules.C}`
-    };
-
     const renderPoster = (it) => `
       <div class="tier-poster ${selectedItemId === it.id ? 'selected' : ''}" draggable="true" data-tier-item="${esc(it.id)}" title="${esc(it.title)}">
         ${it.coverUrl ? `<img src="${it.coverUrl}" alt="" loading="lazy" />` : `<div style="width:100%;height:100%;background:${it.color};"></div>`}
@@ -876,29 +984,47 @@ export function createStudioController(showToast) {
 
       ${showRulesBar ? `
         <div class="studio-rules-bar">
-          <div class="studio-tool-group">
-            <span style="font-size:0.82rem;font-weight:700;color:var(--amber-300);">${st('rulesLabel')}</span>
-            <label class="studio-rule-pill" style="color:#fde68a;">S ≥ <input type="number" step="0.5" min="1" max="10" data-rule-key="S" value="${rules.S}" /></label>
-            <label class="studio-rule-pill" style="color:#a7f3d0;">A ≥ <input type="number" step="0.5" min="1" max="10" data-rule-key="A" value="${rules.A}" /></label>
-            <label class="studio-rule-pill" style="color:#bae6fd;">B ≥ <input type="number" step="0.5" min="1" max="10" data-rule-key="B" value="${rules.B}" /></label>
-            <label class="studio-rule-pill" style="color:#c7d2fe;">C ≥ <input type="number" step="0.5" min="1" max="10" data-rule-key="C" value="${rules.C}" /></label>
-            <span style="font-size:0.78rem;color:var(--text-muted);">D &lt; ${rules.C}</span>
+          <div class="studio-rules-head">
+            <span style="font-size:0.86rem;font-weight:700;color:var(--amber-300);">${st('rulesLabel')}</span>
+            <div class="studio-tool-group">
+              <button type="button" class="btn btn-surface btn-sm" data-st-add-tier>${st('rulesAddTier')}</button>
+              <button type="button" class="btn btn-amber btn-sm" data-st-apply-rules>${st('rulesApply')}</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-amber btn-sm" data-st-apply-rules>${st('rulesApply')}</button>
+          <div class="studio-rules-grid">
+            ${tierConfigs.map((cfg, idx) => {
+              const isLast = idx === tierConfigs.length - 1;
+              const prevMin = idx > 0 ? tierConfigs[idx - 1].minScore : 1;
+              return `
+                <div class="studio-rule-card" style="--rule-accent:${cfg.accent};">
+                  <input type="color" class="studio-rule-color" data-tier-cfg-color="${cfg.id}" value="${cfg.accent}" title="Color" />
+                  <input type="text" class="studio-rule-name" maxlength="10" data-tier-cfg-name="${cfg.id}" value="${esc(cfg.label)}" />
+                  ${
+                    isLast
+                      ? `<span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-muted);">&lt; ${prevMin}</span>`
+                      : `<span style="font-size:0.78rem;color:var(--text-muted);">≥</span>
+                         <input type="number" class="studio-rule-score" step="0.5" min="0.5" max="10" data-tier-cfg-min="${cfg.id}" value="${cfg.minScore}" />`
+                  }
+                  <button type="button" class="studio-rule-del" data-st-del-tier="${cfg.id}" ${tierConfigs.length <= 2 ? 'disabled' : ''} aria-label="Delete tier">✕</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       ` : ''}
 
       <div class="tier-board">
-        ${TIER_DEFS.map((t) => {
-          const list = tiers[t.id] || [];
+        ${tierConfigs.map((cfg) => {
+          const list = tiers[cfg.id] || [];
+          const vars = tierStyleVars(cfg.accent);
+          const fontSize = (cfg.label || '').length <= 2 ? '2rem' : (cfg.label || '').length <= 5 ? '1.25rem' : '0.95rem';
           return `
-            <div class="tier-row" data-tier-drop="${t.id}" style="--tier-accent:${t.accent};--tier-tint:${t.tint};--tier-text:${t.text};">
-              <div class="tier-label-col" data-tier-click="${t.id}">
+            <div class="tier-row" data-tier-drop="${cfg.id}" style="--tier-accent:${vars.accent};--tier-tint:${vars.tint};--tier-text:${vars.text};">
+              <div class="tier-label-col" data-tier-click="${cfg.id}">
                 <span class="tier-label-count">${list.length}</span>
-                <span class="tier-label-letter">${t.label}</span>
-                <span class="tier-label-rule">${ruleText[t.id]}</span>
+                <span class="tier-label-letter" style="font-size:${fontSize};text-align:center;word-break:break-word;">${esc(cfg.label)}</span>
               </div>
-              <div class="tier-items-zone" data-tier-click="${t.id}">
+              <div class="tier-items-zone" data-tier-click="${cfg.id}">
                 ${list.map(renderPoster).join('')}
               </div>
             </div>
@@ -997,9 +1123,10 @@ export function createStudioController(showToast) {
           <!-- 2. Bracket Size -->
           <div class="match-step-group">
             <div class="match-step-label"><span>${st('tSizeLabel')}</span></div>
-            <div class="match-size-pills" style="grid-template-columns:1fr 1fr;display:grid;">
+            <div class="match-size-pills" style="grid-template-columns:repeat(3, 1fr);display:grid;">
               <button type="button" class="match-size-btn ${tSize === 8 ? 'active' : ''}" data-t-size="8">${st('tSize8')}</button>
               <button type="button" class="match-size-btn ${tSize === 16 ? 'active' : ''}" data-t-size="16">${st('tSize16')}</button>
+              <button type="button" class="match-size-btn ${tSize === 32 ? 'active' : ''}" data-t-size="32">${st('tSize32')}</button>
             </div>
           </div>
 
@@ -1014,6 +1141,30 @@ export function createStudioController(showToast) {
               <button type="button" class="match-chip ${tSource === 'custom' ? 'active' : ''}" data-t-src="custom">${st('tSrcCustom')}</button>
             </div>
           </div>
+
+          ${tSource !== 'custom' ? `
+            <div class="match-step-group">
+              <div class="match-step-label">
+                <span>${st('tGenreLabel')}</span>
+                <div class="match-logic-row">
+                  <div class="match-logic-toggle">
+                    <button type="button" class="match-logic-btn ${tGenreMode === 'or' ? 'active' : ''}" data-t-logic="or">${st('tLogicOr')}</button>
+                    <button type="button" class="match-logic-btn ${tGenreMode === 'and' ? 'active' : ''}" data-t-logic="and">${st('tLogicAnd')}</button>
+                  </div>
+                  ${(tIncludedGenres.size || tExcludedGenres.size) ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-t-genre="RESET">${st('tGenreReset')}</button>` : ''}
+                </div>
+              </div>
+              <div class="match-chips-row">
+                ${TOURNEY_GENRES.map((g) => {
+                  const isInc = tIncludedGenres.has(g);
+                  const isExc = tExcludedGenres.has(g);
+                  const cls = isInc ? 'included' : isExc ? 'excluded' : '';
+                  const prefix = isInc ? '✓ ' : isExc ? '✕ ' : '';
+                  return `<button type="button" class="match-chip ${cls}" data-t-genre="${g}">${prefix}${g}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
 
           ${tSource === 'anilist' ? `
             <div class="match-step-group" style="max-width:360px;">
@@ -1081,7 +1232,7 @@ export function createStudioController(showToast) {
     const left = tBracket.roundItems[tBracket.matchIdx * 2];
     const right = tBracket.roundItems[tBracket.matchIdx * 2 + 1];
     const rLen = tBracket.roundItems.length;
-    const roundName = rLen === 16 ? st('tRound16') : rLen === 8 ? st('tRound8') : rLen === 4 ? st('tRound4') : st('tRound2');
+    const roundName = rLen === 32 ? st('tRound32') : rLen === 16 ? st('tRound16') : rLen === 8 ? st('tRound8') : rLen === 4 ? st('tRound4') : st('tRound2');
 
     return `
       <div class="tourney-arena">
@@ -1197,11 +1348,41 @@ export function createStudioController(showToast) {
     root.querySelector('#t-al-input')?.addEventListener('input', (e) => { tAlUser = e.target.value; });
     root.querySelector('#t-theme-custom')?.addEventListener('input', (e) => { tCustomTheme = e.target.value; });
 
-    root.querySelectorAll('[data-rule-key]').forEach((inp) => {
+    root.querySelectorAll('[data-tier-cfg-name]').forEach((inp) => {
       inp.addEventListener('change', (e) => {
-        const k = inp.getAttribute('data-rule-key');
+        const cfg = tierConfigs.find((t) => t.id === inp.getAttribute('data-tier-cfg-name'));
+        if (cfg) {
+          cfg.label = e.target.value.trim().slice(0, 10) || cfg.label;
+          render();
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-tier-cfg-min]').forEach((inp) => {
+      inp.addEventListener('change', (e) => {
+        const cfg = tierConfigs.find((t) => t.id === inp.getAttribute('data-tier-cfg-min'));
         const val = Number(e.target.value);
-        if (Number.isFinite(val)) rules[k] = Math.max(1, Math.min(10, val));
+        if (cfg && Number.isFinite(val)) {
+          cfg.minScore = Math.max(0.5, Math.min(10, val));
+          render();
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-tier-cfg-color]').forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        const cfg = tierConfigs.find((t) => t.id === inp.getAttribute('data-tier-cfg-color'));
+        if (cfg) {
+          cfg.accent = e.target.value;
+          const row = root.querySelector(`[data-tier-drop="${cfg.id}"]`);
+          if (row) {
+            const vars = tierStyleVars(cfg.accent);
+            row.style.setProperty('--tier-accent', vars.accent);
+            row.style.setProperty('--tier-tint', vars.tint);
+            row.style.setProperty('--tier-text', vars.text);
+          }
+          inp.closest('.studio-rule-card')?.style.setProperty('--rule-accent', cfg.accent);
+        }
       });
     });
 
@@ -1258,6 +1439,11 @@ export function createStudioController(showToast) {
 
       if (e.target.closest('[data-st-toggle-rules]')) { showRulesBar = !showRulesBar; render(); return; }
 
+      if (e.target.closest('[data-st-add-tier]')) { addCustomTier(); return; }
+
+      const delTierBtn = e.target.closest('[data-st-del-tier]');
+      if (delTierBtn) { removeCustomTier(delTierBtn.getAttribute('data-st-del-tier')); return; }
+
       if (e.target.closest('[data-st-apply-rules]')) {
         const all = [...Object.values(tiers).flat(), ...dock];
         applyScoreRules(all);
@@ -1291,7 +1477,7 @@ export function createStudioController(showToast) {
       }
 
       if (e.target.closest('[data-st-tier-clear]')) {
-        tiers = { S: [], A: [], B: [], C: [], D: [] };
+        tiers = makeEmptyTiersMap();
         dock = [];
         selectedItemId = null;
         render();
@@ -1299,7 +1485,7 @@ export function createStudioController(showToast) {
       }
 
       if (e.target.closest('[data-st-tier-export]')) {
-        exportTierListPng(tierTitle, tiers).then(() => showToast(st('pngDone')));
+        exportTierListPng(tierTitle, tierConfigs, tiers).then(() => showToast(st('pngDone')));
         return;
       }
 
@@ -1348,6 +1534,27 @@ export function createStudioController(showToast) {
 
       const tSrcBtn = e.target.closest('[data-t-src]');
       if (tSrcBtn) { tSource = tSrcBtn.getAttribute('data-t-src'); tErr = ''; searchOpen = false; render(); return; }
+
+      const tLogicBtn = e.target.closest('[data-t-logic]');
+      if (tLogicBtn) { tGenreMode = tLogicBtn.getAttribute('data-t-logic') === 'and' ? 'and' : 'or'; render(); return; }
+
+      const tGenreBtn = e.target.closest('[data-t-genre]');
+      if (tGenreBtn) {
+        const g = tGenreBtn.getAttribute('data-t-genre');
+        if (g === 'RESET') {
+          tIncludedGenres.clear();
+          tExcludedGenres.clear();
+        } else if (tIncludedGenres.has(g)) {
+          tIncludedGenres.delete(g);
+          tExcludedGenres.add(g);
+        } else if (tExcludedGenres.has(g)) {
+          tExcludedGenres.delete(g);
+        } else {
+          tIncludedGenres.add(g);
+        }
+        render();
+        return;
+      }
 
       const tCustomRm = e.target.closest('[data-t-custom-rm]');
       if (tCustomRm) {

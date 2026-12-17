@@ -22,7 +22,8 @@ export const BRIDGE_CATALOG = [
     keys: ['jujutsu kaisen', 'jjk'],
     seasons: {
       1: { manga: { chapter: 64, volume: 8, arc: "Gojo's Past Arc" } },
-      2: { manga: { chapter: 138, volume: 16, arc: 'Itadori Extermination Arc' } }
+      2: { manga: { chapter: 138, volume: 16, arc: 'Itadori Extermination Arc' } },
+      3: { manga: { chapter: 181, volume: 21, arc: 'Culling Game (Post-Sendai)' } }
     },
     note: { fr: 'Le film Jujutsu Kaisen 0 correspond au Tome 0 (préquelle).', en: 'The Jujutsu Kaisen 0 movie adapts Volume 0 (prequel).' }
   },
@@ -33,7 +34,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['frieren', 'sousou no frieren', 'frieren beyond journeys end'],
     seasons: {
-      1: { manga: { chapter: 61, volume: 7, arc: 'Continued Northern Travels' } }
+      1: { manga: { chapter: 61, volume: 7, arc: 'Continued Northern Travels' } },
+      2: { manga: { chapter: 81, volume: 9, arc: 'Golden Land Arc' } }
     },
     note: { fr: 'Adaptation quasi case par case du manga de Kanehito Yamada.', en: 'Near panel-for-panel adaptation of the manga.' }
   },
@@ -56,8 +58,10 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['chainsaw man', 'csm'],
     seasons: {
-      1: { manga: { chapter: 39, volume: 5, arc: 'Bomb Girl Arc' } }
-    }
+      1: { manga: { chapter: 39, volume: 5, arc: 'Bomb Girl Arc' } },
+      2: { label: 'Film : Reze Arc', manga: { chapter: 53, volume: 7, arc: 'International Assassins Arc' } }
+    },
+    note: { fr: 'Le film Reze Arc adapte les chapitres 39 à 52 (suite directe de la Saison 1).', en: 'The Reze Arc movie adapts Chapters 39–52 right after Season 1.' }
   },
   {
     slug: 'dandadan',
@@ -66,7 +70,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['dandadan', 'dan da dan'],
     seasons: {
-      1: { manga: { chapter: 34, volume: 5, arc: 'Cursed House Arc' } }
+      1: { manga: { chapter: 34, volume: 5, arc: 'Cursed House Arc' } },
+      2: { manga: { chapter: 72, volume: 9, arc: 'Kaiju / Space Globalists' } }
     }
   },
   {
@@ -112,7 +117,8 @@ export const BRIDGE_CATALOG = [
     keys: ['oshi no ko', 'onk'],
     seasons: {
       1: { manga: { chapter: 41, volume: 5, arc: '2.5D Stage Play Arc' } },
-      2: { manga: { chapter: 81, volume: 9, arc: 'Mainstay Arc' } }
+      2: { manga: { chapter: 81, volume: 9, arc: 'Mainstay Arc' } },
+      3: { manga: { chapter: 127, volume: 13, arc: 'Movie Arc' } }
     }
   },
   {
@@ -122,7 +128,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'LIGHT_NOVEL',
     keys: ['the apothecary diaries', 'kusuriya no hitorigoto', 'les carnets de lapothicaire'],
     seasons: {
-      1: { manga: { chapter: 41, volume: 8 }, ln: { volume: 3, chapter: 1 } }
+      1: { manga: { chapter: 41, volume: 8 }, ln: { volume: 3, chapter: 1 } },
+      2: { manga: { chapter: 64, volume: 13 }, ln: { volume: 5, chapter: 1 } }
     }
   },
   {
@@ -132,7 +139,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['kaiju no 8', 'kaijuu 8 gou'],
     seasons: {
-      1: { manga: { chapter: 39, volume: 5, arc: 'Kaiju Weapon Arc' } }
+      1: { manga: { chapter: 39, volume: 5, arc: 'Kaiju Weapon Arc' } },
+      2: { manga: { chapter: 83, volume: 11, arc: 'Second Wave Arc' } }
     }
   },
   {
@@ -143,7 +151,8 @@ export const BRIDGE_CATALOG = [
     keys: ['one punch man', 'opm'],
     seasons: {
       1: { manga: { chapter: 38, volume: 7 } },
-      2: { manga: { chapter: 85, volume: 17, arc: 'Monster Association Arc' } }
+      2: { manga: { chapter: 85, volume: 17, arc: 'Monster Association Arc' } },
+      3: { manga: { chapter: 117, volume: 24, arc: 'Monster Association Raid' } }
     }
   },
   {
@@ -154,7 +163,8 @@ export const BRIDGE_CATALOG = [
     keys: ['spy x family', 'sxf'],
     seasons: {
       1: { manga: { chapter: 39, volume: 6 } },
-      2: { manga: { chapter: 60, volume: 9 } }
+      2: { manga: { chapter: 60, volume: 9 } },
+      3: { manga: { chapter: 88, volume: 14 } }
     }
   },
   {
@@ -165,9 +175,10 @@ export const BRIDGE_CATALOG = [
     keys: ['mushoku tensei', 'mushoku tensei jobless reincarnation'],
     seasons: {
       1: { manga: { chapter: 52, volume: 11 }, ln: { volume: 7, chapter: 1 } },
-      2: { manga: { chapter: 102 }, ln: { volume: 13, chapter: 1 } }
+      2: { manga: { chapter: 102 }, ln: { volume: 13, chapter: 1 } },
+      3: { ln: { volume: 16, chapter: 1 } }
     },
-    note: { fr: 'L\'œuvre originale est le Light Novel (le manga est en retard sur la saison 2).', en: 'The Light Novel is the original source (the manga lags behind Season 2).' }
+    note: { fr: 'L\'œuvre originale est le Light Novel (le manga est en retard sur l\'animé).', en: 'The Light Novel is the original source (the manga lags behind the anime).' }
   },
   {
     slug: 're-zero',
@@ -178,7 +189,8 @@ export const BRIDGE_CATALOG = [
     seasons: {
       1: { ln: { volume: 9, chapter: 4 } },
       2: { ln: { volume: 16, chapter: 1, arc: 'Arc 5' } },
-      3: { ln: { volume: 21, chapter: 1, arc: 'Arc 6' } }
+      3: { ln: { volume: 21, chapter: 1, arc: 'Arc 6' } },
+      4: { ln: { volume: 26, chapter: 1, arc: 'Arc 7' } }
     }
   },
   {
@@ -190,7 +202,8 @@ export const BRIDGE_CATALOG = [
     seasons: {
       1: { ln: { volume: 4, chapter: 1 } },
       2: { ln: { volume: 8, chapter: 1 } },
-      3: { ln: { volume: 12, chapter: 1, arc: 'Year 2 Vol. 1' } }
+      3: { ln: { volume: 12, chapter: 1, arc: 'Year 2 Vol. 1' } },
+      4: { ln: { volume: 4, chapter: 1, arc: 'Year 2 Vol. 4 / 4.5' } }
     },
     note: { fr: 'Le Light Novel offre beaucoup plus de monologues internes que l\'animé.', en: 'The Light Novel includes much deeper inner monologues skipped by the anime.' }
   },
@@ -330,7 +343,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['hells paradise', 'jigokuraku'],
     seasons: {
-      1: { manga: { chapter: 45, volume: 5 } }
+      1: { manga: { chapter: 45, volume: 5 } },
+      2: { manga: { chapter: 90, volume: 10, arc: 'Final Battle Arc' } }
     }
   },
   {
@@ -340,7 +354,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['wind breaker'],
     seasons: {
-      1: { manga: { chapter: 42, volume: 6 } }
+      1: { manga: { chapter: 42, volume: 6 } },
+      2: { manga: { chapter: 92, volume: 12 } }
     }
   },
   {
@@ -350,7 +365,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['sakamoto days'],
     seasons: {
-      1: { manga: { chapter: 38, volume: 5 } }
+      1: { label: 'Fin S1 Part 1', manga: { chapter: 38, volume: 5 } },
+      2: { label: 'Fin S1 Part 2', manga: { chapter: 75, volume: 9, arc: 'JCC Infiltration Arc' } }
     }
   },
   {
@@ -383,7 +399,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['my dress up darling', 'sono bisque doll wa koi wo suru'],
     seasons: {
-      1: { manga: { chapter: 40, volume: 5 } }
+      1: { manga: { chapter: 40, volume: 5 } },
+      2: { manga: { chapter: 86, volume: 11 } }
     }
   },
   {
@@ -431,8 +448,10 @@ export const BRIDGE_CATALOG = [
     seasons: {
       1: { manga: { chapter: 61, volume: 7 } },
       2: { manga: { chapter: 84, volume: 10 } },
-      3: { manga: { chapter: 143, volume: 17 } }
-    }
+      3: { manga: { chapter: 143, volume: 17 } },
+      4: { label: 'S4 Part 1', manga: { chapter: 170, volume: 20, arc: 'South America Arc' } }
+    },
+    note: { fr: 'La fin de la Saison 4 adapte tout le manga ; le Tome 27 contient les chapitres bonus 4D Science.', en: 'Full Season 4 adapts the entire manga; Volume 27 adds the 4D Science bonus epilogue.' }
   },
   {
     slug: 'fire-force',
@@ -442,7 +461,8 @@ export const BRIDGE_CATALOG = [
     keys: ['fire force', 'enen no shouboutai'],
     seasons: {
       1: { manga: { chapter: 91, volume: 11 } },
-      2: { manga: { chapter: 175, volume: 20 } }
+      2: { manga: { chapter: 175, volume: 20 } },
+      3: { label: 'S3 Cour 1', manga: { chapter: 217, volume: 25 } }
     }
   },
   {
@@ -648,7 +668,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['wistoria wand and sword', 'tsue to tsurugi no wistoria', 'wistoria'],
     seasons: {
-      1: { manga: { chapter: 21, volume: 6 } }
+      1: { manga: { chapter: 21, volume: 6 } },
+      2: { manga: { chapter: 41, volume: 11 } }
     }
   },
   {
@@ -658,7 +679,7 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['gachiakuta'],
     seasons: {
-      1: { manga: { chapter: 42, volume: 5 } }
+      1: { manga: { chapter: 88, volume: 11 } }
     }
   },
   {
@@ -781,7 +802,8 @@ export const BRIDGE_CATALOG = [
     sourceType: 'MANGA',
     keys: ['grand blue', 'grand blue dreaming'],
     seasons: {
-      1: { manga: { chapter: 22, volume: 6 } }
+      1: { manga: { chapter: 22, volume: 6 } },
+      2: { manga: { chapter: 35, volume: 9 } }
     }
   },
   {
@@ -841,6 +863,135 @@ export const BRIDGE_CATALOG = [
     seasons: {
       1: { manga: { chapter: 110, volume: 12 } },
       2: { manga: { chapter: 199, volume: 21 } }
+    }
+  },
+  {
+    slug: 'tbate',
+    title: 'The Beginning After the End',
+    anilistId: 183161,
+    sourceType: 'MANHWA',
+    keys: ['the beginning after the end', 'tbate'],
+    seasons: {
+      1: { manga: { chapter: 47, arc: 'Xyrus Academy' }, ln: { volume: 2, chapter: 1 } }
+    }
+  },
+  {
+    slug: 'dorohedoro',
+    title: 'Dorohedoro',
+    anilistId: 105228,
+    sourceType: 'MANGA',
+    keys: ['dorohedoro'],
+    seasons: {
+      1: { manga: { chapter: 41, volume: 7 } },
+      2: { manga: { chapter: 80, volume: 14 } }
+    }
+  },
+  {
+    slug: 'medalist',
+    title: 'Medalist',
+    anilistId: 165171,
+    sourceType: 'MANGA',
+    keys: ['medalist'],
+    seasons: {
+      1: { manga: { chapter: 14, volume: 4 } },
+      2: { manga: { chapter: 29, volume: 8 } }
+    }
+  },
+  {
+    slug: 'hajime-no-ippo',
+    title: 'Hajime no Ippo',
+    anilistId: 263,
+    sourceType: 'MANGA',
+    keys: ['hajime no ippo', 'ippo'],
+    seasons: {
+      1: { manga: { chapter: 269, volume: 30 } },
+      2: { manga: { chapter: 420, volume: 47 } },
+      3: { manga: { chapter: 558, volume: 61 } }
+    }
+  },
+  {
+    slug: 'ao-ashi',
+    title: 'Ao Ashi',
+    anilistId: 134732,
+    sourceType: 'MANGA',
+    keys: ['ao ashi'],
+    seasons: {
+      1: { manga: { chapter: 118, volume: 12 } }
+    }
+  },
+  {
+    slug: 'soul-eater',
+    title: 'Soul Eater',
+    anilistId: 3588,
+    sourceType: 'MANGA',
+    keys: ['soul eater'],
+    seasons: {
+      1: { manga: { chapter: 36, volume: 9 } }
+    },
+    note: { fr: 'L\'animé diverge vers une fin originale après l\'épisode 36. Reprends au chapitre 36 du manga !', en: 'The anime diverges into an original ending after Episode 36. Pick up at Chapter 36!' }
+  },
+  {
+    slug: 'akame-ga-kill',
+    title: 'Akame ga Kill!',
+    anilistId: 20613,
+    sourceType: 'MANGA',
+    keys: ['akame ga kill'],
+    seasons: {
+      1: { manga: { chapter: 39, volume: 8 } }
+    },
+    note: { fr: 'L\'animé change drastiquement la fin à partir de l\'épisode 19. Lis le manga dès le chapitre 39.', en: 'The anime diverges heavily after Episode 19. Read the manga starting at Chapter 39.' }
+  },
+  {
+    slug: 'iruma-kun',
+    title: 'Welcome to Demon School! Iruma-kun',
+    anilistId: 107693,
+    sourceType: 'MANGA',
+    keys: ['welcome to demon school iruma kun', 'mairimashita iruma kun', 'iruma kun'],
+    seasons: {
+      1: { manga: { chapter: 44, volume: 5 } },
+      2: { manga: { chapter: 95, volume: 11 } },
+      3: { manga: { chapter: 148, volume: 17 } }
+    }
+  },
+  {
+    slug: 'the-fable',
+    title: 'The Fable',
+    anilistId: 166910,
+    sourceType: 'MANGA',
+    keys: ['the fable'],
+    seasons: {
+      1: { manga: { chapter: 142, volume: 14 } }
+    }
+  },
+  {
+    slug: 'spice-and-wolf-2024',
+    title: 'Spice and Wolf (2024)',
+    anilistId: 145728,
+    sourceType: 'LIGHT_NOVEL',
+    keys: ['spice and wolf', 'ookami to koushinryou'],
+    seasons: {
+      1: { ln: { volume: 5, chapter: 1 } }
+    }
+  },
+  {
+    slug: 'lookism',
+    title: 'Lookism',
+    anilistId: 158530,
+    sourceType: 'MANHWA',
+    keys: ['lookism'],
+    seasons: {
+      1: { manga: { chapter: 28 } }
+    }
+  },
+  {
+    slug: 'kengan-ashura',
+    title: 'Kengan Ashura',
+    anilistId: 100891,
+    sourceType: 'MANGA',
+    keys: ['kengan ashura'],
+    seasons: {
+      1: { manga: { chapter: 137, volume: 16 } },
+      2: { manga: { chapter: 1, arc: 'Kengan Omega (Suite)' } }
     }
   },
   {

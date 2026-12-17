@@ -1,9 +1,9 @@
 // Kuvio Studio Web — Where to Continue? (Anime -> Manga / Manhwa / Light Novel Bridge, Phase 3B)
 // Combines 75+ verified spoiler-free season bridges + live AniList GraphQL adaptation lookup for ANY anime.
 
-import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=13';
-import { getLang } from '../i18n.js?v=13';
-import { getHashParams } from '../router.js?v=13';
+import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=14';
+import { getLang } from '../i18n.js?v=14';
+import { getHashParams } from '../router.js?v=14';
 
 const ANILIST_DETAIL_CACHE = new Map();
 
@@ -322,7 +322,10 @@ export function createBridgeController(showToast, options = {}) {
 
               <div class="bridge-season-tabs" role="tablist">
                 ${seasonKeys
-                  .map((s) => `<button type="button" class="bridge-season-btn ${s === selectedSeason ? 'active' : ''}" data-b-season="${s}">${bt('seasonBtn', s)}</button>`)
+                  .map((s) => {
+                    const lbl = selectedCurated.seasons[s]?.label || bt('seasonBtn', s);
+                    return `<button type="button" class="bridge-season-btn ${s === selectedSeason ? 'active' : ''}" data-b-season="${s}">${esc(lbl)}</button>`;
+                  })
                   .join('')}
               </div>
 
