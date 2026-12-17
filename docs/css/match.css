@@ -124,7 +124,12 @@
   border-color: var(--border-strong);
 }
 
-.match-chip.active,
+.match-chip.active {
+  background: rgba(245, 184, 65, 0.16);
+  border-color: var(--amber-border);
+  color: var(--amber-300);
+}
+
 .match-chip.included {
   background: rgba(52, 211, 153, 0.14);
   border-color: rgba(52, 211, 153, 0.52);

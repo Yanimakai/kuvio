@@ -276,18 +276,22 @@
 /* Progressive Clues Bar (Loldle-style) */
 .clues-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  max-width: 820px;
+  max-width: 900px;
   margin: 0 auto 22px;
+  align-items: stretch;
 }
 
 .clue-card {
-  padding: 12px 14px;
+  padding: 12px 15px;
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   transition: all 0.18s ease;
 }
 
@@ -309,14 +313,19 @@
 
 .clue-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 0.76rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
+}
+
+.clue-head span:last-child {
+  font-size: 0.69rem;
+  opacity: 0.85;
 }
 
 .clue-card.unlocked .clue-head,
@@ -718,6 +727,8 @@
   align-items: stretch;
   gap: 10px;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
   padding: 12px 4px 18px;
 }
 
@@ -757,6 +768,7 @@
   text-align: center;
   gap: 7px;
   flex-shrink: 0;
+  scroll-snap-align: center;
 }
 
 .timeline-placed-card.just-ok {
@@ -1174,11 +1186,11 @@
   height: 368px;
   border-radius: 20px;
   overflow: hidden;
-  border: 2px solid var(--amber-border);
+  border: 1.5px solid var(--amber-border-strong);
   background: var(--bg-elevated);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
   position: relative;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .cover-frame img {
@@ -1218,18 +1230,17 @@
 }
 
 .cover-blur-badge {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 13px;
   border-radius: var(--radius-pill);
-  background: rgba(11, 12, 16, 0.84);
-  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  border: 1px solid var(--amber-border);
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--amber-300);
   white-space: nowrap;
+  margin-bottom: 16px;
 }
 
 .cover-clues-row {

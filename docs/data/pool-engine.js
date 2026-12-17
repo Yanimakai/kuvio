@@ -1,10 +1,10 @@
 // Kuvio Daily — Massive Dynamic Pool Engine (750+ Anime, 500+ Manga/Manhwa, 540+ TV & Movies)
 // + Deterministic Daily 70-Work Shuffler + Smart DNA Tags & Redacted Synopsis Engine
 // + Multi-Tracker Personal Library Importers (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON)
-import { DAILY_CATALOG } from './daily-catalog.js?v=16';
+import { DAILY_CATALOG } from './daily-catalog.js?v=18';
 
 const TRAKT_CLIENT_ID = 'Za8A-9mIGjK3P-qAAhim4LxBQ73CZQqyu91TzBx5I1Q';
-const POOL_CACHE_PREFIX = 'kuvio_master_pool_v2_';
+const POOL_CACHE_PREFIX = 'kuvio_master_pool_v3_';
 const POOL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PERSONAL_META_KEY = 'kuvio_personal_meta_v2';
 const PERSONAL_ITEMS_KEY = 'kuvio_personal_items_v2';
@@ -97,22 +97,23 @@ export function buildDailySubset(fullPool, packKey, dateKey, size = 70) {
   return sorted.slice(0, size);
 }
 
-function enrichCuratedEntry(item) {
+function enrichCuratedEntry(item, packKey) {
   const decade = `${Math.floor((item.year || 2015) / 10) * 10}s`;
   const dna = item.dnaTags && item.dnaTags.length
     ? item.dnaTags
     : [...(item.genres || []).slice(0, 2), item.format || decade];
   return {
     ...item,
+    curatedScale: packKey === 'anime' || packKey === 'manga' ? 'mal' : 'imdb',
     dnaTags: dna,
     redacted: item.redacted || ''
   };
 }
 
 const masterPools = {
-  anime: DAILY_CATALOG.anime.map(enrichCuratedEntry),
-  manga: DAILY_CATALOG.manga.map(enrichCuratedEntry),
-  screen: DAILY_CATALOG.screen.map(enrichCuratedEntry)
+  anime: DAILY_CATALOG.anime.map((it) => enrichCuratedEntry(it, 'anime')),
+  manga: DAILY_CATALOG.manga.map((it) => enrichCuratedEntry(it, 'manga')),
+  screen: DAILY_CATALOG.screen.map((it) => enrichCuratedEntry(it, 'screen'))
 };
 
 const poolStatus = {
@@ -127,14 +128,25 @@ function mergeIntoMaster(packKey, incoming) {
   const byTvId = new Set(existing.filter((x) => x.tvmazeId).map((x) => x.tvmazeId));
   const byTitle = new Set(existing.map((x) => x.title.toLowerCase()));
 
+  const syncAniListScale = (cur, item) => {
+    if (item.curatedScale === 'anilist' && item.members > 0) {
+      cur.members = item.members;
+      if (item.score > 0) cur.score = item.score;
+      cur.curatedScale = 'anilist';
+    }
+    if (!cur.anilistId && item.anilistId) {
+      cur.anilistId = item.anilistId;
+      byAniId.add(item.anilistId);
+    }
+    if (!cur.coverUrl && item.coverUrl) cur.coverUrl = item.coverUrl;
+    if (item.dnaTags?.length >= 3) cur.dnaTags = item.dnaTags;
+    if (!cur.redacted && item.redacted) cur.redacted = item.redacted;
+  };
+
   for (const item of incoming) {
     if (item.anilistId && byAniId.has(item.anilistId)) {
       const cur = existing.find((x) => x.anilistId === item.anilistId);
-      if (cur) {
-        if (!cur.coverUrl && item.coverUrl) cur.coverUrl = item.coverUrl;
-        if (item.dnaTags?.length >= 3) cur.dnaTags = item.dnaTags;
-        if (!cur.redacted && item.redacted) cur.redacted = item.redacted;
-      }
+      if (cur) syncAniListScale(cur, item);
       continue;
     }
     if (item.tvmazeId && byTvId.has(item.tvmazeId)) {
@@ -145,12 +157,17 @@ function mergeIntoMaster(packKey, incoming) {
       }
       continue;
     }
-    if (byTitle.has(item.title.toLowerCase())) continue;
+    const lowTitle = item.title.toLowerCase();
+    if (byTitle.has(lowTitle)) {
+      const cur = existing.find((x) => x.title.toLowerCase() === lowTitle);
+      if (cur && item.curatedScale === 'anilist') syncAniListScale(cur, item);
+      continue;
+    }
 
     existing.push(item);
     if (item.anilistId) byAniId.add(item.anilistId);
     if (item.tvmazeId) byTvId.add(item.tvmazeId);
-    byTitle.add(item.title.toLowerCase());
+    byTitle.add(lowTitle);
   }
 }
 
@@ -183,6 +200,7 @@ function saveCachedPool(packKey) {
       creator: m.creator,
       score: m.score,
       members: m.members,
+      curatedScale: m.curatedScale || '',
       genres: (m.genres || []).slice(0, 3),
       color: m.color,
       coverUrl: m.coverUrl || '',
@@ -249,6 +267,7 @@ function mapAniListMedia(m, mediaType) {
     creator,
     score,
     members: m.popularity || 15000,
+    curatedScale: 'anilist',
     genres: genres.length ? genres : ['Drama'],
     color: m.coverImage?.color || '#1e293b',
     coverUrl: m.coverImage?.large || m.coverImage?.medium || '',
@@ -360,6 +379,7 @@ export async function ensureMasterPool(packKey, onProgress) {
             creator,
             score,
             members,
+            curatedScale: 'tvmaze',
             genres: genres.length ? genres : ['Drama'],
             color: '#1e293b',
             coverUrl: s.image.medium || s.image.original || '',

@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=16';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=18';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=16';
+} from '../../data/universe-engine.js?v=18';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,8 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=16';
-import { getLang } from '../i18n.js?v=16';
+} from '../../data/pool-engine.js?v=18';
+import { getLang } from '../i18n.js?v=18';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 
@@ -772,9 +772,20 @@ export function createDailyController(showToast) {
     render();
   }
 
+  function getConsistentHLPool() {
+    const items = getActiveWorkPool();
+    if (hlMetric === 'members' && (pack === 'anime' || pack === 'manga')) {
+      const anilistOnly = items.filter((x) => x.curatedScale === 'anilist' && x.members > 0);
+      if (anilistOnly.length >= 20) return anilistOnly;
+      const malOnly = items.filter((x) => x.curatedScale === 'mal' && x.members > 0);
+      if (malOnly.length >= 2) return malOnly;
+    }
+    return items;
+  }
+
   // --- Higher or Lower State (Daily 1-try locked + Endless unlimited) ---
   function initHL(reset = false) {
-    const items = getActiveWorkPool();
+    const items = getConsistentHLPool();
     if (items.length < 2) return null;
     const { key: dayKey } = getUtcDateInfo();
     const bestKey = `hl_${effectivePackId()}_${hlMetric}`;
@@ -833,7 +844,7 @@ export function createDailyController(showToast) {
   function pickNextHLItem(st) {
     st.cursor += 1;
     if (st.cursor >= st.pool.length) {
-      const pool = [...getActiveWorkPool()];
+      const pool = [...getConsistentHLPool()];
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -1388,8 +1399,8 @@ export function createDailyController(showToast) {
       const rank = st.totalScore >= 4500 ? 'S' : st.totalScore >= 3800 ? 'A' : st.totalScore >= 3000 ? 'B' : 'C';
       return `
         <div class="hl-gameover" style="max-width:620px;">
-          <span class="kicker"><span class="kicker-dot"></span>${dt('ngSummaryTitle')} · Rang ${rank}</span>
-          <div class="hl-gameover-score">${formatNumber(st.totalScore)} <span style="font-size:1.2rem;color:var(--text-muted);">/ 5 000</span></div>
+          <span class="kicker"><span class="kicker-dot"></span>${dt('ngSummaryTitle')} · ${getLang() === 'fr' ? 'Rang' : 'Rank'} ${rank}</span>
+          <div class="hl-gameover-score">${formatNumber(st.totalScore)} <span style="font-size:1.2rem;color:var(--text-muted);">/ ${formatNumber(5000)}</span></div>
           <p style="color:var(--text-secondary);font-size:0.9rem;">${dt('best')} : <strong style="color:var(--amber-300);">${formatNumber(st.best)}</strong></p>
           <div class="ng-summary-list">
             ${st.history.map((h) => `
@@ -1486,8 +1497,8 @@ export function createDailyController(showToast) {
           <div class="cover-tiles-grid">
             ${Array.from({ length: 12 }, (_, idx) => `<div class="cover-tile ${revealed.has(idx) ? 'revealed' : ''}">${idx + 1}</div>`).join('')}
           </div>
-          <span class="cover-blur-badge">${finished ? dt('tilesClear') : dt('tilesShown', revealed.size)}</span>
         </div>
+        <span class="cover-blur-badge">${finished ? dt('tilesClear') : dt('tilesShown', revealed.size)}</span>
         ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
         ${wrongCount >= 5 && !finished && redactedText ? `<p style="max-width:540px;text-align:center;color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;line-height:1.55;">${formatRedactedHtml(redactedText)}</p>` : ''}
         ${!finished ? `<div style="width:100%;">${renderSearchBox(opts, false)}</div>` : ''}
@@ -1689,6 +1700,13 @@ export function createDailyController(showToast) {
       ensureMasterPool(pack, () => { if (root?.classList.contains('active')) render(); });
     }
   }
+
+  document.addEventListener('click', (e) => {
+    const dd = root?.querySelector('#daily-dropdown.open');
+    if (dd && !e.target.closest('.daily-search-wrap')) {
+      dd.classList.remove('open');
+    }
+  });
 
   if (root) {
     root.addEventListener('click', (e) => {

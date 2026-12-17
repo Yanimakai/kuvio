@@ -14,6 +14,24 @@ export function normalizeWorkTitle(title) {
     .trim();
 }
 
+function getBaseFranchiseKey(title) {
+  const raw = String(title || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(':')[0]
+    .replace(/\b(the\s+)?final\s+season\b.*$/i, '')
+    .replace(/\bseason\s*\d+.*$/i, '')
+    .replace(/\b\d+(st|nd|rd|th)\s+season.*$/i, '')
+    .replace(/\bpart\s*\d+.*$/i, '')
+    .replace(/\bcour\s*\d+.*$/i, '')
+    .replace(/\b(movie|film|ova|ona|specials?|recap)\b.*$/i, '')
+    .replace(/\b(ii|iii|iv|v|vi|2|3|4|5)\s*$/i, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  return raw.length >= 3 ? raw : normalizeWorkTitle(title);
+}
+
 function makeMatchKey(item) {
   if (item.anilistId) return `al:${item.anilistId}`;
   if (item.malId) return `mal:${item.malId}`;
@@ -516,15 +534,47 @@ export function computeAffinityDuel(profileA, profileB) {
     .slice(0, 6);
 
   // Cross-recommendations (What A loves that B hasn't seen & vice versa)
-  const recForB = [...onlyA]
-    .filter((x) => x.userScore >= 8)
-    .sort((a, b) => b.userScore - a.userScore || b.commScore - a.commScore)
-    .slice(0, 4);
+  // Deduplicate by base franchise so sequels (e.g. "Attack on Titan Final Season") are skipped
+  // when the recipient already watched/rated another entry of the same franchise.
+  const franchisesA = new Set();
+  (profileA.items || []).forEach((it) => {
+    const f1 = getBaseFranchiseKey(it.title);
+    if (f1) franchisesA.add(f1);
+    if (it.romaji) {
+      const f2 = getBaseFranchiseKey(it.romaji);
+      if (f2) franchisesA.add(f2);
+    }
+  });
+  const franchisesB = new Set();
+  (profileB.items || []).forEach((it) => {
+    const f1 = getBaseFranchiseKey(it.title);
+    if (f1) franchisesB.add(f1);
+    if (it.romaji) {
+      const f2 = getBaseFranchiseKey(it.romaji);
+      if (f2) franchisesB.add(f2);
+    }
+  });
 
-  const recForA = [...onlyB]
-    .filter((x) => x.userScore >= 8)
-    .sort((a, b) => b.userScore - a.userScore || b.commScore - a.commScore)
-    .slice(0, 4);
+  const pickDistinctRecs = (candidates, seenFranchises) => {
+    const picked = [];
+    const added = new Set(seenFranchises);
+    const sorted = [...candidates]
+      .filter((x) => x.userScore >= 8)
+      .sort((a, b) => b.userScore - a.userScore || b.commScore - a.commScore);
+    for (const item of sorted) {
+      const fk = getBaseFranchiseKey(item.title);
+      const rk = item.romaji ? getBaseFranchiseKey(item.romaji) : '';
+      if ((fk && added.has(fk)) || (rk && added.has(rk))) continue;
+      if (fk) added.add(fk);
+      if (rk) added.add(rk);
+      picked.push(item);
+      if (picked.length >= 4) break;
+    }
+    return picked;
+  };
+
+  const recForB = pickDistinctRecs(onlyA, franchisesB);
+  const recForA = pickDistinctRecs(onlyB, franchisesA);
 
   return {
     affinityPct: Math.max(0, Math.min(100, affinityPct)),

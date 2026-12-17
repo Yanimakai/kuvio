@@ -1,10 +1,10 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=16';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=16';
-import { getLang } from '../i18n.js?v=16';
-import { getHashParams } from '../router.js?v=16';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=18';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=18';
+import { getLang } from '../i18n.js?v=18';
+import { getHashParams } from '../router.js?v=18';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -48,7 +48,7 @@ const MATCH_STRINGS = {
     logicAnd: 'ET (tous obligatoires)',
     step3: '3. Taille du deck',
     sizeCustom: 'Perso',
-    step4: '4. Ton prénom ou pseudo (optionnel)',
+    step4: '4. Ton prénom (optionnel)',
     namePh: 'Ex. Alex, Sam, Chloé...',
     startBtn: (n) => `Lancer ${n} swipes →`,
     poolReady: (n, req) => (n < req ? `${n} œuvres trouvées (le deck sera ajusté à ${n})` : `${n} œuvres disponibles pour ce filtre`),
@@ -132,7 +132,7 @@ const MATCH_STRINGS = {
     logicAnd: 'AND (must match all)',
     step3: '3. Deck size',
     sizeCustom: 'Custom',
-    step4: '4. Your name or nickname (optional)',
+    step4: '4. Your name (optional)',
     namePh: 'e.g. Alex, Sam, Chloe...',
     startBtn: (n) => `Start ${n} Swipes →`,
     poolReady: (n, req) => (n < req ? `${n} titles found (deck will adjust to ${n})` : `${n} titles available for this filter`),
@@ -336,7 +336,9 @@ function getWatchLink(item) {
   if (item.anilistId || ['TV', 'OVA', 'ONA'].includes(item.format)) {
     return `https://www.crunchyroll.com/search?q=${q}`;
   }
-  return `https://www.justwatch.com/fr/recherche?q=${q}`;
+  return getLang() === 'fr'
+    ? `https://www.justwatch.com/fr/recherche?q=${q}`
+    : `https://www.justwatch.com/us/search?q=${q}`;
 }
 
 async function searchRemoteTitles(term) {
@@ -1275,6 +1277,14 @@ export function createMatchController(showToast) {
     else if (e.key === 'ArrowRight') { e.preventDefault(); triggerSwipe('yes'); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); triggerSwipe('super'); }
     else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undoSwipe(); }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!customDropdownOpen) return;
+    if (!root?.classList.contains('active') || !e.target.closest('.match-custom-search-wrap')) {
+      customDropdownOpen = false;
+      root?.querySelector('.match-custom-dropdown')?.classList.remove('open');
+    }
   });
 
   if (root) {

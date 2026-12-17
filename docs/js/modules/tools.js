@@ -3,9 +3,9 @@
 // 2) Binge Calculator (live AniList/TVMaze lookup + Skip OP/ED + exact finish date)
 // 3) Where to Continue? Bridge (embedded Anime -> Manga / LN lookup, 76+ verified + live AniList)
 
-import { getLang } from '../i18n.js?v=16';
-import { getHashParams } from '../router.js?v=16';
-import { createBridgeController } from './bridge.js?v=16';
+import { getLang } from '../i18n.js?v=18';
+import { getHashParams } from '../router.js?v=18';
+import { createBridgeController } from './bridge.js?v=18';
 
 const TOOLS_STRINGS = {
   fr: {
@@ -19,6 +19,10 @@ const TOOLS_STRINGS = {
     calErr: 'Impossible de charger le calendrier pour le moment.',
     calTz: (tz) => `Horaires convertis dans ton fuseau : ${tz}`,
     calAll: 'Tous',
+    calSearchPh: 'Filtrer un animé...',
+    calSortNext: 'Prochaine sortie',
+    calSortScore: 'Mieux notés',
+    calEmpty: 'Aucun animé ne correspond à ce filtre.',
     daysShort: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
     inTime: (d, h) => (d > 0 ? `Dans ${d}j ${h}h` : h > 0 ? `Dans ${h}h` : 'Très bientôt'),
     bingeSearchPh: 'Cherche un animé ou une série (ex. One Piece, Breaking Bad...)',
@@ -32,6 +36,8 @@ const TOOLS_STRINGS = {
     bingeDaysNeed: 'Jours nécessaires',
     bingeFinishDate: 'Date de fin estimée',
     bingeDaysUnit: (d) => `${d} jour${d > 1 ? 's' : ''}`,
+    bingeEpPerDay: (n) => `${n} ép./jour`,
+    bingeDailyTime: (h, m) => `~${[h > 0 ? `${h}h` : '', m > 0 ? `${m}m` : ''].filter(Boolean).join(' ') || '0m'} / jour`,
     backHome: '← Accueil'
   },
   en: {
@@ -45,6 +51,10 @@ const TOOLS_STRINGS = {
     calErr: 'Could not load the airing calendar right now.',
     calTz: (tz) => `Converted to your local timezone: ${tz}`,
     calAll: 'All',
+    calSearchPh: 'Filter anime...',
+    calSortNext: 'Next to air',
+    calSortScore: 'Top rated',
+    calEmpty: 'No airing anime match this filter.',
     daysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     inTime: (d, h) => (d > 0 ? `In ${d}d ${h}h` : h > 0 ? `In ${h}h` : 'Airing soon'),
     bingeSearchPh: 'Search any anime or TV show (e.g. One Piece, Breaking Bad...)',
@@ -58,6 +68,8 @@ const TOOLS_STRINGS = {
     bingeDaysNeed: 'Days Needed',
     bingeFinishDate: 'Estimated Finish Date',
     bingeDaysUnit: (d) => `${d} day${d > 1 ? 's' : ''}`,
+    bingeEpPerDay: (n) => `${n} ep/day`,
+    bingeDailyTime: (h, m) => `~${[h > 0 ? `${h}h` : '', m > 0 ? `${m}m` : ''].filter(Boolean).join(' ') || '0m'} / day`,
     backHome: '← Home'
   }
 };
@@ -133,6 +145,8 @@ export function createToolsController(showToast) {
   let calLoading = false;
   let calError = '';
   let calDay = 'ALL';
+  let calQuery = '';
+  let calSort = 'next'; // 'next' | 'score'
 
   // 2) Binge Calculator state
   let bingeQuery = '';
@@ -216,11 +230,27 @@ export function createToolsController(showToast) {
       return `<div class="match-center-card"><p style="color:#fca5a5;">${esc(calError)}</p></div>`;
     }
 
-    const filtered = calDay === 'ALL' ? calItems : calItems.filter((it) => it.dayOfWeek === Number(calDay));
+    const qNorm = calQuery.trim().toLowerCase();
+    const byDay = calDay === 'ALL' ? calItems : calItems.filter((it) => it.dayOfWeek === Number(calDay));
+    const filtered = (qNorm ? byDay.filter((it) => it.title.toLowerCase().includes(qNorm)) : [...byDay]);
+    if (calSort === 'score') {
+      filtered.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || a.airingAt - b.airingAt);
+    } else {
+      filtered.sort((a, b) => a.airingAt - b.airingAt);
+    }
     const nowSec = Math.floor(Date.now() / 1000);
 
     return `
-      <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">🌍 ${tt('calTz', tz)}</p>
+      <div class="cal-top-row">
+        <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">🌍 ${tt('calTz', tz)}</p>
+        <div class="cal-controls-right">
+          <input type="text" id="cal-search-input" class="cal-search-input" value="${esc(calQuery)}" placeholder="${tt('calSearchPh')}" autocomplete="off" />
+          <div class="daily-run-toggle">
+            <button type="button" class="daily-run-btn ${calSort === 'next' ? 'active' : ''}" data-cal-sort="next">${tt('calSortNext')}</button>
+            <button type="button" class="daily-run-btn ${calSort === 'score' ? 'active' : ''}" data-cal-sort="score">${tt('calSortScore')}</button>
+          </div>
+        </div>
+      </div>
 
       <div class="cal-days-bar">
         <button type="button" class="cal-day-btn ${calDay === 'ALL' ? 'active' : ''}" data-cal-day="ALL">
@@ -231,13 +261,15 @@ export function createToolsController(showToast) {
           const count = calItems.filter((x) => x.dayOfWeek === dIdx).length;
           return `
             <button type="button" class="cal-day-btn ${String(calDay) === String(dIdx) ? 'active' : ''}" data-cal-day="${dIdx}">
-              <span>${days[dIdx]}${dIdx === todayIdx ? ' •' : ''}</span>
+              ${dIdx === todayIdx ? '<span class="cal-today-dot" aria-hidden="true"></span>' : ''}
+              <span>${days[dIdx]}</span>
               <span class="cal-day-count">${count}</span>
             </button>
           `;
         }).join('')}
       </div>
 
+      ${filtered.length ? `
       <div class="cal-grid">
         ${filtered.map((it) => {
           const diffSec = Math.max(0, it.airingAt - nowSec);
@@ -262,6 +294,7 @@ export function createToolsController(showToast) {
           `;
         }).join('')}
       </div>
+      ` : `<div class="match-center-card"><p style="color:var(--text-secondary);">${tt('calEmpty')}</p></div>`}
     `;
   }
 
@@ -274,6 +307,9 @@ export function createToolsController(showToast) {
     const daysNeeded = remEp > 0 ? Math.ceil(remEp / Math.max(1, Number(bingePace))) : 0;
     const finishDate = new Date(Date.now() + daysNeeded * 86400000);
     const finishStr = finishDate.toLocaleDateString(getLang() === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+    const dailyMins = Math.max(1, Number(bingePace)) * effDur;
+    const dailyH = Math.floor(dailyMins / 60);
+    const dailyM = dailyMins % 60;
 
     return `
       <div class="binge-shell">
@@ -319,12 +355,12 @@ export function createToolsController(showToast) {
           <div>
             <div class="dna-kpi-lbl">${tt('bingeDaysNeed')}</div>
             <div class="binge-big">${tt('bingeDaysUnit', daysNeeded)}</div>
-            <div style="font-size:0.78rem;color:var(--text-muted);">${bingePace} ep/j</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);">${tt('bingeEpPerDay', bingePace)}</div>
           </div>
           <div>
             <div class="dna-kpi-lbl">${tt('bingeFinishDate')}</div>
             <div class="binge-big" style="font-size:1.55rem;">${finishStr}</div>
-            <div style="font-size:0.78rem;color:#6ee7b7;">🎯</div>
+            <div style="font-size:0.78rem;color:#6ee7b7;">${tt('bingeDailyTime', dailyH, dailyM)}</div>
           </div>
         </div>
       </div>
@@ -369,6 +405,20 @@ export function createToolsController(showToast) {
       return;
     }
 
+    const calIn = root.querySelector('#cal-search-input');
+    if (calIn) {
+      calIn.addEventListener('input', (e) => {
+        const pos = e.target.selectionStart;
+        calQuery = e.target.value;
+        render();
+        const next = root.querySelector('#cal-search-input');
+        if (next) {
+          next.focus();
+          if (pos !== null) { try { next.setSelectionRange(pos, pos); } catch {} }
+        }
+      });
+    }
+
     root.querySelector('#binge-search-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       bingeQuery = root.querySelector('#binge-q-input')?.value.trim() || '';
@@ -393,6 +443,9 @@ export function createToolsController(showToast) {
 
       const calBtn = e.target.closest('[data-cal-day]');
       if (calBtn) { calDay = calBtn.getAttribute('data-cal-day'); render(); return; }
+
+      const sortBtn = e.target.closest('[data-cal-sort]');
+      if (sortBtn) { calSort = sortBtn.getAttribute('data-cal-sort') === 'score' ? 'score' : 'next'; render(); return; }
 
       if (e.target.closest('[data-binge-skip]')) { bingeSkipOp = !bingeSkipOp; render(); }
     });

@@ -29,6 +29,48 @@
 }
 
 /* Seasonal Calendar */
+.cal-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.cal-controls-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-search-input {
+  width: 220px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  outline: none;
+  transition: border-color 0.16s ease;
+}
+
+.cal-search-input:focus {
+  border-color: var(--amber-border);
+}
+
+.cal-today-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber-400);
+  box-shadow: 0 0 6px var(--amber-400);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
 .cal-days-bar {
   display: flex;
   flex-wrap: wrap;

@@ -79,6 +79,25 @@
   gap: 8px;
 }
 
+.studio-toolbar-split {
+  padding: 12px 16px;
+  gap: 10px 14px;
+}
+
+.studio-toolbar-split .studio-tool-left {
+  flex: 1 1 480px;
+}
+
+.studio-toolbar-split .studio-tool-right {
+  margin-left: auto;
+}
+
+.studio-title-input {
+  flex: 1 1 220px;
+  min-width: 200px;
+  max-width: 340px;
+}
+
 .studio-input {
   padding: 8px 12px;
   border-radius: var(--radius-md);

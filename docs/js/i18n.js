@@ -38,7 +38,7 @@ export const STRINGS = {
     demoCatSeries: 'Films & Séries',
     demoResume: 'Reprendre',
     demoBridgeBtn: 'Suite →',
-    demoBridgeHint: 'Fin Saison 2 → Manga Chapitre 100 (Tome 15) · Saison 3 annoncée.',
+    demoBridgeHint: 'Fin Saison 2 → Manga Chapitre 101 (Tome 15) · Saison 3 annoncée.',
     demoToastResume: 'Reprise exacte ouverte pour',
     demoAgendaReady: 'DISPONIBLE MAINTENANT',
     demoAgendaSoon: 'CETTE SEMAINE',
@@ -63,7 +63,7 @@ export const STRINGS = {
     cardMatchDesc: 'Fini les 40 minutes à chercher un film ou un animé. Swipe 16 affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone et découvrez instantanément vos matchs.',
     cardMatchCta: 'Lancer un Match Soirée →',
 
-    cardBridgeBadge: 'Disponible · 75+ vérifiés',
+    cardBridgeBadge: 'Disponible · 88+ vérifiés',
     cardBridgeTitle: 'Où reprendre ?',
     cardBridgeDesc: 'Tu viens de finir une saison d\'animé ? Trouve instantanément le chapitre manga exact, le tome physique et le volume Light Novel pour continuer l\'histoire.',
     cardBridgeCta: 'Chercher un animé →',
@@ -82,6 +82,13 @@ export const STRINGS = {
     cardToolsTitle: 'Boîte à Outils',
     cardToolsDesc: 'Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge et pont « Où reprendre ? » pour trouver le chapitre manga exact après un animé.',
     cardToolsCta: 'Ouvrir les outils →',
+    tagChar: 'Perso du Jour',
+    tagCover: 'Cover Tuiles',
+    tagSwipe: 'Swipe HD',
+    tagCouch: 'Mode Canapé',
+    tagWheel: 'Roue du destin',
+    tagCal: 'Calendrier',
+    tagBridge: 'Où reprendre ?',
 
     showcaseKicker: 'L\'extension en images',
     showcaseTitle1: 'Pensée pour disparaître',
@@ -183,7 +190,7 @@ export const STRINGS = {
     demoCatSeries: 'Movies & TV',
     demoResume: 'Resume',
     demoBridgeBtn: 'Continue →',
-    demoBridgeHint: 'Season 2 Finale → Manga Chapter 100 (Vol. 15) · Season 3 announced.',
+    demoBridgeHint: 'Season 2 Finale → Manga Chapter 101 (Vol. 15) · Season 3 announced.',
     demoToastResume: 'Opened exact resume point for',
     demoAgendaReady: 'AVAILABLE NOW',
     demoAgendaSoon: 'THIS WEEK',
@@ -208,7 +215,7 @@ export const STRINGS = {
     cardMatchDesc: 'End the 40-minute scroll debate. Swipe 16 HD posters, send a short link over WhatsApp or use Couch Mode, and instantly see every title you both said yes to.',
     cardMatchCta: 'Start Movie Match →',
 
-    cardBridgeBadge: 'Live · 75+ Verified',
+    cardBridgeBadge: 'Live · 88+ Verified',
     cardBridgeTitle: 'Where to Continue?',
     cardBridgeDesc: 'Just finished an anime season? Look up the exact manga chapter, tankobon volume, light novel volume and next season status with a clean shareable link.',
     cardBridgeCta: 'Look up an anime →',
@@ -220,13 +227,20 @@ export const STRINGS = {
 
     cardStudioBadge: 'Live · HD Creation',
     cardStudioTitle: 'Tier List, 3×3 & Tournament',
-    cardStudioDesc: 'Build ad-free HD Tier Lists with instant cover lookup, crisp 3×3 / 4×4 grids for Reddit and Discord, and 8/16-entry elimination brackets from your own library.',
+    cardStudioDesc: 'Build ad-free HD Tier Lists with instant cover lookup, crisp 3×3 / 4×4 grids for Reddit and Discord, and 8/16/32-entry elimination brackets from your own library.',
     cardStudioCta: 'Open studio →',
 
     cardToolsBadge: 'Live · Everyday',
     cardToolsTitle: 'Daily Toolbox',
     cardToolsDesc: 'Seasonal release calendar in your local timezone, Binge Calculator and spoiler-free Where to Continue bridge after any anime season.',
     cardToolsCta: 'Open tools →',
+    tagChar: 'Daily Character',
+    tagCover: 'Tile Cover',
+    tagSwipe: 'HD Swipe',
+    tagCouch: 'Couch Mode',
+    tagWheel: 'Tie-Breaker Wheel',
+    tagCal: 'Calendar',
+    tagBridge: 'Where to Continue?',
 
     showcaseKicker: 'Inside the extension',
     showcaseTitle1: 'Designed to stay out of the way',
@@ -298,20 +312,20 @@ export const STAGE_MODULES = {
       title: 'Kuvio Daily',
       sub: 'Le jeu quotidien multi-médias inspiré de Loldle : reviens chaque jour battre le défi mondial et partage ta grille en 1 clic.',
       items: [
-        '<strong>Mode Classic (façon Loldle)</strong> : propose un titre et débloque des indices progressifs avec colonnes vert / orange et flèches ⬆️⬇️ (Année, Format, Épisodes, Studio, Note, Genres).',
-        '<strong>Mode Cover Floutée</strong> : affiche officielle ultra floutée qui se précise à chaque essai.',
-        '<strong>Mode Infini « Plus ou Moins »</strong> : duel rapide entre 2 œuvres (qui a le plus de membres ou la meilleure note ?) avec streak record.',
-        '<strong>Packs au choix</strong> : Animé, Manga / Manhwa, ou Films & Séries, avec grille d\'emojis partageable sur Discord et X.'
+        '<strong>Personnage du Jour</strong> : 50+ univers animé/manga (ou ta propre liste) avec indices progressifs et reroll quotidien.',
+        '<strong>Cover 12 Tuiles HD</strong> : découvre progressivement l\'affiche officielle case par case.',
+        '<strong>Timeline & NoteGuessr</strong> : classe les œuvres par année de sortie ou devine leur note moyenne sur 10.',
+        '<strong>Higher or Lower</strong> : duel rapide entre 2 œuvres (membres AniList ou note) en mode Défi du Jour ou Infini.'
       ]
     },
     en: {
       title: 'Kuvio Daily',
-      sub: 'The daily multi-media guessing game inspired by Loldle: come back every day for the global puzzle and share your score grid in one click.',
+      sub: 'The daily multi-media guessing game: come back every day for the global puzzle and share your score in one click.',
       items: [
-        '<strong>Classic Mode (Loldle-style)</strong>: guess the work using color-coded hints and ⬆️⬇️ arrows (Year, Format, Episodes, Studio, Rating, Genres) plus progressive clues.',
-        '<strong>Blur Cover Reveal</strong>: official cover art starts heavily blurred and sharpens after each guess.',
-        '<strong>Endless Higher or Lower</strong>: fast head-to-head duels on community members or ratings with personal streak records.',
-        '<strong>Selectable Packs</strong>: Anime, Manga / Manhwa, or Movies & Series with 1-click emoji share for Discord and X.'
+        '<strong>Daily Character</strong>: 50+ anime/manga universes (or your own list) with progressive clues and daily reroll.',
+        '<strong>12-Tile HD Cover Reveal</strong>: uncover the official poster tile by tile with zero heavy blur.',
+        '<strong>Timeline & NoteGuessr</strong>: sort works chronologically or estimate their community rating out of 10.',
+        '<strong>Higher or Lower</strong>: fast head-to-head duels on AniList members or ratings in Daily or Endless mode.'
       ]
     }
   },
@@ -408,23 +422,21 @@ export const STAGE_MODULES = {
   tools: {
     phase: 'Phase 5',
     fr: {
-      title: 'Boîte à Outils Quotidienne & Radio Web',
+      title: 'Boîte à Outils Quotidienne',
       sub: 'Les utilitaires rapides qui simplifient ta semaine de lecture et de visionnage.',
       items: [
-        '<strong>Calendrier de la Saison</strong> : sorties Animés + Séries converties dans ton fuseau horaire local avec « Ma sélection » sauvegardée.',
+        '<strong>Calendrier de la Saison</strong> : sorties Animés en direct converties dans ton fuseau horaire local avec filtre et tri.',
         '<strong>Calculateur de Binge</strong> : entre ton rythme (ex. 3 ép./jour) et vois la date exacte à laquelle tu auras fini une série.',
-        '<strong>Radio Lecture sans pub</strong> : tes stations ambiance (Lofi, BO Cinéma, Synthwave, Classique, RPG) + minuteur lecture utilisable sur téléphone.',
-        '<strong>Guides Watch Order & Convertisseur</strong> : ordres de visionnage clairs + conversion MAL XML / IMDb CSV / Kuvio JSON.'
+        '<strong>Où reprendre ?</strong> : retrouve le chapitre manga ou volume Light Novel exact après n\'importe quelle saison d\'animé.'
       ]
     },
     en: {
-      title: 'Daily Toolbox & Web Radio',
+      title: 'Daily Toolbox',
       sub: 'Fast, friction-free utilities for everyday watching and reading.',
       items: [
-        '<strong>Seasonal Calendar</strong>: upcoming Anime & TV episodes in your local timezone with saved personal picks.',
+        '<strong>Seasonal Calendar</strong>: live airing anime converted to your local timezone with search and sorting.',
         '<strong>Binge Calculator</strong>: pick a series and daily pace (e.g. 3 ep/day) to see the exact finish date.',
-        '<strong>Ad-Free Reading Radio</strong>: curated reading stations (Lofi, Cinema OST, Synthwave, Classical, RPG) + reading timer usable on any mobile device.',
-        '<strong>Watch Order Guides & List Converter</strong>: clean franchise watch orders plus 1-click MAL XML / IMDb CSV / Kuvio JSON conversion.'
+        '<strong>Where to Continue?</strong>: find the exact manga chapter or light novel volume after any anime season.'
       ]
     }
   }

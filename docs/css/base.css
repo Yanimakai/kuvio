@@ -71,6 +71,38 @@ img {
   max-width: 100%;
 }
 
+/* Global Dark / Amber Studio Scrollbars & Focus Rings */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 184, 65, 0.32) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(245, 184, 65, 0.28);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 184, 65, 0.52);
+  background-clip: content-box;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(245, 184, 65, 0.65);
+  outline-offset: 2px;
+}
+
 .container {
   width: 100%;
   max-width: var(--container-max);

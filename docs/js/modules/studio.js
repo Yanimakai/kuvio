@@ -3,10 +3,10 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8 or 16 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=16';
-import { getMasterPool } from '../../data/pool-engine.js?v=16';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=16';
-import { getLang } from '../i18n.js?v=16';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=18';
+import { getMasterPool } from '../../data/pool-engine.js?v=18';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=18';
+import { getLang } from '../i18n.js?v=18';
 
 // Refined Obsidian & Smoked Glass Studio Tier Palette (Default S through E)
 const DEFAULT_TIER_CONFIGS = [
@@ -959,9 +959,9 @@ export function createStudioController(showToast) {
       </div>
 
       <!-- Row 2: Custom Top N Loader (Popular / Score) + Rules + Export -->
-      <div class="studio-toolbar" style="padding:12px 16px;">
-        <div class="studio-tool-group">
-          <input type="text" id="studio-tier-title" class="studio-input" style="width:190px;" value="${esc(tierTitle)}" placeholder="${st('titlePh')}" />
+      <div class="studio-toolbar studio-toolbar-split">
+        <div class="studio-tool-group studio-tool-left">
+          <input type="text" id="studio-tier-title" class="studio-input studio-title-input" value="${esc(tierTitle)}" placeholder="${st('titlePh')}" />
           <select id="studio-top-type" class="studio-select">
             <option value="ANIME" ${topType === 'ANIME' ? 'selected' : ''}>${st('topAnime')}</option>
             <option value="MANGA" ${topType === 'MANGA' ? 'selected' : ''}>${st('topManga')}</option>
@@ -974,8 +974,8 @@ export function createStudioController(showToast) {
           <button type="button" class="btn btn-surface btn-sm" data-st-load-top ${topLoading ? 'disabled' : ''}>${topLoading ? st('loadingTop') : st('loadTopBtn')}</button>
         </div>
 
-        <div class="studio-tool-group">
-          <button type="button" class="btn btn-ghost btn-sm" data-st-toggle-rules>⚙️ ${st('rulesBtn')}</button>
+        <div class="studio-tool-group studio-tool-right">
+          <button type="button" class="btn ${showRulesBar ? 'btn-amber' : 'btn-surface'} btn-sm" data-st-toggle-rules>⚙️ ${st('rulesBtn')}</button>
           ${hasAnyRanked ? `<button type="button" class="btn btn-ghost btn-sm" data-st-send-dock>${st('sendAllDock')}</button>` : ''}
           ${totalCount > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-st-tier-clear>${st('clearBtn')}</button>` : ''}
           <button type="button" class="btn btn-amber-solid btn-sm" data-st-tier-export>${st('exportPng')}</button>
@@ -1203,9 +1203,11 @@ export function createStudioController(showToast) {
 
           ${tErr ? `<div class="aff-err" style="margin-bottom:14px;">${esc(tErr)}</div>` : ''}
 
-          <button type="button" class="btn btn-amber-solid btn-lg" data-t-start ${tLoading ? 'disabled' : ''}>
-            ${tLoading ? st('alLoading') : st('tStart')}
-          </button>
+          <div class="match-setup-footer" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-amber-solid btn-lg" data-t-start ${tLoading ? 'disabled' : ''}>
+              ${tLoading ? st('alLoading') : st('tStart')}
+            </button>
+          </div>
         </div>
       `;
     }
@@ -1416,6 +1418,14 @@ export function createStudioController(showToast) {
       }
     }
   }
+
+  document.addEventListener('click', (e) => {
+    if (!searchOpen) return;
+    if (!root?.classList.contains('active') || !e.target.closest('.studio-search-box')) {
+      searchOpen = false;
+      root?.querySelector('.studio-dropdown')?.classList.remove('open');
+    }
+  });
 
   if (root) {
     root.addEventListener('click', (e) => {

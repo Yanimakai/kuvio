@@ -8,9 +8,9 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=16';
-import { getLang } from '../i18n.js?v=16';
-import { getHashParams } from '../router.js?v=16';
+} from '../../data/affinity-engine.js?v=18';
+import { getLang } from '../i18n.js?v=18';
+import { getHashParams } from '../router.js?v=18';
 
 const AFF_STRINGS = {
   fr: {
@@ -236,9 +236,10 @@ function downloadDnaPng(profile, dna) {
   ctx.fillText(arch.name, 68, 198);
 
   // 4 KPI Boxes
+  const loc = getLang() === 'fr' ? 'fr-FR' : 'en-US';
   const kpis = [
-    { l: at('kpiWorks'), v: String(dna.totalWorks) },
-    { l: at('kpiTime'), v: `${dna.totalHours}h` },
+    { l: at('kpiWorks'), v: dna.totalWorks.toLocaleString(loc) },
+    { l: at('kpiTime'), v: `${dna.totalHours.toLocaleString(loc)}h` },
     { l: at('kpiAvg'), v: dna.avgScore ? `${dna.avgScore}/10` : 'N/A' },
     { l: at('kpiUnderground'), v: `${dna.undergroundPct}%` }
   ];
@@ -278,11 +279,15 @@ function downloadDnaPng(profile, dna) {
 
   const pinX = 68 + (1064 * dna.undergroundPct) / 100;
   ctx.beginPath();
-  ctx.arc(pinX, 407, 13, 0, Math.PI * 2);
-  ctx.fillStyle = '#0b0c10';
+  ctx.arc(pinX, 407, 15, 0, Math.PI * 2);
+  ctx.fillStyle = '#f5b841';
   ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(pinX, 407, 11, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#0b0c10';
+  ctx.lineWidth = 3;
   ctx.stroke();
 
   // Bottom Left: Top Genres
@@ -569,6 +574,7 @@ export function createAffinityController(showToast) {
         ? at('sevKind', dna.meanDelta.toFixed(1))
         : at('sevBalanced');
     const maxHist = Math.max(1, ...dna.histogram.map((h) => h.count));
+    const loc = getLang() === 'fr' ? 'fr-FR' : 'en-US';
 
     return `
       <div class="dna-hero">
@@ -586,17 +592,17 @@ export function createAffinityController(showToast) {
       <div class="dna-kpi-grid">
         <div class="dna-kpi">
           <div class="dna-kpi-lbl">${at('kpiWorks')}</div>
-          <div class="dna-kpi-val">${dna.totalWorks}</div>
-          <div class="dna-kpi-sub">${at('ratedSub', dna.ratedCount)}</div>
+          <div class="dna-kpi-val">${dna.totalWorks.toLocaleString(loc)}</div>
+          <div class="dna-kpi-sub">${at('ratedSub', dna.ratedCount.toLocaleString(loc))}</div>
         </div>
         <div class="dna-kpi">
           <div class="dna-kpi-lbl">${at('kpiTime')}</div>
-          <div class="dna-kpi-val">${dna.totalHours}h</div>
+          <div class="dna-kpi-val">${dna.totalHours.toLocaleString(loc)}h</div>
           <div class="dna-kpi-sub">${at('daysLbl', dna.totalDays)}</div>
         </div>
         <div class="dna-kpi">
           <div class="dna-kpi-lbl">${at('kpiAvg')}</div>
-          <div class="dna-kpi-val">${dna.avgScore ? `${dna.avgScore}` : 'N/A'}<span style="font-size:0.95rem;color:var(--text-muted);">/10</span></div>
+          <div class="dna-kpi-val">${dna.avgScore ? `${dna.avgScore}<span style="font-size:0.95rem;color:var(--text-muted);">/10</span>` : 'N/A'}</div>
           <div class="dna-kpi-sub">${sevText}</div>
         </div>
         <div class="dna-kpi">

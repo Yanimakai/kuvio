@@ -1,13 +1,13 @@
 // Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=16';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=16';
-import { initDemoWidget } from './demo-widget.js?v=16';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=16';
-import { createDailyController } from './modules/daily.js?v=17';
-import { createMatchController } from './modules/match.js?v=16';
-import { createAffinityController } from './modules/affinity.js?v=16';
-import { createStudioController } from './modules/studio.js?v=16';
-import { createToolsController } from './modules/tools.js?v=16';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=18';
+import { initLang, setLang, applyTranslations } from './i18n.js?v=18';
+import { initDemoWidget } from './demo-widget.js?v=18';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=18';
+import { createDailyController } from './modules/daily.js?v=18';
+import { createMatchController } from './modules/match.js?v=18';
+import { createAffinityController } from './modules/affinity.js?v=18';
+import { createStudioController } from './modules/studio.js?v=18';
+import { createToolsController } from './modules/tools.js?v=18';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
