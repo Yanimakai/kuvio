@@ -1,9 +1,9 @@
 // Kuvio Studio Web — Where to Continue? (Anime -> Manga / Manhwa / Light Novel Bridge, Phase 3B)
 // Combines 75+ verified spoiler-free season bridges + live AniList GraphQL adaptation lookup for ANY anime.
 
-import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=14';
-import { getLang } from '../i18n.js?v=14';
-import { getHashParams } from '../router.js?v=14';
+import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=15';
+import { getLang } from '../i18n.js?v=15';
+import { getHashParams } from '../router.js?v=15';
 
 const ANILIST_DETAIL_CACHE = new Map();
 
@@ -136,6 +136,35 @@ async function fetchAniListMediaDetail(anilistId) {
     const json = await res.json();
     const m = json?.data?.Media;
     if (!m) return null;
+
+    // Follow SEQUEL chain up to 5 hops (TV/ONA/MOVIE) so Season N only shows Season N+1!
+    const chain = [];
+    const seen = new Set([m.id]);
+    let cur = m;
+    for (let hop = 0; hop < 5; hop++) {
+      const nextEdge = (cur?.relations?.edges || []).find(
+        (e) => e.relationType === 'SEQUEL' && e.node?.type === 'ANIME' && ['TV', 'ONA', 'MOVIE'].includes(e.node?.format) && !seen.has(e.node.id)
+      );
+      if (!nextEdge?.node) break;
+      chain.push(nextEdge.node);
+      seen.add(nextEdge.node.id);
+      if (nextEdge.node.status === 'NOT_YET_RELEASED') break;
+      try {
+        const subRes = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            query: `query ($id: Int) { Media(id: $id, type: ANIME) { relations { edges { relationType node { id type format status seasonYear siteUrl title { english romaji } } } } } }`,
+            variables: { id: nextEdge.node.id }
+          })
+        });
+        if (!subRes.ok) break;
+        const subJson = await subRes.json();
+        cur = subJson?.data?.Media;
+      } catch { break; }
+    }
+    m._sequelChain = chain;
+
     ANILIST_DETAIL_CACHE.set(anilistId, m);
     return m;
   } catch {
@@ -273,12 +302,36 @@ export function createBridgeController(showToast, options = {}) {
     ).slice(0, 8);
   }
 
-  function extractRelationsInfo(det) {
+  function extractRelationsInfo(det, currentSeasonNum = 1) {
     const edges = det?.relations?.edges || [];
-    const sequels = edges.filter((e) => e.relationType === 'SEQUEL' && e.node?.type === 'ANIME').map((e) => e.node);
+    const chain = Array.isArray(det?._sequelChain) ? det._sequelChain : [];
     const sources = edges.filter((e) => e.relationType === 'SOURCE' && e.node?.type === 'MANGA').map((e) => e.node);
     const adaptations = edges.filter((e) => e.relationType === 'ADAPTATION' && e.node?.type === 'MANGA').map((e) => e.node);
-    return { sequels, sourceNode: sources[0] || adaptations[0] || null };
+
+    const parseSeasonFromTitle = (node) => {
+      const t = `${node?.title?.english || ''} ${node?.title?.romaji || ''}`;
+      const m = t.match(/\b(?:season|cour)\s*(\d+)\b/i) || t.match(/\b(\d+)(?:nd|rd|th)\s*season\b/i);
+      return m ? Number(m[1]) : null;
+    };
+
+    let nextSequel = null;
+    if (chain.length) {
+      const byExplicit = chain.find((n) => {
+        const sNum = parseSeasonFromTitle(n);
+        return sNum !== null && sNum === currentSeasonNum + 1;
+      });
+      if (byExplicit) {
+        nextSequel = byExplicit;
+      } else {
+        const candidate = chain[currentSeasonNum - 1] || null;
+        if (candidate) {
+          const sNum = parseSeasonFromTitle(candidate);
+          if (sNum === null || sNum > currentSeasonNum) nextSequel = candidate;
+        }
+      }
+    }
+
+    return { nextSequel, sourceNode: sources[0] || adaptations[0] || null };
   }
 
   function buildCopyAnswer() {
@@ -303,8 +356,7 @@ export function createBridgeController(showToast, options = {}) {
       const seasonKeys = Object.keys(selectedCurated.seasons).map(Number).sort((a, b) => a - b);
       const data = selectedCurated.seasons[selectedSeason] || selectedCurated.seasons[seasonKeys[0]];
       const cover = liveDetail?.coverImage?.extraLarge || liveDetail?.coverImage?.large || '';
-      const { sequels, sourceNode } = extractRelationsInfo(liveDetail);
-      const latestSequel = sequels[sequels.length - 1] || null;
+      const { nextSequel: latestSequel, sourceNode } = extractRelationsInfo(liveDetail, selectedSeason);
       const noteText = selectedCurated.note?.[lang] || selectedCurated.note?.en || '';
 
       return `
@@ -382,8 +434,7 @@ export function createBridgeController(showToast, options = {}) {
       const m = liveDetail || selectedLiveMedia;
       const title = m.title?.english || m.title?.romaji || 'Anime';
       const cover = m.coverImage?.extraLarge || m.coverImage?.large || '';
-      const { sequels, sourceNode } = extractRelationsInfo(liveDetail);
-      const latestSequel = sequels[sequels.length - 1] || null;
+      const { nextSequel: latestSequel, sourceNode } = extractRelationsInfo(liveDetail, 1);
       const isOriginal = m.source === 'ORIGINAL';
 
       return `

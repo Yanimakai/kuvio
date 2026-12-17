@@ -938,8 +938,26 @@
 .loldle-head,
 .loldle-row {
   display: grid;
-  grid-template-columns: 1.5fr 0.75fr 0.85fr 0.85fr 1.1fr 0.72fr 1.35fr;
+  grid-template-columns: 1.55fr 0.8fr 0.78fr 0.72fr 0.95fr 0.85fr 0.72fr;
   gap: 8px;
+}
+
+.loldle-head.cols-7,
+.loldle-row.cols-7 {
+  grid-template-columns: 1.55fr 0.82fr 0.78fr 0.68fr 0.95fr 0.85fr 0.72fr;
+}
+
+.hair-cell {
+  flex-direction: row !important;
+  gap: 6px !important;
+}
+
+.hair-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
 }
 
 .loldle-head span {

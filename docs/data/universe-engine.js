@@ -2,7 +2,7 @@
 // Each day picks a curated Anime or Manga/Manhwa universe (or one from the player's own AniList!)
 // and fetches its top 25 characters with live metadata (Role, Gender, Age, Popularity, Redacted Bio, HD Portrait).
 
-import { redactSynopsis } from './pool-engine.js?v=14';
+import { redactSynopsis } from './pool-engine.js?v=15';
 
 export const UNIVERSES_CATALOG = {
   anime: [
@@ -61,7 +61,7 @@ export const UNIVERSES_CATALOG = {
   ]
 };
 
-const CACHE_PREFIX = 'kuvio_universe_chars_v1_';
+const CACHE_PREFIX = 'kuvio_universe_chars_v2_';
 const memoryCache = new Map();
 
 function parseNumericAge(ageStr) {
@@ -70,6 +70,72 @@ function parseNumericAge(ageStr) {
   if (!m) return null;
   const n = Number(m[0]);
   return n > 0 && n < 10000 ? n : null;
+}
+
+function parseHeightCm(raw) {
+  if (!raw) return null;
+  const clean = String(raw).replace(/[~*_]/g, '');
+  // Explicit cm (e.g. "Height: 175 cm", "180cm")
+  const cmMatch = clean.match(/height\s*:[^\n]{0,28}?(\d{2,3})\s*cm/i) || clean.match(/\b(\d{3})\s*cm\b/i);
+  if (cmMatch) {
+    const v = Number(cmMatch[1]);
+    if (v >= 50 && v <= 400) return v;
+  }
+  // Meters (e.g. "Height: 1.75 m")
+  const mMatch = clean.match(/height\s*:[^\n]{0,20}?(\d\.\d{2})\s*m\b/i);
+  if (mMatch) {
+    const v = Math.round(Number(mMatch[1]) * 100);
+    if (v >= 50 && v <= 400) return v;
+  }
+  // Feet/inches (e.g. "5'9\"")
+  const ftMatch = clean.match(/height\s*:[^\n]{0,20}?(\d)'\s*(\d{1,2})/i);
+  if (ftMatch) {
+    const v = Math.round(Number(ftMatch[1]) * 30.48 + Number(ftMatch[2]) * 2.54);
+    if (v >= 50 && v <= 400) return v;
+  }
+  return null;
+}
+
+const HAIR_MAP = [
+  { key: 'black', rx: /\b(black|raven|jet[- ]black|ebony|dark[- ]black)\b/i },
+  { key: 'blonde', rx: /\b(blond|blonde|golden|yellow|strawberry[- ]blond)\b/i },
+  { key: 'brown', rx: /\b(brown|brunette|chestnut|auburn|hazel|dark[- ]brown|light[- ]brown)\b/i },
+  { key: 'white', rx: /\b(white|silver|platinum|snow[- ]white|albino)\b/i },
+  { key: 'red', rx: /\b(red|crimson|scarlet|maroon|ginger|burgundy)\b/i },
+  { key: 'blue', rx: /\b(blue|navy|cyan|teal|aqua|turquoise|azure|indigo)\b/i },
+  { key: 'green', rx: /\b(green|emerald|olive|mint|lime)\b/i },
+  { key: 'pink', rx: /\b(pink|magenta|rose|peach)\b/i },
+  { key: 'purple', rx: /\b(purple|violet|lavender|lilac)\b/i },
+  { key: 'orange', rx: /\b(orange|amber|copper)\b/i },
+  { key: 'grey', rx: /\b(grey|gray|ash)\b/i },
+  { key: 'bald', rx: /\b(bald|shaved head)\b/i }
+];
+
+function parseHairColor(raw) {
+  if (!raw) return null;
+  const clean = String(raw).replace(/~!([\s\S]*?)!~/g, '').replace(/[*_]/g, '');
+  // 1) Explicit header line: "Hair color: Blonde" or "Hair: Black"
+  const hdr = clean.match(/hair(?:\s*color)?\s*:\s*([^\n.;,]{2,32})/i);
+  if (hdr) {
+    for (const h of HAIR_MAP) {
+      if (h.rx.test(hdr[1])) return h.key;
+    }
+  }
+  // 2) Prose phrase: "short spiky black hair", "long blonde hair", "silver-haired", "bald"
+  const phrase = clean.match(/\b([a-z-]+(?:\s+[a-z-]+){0,2})\s+hair\b/gi) || [];
+  for (const p of phrase) {
+    for (const h of HAIR_MAP) {
+      if (h.rx.test(p)) return h.key;
+    }
+  }
+  const hyphen = clean.match(/\b([a-z]+)-haired\b/i);
+  if (hyphen) {
+    for (const h of HAIR_MAP) {
+      if (h.rx.test(hyphen[1])) return h.key;
+    }
+  }
+  if (/\b(?:is\s+bald|bald\s+(?:man|head|monk))\b/i.test(clean)) return 'bald';
+  return null;
 }
 
 function cleanAniListBio(raw, charName, workTitle) {
@@ -162,6 +228,8 @@ export async function fetchUniverseCharacters(universe) {
       gender: n.gender || 'Unknown',
       age: parseNumericAge(n.age),
       ageRaw: n.age || '?',
+      hairColor: parseHairColor(n.description),
+      heightCm: parseHeightCm(n.description),
       birthMonth: n.dateOfBirth?.month || null,
       bloodType: n.bloodType || '?',
       favourites: Number(n.favourites) || 0,

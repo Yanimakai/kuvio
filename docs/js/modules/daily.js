@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=14';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=15';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=14';
+} from '../../data/universe-engine.js?v=15';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,35 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=14';
-import { getLang } from '../i18n.js?v=14';
+} from '../../data/pool-engine.js?v=15';
+import { getLang } from '../i18n.js?v=15';
+
+const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
+
+const HAIR_META = {
+  black: { hex: '#1c1f26', fr: 'Noir', en: 'Black' },
+  blonde: { hex: '#facc15', fr: 'Blond', en: 'Blonde' },
+  brown: { hex: '#8b5a2b', fr: 'Brun', en: 'Brown' },
+  white: { hex: '#e5e7eb', fr: 'Blanc', en: 'White' },
+  red: { hex: '#dc2626', fr: 'Rouge', en: 'Red' },
+  blue: { hex: '#3b82f6', fr: 'Bleu', en: 'Blue' },
+  green: { hex: '#22c55e', fr: 'Vert', en: 'Green' },
+  pink: { hex: '#f472b6', fr: 'Rose', en: 'Pink' },
+  purple: { hex: '#a855f7', fr: 'Violet', en: 'Purple' },
+  orange: { hex: '#f97316', fr: 'Orange', en: 'Orange' },
+  grey: { hex: '#9ca3af', fr: 'Gris', en: 'Grey' },
+  bald: { hex: '#d6b49c', fr: 'Chauve', en: 'Bald' }
+};
+
+const CLOSE_HAIR_PAIRS = new Set([
+  'black:brown', 'black:grey', 'blonde:orange', 'blonde:white', 'white:grey',
+  'red:orange', 'red:pink', 'red:brown', 'blue:green', 'blue:purple', 'pink:purple'
+]);
+
+function areHairColorsClose(a, b) {
+  if (!a || !b || a === b) return false;
+  return CLOSE_HAIR_PAIRS.has(`${a}:${b}`) || CLOSE_HAIR_PAIRS.has(`${b}:${a}`);
+}
 
 const DAILY_EPOCH = Date.UTC(2026, 11, 1);
 const SAVE_PREFIX = 'kuvio_daily_state_v6_';
@@ -69,7 +96,8 @@ const DTEXT = {
     colRole: 'Rôle',
     colGender: 'Genre',
     colAge: 'Âge',
-    colBirth: 'Naissance',
+    colHair: 'Cheveux',
+    colHeight: 'Taille',
     colRank: 'Rang Fans',
     colYear: 'Année',
     roleMain: 'Principal',
@@ -90,6 +118,9 @@ const DTEXT = {
     uniToday: 'Univers du jour',
     uniPick: 'Univers :',
     uniDailyLocked: '🔒 Univers fixé du jour',
+    uniDailyReroll: '🎲 Reroll (+1 essai)',
+    uniRerollBadge: (n) => `🎲 ${n} reroll${n > 1 ? 's' : ''} (+${n})`,
+    inTriesWithReroll: (tot, r) => `En ${tot} essais (dont ${r} reroll${r > 1 ? 's' : ''})`,
     uniGoEndless: '♾️ Choisir un autre univers',
     uniLoading: 'Chargement des 25 personnages depuis AniList...',
     uniErr: 'Impossible de charger les personnages de cet univers pour le moment.',
@@ -178,7 +209,8 @@ const DTEXT = {
     colRole: 'Role',
     colGender: 'Gender',
     colAge: 'Age',
-    colBirth: 'Birth Month',
+    colHair: 'Hair',
+    colHeight: 'Height',
     colRank: 'Fan Rank',
     colYear: 'Year',
     roleMain: 'Main',
@@ -199,6 +231,9 @@ const DTEXT = {
     uniToday: 'Today\'s Universe',
     uniPick: 'Universe:',
     uniDailyLocked: '🔒 Daily universe locked',
+    uniDailyReroll: '🎲 Reroll (+1 try)',
+    uniRerollBadge: (n) => `🎲 ${n} reroll${n > 1 ? 's' : ''} (+${n})`,
+    inTriesWithReroll: (tot, r) => `In ${tot} guesses (incl. ${r} reroll${r > 1 ? 's' : ''})`,
     uniGoEndless: '♾️ Pick another universe',
     uniLoading: 'Loading top 25 characters from AniList...',
     uniErr: 'Could not load characters for this universe right now.',
@@ -347,13 +382,20 @@ function evaluateUniverseCharGuess(guess, target) {
     ageArrow = diff === 0 ? '' : diff > 0 ? '▲' : '▼';
   }
 
-  let birthState = 'wrong';
-  let birthArrow = '';
-  if (guess.birthMonth === null && target.birthMonth === null) birthState = 'exact';
-  else if (guess.birthMonth !== null && target.birthMonth !== null) {
-    const diff = target.birthMonth - guess.birthMonth;
-    birthState = diff === 0 ? 'exact' : Math.abs(diff) <= 2 ? 'close' : 'wrong';
-    birthArrow = diff === 0 ? '' : diff > 0 ? '▲' : '▼';
+  let hairState = 'wrong';
+  if (!guess.hairColor && !target.hairColor) hairState = 'exact';
+  else if (guess.hairColor && target.hairColor) {
+    if (guess.hairColor === target.hairColor) hairState = 'exact';
+    else if (areHairColorsClose(guess.hairColor, target.hairColor)) hairState = 'close';
+  }
+
+  let heightState = 'wrong';
+  let heightArrow = '';
+  if (guess.heightCm === null && target.heightCm === null) heightState = 'exact';
+  else if (guess.heightCm !== null && target.heightCm !== null) {
+    const diff = target.heightCm - guess.heightCm;
+    heightState = diff === 0 ? 'exact' : Math.abs(diff) <= 8 ? 'close' : 'wrong';
+    heightArrow = diff === 0 ? '' : diff > 0 ? '▲' : '▼';
   }
 
   const rankDiff = guess.rank - target.rank;
@@ -364,7 +406,8 @@ function evaluateUniverseCharGuess(guess, target) {
     role: { state: roleState },
     gender: { state: genderState },
     age: { state: ageState, arrow: ageArrow },
-    birth: { state: birthState, arrow: birthArrow },
+    hair: { state: hairState },
+    height: { state: heightState, arrow: heightArrow },
     rank: { state: rankState, arrow: rankArrow }
   };
 }
@@ -473,12 +516,36 @@ export function createDailyController(showToast) {
     return UNIVERSES_CATALOG[pack === 'manga' ? 'manga' : 'anime'];
   }
 
+  function getDailyRerollState() {
+    const { key } = getUtcDateInfo();
+    try {
+      const raw = localStorage.getItem(`${REROLL_PREFIX}${pack}_${key}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.count === 'number') return parsed;
+      }
+    } catch {}
+    return { count: 0, universeId: null };
+  }
+
+  function saveDailyRerollState(obj) {
+    const { key } = getUtcDateInfo();
+    try { localStorage.setItem(`${REROLL_PREFIX}${pack}_${key}`, JSON.stringify(obj)); } catch {}
+  }
+
   function getSelectedUniverse() {
     const list = getUniverseListForPack();
     if (!list.length) return null;
     if (runType === 'practice' && customUniverseId) {
       const found = list.find((u) => String(u.anilistId) === String(customUniverseId));
       if (found) return found;
+    }
+    if (runType === 'daily') {
+      const rr = getDailyRerollState();
+      if (rr.universeId) {
+        const found = list.find((u) => String(u.anilistId) === String(rr.universeId));
+        if (found) return found;
+      }
     }
     const { key } = getUtcDateInfo();
     const idx = hashSeed(`kuvio:universe:v6:${pack}:${key}`) % list.length;
@@ -873,12 +940,15 @@ export function createDailyController(showToast) {
       return `Kuvio Higher or Lower (${packName})\nStreak: ${st.streak} (Best: ${st.best})\n${url}`;
     }
     if (mode === 'universe') {
+      const rrCount = runType === 'daily' ? getDailyRerollState().count : 0;
+      const totalTries = sess.guesses.length + rrCount;
       const rows = [...sess.guesses].reverse().map((g) => {
         const ev = evaluateUniverseCharGuess(g, sess.target);
         const sq = (s) => (s === 'exact' ? '🟩' : s === 'close' ? '🟧' : '🟥');
-        return [ev.role.state, ev.gender.state, ev.age.state, ev.birth.state, ev.rank.state].map(sq).join('');
+        return [ev.role.state, ev.gender.state, ev.age.state, ev.hair.state, ev.height.state, ev.rank.state].map(sq).join('');
       });
-      return `Kuvio Daily Character #${dayNum} (${activeUniverseData?.title || ''})\n${sess.won ? `${sess.guesses.length} tries` : '🏳️'}\n${rows.join('\n')}\n${url}`;
+      const tryStr = rrCount > 0 ? `${totalTries} tries (${rrCount} reroll)` : `${totalTries} tries`;
+      return `Kuvio Daily Character #${dayNum} (${activeUniverseData?.title || ''})\n${sess.won ? tryStr : '🏳️'}\n${rows.join('\n')}\n${url}`;
     }
     const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
     return `Kuvio Tile Cover #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} tries ${bar}` : '🏳️'}\n${url}`;
@@ -979,13 +1049,17 @@ export function createDailyController(showToast) {
     const meta = isChar ? sess.target.work : `${sess.target.year} · ${sess.target.creator} · ⭐ ${sess.target.score.toFixed(1)}`;
     const thumb = isChar ? renderCharThumb(sess.target, 'daily-victory-cover') : renderWorkThumb(sess.target, 'daily-victory-cover');
 
+    const rrCount = isChar && runType === 'daily' ? getDailyRerollState().count : 0;
+    const totalTries = sess.guesses.length + rrCount;
+    const wonTriesLabel = rrCount > 0 ? dt('inTriesWithReroll', totalTries, rrCount) : dt('inTries', totalTries);
+
     return `
       <div class="daily-victory ${sess.gaveUp ? 'gave-up' : ''}">
         ${thumb}
         <div>
           <h2>${sess.won ? dt('wonTitle') : dt('gaveUpTitle')} ${title}</h2>
           <p class="daily-victory-sub">
-            ${sess.won ? dt('inTries', sess.guesses.length) + ' · ' : ''}${meta}
+            ${sess.won ? wonTriesLabel + ' · ' : ''}${meta}
             ${runType === 'daily' ? ` · ${dt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdownToMidnightUtc()}</strong>` : ''}
           </p>
           <div class="daily-victory-actions">
@@ -1011,9 +1085,10 @@ export function createDailyController(showToast) {
       return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${universeError || dt('uniErr')}</p></div>`;
     }
 
+    const rrState = runType === 'daily' ? getDailyRerollState() : { count: 0 };
     const tries = sess.guesses.length;
     const finished = sess.won || sess.gaveUp;
-    const months = getLang() === 'fr' ? MONTHS_FR : MONTHS_EN;
+    const lang = getLang();
     const c1U = tries >= 2 || finished, c2U = tries >= 4 || finished, c3U = tries >= 6 || finished;
     const c1R = Boolean(sess.revealedClues.c1) || finished, c2R = Boolean(sess.revealedClues.c2) || finished, c3R = Boolean(sess.revealedClues.c3) || finished;
     const opts = !finished ? getFilteredOptions(sess) : [];
@@ -1023,15 +1098,16 @@ export function createDailyController(showToast) {
         <div class="universe-banner-left">
           ${activeUniverseData.coverUrl ? `<div class="universe-cover"><img src="${activeUniverseData.coverUrl}" alt="" /></div>` : ''}
           <div>
-            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--amber-300);font-weight:700;">${runType === 'daily' && !customUniverseId ? dt('uniToday') : dt('uniPick')}</div>
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--amber-300);font-weight:700;">${runType === 'daily' ? dt('uniToday') : dt('uniPick')}</div>
             <div style="font-family:var(--font-display);font-size:1.22rem;font-weight:800;">${activeUniverseData.title}</div>
-            <div style="font-size:0.78rem;color:var(--text-secondary);">${activeUniverseData.characters.length} ${getLang() === 'fr' ? 'personnages dans ce pool' : 'characters in this pool'}</div>
+            <div style="font-size:0.78rem;color:var(--text-secondary);">${activeUniverseData.characters.length} ${lang === 'fr' ? 'personnages dans ce pool' : 'characters in this pool'}</div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
           ${
             runType === 'daily'
-              ? `<span class="badge badge-amber">${dt('uniDailyLocked')}</span>
+              ? `${rrState.count > 0 ? `<span class="badge badge-amber">${dt('uniRerollBadge', rrState.count)}</span>` : `<span class="badge badge-amber">${dt('uniDailyLocked')}</span>`}
+                 ${!finished && list.length > 1 ? `<button type="button" class="btn btn-surface btn-sm" data-uni-daily-reroll>${dt('uniDailyReroll')}</button>` : ''}
                  <button type="button" class="btn btn-ghost btn-sm" data-daily-run="practice">${dt('uniGoEndless')}</button>`
               : `<select id="universe-select" class="universe-select" aria-label="Choose universe">
                    ${list.map((u) => `<option value="${u.anilistId}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${u.title}</option>`).join('')}
@@ -1064,20 +1140,23 @@ export function createDailyController(showToast) {
 
       ${sess.guesses.length > 0 ? `
         <div class="loldle-scroll"><div class="loldle-grid">
-          <div class="loldle-head cols-6">
-            <span>${dt('colChar')}</span><span>${dt('colRole')}</span><span>${dt('colGender')}</span><span>${dt('colAge')}</span><span>${dt('colBirth')}</span><span>${dt('colRank')}</span>
+          <div class="loldle-head cols-7">
+            <span>${dt('colChar')}</span><span>${dt('colRole')}</span><span>${dt('colGender')}</span><span>${dt('colAge')}</span><span>${dt('colHair')}</span><span>${dt('colHeight')}</span><span>${dt('colRank')}</span>
           </div>
           ${sess.guesses.map((g, idx) => {
             const ev = evaluateUniverseCharGuess(g, sess.target);
             const roleLbl = g.role === 'MAIN' ? dt('roleMain') : dt('roleSupp');
-            const birthLbl = g.birthMonth ? months[g.birthMonth] : '?';
+            const hm = g.hairColor ? HAIR_META[g.hairColor] : null;
+            const hairHtml = hm ? `<span class="hair-swatch" style="background:${hm.hex};"></span><span>${hm[lang] || hm.en}</span>` : '<span>?</span>';
+            const heightLbl = g.heightCm !== null && g.heightCm !== undefined ? `${g.heightCm} cm` : '?';
             return `
-              <div class="loldle-row cols-6 ${idx === 0 && g.id === sess.lastAddedId ? 'is-new' : ''}">
+              <div class="loldle-row cols-7 ${idx === 0 && g.id === sess.lastAddedId ? 'is-new' : ''}">
                 <div class="loldle-cell work-cell">${renderCharThumb(g, 'loldle-work-thumb')}<span>${g.name}</span></div>
                 <div class="loldle-cell ${ev.role.state}"><span>${roleLbl}</span></div>
                 <div class="loldle-cell ${ev.gender.state}"><span>${g.gender}</span></div>
                 <div class="loldle-cell ${ev.age.state}"><span>${g.age !== null ? g.age : '?'}</span>${ev.age.arrow ? `<span class="loldle-arrow">${ev.age.arrow}</span>` : ''}</div>
-                <div class="loldle-cell ${ev.birth.state}"><span>${birthLbl}</span>${ev.birth.arrow ? `<span class="loldle-arrow">${ev.birth.arrow}</span>` : ''}</div>
+                <div class="loldle-cell ${ev.hair.state} hair-cell">${hairHtml}</div>
+                <div class="loldle-cell ${ev.height.state}"><span>${heightLbl}</span>${ev.height.arrow ? `<span class="loldle-arrow">${ev.height.arrow}</span>` : ''}</div>
                 <div class="loldle-cell ${ev.rank.state}"><span>#${g.rank}</span>${ev.rank.arrow ? `<span class="loldle-arrow">${ev.rank.arrow}</span>` : ''}</div>
               </div>`;
           }).join('')}
@@ -1592,6 +1671,21 @@ export function createDailyController(showToast) {
         hlState = null; tlState = null; ngState = null;
         render();
         hydrateActiveView();
+        return;
+      }
+
+      if (e.target.closest('[data-uni-daily-reroll]')) {
+        const list = getUniverseListForPack();
+        const curSess = loadOrCreateSession();
+        if (runType === 'daily' && list.length > 1 && !(curSess?.won || curSess?.gaveUp)) {
+          const curId = activeUniverseData?.anilistId;
+          const others = list.filter((u) => String(u.anilistId) !== String(curId));
+          const pick = others[Math.floor(Math.random() * others.length)] || list[0];
+          const prev = getDailyRerollState();
+          saveDailyRerollState({ count: prev.count + 1, universeId: pick.anilistId });
+          searchQuery = '';
+          ensureActiveUniverse().then(render);
+        }
         return;
       }
 
