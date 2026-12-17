@@ -1,12 +1,12 @@
 // Kuvio Studio Web — Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=20';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=20';
-import { getLang } from '../i18n.js?v=20';
-import { getHashParams } from '../router.js?v=20';
-import { createRouletteController } from './roulette-view.js?v=20';
-import { onExtensionStatusChange } from '../ext-bridge.js?v=20';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=21';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=21';
+import { getLang } from '../i18n.js?v=21';
+import { getHashParams } from '../router.js?v=21';
+import { createRouletteController } from './roulette-view.js?v=21';
+import { onExtensionStatusChange } from '../ext-bridge.js?v=21';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',

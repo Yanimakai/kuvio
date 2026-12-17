@@ -2,10 +2,10 @@
 // Picks 1 anime/manga from your AniList (PLANNING, CURRENT, PAUSED, COMPLETED or ALL),
 // Kuvio extension, or Kuvio catalog using a horizontal reel with length, genre (AND/OR) & veto.
 
-import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=20';
-import { getMasterPool } from '../../data/pool-engine.js?v=20';
-import { getLang } from '../i18n.js?v=20';
-import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=20';
+import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=21';
+import { getMasterPool } from '../../data/pool-engine.js?v=21';
+import { getLang } from '../i18n.js?v=21';
+import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=21';
 
 const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',
@@ -133,6 +133,7 @@ export function createRouletteController(showToast) {
   let winner = null;
   let reelItems = [];
   let spinTimer = null;
+  let spinRaf = null;
 
   function getBasePool() {
     if (source === 'anilist') {
@@ -264,40 +265,84 @@ export function createRouletteController(showToast) {
     }
 
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    const TOTAL_SLOTS = 46;
-    const WIN_INDEX = 36;
+    const TOTAL_SLOTS = 54;
+    const WIN_INDEX = 42;
     reelItems = Array.from({ length: TOTAL_SLOTS }, (_, idx) => {
       if (idx === WIN_INDEX) return picked;
-      return pool[Math.floor(Math.random() * pool.length)];
+      let candidate = pool[Math.floor(Math.random() * pool.length)];
+      if (pool.length > 1 && idx > 0 && candidate.id === reelItems?.[idx - 1]?.id) {
+        candidate = pool[(pool.indexOf(candidate) + 1) % pool.length];
+      }
+      return candidate;
     });
 
     spinning = true;
     winner = null;
     render();
 
+    if (spinRaf) cancelAnimationFrame(spinRaf);
+    clearTimeout(spinTimer);
+
     requestAnimationFrame(() => {
       const viewport = hostEl?.querySelector('.rl-viewport');
       const strip = hostEl?.querySelector('.rl-strip');
+      const ticker = hostEl?.querySelector('.rl-ticker-title');
+      const needle = hostEl?.querySelector('.rl-needle');
       if (!viewport || !strip) return;
+
+      const cards = Array.from(strip.querySelectorAll('.rl-card'));
       const cardW = 126;
       const gap = 12;
       const step = cardW + gap;
-      const jitter = Math.round((Math.random() - 0.5) * 42);
-      const targetX = WIN_INDEX * step + cardW / 2 - viewport.clientWidth / 2 + jitter;
+      const halfView = viewport.clientWidth / 2;
+      const jitter = Math.round((Math.random() - 0.5) * 34);
+      const targetX = Math.max(0, WIN_INDEX * step + cardW / 2 - halfView + jitter);
 
-      strip.style.transition = 'none';
-      strip.style.transform = 'translate3d(0px, 0, 0)';
-      void strip.offsetWidth;
-      strip.style.transition = 'transform 3.9s cubic-bezier(0.08, 0.86, 0.14, 1)';
-      strip.style.transform = `translate3d(${-Math.max(0, targetX)}px, 0, 0)`;
+      const duration = 3700;
+      const startTime = performance.now();
+      let lastIdx = -1;
 
-      clearTimeout(spinTimer);
-      spinTimer = setTimeout(() => {
-        spinning = false;
-        winner = picked;
-        render();
-        showToast(`🏆 ${picked.title}`);
-      }, 4050);
+      const frame = (now) => {
+        if (!spinning || !strip.isConnected) return;
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / duration);
+        // Smooth quartic ease-out: fast blur-speed start, dramatic slow-down at the end
+        const eased = 1 - Math.pow(1 - p, 4);
+        const curX = targetX * eased;
+        strip.style.transform = `translate3d(${-curX.toFixed(1)}px, 0, 0)`;
+
+        const centerIdx = Math.max(0, Math.min(reelItems.length - 1, Math.floor((curX + halfView) / step)));
+        if (centerIdx !== lastIdx) {
+          if (lastIdx >= 0 && cards[lastIdx]) cards[lastIdx].classList.remove('passing');
+          if (cards[centerIdx]) cards[centerIdx].classList.add('passing');
+          if (ticker && reelItems[centerIdx]) ticker.textContent = reelItems[centerIdx].title;
+          if (needle) {
+            needle.classList.remove('tick');
+            void needle.offsetWidth;
+            needle.classList.add('tick');
+          }
+          lastIdx = centerIdx;
+        }
+
+        if (p < 1) {
+          spinRaf = requestAnimationFrame(frame);
+        } else {
+          spinRaf = null;
+          if (cards[WIN_INDEX]) {
+            cards.forEach((c) => c.classList.remove('passing'));
+            cards[WIN_INDEX].classList.add('landed');
+          }
+          if (ticker) ticker.textContent = `🏆 ${picked.title}`;
+          spinTimer = setTimeout(() => {
+            spinning = false;
+            winner = picked;
+            render();
+            showToast(`🏆 ${picked.title}`);
+          }, 520);
+        }
+      };
+
+      spinRaf = requestAnimationFrame(frame);
     });
   }
 
@@ -397,6 +442,10 @@ export function createRouletteController(showToast) {
                 </div>
               `).join('')}
             </div>
+          </div>
+          <div class="rl-ticker">
+            <span class="rl-ticker-dot" aria-hidden="true"></span>
+            <span class="rl-ticker-title">${esc(reelItems[0]?.title || '')}</span>
           </div>
         ` : ''}
 

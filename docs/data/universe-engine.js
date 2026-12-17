@@ -2,8 +2,8 @@
 // Each day picks a curated Anime or Manga/Manhwa universe (or one from the player's own AniList!)
 // and fetches its top 25 characters with live metadata (Role, Gender, Age, Popularity, Redacted Bio, HD Portrait).
 
-import { redactSynopsis } from './pool-engine.js?v=20';
-import { lookupCuratedHairColor } from './char-traits.js?v=20';
+import { redactSynopsis } from './pool-engine.js?v=21';
+import { lookupCuratedHairColor } from './char-traits.js?v=21';
 
 export const UNIVERSES_CATALOG = {
   anime: [
