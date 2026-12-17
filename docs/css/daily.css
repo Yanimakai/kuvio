@@ -960,6 +960,12 @@
   flex-shrink: 0;
 }
 
+.loldle-cell.unknown {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: var(--text-muted);
+}
+
 .loldle-head span {
   font-size: 0.73rem;
   font-weight: 700;

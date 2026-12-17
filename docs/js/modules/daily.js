@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=15';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=16';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=15';
+} from '../../data/universe-engine.js?v=16';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,8 +21,8 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=15';
-import { getLang } from '../i18n.js?v=15';
+} from '../../data/pool-engine.js?v=16';
+import { getLang } from '../i18n.js?v=16';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 
@@ -98,6 +98,7 @@ const DTEXT = {
     colAge: 'Âge',
     colHair: 'Cheveux',
     colHeight: 'Taille',
+    colApps: 'Apparitions',
     colRank: 'Rang Fans',
     colYear: 'Année',
     roleMain: 'Principal',
@@ -211,6 +212,7 @@ const DTEXT = {
     colAge: 'Age',
     colHair: 'Hair',
     colHeight: 'Height',
+    colApps: 'Appearances',
     colRank: 'Fan Rank',
     colYear: 'Year',
     roleMain: 'Main',
@@ -371,32 +373,38 @@ function saveBestScore(key, score) {
 
 function evaluateUniverseCharGuess(guess, target) {
   const roleState = guess.role === target.role ? 'exact' : 'wrong';
-  const genderState = guess.gender === target.gender ? 'exact' : 'wrong';
+  const gKnown = guess.gender && guess.gender !== 'Unknown';
+  const tKnown = target.gender && target.gender !== 'Unknown';
+  const genderState = !gKnown || !tKnown ? 'unknown' : guess.gender === target.gender ? 'exact' : 'wrong';
 
-  let ageState = 'wrong';
+  let ageState = 'unknown';
   let ageArrow = '';
-  if (guess.age === null && target.age === null) ageState = 'exact';
-  else if (guess.age !== null && target.age !== null) {
+  if (guess.age !== null && target.age !== null) {
     const diff = target.age - guess.age;
     ageState = diff === 0 ? 'exact' : Math.abs(diff) <= 3 ? 'close' : 'wrong';
     ageArrow = diff === 0 ? '' : diff > 0 ? '▲' : '▼';
   }
 
-  let hairState = 'wrong';
-  if (!guess.hairColor && !target.hairColor) hairState = 'exact';
-  else if (guess.hairColor && target.hairColor) {
+  let hairState = 'unknown';
+  if (guess.hairColor && target.hairColor) {
     if (guess.hairColor === target.hairColor) hairState = 'exact';
     else if (areHairColorsClose(guess.hairColor, target.hairColor)) hairState = 'close';
+    else hairState = 'wrong';
   }
 
-  let heightState = 'wrong';
+  let heightState = 'unknown';
   let heightArrow = '';
-  if (guess.heightCm === null && target.heightCm === null) heightState = 'exact';
-  else if (guess.heightCm !== null && target.heightCm !== null) {
+  if (guess.heightCm !== null && guess.heightCm !== undefined && target.heightCm !== null && target.heightCm !== undefined) {
     const diff = target.heightCm - guess.heightCm;
     heightState = diff === 0 ? 'exact' : Math.abs(diff) <= 8 ? 'close' : 'wrong';
     heightArrow = diff === 0 ? '' : diff > 0 ? '▲' : '▼';
   }
+
+  const gApps = Number(guess.appearances) || 1;
+  const tApps = Number(target.appearances) || 1;
+  const appsDiff = tApps - gApps;
+  const appsState = appsDiff === 0 ? 'exact' : Math.abs(appsDiff) <= 2 ? 'close' : 'wrong';
+  const appsArrow = appsDiff === 0 ? '' : appsDiff > 0 ? '▲' : '▼';
 
   const rankDiff = guess.rank - target.rank;
   const rankState = rankDiff === 0 ? 'exact' : Math.abs(rankDiff) <= 3 ? 'close' : 'wrong';
@@ -408,6 +416,7 @@ function evaluateUniverseCharGuess(guess, target) {
     age: { state: ageState, arrow: ageArrow },
     hair: { state: hairState },
     height: { state: heightState, arrow: heightArrow },
+    apps: { state: appsState, arrow: appsArrow },
     rank: { state: rankState, arrow: rankArrow }
   };
 }
@@ -1138,10 +1147,39 @@ export function createDailyController(showToast) {
 
       ${!finished ? renderSearchBox(opts, true) : ''}
 
-      ${sess.guesses.length > 0 ? `
+      ${sess.guesses.length > 0 ? (() => {
+        const chars = activeUniverseData.characters || [];
+        const hairKnownCount = chars.filter((c) => Boolean(c.hairColor)).length;
+        const heightKnownCount = chars.filter((c) => c.heightCm !== null && c.heightCm !== undefined).length;
+        const ageKnownCount = chars.filter((c) => c.age !== null && c.age !== undefined).length;
+        const showHair = hairKnownCount >= Math.ceil(chars.length * 0.45);
+        const showHeight = heightKnownCount >= Math.ceil(chars.length * 0.55);
+        const showAge = ageKnownCount >= Math.ceil(chars.length * 0.35);
+
+        const formatGender = (g) => {
+          if (lang !== 'fr') return g === 'Unknown' ? '?' : g;
+          if (g === 'Male') return 'Homme';
+          if (g === 'Female') return 'Femme';
+          if (g === 'Non-binary') return 'Non-binaire';
+          return '?';
+        };
+
+        const cols = [
+          { label: dt('colChar'), fr: '1.6fr' },
+          { label: dt('colRole'), fr: '0.82fr' },
+          { label: dt('colGender'), fr: '0.78fr' },
+          ...(showAge ? [{ label: dt('colAge'), fr: '0.7fr' }] : []),
+          ...(showHair ? [{ label: dt('colHair'), fr: '0.96fr' }] : []),
+          ...(showHeight ? [{ label: dt('colHeight'), fr: '0.84fr' }] : []),
+          { label: dt('colApps'), fr: '0.82fr' },
+          { label: dt('colRank'), fr: '0.74fr' }
+        ];
+        const gridTpl = cols.map((c) => c.fr).join(' ');
+
+        return `
         <div class="loldle-scroll"><div class="loldle-grid">
-          <div class="loldle-head cols-7">
-            <span>${dt('colChar')}</span><span>${dt('colRole')}</span><span>${dt('colGender')}</span><span>${dt('colAge')}</span><span>${dt('colHair')}</span><span>${dt('colHeight')}</span><span>${dt('colRank')}</span>
+          <div class="loldle-head" style="grid-template-columns:${gridTpl};">
+            ${cols.map((c) => `<span>${c.label}</span>`).join('')}
           </div>
           ${sess.guesses.map((g, idx) => {
             const ev = evaluateUniverseCharGuess(g, sess.target);
@@ -1150,17 +1188,19 @@ export function createDailyController(showToast) {
             const hairHtml = hm ? `<span class="hair-swatch" style="background:${hm.hex};"></span><span>${hm[lang] || hm.en}</span>` : '<span>?</span>';
             const heightLbl = g.heightCm !== null && g.heightCm !== undefined ? `${g.heightCm} cm` : '?';
             return `
-              <div class="loldle-row cols-7 ${idx === 0 && g.id === sess.lastAddedId ? 'is-new' : ''}">
+              <div class="loldle-row ${idx === 0 && g.id === sess.lastAddedId ? 'is-new' : ''}" style="grid-template-columns:${gridTpl};">
                 <div class="loldle-cell work-cell">${renderCharThumb(g, 'loldle-work-thumb')}<span>${g.name}</span></div>
                 <div class="loldle-cell ${ev.role.state}"><span>${roleLbl}</span></div>
-                <div class="loldle-cell ${ev.gender.state}"><span>${g.gender}</span></div>
-                <div class="loldle-cell ${ev.age.state}"><span>${g.age !== null ? g.age : '?'}</span>${ev.age.arrow ? `<span class="loldle-arrow">${ev.age.arrow}</span>` : ''}</div>
-                <div class="loldle-cell ${ev.hair.state} hair-cell">${hairHtml}</div>
-                <div class="loldle-cell ${ev.height.state}"><span>${heightLbl}</span>${ev.height.arrow ? `<span class="loldle-arrow">${ev.height.arrow}</span>` : ''}</div>
+                <div class="loldle-cell ${ev.gender.state}"><span>${formatGender(g.gender)}</span></div>
+                ${showAge ? `<div class="loldle-cell ${ev.age.state}"><span>${g.age !== null ? g.age : '?'}</span>${ev.age.arrow ? `<span class="loldle-arrow">${ev.age.arrow}</span>` : ''}</div>` : ''}
+                ${showHair ? `<div class="loldle-cell ${ev.hair.state} hair-cell">${hairHtml}</div>` : ''}
+                ${showHeight ? `<div class="loldle-cell ${ev.height.state}"><span>${heightLbl}</span>${ev.height.arrow ? `<span class="loldle-arrow">${ev.height.arrow}</span>` : ''}</div>` : ''}
+                <div class="loldle-cell ${ev.apps.state}"><span>${g.appearances || 1}</span>${ev.apps.arrow ? `<span class="loldle-arrow">${ev.apps.arrow}</span>` : ''}</div>
                 <div class="loldle-cell ${ev.rank.state}"><span>#${g.rank}</span>${ev.rank.arrow ? `<span class="loldle-arrow">${ev.rank.arrow}</span>` : ''}</div>
               </div>`;
           }).join('')}
-        </div></div>
+        </div></div>`;
+      })() : ''}
         <div class="loldle-legend">
           <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span>${dt('legExact')}</span>
           <span class="legend-item"><span class="legend-swatch" style="background:#f59e0b;"></span>${dt('legClose')}</span>

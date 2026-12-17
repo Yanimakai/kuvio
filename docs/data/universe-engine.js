@@ -2,7 +2,8 @@
 // Each day picks a curated Anime or Manga/Manhwa universe (or one from the player's own AniList!)
 // and fetches its top 25 characters with live metadata (Role, Gender, Age, Popularity, Redacted Bio, HD Portrait).
 
-import { redactSynopsis } from './pool-engine.js?v=15';
+import { redactSynopsis } from './pool-engine.js?v=16';
+import { lookupCuratedHairColor } from './char-traits.js?v=16';
 
 export const UNIVERSES_CATALOG = {
   anime: [
@@ -61,7 +62,7 @@ export const UNIVERSES_CATALOG = {
   ]
 };
 
-const CACHE_PREFIX = 'kuvio_universe_chars_v2_';
+const CACHE_PREFIX = 'kuvio_universe_chars_v3_';
 const memoryCache = new Map();
 
 function parseNumericAge(ageStr) {
@@ -191,6 +192,7 @@ export async function fetchUniverseCharacters(universe) {
               bloodType
               dateOfBirth { month day }
               favourites
+              media(perPage: 50) { nodes { id } }
               description(asHtml: false)
             }
           }
@@ -228,8 +230,9 @@ export async function fetchUniverseCharacters(universe) {
       gender: n.gender || 'Unknown',
       age: parseNumericAge(n.age),
       ageRaw: n.age || '?',
-      hairColor: parseHairColor(n.description),
+      hairColor: lookupCuratedHairColor(n.name.full, n.name.alternative, workTitle) || parseHairColor(n.description),
       heightCm: parseHeightCm(n.description),
+      appearances: Math.max(1, (n.media?.nodes || []).length),
       birthMonth: n.dateOfBirth?.month || null,
       bloodType: n.bloodType || '?',
       favourites: Number(n.favourites) || 0,

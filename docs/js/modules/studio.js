@@ -3,10 +3,10 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8 or 16 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=15';
-import { getMasterPool } from '../../data/pool-engine.js?v=15';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=15';
-import { getLang } from '../i18n.js?v=15';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=16';
+import { getMasterPool } from '../../data/pool-engine.js?v=16';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=16';
+import { getLang } from '../i18n.js?v=16';
 
 // Refined Obsidian & Smoked Glass Studio Tier Palette (Default S through E)
 const DEFAULT_TIER_CONFIGS = [
