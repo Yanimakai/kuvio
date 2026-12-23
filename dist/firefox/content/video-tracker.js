@@ -542,6 +542,8 @@ function cleanVideoTitle(raw) {
       .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     let cleaned = (raw || '')
+      // Retire un préfixe épisode éventuel placé avant le titre ("Episode 5 - Frieren" / "S01E02 - Breaking Bad")
+      .replace(/^\s*(?:S\d{1,2}\s*[-_.]?\s*E\d{1,4}|(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d{1,4})\s*[-|–—·•:]\s*/i, '')
       // Coupe tout à partir des mentions typiques de streaming / langues (ex: "en streaming VF et VOSTFR")
       .replace(
         /\s*[-|–—·•:,]?\s*\b(?:en\s+streaming|regarder\s+en\s+streaming|voir\s+en\s+streaming|streaming\s+(?:vf|vostfr|hd|gratuit|complet)|vf\s*(?:et|\/|&|\|)\s*vostfr|vostfr\s*(?:et|\/|&|\|)\s*vf)\b.*$/i,
@@ -549,7 +551,7 @@ function cleanVideoTitle(raw) {
       )
       // Coupe le nom des plateformes connues en fin de titre
       .replace(
-        /\s*[-|–—·•:]\s*(anime-sama|voiranime|hianime|aniwatch|crunchyroll|miruro|animepahe|french[\s-]?stream|watch|regarder|streaming|anime|series|séries|série|serie|film|tv).*$/i,
+        /\s*[-|–—·•:]\s*(anime-sama|voiranime|hianime|aniwatch|crunchyroll|miruro|animepahe|franime|french[\s-]?stream|watch|regarder|streaming|anime|series|séries|série|serie|film|tv|viki|m6\+?|6play|tf1\+?|hulu|peacock|tubi|pluto\s*tv|bilibili|adn|hidive|max|apple\s*tv|paramount\+|canal\+|arte|france\.?tv).*$/i,
         ''
       );
 
@@ -559,19 +561,37 @@ function cleanVideoTitle(raw) {
       cleaned = cleaned.replace(new RegExp(`^${hostRoot}\\s*[-|–—·•:]\\s*`, 'i'), '');
     }
 
-    // Coupe tout ce qui suit Saison X / Episode X / S01E01 (si un titre précède)
+    // Coupe tout ce qui suit Saison X / Episode X / S01E01 / 2nd Season / Cour 2 (si un titre précède)
     cleaned = cleaned
       .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\bS\d{1,2}\s*[-_.]?\s*E\d{1,4}\b.*$/i, '$1')
       .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\b(?:saison|season)\s*[-_.]?\s*\d+\b.*$/i, '$1')
+      .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\b\d+(?:st|nd|rd|th)\s+season\b.*$/i, '$1')
+      .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\b(?:cour|part|partie)\s*[-_.]?\s*\d+\b.*$/i, '$1')
       .replace(/^(.{2,}?)\s*[-|–—·•:,]?\s*\b(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d+\b.*$/i, '$1');
 
-    return cleaned
+    cleaned = cleaned
       .replace(/^\s*(watch|regarder|voir|stream|streaming|série|serie)\s+/i, '')
       .replace(/\(\s*(?:19|20)\d{2}\s*\)/g, '')
       .replace(/\b(vostfr|vf|french|truefrench|sub|dub|hd|4k|1080p|720p|streaming|watch|online|free|gratuit|complet|anime-sama)\b/gi, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/^[-|–—·•:\s|()]+|[-|–—·•:\s|()]+$/g, '')
       .trim();
+
+    if (!cleaned || cleaned.length < 2) return '';
+    if (hostRoot && hostRoot.length >= 3 && new RegExp(`^${hostRoot}$`, 'i').test(cleaned)) return '';
+    if (/^(?:accueil|home|watch|regarder|streaming|anime|animes|animé|animés|series|séries|série|serie|film|films|movie|movies|player|lecteur|episode\s*\d+|épisode\s*\d+|ep\.?\s*\d+|saison\s*\d+|season\s*\d+|miruro|hianime|aniwatch|franime|animepahe|adn|hidive|max|viki|netflix|crunchyroll|disney\+?|prime\s*video|canal\+?|arte|france\.?tv|bilibili|hulu|peacock|tubi|pluto\s*tv)$/i.test(cleaned)) {
+      return '';
+    }
+    return cleaned;
+  }
+
+  function pickCleanVideoTitle(candidates) {
+    for (const raw of candidates) {
+      if (!raw || typeof raw !== 'string') continue;
+      const cleaned = cleanVideoTitle(raw);
+      if (cleaned && cleaned.length >= 2) return cleaned;
+    }
+    return '';
   }
 
   function extractTitleFromPage() {
@@ -699,8 +719,9 @@ function cleanVideoTitle(raw) {
     // Standalone Episode: Ép. 5, Ep 12, Episode 4, E5
     m = clean.match(/\b(?:épisode|episode|episodio|folge|ép\.?|ep\.?)\s*[:#.\-]?\s*(\d{1,4})\b/i);
     if (m) {
-      const s = clean.match(/\b(?:saison|season|partie|part|temporada|staffel|stagione)\s*[:#.\-]?\s*(\d{1,2})\b/i);
-      return { season: s ? Number(s[1]) : null, episode: Number(m[1]) };
+      const s = clean.match(/\b(?:saison|season|partie|part|temporada|staffel|stagione|cour)\s*[:#.\-]?\s*(\d{1,2})\b/i);
+      const ordS = !s ? clean.match(/\b(\d{1,2})(?:st|nd|rd|th)\s+season\b/i) : null;
+      return { season: s ? Number(s[1]) : (ordS ? Number(ordS[1]) : null), episode: Number(m[1]) };
     }
 
     m = clean.match(/(?:^|\s)E(\d{1,4})(?:\b|[:\-·])/i);
@@ -753,6 +774,51 @@ function cleanVideoTitle(raw) {
       }
     }
     return null;
+  }
+
+  function findEmbeddedEpisodeMeta() {
+    try {
+      const script = document.getElementById('__NEXT_DATA__');
+      if (!script) return null;
+      const raw = script.textContent || '';
+      if (!raw || raw.length > 500000) return null;
+      const root = JSON.parse(raw);
+      const stack = [root];
+      let visited = 0;
+      let showTitle = '';
+      let season = null;
+      let episode = null;
+      while (stack.length && visited++ < 400) {
+        const node = stack.pop();
+        if (!node || typeof node !== 'object') continue;
+        if (Array.isArray(node)) {
+          for (let i = 0; i < node.length && i < 20; i++) stack.push(node[i]);
+          continue;
+        }
+        if (!season && Number.isInteger(Number(node.seasonNumber)) && Number(node.seasonNumber) >= 1 && Number(node.seasonNumber) <= 99) {
+          season = Number(node.seasonNumber);
+        }
+        if (!episode && Number.isInteger(Number(node.episodeNumber)) && Number(node.episodeNumber) >= 1 && Number(node.episodeNumber) <= 2500) {
+          episode = Number(node.episodeNumber);
+        }
+        if (!showTitle && typeof node.showTitle === 'string' && node.showTitle.trim().length >= 2) {
+          showTitle = node.showTitle.trim();
+        }
+        if (!showTitle && node.partOfSeries && typeof node.partOfSeries.name === 'string') {
+          showTitle = node.partOfSeries.name.trim();
+        }
+        if (showTitle && season && episode) break;
+        const keys = Object.keys(node);
+        for (let i = 0; i < keys.length && i < 25; i++) {
+          const val = node[keys[i]];
+          if (val && typeof val === 'object') stack.push(val);
+        }
+      }
+      if (!showTitle && !episode) return null;
+      return { showTitle, season, episode };
+    } catch {
+      return null;
+    }
   }
 
   function detectMajorPlatformEpisode() {
@@ -1143,12 +1209,114 @@ function cleanVideoTitle(raw) {
     // 4n. Miruro & FrAnime
     if (/(?:^|\.)(miruro|franime)\./i.test(host)) {
       if (!/\/(?:watch|anime)(?:\/|$)/i.test(path)) return null;
-      const domTitle = (document.querySelector('h1, [class*="anime-title" i]')?.textContent || '').trim();
-      const showTitle = cleanVideoTitle(domTitle || document.title);
-      const qpEp = Number(new URLSearchParams(window.location.search).get('ep') || 0);
-      const ep = (qpEp >= 1 && qpEp <= 2500 ? qpEp : null) || detectEpisodeFromDOM() || parseSeasonEpisodeText(document.title).episode;
+      const showTitle = pickCleanVideoTitle([
+        document.title,
+        document.querySelector('a[href*="/info"], [class*="anime-title" i]')?.textContent,
+        document.querySelector('main h1, main h2')?.textContent,
+        getCachedSeriesContext()?.title,
+      ]);
+      const sp = new URLSearchParams(window.location.search);
+      const qpEp = Number(sp.get('ep') || sp.get('episode') || 0);
+      const pathEpM = path.match(/\/watch\/\d+(?:\/[^/]+)?\/(\d{1,4})\/?$/i) || path.match(/\/episode[-_](\d{1,4})/i);
+      const pathEp = pathEpM ? Number(pathEpM[1]) : 0;
+      const ep =
+        (qpEp >= 1 && qpEp <= 2500 ? qpEp : null) ||
+        (pathEp >= 1 && pathEp <= 2500 ? pathEp : null) ||
+        parseSeasonEpisodeText(document.title).episode ||
+        detectEpisodeFromDOM();
       if (showTitle && ep) {
-        return { title: showTitle, season: detectSeasonFromDOM() || parseSeasonEpisodeText(document.title).season || null, episode: ep, type: 'anime' };
+        return {
+          title: showTitle,
+          season: parseSeasonEpisodeText(document.title).season || detectSeasonFromDOM() || null,
+          episode: ep,
+          type: 'anime',
+        };
+      }
+      return null;
+    }
+
+    // 4o. Rakuten Viki (/videos/<id>v-...)
+    if (host.includes('viki.com')) {
+      if (!/^\/videos\/\d+v/i.test(path)) return null;
+      const domTitle = (document.querySelector('h1, [class*="container-title" i]')?.textContent || '').trim();
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        domTitle,
+        (document.title || '').replace(/\s*[-|–—]\s*(?:rakuten\s*)?viki.*$/i, ''),
+      ]);
+      const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title}`);
+      if (showTitle && (parsed.episode || ldEpisode)) {
+        return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series', coverUrl: ms.coverUrl || null };
+      }
+      const vVid = findMainVideo();
+      if (showTitle && vVid && vVid.duration >= 2700) {
+        return { title: showTitle, season: null, episode: 1, type: 'movie', coverUrl: ms.coverUrl || null };
+      }
+      return null;
+    }
+
+    // 4p. M6+ / 6play & TF1+ (jamais /jt, /info, /news, /direct, /live)
+    if (/(?:^|\.)(?:m6\.fr|6play\.fr|tf1\.fr)$/i.test(host)) {
+      if (/\/(?:jt|info|news|direct|live)(?:\/|$)/i.test(path)) return null;
+      const vid = findMainVideo();
+      if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
+      const nextMeta = findEmbeddedEpisodeMeta();
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        nextMeta?.showTitle,
+        ms.artist,
+        ms.album,
+        document.querySelector('h1')?.textContent,
+        (document.title || '').replace(/\s*[-|–—]\s*(?:m6\+?|6play|tf1\+?)\s*$/i, ''),
+      ]);
+      const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title} ${path}`);
+      if (showTitle && (parsed.episode || ldEpisode || nextMeta?.episode)) {
+        return { title: showTitle, season: parsed.season || ldSeason || nextMeta?.season || 1, episode: parsed.episode || ldEpisode || nextMeta?.episode, type: 'series', coverUrl: ms.coverUrl || null };
+      }
+      if (showTitle && vid.duration >= 2700) {
+        return { title: showTitle, season: null, episode: 1, type: 'movie', coverUrl: ms.coverUrl || null };
+      }
+      return null;
+    }
+
+    // 4q. Hulu, Peacock, Tubi & Pluto TV
+    if (/(?:^|\.)(?:hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv)$/i.test(host)) {
+      if (!/\/(?:watch|movies|tv-shows|on-demand)\//i.test(path)) return null;
+      const vid = findMainVideo();
+      if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
+      const nextMeta = findEmbeddedEpisodeMeta();
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        nextMeta?.showTitle,
+        ms.artist,
+        ms.album,
+        document.querySelector('h1')?.textContent,
+        document.title,
+      ]);
+      const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title} ${path}`);
+      if (showTitle && (parsed.episode || ldEpisode || nextMeta?.episode)) {
+        return { title: showTitle, season: parsed.season || ldSeason || nextMeta?.season || 1, episode: parsed.episode || ldEpisode || nextMeta?.episode, type: 'series', coverUrl: ms.coverUrl || null };
+      }
+      if (showTitle && vid.duration >= 2700) {
+        return { title: showTitle, season: null, episode: 1, type: 'movie', coverUrl: ms.coverUrl || null };
+      }
+      return null;
+    }
+
+    // 4r. Bilibili International (strictement /play/<id>, jamais UGC /video/)
+    if (/(?:^|\.)bilibili\.tv$/i.test(host)) {
+      if (!/\/play\/\d+/i.test(path)) return null;
+      const showTitle = pickCleanVideoTitle([
+        document.querySelector('h1, [class*="title" i]')?.textContent,
+        ms.artist,
+        ms.album,
+        document.title,
+      ]);
+      const ep = parseSeasonEpisodeText(`${ms.title} ${document.title}`).episode || detectEpisodeFromDOM();
+      if (showTitle && ep) {
+        return { title: showTitle, season: parseSeasonEpisodeText(document.title).season || null, episode: ep, type: 'anime', coverUrl: ms.coverUrl || null };
       }
       return null;
     }
@@ -1357,8 +1525,8 @@ function cleanVideoTitle(raw) {
     const path = window.location.pathname.toLowerCase();
     if (IGNORED_HOSTS.test(host) || NON_STREAMING_HOSTS.test(host)) return false;
     if (/\/(scan|scans|manga|chapter|chapitre|novel)(?:\/|$)/i.test(path)) return false;
-    if (/\/(?:tv|series|serie|show|shows|anime)\/?$/i.test(path)) return false;
-    return /(?:^|\/)(?:tv|series|serie|show|shows|anime)\/[^/]+/i.test(path);
+    if (/\/(?:tv|series|serie|show|shows|anime|info)\/?$/i.test(path)) return false;
+    return /(?:^|\/)(?:tv|series|serie|show|shows|anime|info)\/[^/]+/i.test(path);
   }
 
   function cacheSeriesDetailContext() {
@@ -1560,15 +1728,34 @@ function cleanVideoTitle(raw) {
     return m ? m[1] : null;
   }
 
+  function hasExplicitMovieRuntimeAndPosterSignal() {
+    let hasOfficialPoster = false;
+    for (const img of document.querySelectorAll('img')) {
+      const src = img.currentSrc || img.src || '';
+      if (!/(image\.tmdb\.org|media-amazon\.com)/i.test(src)) continue;
+      const r = img.getBoundingClientRect();
+      if (r.width >= 110 && r.height >= 160) {
+        const ratio = r.width / r.height;
+        if (ratio >= 0.55 && ratio <= 0.85) {
+          hasOfficialPoster = true;
+          break;
+        }
+      }
+    }
+    if (!hasOfficialPoster) return false;
+    const bodyText = (document.querySelector('main, article')?.textContent || document.body?.innerText || '').slice(0, 8000);
+    return /\b(?:[1-3]\s*h\s*[0-5]?\d|0?7\d\s*min|[89]\d\s*min|[12]\d{2}\s*min)\b/i.test(bodyText);
+  }
+
   function isMovieDetailPage() {
     const host = window.location.hostname.toLowerCase();
     const path = window.location.pathname.toLowerCase();
-    if (/(youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com|google\.|wikipedia\.org|github\.com)/i.test(host)) {
+    if (IGNORED_HOSTS.test(host) || NON_STREAMING_HOSTS.test(host)) {
       return false;
     }
     if (/\/(scan|scans|manga|chapter|chapitre|novel)(?:\/|$)/i.test(path)) return false;
     if (/\/(?:movies|films|movie|film)\/?$/i.test(path)) return false;
-    return /(?:^|\/)(?:movie|movies|film|films|fiche|title)\/[^/]+/i.test(path) || hasSchemaOrMetaMovieSignal();
+    return /(?:^|\/)(?:movie|movies|film|films|fiche|title)\/[^/]+/i.test(path) || hasSchemaOrMetaMovieSignal() || hasExplicitMovieRuntimeAndPosterSignal();
   }
 
   function isBareWatchPath() {
@@ -1898,7 +2085,7 @@ function cleanVideoTitle(raw) {
 
     const hasPlayerOnPage = hasPlayerElementOnPage();
     const hasUrlMovieSignal = /(?:^|\/)(?:film|films|movie|movies|voirfilm|regarder-film|watch-movie|stream-film|cinema|long-metrage)(?:\/|-|_|$)/i.test(path);
-    const hasMetaMovie = hasSchemaOrMetaMovieSignal();
+    const hasMetaMovie = hasSchemaOrMetaMovieSignal() || hasExplicitMovieRuntimeAndPosterSignal();
 
     if (!isLongVideoPlaying && !(hasPlayerOnPage && (hasUrlMovieSignal || hasMetaMovie))) {
       return null;
