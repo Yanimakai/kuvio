@@ -254,10 +254,12 @@ const settingIgnoreSiteHost = document.getElementById('setting-ignore-site-host'
 const settingIgnoreCurrentSite = document.getElementById('setting-ignore-current-site');
 const ignoredDomainsListEl = document.getElementById('ignored-domains-list');
 const ignoredDomainsEmptyEl = document.getElementById('ignored-domains-empty');
+const btnReportSite = document.getElementById('btn-report-site');
 const storageMeterValueEl = document.getElementById('storage-meter-value');
 const storageMeterFillEl = document.getElementById('storage-meter-fill');
 const btnOpenWelcome = document.getElementById('btn-open-welcome');
 let activeTabHostForRules = '';
+let activeTabPathForRules = '';
 const settingLanguage = document.getElementById('setting-language');
 const settingTheme = document.getElementById('setting-theme');
 const btnOpenImport = document.getElementById('btn-open-import');
@@ -5154,20 +5156,36 @@ function renderIgnoredDomainsUI() {
       }
     }
   }
+  if (btnReportSite) {
+    const issueTitle = activeTabHostForRules
+      ? `[Site] ${activeTabHostForRules}`
+      : '[Site] Unsupported website';
+    const issueBody =
+      `Site: ${activeTabHostForRules || '...'}\n` +
+      `URL: ${activeTabPathForRules || '...'}\n` +
+      `Category (Manga / Webtoon / LN / Anime / Series / Movie): \n` +
+      `What happened: `;
+    const params = new URLSearchParams({ title: issueTitle, body: issueBody });
+    btnReportSite.href = `https://github.com/Yanimakai/kuvio/issues/new?${params.toString()}`;
+  }
 }
 
 async function refreshActiveTabHostForRules() {
   activeTabHostForRules = '';
+  activeTabPathForRules = '';
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.url && /^https?:\/\//i.test(tab.url)) {
-      const host = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '');
+      const u = new URL(tab.url);
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
       if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) {
         activeTabHostForRules = host;
+        activeTabPathForRules = `${u.origin}${u.pathname}`.slice(0, 180);
       }
     }
   } catch {
     activeTabHostForRules = '';
+    activeTabPathForRules = '';
   }
 }
 
