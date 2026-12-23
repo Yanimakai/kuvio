@@ -784,7 +784,18 @@ function closeAllStatusMenus() {
 
 document.addEventListener('click', closeAllStatusMenus);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeAllStatusMenus();
+  if (e.key !== 'Escape') return;
+  const openMenus = document.querySelectorAll('.status-menu, .chapter-menu, .card-more-menu');
+  if (openMenus.length > 0) {
+    closeAllStatusMenus();
+    return;
+  }
+  const hasOpenPanel =
+    typeof ALL_PANELS !== 'undefined' &&
+    ALL_PANELS.some((p) => p && p !== welcomePanel && !p.classList.contains('hidden'));
+  if (hasOpenPanel) {
+    closeAllPanels();
+  }
 });
 
 function notifyTrackerSync(bookmark, options = {}) {
@@ -1576,7 +1587,11 @@ function compressCoverImageFile(file) {
         }
         resolve(dataUrl);
       };
-      img.src = reader.result;
+      if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
+        img.src = reader.result;
+      } else {
+        reject(new Error('Invalid image data'));
+      }
     };
     reader.readAsDataURL(file);
   });
@@ -2417,10 +2432,11 @@ function renderDiscoverCards() {
     const card = document.createElement('div');
     card.className = 'discover-card';
 
-    if (item.coverUrl) {
+    const safeCover = sanitizeCoverUrl(item.coverUrl);
+    if (safeCover) {
       const img = document.createElement('img');
       img.className = 'discover-cover';
-      img.src = item.coverUrl;
+      img.src = safeCover;
       img.alt = item.title;
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
@@ -2856,10 +2872,11 @@ async function renderBridgePanel(bm, { force = false } = {}) {
     const topRow = document.createElement('div');
     topRow.className = 'bridge-source-top';
 
-    if (src.coverUrl) {
+    const safeCover = sanitizeCoverUrl(src.coverUrl);
+    if (safeCover) {
       const img = document.createElement('img');
       img.className = 'bridge-source-cover';
-      img.src = src.coverUrl;
+      img.src = safeCover;
       img.alt = src.title;
       img.referrerPolicy = 'no-referrer';
       topRow.appendChild(img);
@@ -3415,8 +3432,8 @@ function renderAffinityResults(mySnap, friendSnap, affinity) {
       titleEl.textContent = w.title;
       const sc = document.createElement('span');
       sc.className = 'affinity-row-scores';
-      const r1 = w.myRating !== null ? formatRating(w.myRating) : '—';
-      const r2 = w.friendRating !== null ? formatRating(w.friendRating) : '—';
+      const r1 = w.myRating !== null ? formatRating(w.myRating) : '-';
+      const r2 = w.friendRating !== null ? formatRating(w.friendRating) : '-';
       sc.textContent = `${r1} · ${r2}`;
       sc.title = `${mySnap.name}: ${r1} / ${friendSnap.name}: ${r2}`;
       row.append(titleEl, sc);
@@ -4167,7 +4184,7 @@ function renderActivityStats(isVideoMode, activeCats) {
     }),
     makeCard({
       label: t('statsRecordDay'),
-      value: act.bestDay ? formatActivityMetric(act.bestDay.value, isVideoMode, false) : '—',
+      value: act.bestDay ? formatActivityMetric(act.bestDay.value, isVideoMode, false) : '-',
       sub: act.bestDay ? formatActivityShortDate(act.bestDay.date, locale) : '',
       isRecord: true,
     })
@@ -4200,7 +4217,7 @@ function renderActivityStats(isVideoMode, activeCats) {
     col.className = `activity-bar-col${day.isToday ? ' is-today' : ''}`;
     const prettyDate = formatActivityShortDate(day.date, locale);
     const prettyVal = formatActivityMetric(day.value, isVideoMode, false);
-    col.title = `${prettyDate} — ${prettyVal}`;
+    col.title = `${prettyDate} · ${prettyVal}`;
 
     const fill = document.createElement('div');
     const ratio = act.max14 > 0 && day.value > 0 ? Math.max(0.14, day.value / act.max14) : 0;
@@ -4264,7 +4281,7 @@ function renderStats() {
       createKpiCard(`${formatRating(avgRating)}/10`, t('statsAverage'), createStarsElement(avgRating))
     );
   } else {
-    statsKpis.appendChild(createKpiCard('—', t('statsAverage')));
+    statsKpis.appendChild(createKpiCard('-', t('statsAverage')));
   }
 
   // Temps total de visionnage (mode Vidéo uniquement)
@@ -4943,7 +4960,7 @@ async function generateStatsCardBlob() {
   const avgRating =
     rated.length > 0
       ? formatRating((rated.reduce((sum, bm) => sum + Number(bm.rating), 0) / rated.length).toFixed(1))
-      : '—';
+      : '-';
 
   const top3 = [...rated]
     .sort((a, b) => Number(b.rating) - Number(a.rating) || (b.chapter || 0) - (a.chapter || 0))
@@ -5048,7 +5065,7 @@ async function generateStatsCardBlob() {
       label: (isVideoMode ? t('statsEpisodes') : t('statsChapters')).toUpperCase(),
       color: '#f5b841',
     },
-    { value: avgRating === '—' ? '—' : `${avgRating}/10`, label: t('statsAverage').toUpperCase(), color: '#fcd34d' },
+    { value: avgRating === '-' ? '-' : `${avgRating}/10`, label: t('statsAverage').toUpperCase(), color: '#fcd34d' },
   ];
 
   kpis.forEach((k, i) => {
@@ -5122,7 +5139,7 @@ async function generateStatsCardBlob() {
     const cols = [
       {
         label: t('statsRecordDay').toUpperCase(),
-        value: act.bestDay ? formatActivityMetric(act.bestDay.value, isVideoMode, false) : '—',
+        value: act.bestDay ? formatActivityMetric(act.bestDay.value, isVideoMode, false) : '-',
         sub: act.bestDay ? formatActivityShortDate(act.bestDay.date, locale) : '',
         accent: true,
       },

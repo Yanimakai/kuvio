@@ -267,7 +267,14 @@ export async function syncNow({ full = false } = {}) {
     if (localChanged || settingsChanged || Object.keys(tombstones).length > 0) {
       applyingRemote = true;
       try {
-        const updates = { [TOMBSTONES_KEY]: {} };
+        const latestRes = await chrome.storage.local.get(TOMBSTONES_KEY);
+        const remainingTombstones = { ...(latestRes?.[TOMBSTONES_KEY] || {}) };
+        for (const [id, ts] of Object.entries(tombstones)) {
+          if (Number(remainingTombstones[id]) <= Number(ts)) {
+            delete remainingTombstones[id];
+          }
+        }
+        const updates = { [TOMBSTONES_KEY]: remainingTombstones };
         if (localChanged) updates[BOOKMARKS_KEY] = localBookmarks;
         if (settingsChanged && nextSettings) updates[SETTINGS_KEY] = nextSettings;
         await chrome.storage.local.set(updates);

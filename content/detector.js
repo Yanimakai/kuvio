@@ -241,14 +241,22 @@
         const pathMatch = path.match(/\/novel\/([^/]+)\/(?:chapter|chapitre|ch)[-_]?(\d+(?:[.,]\d{1,2})?)/i);
         if (!pathMatch) return { ignored: true };
 
-        const slug = decodeURIComponent(pathMatch[1]);
+        let slug = pathMatch[1];
+        try {
+          slug = decodeURIComponent(pathMatch[1]);
+        } catch {
+          slug = pathMatch[1];
+        }
         const chapter =
           parseChapterNumber(pathMatch[2]) ?? extractChapterFromString(document.title);
         if (chapter === null) return { ignored: true };
 
         // 1. Priorité au lien de retour vers la fiche /novel/<slug> (sans le nom du chapitre)
         let title = '';
-        const novelLinks = Array.from(document.querySelectorAll(`a[href*="/novel/${pathMatch[1]}"]`));
+        const novelTarget = `/novel/${pathMatch[1]}`;
+        const novelLinks = Array.from(document.querySelectorAll('a[href*="/novel/"]')).filter(
+          (a) => (a.getAttribute('href') || '').includes(novelTarget)
+        );
         for (const link of novelLinks) {
           const href = link.getAttribute('href') || '';
           if (/\/(?:chapter|chapitre|ch)[-_]?\d+/i.test(href)) continue;

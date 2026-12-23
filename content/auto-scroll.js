@@ -47,14 +47,16 @@
   }
 
   function isTypingInField(target) {
-    if (!target) return false;
-    const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+    if (!target || typeof target !== 'object') return false;
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (target.isContentEditable) return true;
+    return Boolean(target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
   }
 
   async function saveSpeed(level) {
     try {
-      await chrome.storage.local.set({ [SPEED_STORAGE_KEY]: level });
+      await chrome.storage?.local?.set({ [SPEED_STORAGE_KEY]: level });
     } catch {
       // Silencieux si l'extension vient d'être rechargée
     }
@@ -126,6 +128,10 @@
       .mt-btn:active {
         transform: scale(0.92);
       }
+      .mt-btn:focus-visible {
+        outline: 2px solid #f5b841;
+        outline-offset: 2px;
+      }
       .mt-btn-play {
         background: #f5b841;
         color: #0b0c10;
@@ -149,6 +155,16 @@
         font-weight: 700;
         line-height: 1;
         color: #f5b841;
+        font-variant-numeric: tabular-nums;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mt-dock,
+        .mt-btn {
+          transition: none;
+        }
+        .mt-btn:active {
+          transform: none;
+        }
       }
     `;
 
@@ -192,6 +208,7 @@
     btnPlay.type = 'button';
     btnPlay.className = 'mt-btn mt-btn-play';
     btnPlay.title = labels.play;
+    btnPlay.setAttribute('aria-label', labels.play);
     btnPlay.appendChild(createSvgIcon('play'));
 
     const controls = document.createElement('div');
@@ -201,6 +218,7 @@
     btnSlower.type = 'button';
     btnSlower.className = 'mt-btn';
     btnSlower.title = labels.slower;
+    btnSlower.setAttribute('aria-label', labels.slower);
     btnSlower.appendChild(createSvgIcon('minus'));
 
     const speedLabel = document.createElement('span');
@@ -211,6 +229,7 @@
     btnFaster.type = 'button';
     btnFaster.className = 'mt-btn';
     btnFaster.title = labels.faster;
+    btnFaster.setAttribute('aria-label', labels.faster);
     btnFaster.appendChild(createSvgIcon('plus'));
 
     const updateUI = () => {
@@ -283,7 +302,7 @@
     btnFaster.addEventListener('click', () => changeSpeed(1));
 
     window.addEventListener('keydown', (e) => {
-      if (!e.altKey || isTypingInField(e.target)) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey || isTypingInField(e.target)) return;
 
       if (e.code === 'KeyS') {
         e.preventDefault();

@@ -44,6 +44,12 @@ async function gqlRequest(query, variables = {}, token = null, timeoutMs = 12000
   return json.data;
 }
 
+function generateOAuthState(length = 32) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Lance la connexion OAuth AniList (Implicit Grant) et récupère le profil Viewer.
  */
@@ -53,10 +59,12 @@ export async function connectAniList() {
   }
 
   const redirectUri = chrome.identity.getRedirectURL('anilist');
+  const state = generateOAuthState();
   const authUrl =
     `https://anilist.co/api/v2/oauth/authorize` +
     `?client_id=${encodeURIComponent(ANILIST_CLIENT_ID)}` +
-    `&response_type=token`;
+    `&response_type=token` +
+    `&state=${encodeURIComponent(state)}`;
 
   const responseUrl = await chrome.identity.launchWebAuthFlow({
     url: authUrl,
@@ -67,6 +75,10 @@ export async function connectAniList() {
 
   const hash = new URL(responseUrl).hash.replace(/^#/, '');
   const params = new URLSearchParams(hash);
+  const returnedState = params.get('state');
+  if (returnedState !== state) {
+    throw new Error('Validation OAuth AniList échouée (state invalide).');
+  }
   const accessToken = params.get('access_token');
   const expiresIn = Number(params.get('expires_in')) || 31536000;
 
@@ -148,6 +160,7 @@ function extractScoreRaw(bookmark) {
 export async function syncBookmarkToAniList(bookmark, { allowAutoComplete = true } = {}) {
   const auth = await getStoredAuth();
   if (!auth?.accessToken) return { skipped: true, reason: 'not_connected' };
+  if (auth.expiresAt && Date.now() >= auth.expiresAt) return { skipped: true, reason: 'token_expired' };
 
   const mediaType = mapBookmarkToAniListType(bookmark?.type);
   if (!mediaType) return { skipped: true, reason: 'unsupported_type' };

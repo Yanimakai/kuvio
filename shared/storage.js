@@ -20,6 +20,21 @@ import {
 
 const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'ln', 'other',];
 
+let bookmarksQueue = Promise.resolve();
+let settingsQueue = Promise.resolve();
+
+function withBookmarksLock(fn) {
+  const task = bookmarksQueue.then(() => fn());
+  bookmarksQueue = task.catch(() => {});
+  return task;
+}
+
+function withSettingsLock(fn) {
+  const task = settingsQueue.then(() => fn());
+  settingsQueue = task.catch(() => {});
+  return task;
+}
+
 /**
  * Récupère tous les bookmarks enregistrés (dictionnaire indexé par ID).
  * @returns {Promise<Record<string, Object>>}
@@ -154,27 +169,31 @@ export function prepareBookmark(input, existing = null) {
  * Enregistre un dictionnaire complet de bookmarks en une seule écriture atomique.
  */
 export async function saveBookmarksMap(bookmarksMap, clearedTombstoneIds = []) {
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarksMap });
-  if (clearedTombstoneIds.length > 0) {
-    await clearBookmarkTombstones(clearedTombstoneIds);
-  }
+  return withBookmarksLock(async () => {
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarksMap });
+    if (clearedTombstoneIds.length > 0) {
+      await clearBookmarkTombstones(clearedTombstoneIds);
+    }
+  });
 }
 
 /**
  * Crée ou met à jour un bookmark après validation stricte de tous les champs.
  */
 export async function upsertBookmark(input) {
-  const bookmarks = await getAllBookmarks();
-  const cleanId = sanitizeText(input?.id, 100);
-  const existing = cleanId ? bookmarks[cleanId] : null;
-  const bookmark = prepareBookmark(input, existing);
+  return withBookmarksLock(async () => {
+    const bookmarks = await getAllBookmarks();
+    const cleanId = sanitizeText(input?.id, 100);
+    const existing = cleanId ? bookmarks[cleanId] : null;
+    const bookmark = prepareBookmark(input, existing);
 
-  bookmarks[bookmark.id] = bookmark;
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+    bookmarks[bookmark.id] = bookmark;
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
 
-  await clearBookmarkTombstone(bookmark.id);
+    await clearBookmarkTombstone(bookmark.id);
 
-  return bookmark;
+    return bookmark;
+  });
 }
 
 /**
@@ -184,13 +203,15 @@ export async function deleteBookmark(id) {
   const cleanId = sanitizeText(id, 100);
   if (!cleanId) return false;
 
-  const bookmarks = await getAllBookmarks();
-  if (!bookmarks[cleanId]) return false;
+  return withBookmarksLock(async () => {
+    const bookmarks = await getAllBookmarks();
+    if (!bookmarks[cleanId]) return false;
 
-  delete bookmarks[cleanId];
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
-  await recordBookmarkTombstone(cleanId);
-  return true;
+    delete bookmarks[cleanId];
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+    await recordBookmarkTombstone(cleanId);
+    return true;
+  });
 }
 
 export async function findBookmarkByTitle(rawTitle, allowedTypes = null) {
@@ -260,19 +281,21 @@ export async function findBookmarkByVideoUrl(rawUrl, rawTitle, allowedTypes = nu
  * Met à jour uniquement la note et l'avis d'un bookmark existant.
  */
 export async function updateBookmarkReview(id, { rating, review }) {
-  const bookmarks = await getAllBookmarks();
-  const existing = bookmarks[id];
-  if (!existing) throw new Error('Bookmark introuvable.');
+  return withBookmarksLock(async () => {
+    const bookmarks = await getAllBookmarks();
+    const existing = bookmarks[id];
+    if (!existing) throw new Error('Bookmark introuvable.');
 
-  bookmarks[id] = {
-    ...existing,
-    rating: sanitizeRating(rating),
-    review: sanitizeReview(review),
-    updatedAt: Date.now(),
-  };
+    bookmarks[id] = {
+      ...existing,
+      rating: sanitizeRating(rating),
+      review: sanitizeReview(review),
+      updatedAt: Date.now(),
+    };
 
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
-  return bookmarks[id];
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+    return bookmarks[id];
+  });
 }
 
 /**
@@ -340,28 +363,34 @@ export async function getSettings() {
  * Enregistre partiellement ou totalement les paramètres utilisateur.
  */
 export async function saveSettings(partial) {
-  const current = await getSettings();
-  const next = { ...current, ...partial, updatedAt: Date.now() };
-  await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
-  return next;
+  return withSettingsLock(async () => {
+    const current = await getSettings();
+    const next = { ...current, ...partial, updatedAt: Date.now() };
+    await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
+    return next;
+  });
 }
 
 export async function clearAllBookmarks() {
-  const existing = await getAllBookmarks();
-  const ids = Object.keys(existing);
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: {} });
-  if (ids.length > 0) {
-    await recordBookmarkTombstones(ids);
-  }
+  return withBookmarksLock(async () => {
+    const existing = await getAllBookmarks();
+    const ids = Object.keys(existing);
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: {} });
+    if (ids.length > 0) {
+      await recordBookmarkTombstones(ids);
+    }
+  });
 }
 
 export async function restoreBookmark(bookmark) {
   if (!bookmark || !bookmark.id) return null;
-  const all = await getAllBookmarks();
-  all[bookmark.id] = bookmark;
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
-  await clearBookmarkTombstone(bookmark.id);
-  return bookmark;
+  return withBookmarksLock(async () => {
+    const all = await getAllBookmarks();
+    all[bookmark.id] = bookmark;
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
+    await clearBookmarkTombstone(bookmark.id);
+    return bookmark;
+  });
 }
 
 /**
@@ -370,22 +399,24 @@ export async function restoreBookmark(bookmark) {
 export async function removeFolderFromAllBookmarks(folderId) {
   const cleanId = sanitizeText(folderId, 64);
   if (!cleanId) return;
-  const all = await getAllBookmarks();
-  const now = Date.now();
-  let changed = false;
-  for (const bm of Object.values(all)) {
-    if (Array.isArray(bm.folders) && bm.folders.includes(cleanId)) {
-      const next = bm.folders.filter((f) => f !== cleanId);
-      if (next.length > 0) {
-        bm.folders = next;
-      } else {
-        delete bm.folders;
+  return withBookmarksLock(async () => {
+    const all = await getAllBookmarks();
+    const now = Date.now();
+    let changed = false;
+    for (const bm of Object.values(all)) {
+      if (Array.isArray(bm.folders) && bm.folders.includes(cleanId)) {
+        const next = bm.folders.filter((f) => f !== cleanId);
+        if (next.length > 0) {
+          bm.folders = next;
+        } else {
+          delete bm.folders;
+        }
+        bm.updatedAt = now;
+        changed = true;
       }
-      bm.updatedAt = now;
-      changed = true;
     }
-  }
-  if (changed) {
-    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
-  }
+    if (changed) {
+      await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
+    }
+  });
 }

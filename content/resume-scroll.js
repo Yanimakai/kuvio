@@ -376,13 +376,17 @@
     }, 1500);
   }
 
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  }
+
   function highlightParagraph(el) {
     if (!el) return;
     const prevBg = el.style.backgroundColor;
     const prevRadius = el.style.borderRadius;
     const prevTransition = el.style.transition;
 
-    el.style.transition = 'background-color 0.4s ease';
+    el.style.transition = prefersReducedMotion() ? 'none' : 'background-color 0.4s ease';
     el.style.borderRadius = '6px';
     el.style.backgroundColor = 'rgba(245, 184, 65, 0.22)';
 
@@ -451,8 +455,9 @@
       return { y: saved.scrollY || 0, paragraphEl: null };
     };
 
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
     const first = computeTarget();
-    window.scrollTo({ top: first.y, behavior: 'smooth' });
+    window.scrollTo({ top: first.y, behavior });
     if (first.paragraphEl) {
       setTimeout(() => highlightParagraph(first.paragraphEl), 350);
     }
@@ -460,7 +465,7 @@
     setTimeout(() => {
       const adjusted = computeTarget();
       if (Math.abs(window.scrollY - adjusted.y) > 120) {
-        window.scrollTo({ top: adjusted.y, behavior: 'smooth' });
+        window.scrollTo({ top: adjusted.y, behavior });
       }
     }, 650);
   }
@@ -523,6 +528,13 @@
         font-weight: 600;
         color: #f8fafc;
         white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .mt-btn-go:focus-visible,
+      .mt-btn-close:focus-visible {
+        outline: 2px solid #f5b841;
+        outline-offset: 2px;
+        border-radius: 999px;
       }
       .mt-arrow {
         font-size: 14px;
@@ -551,6 +563,15 @@
       .mt-btn-close:hover {
         background: rgba(255, 255, 255, 0.12);
         color: #f8fafc;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mt-wrap,
+        .mt-arrow {
+          animation: none;
+        }
+        .mt-btn-close {
+          transition: none;
+        }
       }
     `;
 
@@ -581,7 +602,9 @@
     const btnClose = document.createElement('button');
     btnClose.className = 'mt-btn-close';
     btnClose.type = 'button';
-    btnClose.title = CLOSE_LABELS[lang] || CLOSE_LABELS.en;
+    const closeLabel = CLOSE_LABELS[lang] || CLOSE_LABELS.en;
+    btnClose.title = closeLabel;
+    btnClose.setAttribute('aria-label', closeLabel);
     btnClose.textContent = '✕';
     btnClose.addEventListener('click', removeResumePill);
 
@@ -642,11 +665,15 @@
     checkAndShowResumePill();
 
     // Si le détecteur vient d'ajouter/mettre à jour un favori, on invalide le cache
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== 'local') return;
-      if (bookmarksStorageKey && !changes[bookmarksStorageKey]) return;
-      invalidateTrackedCache();
-    });
+    try {
+      chrome.storage?.onChanged?.addListener((changes, areaName) => {
+        if (areaName !== 'local') return;
+        if (bookmarksStorageKey && !changes[bookmarksStorageKey]) return;
+        invalidateTrackedCache();
+      });
+    } catch {
+      // Extension context invalidated
+    }
 
     window.addEventListener(
       'scroll',

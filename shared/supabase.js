@@ -44,6 +44,28 @@ function normalizeAuthPayload(data) {
 
 // --- Helpers HTTP ---
 
+const REQUEST_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS, retry429 = true) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  if (retry429 && res.status === 429) {
+    const retryAfterSec = Number(res.headers?.get('Retry-After'));
+    const delayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+      ? Math.min(3000, Math.round(retryAfterSec * 1000))
+      : 800;
+    await new Promise((r) => setTimeout(r, delayMs));
+    return fetchWithTimeout(url, options, timeoutMs, false);
+  }
+  return res;
+}
+
 function buildHeaders(accessToken = null, extra = {}) {
   const headers = {
     apikey: SUPABASE_ANON_KEY,
@@ -79,7 +101,7 @@ function extractErrorMessage(data, fallback) {
 // --- Authentification (Email / Mot de passe) ---
 
 export async function signUp(email, password) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+  const res = await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/signup`, {
     method: 'POST',
     headers: buildHeaders(),
     body: JSON.stringify({
@@ -90,7 +112,7 @@ export async function signUp(email, password) {
 
   const data = await parseJsonSafe(res);
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status} — ${extractErrorMessage(data, 'Sign up failed.')}`);
+    throw new Error(`HTTP ${res.status}: ${extractErrorMessage(data, 'Sign up failed.')}`);
   }
 
   // Si la confirmation d'email est désactivée, Supabase renvoie directement une session
@@ -104,7 +126,7 @@ export async function signUp(email, password) {
 }
 
 export async function signIn(email, password) {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${SUPABASE_URL}/auth/v1/token?grant_type=password`,
     {
       method: 'POST',
@@ -129,7 +151,7 @@ export async function signIn(email, password) {
 export async function refreshSession(currentSession) {
   if (!currentSession?.refresh_token) return null;
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,
     {
       method: 'POST',
@@ -165,10 +187,10 @@ export async function signOut() {
   const session = await getStoredSession();
   if (session?.access_token) {
     try {
-      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/logout`, {
         method: 'POST',
         headers: buildHeaders(session.access_token),
-      });
+      }, 6000, false);
     } catch {
       // On déconnecte localement même hors-ligne
     }
@@ -183,7 +205,7 @@ export async function fetchUserProfile(session) {
   if (!s) return null;
 
   const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(s.user.id)}&select=id,plan,updated_at`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'GET',
     headers: buildHeaders(s.access_token),
   });
@@ -205,7 +227,7 @@ export async function pullBookmarksSince(sinceMs = 0, session = null) {
     `?user_id=eq.${encodeURIComponent(s.user.id)}` +
     `${filter}&select=bookmark_id,data,updated_at,deleted_at&order=updated_at.asc`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'GET',
     headers: buildHeaders(s.access_token),
   });
@@ -231,7 +253,7 @@ export async function pushBookmarksBatch(rows, session = null) {
   }));
 
   const url = `${SUPABASE_URL}/rest/v1/bookmarks?on_conflict=user_id,bookmark_id`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: buildHeaders(s.access_token, {
       Prefer: 'resolution=merge-duplicates,return=minimal',
@@ -255,7 +277,7 @@ export async function pullUserSettings(session = null) {
     `${SUPABASE_URL}/rest/v1/user_settings` +
     `?user_id=eq.${encodeURIComponent(s.user.id)}&select=data,updated_at`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'GET',
     headers: buildHeaders(s.access_token),
   });
@@ -270,7 +292,7 @@ export async function pushUserSettings(settingsData, updatedAt = Date.now(), ses
   if (!s) throw new Error('Not authenticated.');
 
   const url = `${SUPABASE_URL}/rest/v1/user_settings?on_conflict=user_id`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: buildHeaders(s.access_token, {
       Prefer: 'resolution=merge-duplicates,return=minimal',

@@ -1,4 +1,4 @@
-import { normalizeTitleKey } from '../shared/sanitizer.js';
+import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
 import { recordReadingActivity, recordVideoActivity } from '../shared/activity.js';
 import { getStationById } from '../shared/radio-stations.js';
 import {
@@ -235,7 +235,7 @@ async function setTabTrackingBadge(tabId, active, title = '') {
         await chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' });
       }
       if (chrome.action.setTitle) {
-        const label = title ? `Manga Tracker — ${title}` : 'Manga Tracker';
+        const label = title ? `Manga Tracker · ${title}` : 'Manga Tracker';
         await chrome.action.setTitle({ tabId, title: label });
       }
     } else {
@@ -1055,7 +1055,7 @@ async function fetchLastAiredEpisodeFromAniList(mediaId) {
     }
   `;
   try {
-    const res = await fetch('https://graphql.anilist.co', {
+    const res = await fetchWithTimeout('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables: { id: mediaId } }),
@@ -1072,7 +1072,7 @@ async function fetchAniListReleaseInfo(bm) {
   const id = extractAniListId(bm);
   const variables = id ? { id } : { search: bm.title };
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1115,14 +1115,14 @@ async function fetchTVMazeReleaseInfo(bm) {
   try {
     const imdbMatch = String(bm?.id || '').match(/(tt\d+)/i);
     if (imdbMatch) {
-      const r = await fetch(
+      const r = await fetchWithTimeout(
         `https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbMatch[1])}`
       );
       if (r.ok) show = await r.json();
     }
 
     if (!show && bm?.title) {
-      const r = await fetch(
+      const r = await fetchWithTimeout(
         `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(bm.title)}`
       );
       if (r.ok) show = await r.json();
@@ -1142,10 +1142,13 @@ async function fetchTVMazeReleaseInfo(bm) {
 
   if (prevHref) {
     try {
-      const prevRes = await fetch(prevHref.replace(/^http:/i, 'https:'));
-      if (prevRes.ok) {
-        const prevEp = await prevRes.json();
-        latestEpisode = Number(prevEp?.number) || 0;
+      const safePrevUrl = sanitizeUrl(String(prevHref).replace(/^http:/i, 'https:'));
+      if (safePrevUrl) {
+        const prevRes = await fetchWithTimeout(safePrevUrl);
+        if (prevRes.ok) {
+          const prevEp = await prevRes.json();
+          latestEpisode = Number(prevEp?.number) || 0;
+        }
       }
     } catch {
       // Ignore
@@ -1154,16 +1157,19 @@ async function fetchTVMazeReleaseInfo(bm) {
 
   if (nextHref) {
     try {
-      const nextRes = await fetch(nextHref.replace(/^http:/i, 'https:'));
-      if (nextRes.ok) {
-        const nextEp = await nextRes.json();
-        nextEpisode = Number(nextEp?.number) || null;
-        if (nextEp?.airstamp) {
-          const ts = Date.parse(nextEp.airstamp);
-          if (Number.isFinite(ts)) nextAirDate = ts;
-        }
-        if (!latestEpisode && nextEpisode && nextEpisode > 1) {
-          latestEpisode = nextEpisode - 1;
+      const safeNextUrl = sanitizeUrl(String(nextHref).replace(/^http:/i, 'https:'));
+      if (safeNextUrl) {
+        const nextRes = await fetchWithTimeout(safeNextUrl);
+        if (nextRes.ok) {
+          const nextEp = await nextRes.json();
+          nextEpisode = Number(nextEp?.number) || null;
+          if (nextEp?.airstamp) {
+            const ts = Date.parse(nextEp.airstamp);
+            if (Number.isFinite(ts)) nextAirDate = ts;
+          }
+          if (!latestEpisode && nextEpisode && nextEpisode > 1) {
+            latestEpisode = nextEpisode - 1;
+          }
         }
       }
     } catch {
@@ -1337,7 +1343,7 @@ function scheduleReaderLeaveStop(delayMs = 6000) {
   }, delayMs);
 }
 
-chrome.tabs.onRemoved.addListener((tabId) => {
+chrome.tabs?.onRemoved?.addListener((tabId) => {
   getLiveAudioState().then((st) => {
     if (st.ownerTabId === tabId && (st.playing || st.loading)) {
       stopCinemaAudioAndClearOwner();
@@ -1345,7 +1351,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   });
 });
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
   getLiveAudioState().then((st) => {
     if (st.ownerTabId !== tabId || (!st.playing && !st.loading)) return;
     if (changeInfo.url) {
@@ -1495,7 +1501,7 @@ async function dispatchCinemaAudioCommand(type, payload = {}) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (sender.id !== chrome.runtime.id) return false;
+  if (sender?.id && sender.id !== chrome.runtime.id) return false;
 
   if (message?.type === 'SET_SIDE_PANEL') {
     const enabled = Boolean(message.enabled);
