@@ -783,6 +783,8 @@ async function handleConfirmUpdate(payload) {
 async function processVideoProgress(payload) {
   const settings = await getSettings();
   const data = { ...payload };
+  const isFallbackVisit = Boolean(data.fallbackVisit);
+  delete data.fallbackVisit;
   if (data.type && !settings.enabledCategories.includes(data.type)) {
     return null;
   }
@@ -811,6 +813,14 @@ async function processVideoProgress(payload) {
       data.coverUrl = existing.customCover
         ? existing.coverUrl
         : (existing.coverUrl || payload.coverUrl || null);
+    }
+    if (isFallbackVisit) {
+      if (Number(existing.timestamp) > 0) {
+        data.timestamp = existing.timestamp;
+        data.duration = existing.duration || data.duration;
+      }
+      data.chapter = existing.chapter || data.chapter;
+      data.episodeCompleted = Boolean(existing.episodeCompleted);
     }
   }
 
@@ -864,8 +874,9 @@ async function processVideoProgress(payload) {
     data.id = `video_${data.type}_${slug}`;
   }
 
-  const isVideoFinished =
-    Number(data.duration) > 0 && Number(data.timestamp) / Number(data.duration) >= 0.90;
+  const isVideoFinished = isFallbackVisit && existing
+    ? Boolean(existing.episodeCompleted)
+    : Number(data.duration) > 0 && Number(data.timestamp) / Number(data.duration) >= 0.90;
 
   data.episodeCompleted = isVideoFinished;
 
@@ -878,15 +889,17 @@ async function processVideoProgress(payload) {
 
   const saved = await upsertBookmark(data);
 
-  await recordVideoActivity({
-    bookmarkId: saved.id,
-    type: saved.type,
-    season: saved.season,
-    episode: saved.chapter,
-    timestamp: saved.timestamp,
-    duration: saved.duration,
-    episodeCompleted: saved.episodeCompleted,
-  });
+  if (!(isFallbackVisit && existing)) {
+    await recordVideoActivity({
+      bookmarkId: saved.id,
+      type: saved.type,
+      season: saved.season,
+      episode: saved.chapter,
+      timestamp: saved.timestamp,
+      duration: saved.duration,
+      episodeCompleted: saved.episodeCompleted,
+    });
+  }
 
   triggerAniListSync(saved);
   return saved;

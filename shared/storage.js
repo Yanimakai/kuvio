@@ -322,8 +322,8 @@ export async function getSettings() {
     cinemaModeEnabled:
       typeof merged.cinemaModeEnabled === 'boolean' ? merged.cinemaModeEnabled : true,
     youtubeLongVideosEnabled: Boolean(merged.youtubeLongVideosEnabled),
-    youtubeMisclickEnabled:
-      typeof merged.youtubeMisclickEnabled === 'boolean' ? merged.youtubeMisclickEnabled : true,
+    misclickGuardEnabled:
+      typeof merged.misclickGuardEnabled === 'boolean' ? merged.misclickGuardEnabled : true,
     language: typeof merged.language === 'string' ? merged.language : 'en',
     theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',

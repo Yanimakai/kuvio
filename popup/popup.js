@@ -243,7 +243,7 @@ const settingResumeScroll = document.getElementById('setting-resume-scroll');
 const settingAutoScroll = document.getElementById('setting-auto-scroll');
 const settingCinemaMode = document.getElementById('setting-cinema-mode');
 const settingYtLongVideos = document.getElementById('setting-yt-long-videos');
-const settingYtMisclick = document.getElementById('setting-yt-misclick');
+const settingMisclickGuard = document.getElementById('setting-misclick-guard');
 const btnOpenWelcome = document.getElementById('btn-open-welcome');
 const settingLanguage = document.getElementById('setting-language');
 const settingTheme = document.getElementById('setting-theme');
@@ -4656,7 +4656,7 @@ function applySettingsToUI() {
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
   if (settingCinemaMode) settingCinemaMode.checked = appSettings.cinemaModeEnabled !== false;
   if (settingYtLongVideos) settingYtLongVideos.checked = Boolean(appSettings.youtubeLongVideosEnabled);
-  if (settingYtMisclick) settingYtMisclick.checked = appSettings.youtubeMisclickEnabled !== false;
+  if (settingMisclickGuard) settingMisclickGuard.checked = appSettings.misclickGuardEnabled !== false;
   settingLanguage.value = appSettings.language || 'en';
   if (settingTheme) {
     settingTheme.value =
@@ -4874,8 +4874,8 @@ settingYtLongVideos?.addEventListener('change', async () => {
   showStatus(t('settingsSaved'));
 });
 
-settingYtMisclick?.addEventListener('change', async () => {
-  appSettings = await saveSettings({ youtubeMisclickEnabled: settingYtMisclick.checked });
+settingMisclickGuard?.addEventListener('change', async () => {
+  appSettings = await saveSettings({ misclickGuardEnabled: settingMisclickGuard.checked });
   showStatus(t('settingsSaved'));
 });
 

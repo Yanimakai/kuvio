@@ -4545,7 +4545,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Unpinned: {title}',
     settingsOpenWelcome: 'Open welcome guide',
     settingsYtLongVideos: 'Include long YouTube videos (+1h)',
-    settingsYtMisclick: 'Anti-misclick on standard YouTube videos',
+    settingsMisclickGuard: 'Anti-misclick jump guard (video)',
   },
   fr: {
     pinBookmark: 'Épingler en haut',
@@ -4554,7 +4554,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Désépinglé : {title}',
     settingsOpenWelcome: 'Revoir le guide d’accueil',
     settingsYtLongVideos: 'Inclure les vidéos YouTube longues (+1 h)',
-    settingsYtMisclick: 'Anti-misclick sur les vidéos YouTube classiques',
+    settingsMisclickGuard: 'Bouton anti-misclick (vidéo)',
   },
   zh: {
     pinBookmark: '置顶',
@@ -4563,7 +4563,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: '已取消置顶：{title}',
     settingsOpenWelcome: '查看欢迎指南',
     settingsYtLongVideos: '同时记录 YouTube 长视频（1 小时以上）',
-    settingsYtMisclick: '普通 YouTube 视频防误触提示',
+    settingsMisclickGuard: '视频防误触跳转提示',
   },
   es: {
     pinBookmark: 'Fijar arriba',
@@ -4572,7 +4572,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Desfijado: {title}',
     settingsOpenWelcome: 'Abrir guía de bienvenida',
     settingsYtLongVideos: 'Incluir vídeos largos de YouTube (+1 h)',
-    settingsYtMisclick: 'Anticlic accidental en vídeos normales de YouTube',
+    settingsMisclickGuard: 'Botón anticlic accidental (vídeo)',
   },
   ar: {
     pinBookmark: 'تثبيت في الأعلى',
@@ -4581,7 +4581,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'تم إلغاء التثبيت: {title}',
     settingsOpenWelcome: 'فتح دليل الترحيب',
     settingsYtLongVideos: 'تضمين فيديوهات يوتيوب الطويلة (+1 ساعة)',
-    settingsYtMisclick: 'منع النقر الخاطئ في فيديوهات يوتيوب العادية',
+    settingsMisclickGuard: 'زر منع النقر الخاطئ (فيديو)',
   },
   pt: {
     pinBookmark: 'Fixar no topo',
@@ -4590,7 +4590,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Desafixado: {title}',
     settingsOpenWelcome: 'Abrir guia de boas-vindas',
     settingsYtLongVideos: 'Incluir vídeos longos do YouTube (+1 h)',
-    settingsYtMisclick: 'Anticlique acidental em vídeos comuns do YouTube',
+    settingsMisclickGuard: 'Botão anticlique acidental (vídeo)',
   },
   id: {
     pinBookmark: 'Sematkan di atas',
@@ -4599,7 +4599,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Sematan dilepas: {title}',
     settingsOpenWelcome: 'Buka panduan selamat datang',
     settingsYtLongVideos: 'Sertakan video YouTube panjang (+1 jam)',
-    settingsYtMisclick: 'Anti-salah klik di video YouTube biasa',
+    settingsMisclickGuard: 'Tombol anti-salah klik (video)',
   },
   ja: {
     pinBookmark: '上部にピン留め',
@@ -4608,7 +4608,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'ピン留めを解除しました: {title}',
     settingsOpenWelcome: 'ウェルカムガイドを開く',
     settingsYtLongVideos: 'YouTubeの長尺動画（1時間以上）も記録',
-    settingsYtMisclick: '通常のYouTube動画で誤操作防止を表示',
+    settingsMisclickGuard: '誤操作防止ボタン（動画）',
   },
   ru: {
     pinBookmark: 'Закрепить сверху',
@@ -4617,7 +4617,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Откреплено: {title}',
     settingsOpenWelcome: 'Открыть приветственный гид',
     settingsYtLongVideos: 'Учитывать длинные видео YouTube (+1 ч)',
-    settingsYtMisclick: 'Защита от случайного клика в обычных видео YouTube',
+    settingsMisclickGuard: 'Защита от случайного клика (видео)',
   },
   de: {
     pinBookmark: 'Oben anheften',
@@ -4626,7 +4626,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Gelöst: {title}',
     settingsOpenWelcome: 'Willkommens-Guide öffnen',
     settingsYtLongVideos: 'Lange YouTube-Videos (+1 Std.) einbeziehen',
-    settingsYtMisclick: 'Fehlklick-Schutz bei normalen YouTube-Videos',
+    settingsMisclickGuard: 'Fehlklick-Schutz (Video)',
   },
   it: {
     pinBookmark: 'Fissa in alto',
@@ -4635,7 +4635,7 @@ const POLISH_10_TRANSLATIONS = {
     unpinnedToast: 'Fissaggio rimosso: {title}',
     settingsOpenWelcome: 'Apri guida di benvenuto',
     settingsYtLongVideos: 'Includi video YouTube lunghi (+1 ora)',
-    settingsYtMisclick: 'Anti-clic accidentale sui video YouTube normali',
+    settingsMisclickGuard: 'Pulsante anti-clic accidentale (video)',
   },
 };
 
