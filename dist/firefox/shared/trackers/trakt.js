@@ -107,7 +107,7 @@ function launchAuthInTab(authUrl, redirectUri) {
     };
 
     const onUpdated = (tabId, changeInfo, tab) => {
-      if (tabId !== authTabId) return;
+      if (authTabId === null || tabId !== authTabId) return;
       const url = changeInfo.url || tab?.url || '';
       if (url.startsWith(redirectUri)) {
         cleanup();
@@ -117,7 +117,7 @@ function launchAuthInTab(authUrl, redirectUri) {
     };
 
     const onRemoved = (tabId) => {
-      if (tabId !== authTabId) return;
+      if (authTabId === null || tabId !== authTabId) return;
       cleanup();
       reject(new Error('Connexion Trakt annulée.'));
     };
@@ -145,6 +145,7 @@ export async function connectTrakt() {
   const redirectUri = chrome.identity.getRedirectURL();
   const codeVerifier = generateCodeVerifier(64);
   const codeChallenge = await generateCodeChallenge(codeVerifier);
+  const state = generateCodeVerifier(32);
 
   const authParams = new URLSearchParams({
     response_type: 'code',
@@ -152,6 +153,7 @@ export async function connectTrakt() {
     redirect_uri: redirectUri,
     code_challenge: codeChallenge,
     code_challenge_method: 'S256',
+    state,
   });
 
   const redirectResponse = await launchAuthInTab(
@@ -160,6 +162,9 @@ export async function connectTrakt() {
   );
 
   const callbackUrl = new URL(redirectResponse);
+  if (callbackUrl.searchParams.get('state') !== state) {
+    throw new Error('Validation OAuth Trakt échouée (state invalide).');
+  }
   const code = callbackUrl.searchParams.get('code');
   if (!code) {
     throw new Error('Autorisation Trakt annulée ou refusée.');
@@ -219,7 +224,8 @@ async function searchTraktShow(title, token) {
 }
 
 async function isEpisodeAlreadyWatched(traktId, season, episode, token) {
-  const url = `${TRAKT_API_BASE}/shows/${traktId}/progress/watched?hidden=false&specials=false`;
+  if (!Number.isFinite(Number(traktId))) return false;
+  const url = `${TRAKT_API_BASE}/shows/${encodeURIComponent(String(traktId))}/progress/watched?hidden=false&specials=false`;
   const res = await fetchWithTimeout(url, { headers: traktHeaders(token) });
   if (!res.ok) return false;
   const data = await res.json();

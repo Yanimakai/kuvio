@@ -1,4 +1,4 @@
-import { normalizeTitleKey } from '../shared/sanitizer.js';
+import { normalizeTitleKey, sanitizeCoverUrl, sanitizeUrl } from '../shared/sanitizer.js';
 import { recordReadingActivity, recordVideoActivity } from '../shared/activity.js';
 import { getStationById } from '../shared/radio-stations.js';
 import {
@@ -33,6 +33,17 @@ import {
   upsertBookmark,
   findBookmarkByVideoUrl,
 } from '../shared/storage.js';
+
+function isUrlIgnoredBySettings(rawUrl, settings) {
+  const list = Array.isArray(settings?.ignoredDomains) ? settings.ignoredDomains : [];
+  if (!list.length || !rawUrl) return false;
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '');
+    return list.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
 
 const COMIC_TYPES = ['manga', 'manhwa', 'manhua', 'other'];
 const NOVEL_TYPES = ['ln'];
@@ -154,15 +165,55 @@ async function syncSidePanelBehavior() {
   }
 }
 
+async function syncAndroidActionBehavior() {
+  if (!chrome.runtime?.getPlatformInfo || !chrome.action?.setPopup) return;
+  try {
+    const info = await chrome.runtime.getPlatformInfo();
+    if (info?.os === 'android') {
+      await chrome.action.setPopup({ popup: '' });
+    }
+  } catch {
+    // Ignoré si non supporté
+  }
+}
+
+async function openKuvioInTab() {
+  const targetUrl = chrome.runtime.getURL('popup/popup.html?tab=1');
+  try {
+    if (chrome.tabs?.query) {
+      const existing = await chrome.tabs.query({
+        url: chrome.runtime.getURL('popup/popup.html*'),
+      });
+      if (existing?.length > 0 && typeof existing[0].id === 'number') {
+        await chrome.tabs.update(existing[0].id, { active: true });
+        if (typeof existing[0].windowId === 'number' && chrome.windows?.update) {
+          await chrome.windows.update(existing[0].windowId, { focused: true }).catch(() => {});
+        }
+        return;
+      }
+    }
+  } catch {
+    // Fallback ouverture d'un nouvel onglet
+  }
+  await chrome.tabs.create({ url: targetUrl });
+}
+
+chrome.action?.onClicked?.addListener(() => {
+  openKuvioInTab().catch(() => {});
+});
+
 chrome.runtime.onStartup.addListener(() => {
   syncSidePanelBehavior();
+  syncAndroidActionBehavior();
   syncNow().catch(() => {});
 });
 
 syncSidePanelBehavior();
+syncAndroidActionBehavior();
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   await syncSidePanelBehavior();
+  await syncAndroidActionBehavior();
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   }
@@ -195,7 +246,7 @@ async function setTabTrackingBadge(tabId, active, title = '') {
         await chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' });
       }
       if (chrome.action.setTitle) {
-        const label = title ? `Manga Tracker — ${title}` : 'Manga Tracker';
+        const label = title ? `Kuvio · ${title}` : 'Kuvio';
         await chrome.action.setTitle({ tabId, title: label });
       }
     } else {
@@ -213,6 +264,21 @@ chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'loading') {
     setTabTrackingBadge(tabId, false);
   }
+});
+
+chrome.storage?.onChanged?.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes.settings_v1?.newValue) return;
+  const nextSettings = changes.settings_v1.newValue;
+  const ignored = Array.isArray(nextSettings.ignoredDomains) ? nextSettings.ignoredDomains : [];
+  if (!ignored.length || !chrome.tabs?.query) return;
+  chrome.tabs.query({}, (tabs) => {
+    if (chrome.runtime?.lastError || !Array.isArray(tabs)) return;
+    for (const tab of tabs) {
+      if (tab?.id !== undefined && tab.url && isUrlIgnoredBySettings(tab.url, nextSettings)) {
+        setTabTrackingBadge(tab.id, false);
+      }
+    }
+  });
 });
 
 /**
@@ -253,6 +319,16 @@ async function lookupCoverForTitle(title, mediaType) {
  */
 async function fetchMovieFromImdb(rawTitle) {
   const cleanTitle = String(rawTitle || '').trim();
+  if (!cleanTitle || cleanTitle.length > 100) return null;
+  try {
+    if (/\p{Extended_Pictographic}/u.test(cleanTitle)) return null;
+  } catch {
+    // Ignoré si non supporté
+  }
+  if (/\b(?:merci\b|ton\s+aide|votre\s+aide|thank\s+you|thanks\s+for|your\s+help|soutenir|donate|discord|cookies?|confidentialit[ée]|privacy\s+policy)\b/i.test(cleanTitle)) {
+    return null;
+  }
+
   const key = normalizeTitleKey(cleanTitle);
   if (!key) return null;
 
@@ -273,13 +349,17 @@ async function fetchMovieFromImdb(rawTitle) {
     );
     if (candidates.length === 0) return null;
 
-    const exactMovie = candidates.find(
-      (c) =>
-        ['movie', 'tvMovie'].includes(c.qid) &&
-        normalizeTitleKey(c.l || '') === key
+    const movieCandidates = candidates.filter(
+      (c) => ['movie', 'tvMovie'].includes(c.qid) || c.q === 'feature'
     );
-    const anyMovie = candidates.find((c) => ['movie', 'tvMovie'].includes(c.qid) || c.q === 'feature');
-    const best = exactMovie || anyMovie || candidates[0];
+    const exactMovie = movieCandidates.find((c) => normalizeTitleKey(c.l || '') === key);
+    const closeMovie = movieCandidates.find((c) => isTitleCloseMatch(cleanTitle, [c.l || '']));
+    // Tolère les titres localisés (ex. "Le Parrain" -> "The Godfather") uniquement si très populaire
+    const localizedMovie = movieCandidates.find(
+      (c) => Number(c.rank) > 0 && Number(c.rank) <= 25000
+    );
+    const best = exactMovie || closeMovie || localizedMovie;
+    if (!best) return null;
 
     // Redimensionne proprement via le CDN Amazon (rapide & net)
     const rawImg = String(best.i.imageUrl);
@@ -555,13 +635,21 @@ async function fetchSeriesFromTVMaze(rawTitle) {
 }
 
 async function handlePageDetected(payload) {
-  const { title, chapter, url, type, coverUrl: pageCoverUrl } = payload;
+  const { title, chapter, url, type, coverUrl: pageCoverUrl, firstChapter, firstUrl, seriesUrl } = payload;
+  const restartMeta = {
+    ...(firstChapter ? { firstChapter } : {}),
+    ...(firstUrl ? { firstUrl } : {}),
+    ...(seriesUrl ? { seriesUrl } : {}),
+  };
 
   if (isVideoStreamingUrl(url)) {
     return { status: 'ignored_video_page' };
   }
 
   const settings = await getSettings();
+  if (isUrlIgnoredBySettings(url, settings)) {
+    return { status: 'ignored_domain' };
+  }
   const isLightNovel = type === 'ln';
   const isBook = type === 'book';
   const lookupTypes = isBook ? BOOK_TYPES : (isLightNovel ? NOVEL_TYPES : COMIC_TYPES);
@@ -595,6 +683,7 @@ async function handlePageDetected(payload) {
         url,
         type: 'book',
         aliases: [title],
+        ...restartMeta,
         coverUrl: existing.customCover
           ? existing.coverUrl
           : (existing.coverUrl || pageCoverUrl || resolvedBook?.coverUrl || null),
@@ -624,6 +713,7 @@ async function handlePageDetected(payload) {
         url,
         type: 'ln',
         aliases: [title, ...(resolvedLn?.aliases || [])],
+        ...restartMeta,
         coverUrl: existing.customCover
           ? existing.coverUrl
           : (existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null),
@@ -652,6 +742,7 @@ async function handlePageDetected(payload) {
       url,
       type: finalType,
       aliases: [title],
+      ...restartMeta,
       coverUrl: existing.customCover
         ? existing.coverUrl
         : (existing.coverUrl || resolved?.coverUrl || pageCoverUrl || null),
@@ -680,6 +771,7 @@ async function handlePageDetected(payload) {
       url,
       type: 'book',
       aliases: [title],
+      ...restartMeta,
       coverUrl: pageCoverUrl || resolvedBook?.coverUrl || null,
     });
     await recordReadingActivity({
@@ -711,6 +803,7 @@ async function handlePageDetected(payload) {
       url,
       type: 'ln',
       aliases: resolvedLn?.aliases || [title],
+      ...restartMeta,
       coverUrl: resolvedLn?.coverUrl || pageCoverUrl || null,
     });
     await recordReadingActivity({
@@ -741,6 +834,7 @@ async function handlePageDetected(payload) {
     url,
     type: finalType,
     aliases: resolved?.aliases || [title],
+    ...restartMeta,
     coverUrl: resolved?.coverUrl || pageCoverUrl || null,
   });
   await recordReadingActivity({
@@ -757,7 +851,7 @@ async function handlePageDetected(payload) {
 }
 
 async function handleConfirmUpdate(payload) {
-  const { id, title, chapter, url, type } = payload;
+  const { id, title, chapter, url, type, firstChapter, firstUrl, seriesUrl } = payload;
   const bookmarks = await getAllBookmarks();
   const existing = bookmarks[id];
   if (!existing) throw new Error('Bookmark introuvable.');
@@ -769,6 +863,9 @@ async function handleConfirmUpdate(payload) {
     url,
     type: existing.type || type,
     aliases: [title],
+    ...(firstChapter ? { firstChapter } : {}),
+    ...(firstUrl ? { firstUrl } : {}),
+    ...(seriesUrl ? { seriesUrl } : {}),
   });
   await recordReadingActivity({
     bookmarkId: updated.id,
@@ -782,7 +879,12 @@ async function handleConfirmUpdate(payload) {
 
 async function processVideoProgress(payload) {
   const settings = await getSettings();
+  if (isUrlIgnoredBySettings(payload?.url, settings)) {
+    return null;
+  }
   const data = { ...payload };
+  const isFallbackVisit = Boolean(data.fallbackVisit);
+  delete data.fallbackVisit;
   if (data.type && !settings.enabledCategories.includes(data.type)) {
     return null;
   }
@@ -812,12 +914,21 @@ async function processVideoProgress(payload) {
         ? existing.coverUrl
         : (existing.coverUrl || payload.coverUrl || null);
     }
+    if (isFallbackVisit) {
+      if (Number(existing.timestamp) > 0) {
+        data.timestamp = existing.timestamp;
+        data.duration = existing.duration || data.duration;
+      }
+      data.chapter = existing.chapter || data.chapter;
+      data.episodeCompleted = Boolean(existing.episodeCompleted);
+    }
   }
 
   const skipExternalTvLookup = data.type === 'movie' || data.type === 'youtube';
 
-  // Pour les films sans affiche (ex. Dashflix, 1waves), récupère l'affiche HD officielle via IMDb
-  if (data.type === 'movie' && (!data.coverUrl && !existing?.customCover)) {
+  // Pour les films, privilégie systématiquement l'affiche HD officielle via IMDb
+  const hasOfficialMoviePoster = /media-amazon\.com|image\.tmdb\.org/i.test(data.coverUrl || '');
+  if (data.type === 'movie' && !existing?.customCover && (!hasOfficialMoviePoster || !existing)) {
     const movieMeta = await fetchMovieFromImdb(data.title);
     if (movieMeta) {
       if (!existing && movieMeta.id) data.id = movieMeta.id;
@@ -864,8 +975,9 @@ async function processVideoProgress(payload) {
     data.id = `video_${data.type}_${slug}`;
   }
 
-  const isVideoFinished =
-    Number(data.duration) > 0 && Number(data.timestamp) / Number(data.duration) >= 0.90;
+  const isVideoFinished = isFallbackVisit && existing
+    ? Boolean(existing.episodeCompleted)
+    : Number(data.duration) > 0 && Number(data.timestamp) / Number(data.duration) >= 0.90;
 
   data.episodeCompleted = isVideoFinished;
 
@@ -878,15 +990,17 @@ async function processVideoProgress(payload) {
 
   const saved = await upsertBookmark(data);
 
-  await recordVideoActivity({
-    bookmarkId: saved.id,
-    type: saved.type,
-    season: saved.season,
-    episode: saved.chapter,
-    timestamp: saved.timestamp,
-    duration: saved.duration,
-    episodeCompleted: saved.episodeCompleted,
-  });
+  if (!(isFallbackVisit && existing)) {
+    await recordVideoActivity({
+      bookmarkId: saved.id,
+      type: saved.type,
+      season: saved.season,
+      episode: saved.chapter,
+      timestamp: saved.timestamp,
+      duration: saved.duration,
+      episodeCompleted: saved.episodeCompleted,
+    });
+  }
 
   triggerAniListSync(saved);
   return saved;
@@ -987,7 +1101,7 @@ async function fetchLastAiredEpisodeFromAniList(mediaId) {
     }
   `;
   try {
-    const res = await fetch('https://graphql.anilist.co', {
+    const res = await fetchWithTimeout('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables: { id: mediaId } }),
@@ -1004,7 +1118,7 @@ async function fetchAniListReleaseInfo(bm) {
   const id = extractAniListId(bm);
   const variables = id ? { id } : { search: bm.title };
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1047,14 +1161,14 @@ async function fetchTVMazeReleaseInfo(bm) {
   try {
     const imdbMatch = String(bm?.id || '').match(/(tt\d+)/i);
     if (imdbMatch) {
-      const r = await fetch(
+      const r = await fetchWithTimeout(
         `https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbMatch[1])}`
       );
       if (r.ok) show = await r.json();
     }
 
     if (!show && bm?.title) {
-      const r = await fetch(
+      const r = await fetchWithTimeout(
         `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(bm.title)}`
       );
       if (r.ok) show = await r.json();
@@ -1074,10 +1188,13 @@ async function fetchTVMazeReleaseInfo(bm) {
 
   if (prevHref) {
     try {
-      const prevRes = await fetch(prevHref.replace(/^http:/i, 'https:'));
-      if (prevRes.ok) {
-        const prevEp = await prevRes.json();
-        latestEpisode = Number(prevEp?.number) || 0;
+      const safePrevUrl = sanitizeUrl(String(prevHref).replace(/^http:/i, 'https:'));
+      if (safePrevUrl) {
+        const prevRes = await fetchWithTimeout(safePrevUrl);
+        if (prevRes.ok) {
+          const prevEp = await prevRes.json();
+          latestEpisode = Number(prevEp?.number) || 0;
+        }
       }
     } catch {
       // Ignore
@@ -1086,16 +1203,19 @@ async function fetchTVMazeReleaseInfo(bm) {
 
   if (nextHref) {
     try {
-      const nextRes = await fetch(nextHref.replace(/^http:/i, 'https:'));
-      if (nextRes.ok) {
-        const nextEp = await nextRes.json();
-        nextEpisode = Number(nextEp?.number) || null;
-        if (nextEp?.airstamp) {
-          const ts = Date.parse(nextEp.airstamp);
-          if (Number.isFinite(ts)) nextAirDate = ts;
-        }
-        if (!latestEpisode && nextEpisode && nextEpisode > 1) {
-          latestEpisode = nextEpisode - 1;
+      const safeNextUrl = sanitizeUrl(String(nextHref).replace(/^http:/i, 'https:'));
+      if (safeNextUrl) {
+        const nextRes = await fetchWithTimeout(safeNextUrl);
+        if (nextRes.ok) {
+          const nextEp = await nextRes.json();
+          nextEpisode = Number(nextEp?.number) || null;
+          if (nextEp?.airstamp) {
+            const ts = Date.parse(nextEp.airstamp);
+            if (Number.isFinite(ts)) nextAirDate = ts;
+          }
+          if (!latestEpisode && nextEpisode && nextEpisode > 1) {
+            latestEpisode = nextEpisode - 1;
+          }
         }
       }
     } catch {
@@ -1269,7 +1389,7 @@ function scheduleReaderLeaveStop(delayMs = 6000) {
   }, delayMs);
 }
 
-chrome.tabs.onRemoved.addListener((tabId) => {
+chrome.tabs?.onRemoved?.addListener((tabId) => {
   getLiveAudioState().then((st) => {
     if (st.ownerTabId === tabId && (st.playing || st.loading)) {
       stopCinemaAudioAndClearOwner();
@@ -1277,7 +1397,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   });
 });
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
   getLiveAudioState().then((st) => {
     if (st.ownerTabId !== tabId || (!st.playing && !st.loading)) return;
     if (changeInfo.url) {
@@ -1427,7 +1547,7 @@ async function dispatchCinemaAudioCommand(type, payload = {}) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (sender.id !== chrome.runtime.id) return false;
+  if (sender?.id && sender.id !== chrome.runtime.id) return false;
 
   if (message?.type === 'SET_SIDE_PANEL') {
     const enabled = Boolean(message.enabled);
@@ -1618,7 +1738,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.action === 'TRACKING_STATUS_PING') {
     if (sender.tab?.id !== undefined) {
-      setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || '');
+      getSettings()
+        .then(async (settings) => {
+          if (isUrlIgnoredBySettings(sender.tab?.url, settings)) {
+            return setTabTrackingBadge(sender.tab.id, false);
+          }
+          await setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || '');
+          if (message.active && message.title && (message.firstUrl || message.seriesUrl)) {
+            const existing = await findBookmarkByTitle(message.title);
+            if (existing) {
+              const existingFirstCh = Number(existing.firstChapter) || Infinity;
+              const incomingFirstCh = Number(message.firstChapter);
+              const needsFirst =
+                message.firstUrl &&
+                message.firstChapter !== undefined &&
+                message.firstChapter !== null &&
+                Number.isFinite(incomingFirstCh) &&
+                (
+                  !existing.firstUrl ||
+                  incomingFirstCh < existingFirstCh ||
+                  (incomingFirstCh <= existingFirstCh && existing.firstUrl !== message.firstUrl)
+                );
+              const needsSeries = message.seriesUrl && !existing.seriesUrl;
+              if (needsFirst || needsSeries) {
+                await upsertBookmark({
+                  ...existing,
+                  ...(needsFirst ? { firstChapter: message.firstChapter, firstUrl: message.firstUrl } : {}),
+                  ...(needsSeries ? { seriesUrl: message.seriesUrl } : {}),
+                });
+              }
+            }
+          }
+        })
+        .catch(() => setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || ''))
+        .finally(() => sendResponse({ ok: true }));
+      return true;
     }
     sendResponse({ ok: true });
     return false;
@@ -1770,6 +1924,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true, ...result });
       })
       .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.action === 'WEB_HUB_ADD_BOOKMARK' && message.payload) {
+    const senderUrl = String(sender.tab?.url || '');
+    if (!senderUrl.startsWith('https://yanimakai.github.io/kuvio')) {
+      sendResponse({ ok: false, error: 'FORBIDDEN_ORIGIN' });
+      return false;
+    }
+
+    (async () => {
+      const p = message.payload;
+      const title = String(p.title || '').trim().slice(0, 200);
+      if (!title) return { ok: false, error: 'INVALID_TITLE' };
+
+      const allowedTypes = new Set(['anime', 'movie', 'series', 'manga', 'manhwa', 'manhua', 'ln', 'book']);
+      const rawType = String(p.type || p.category || 'anime').toLowerCase();
+      const type = allowedTypes.has(rawType) ? rawType : 'anime';
+
+      const existing = await findBookmarkByTitle(title, [type]);
+      if (existing) {
+        return { ok: true, status: 'exists', bookmark: existing };
+      }
+
+      const fallbackUrl = p.anilistId && Number(p.anilistId) > 0
+        ? `https://anilist.co/${type === 'anime' ? 'anime' : 'manga'}/${Math.floor(Number(p.anilistId))}`
+        : `https://anilist.co/search/${type === 'anime' ? 'anime' : 'manga'}?search=${encodeURIComponent(title)}`;
+      const safeUrl = sanitizeUrl(p.url) || sanitizeUrl(fallbackUrl);
+      const safeCover = p.coverUrl ? sanitizeCoverUrl(p.coverUrl) : null;
+
+      const saved = await upsertBookmark({
+        title,
+        chapter: 0,
+        type,
+        status: 'planning',
+        url: safeUrl,
+        ...(safeCover ? { coverUrl: safeCover } : {}),
+        ...(p.anilistId && Number(p.anilistId) > 0 ? { anilistId: Math.floor(Number(p.anilistId)) } : {}),
+        ...(p.malId && Number(p.malId) > 0 ? { malId: Math.floor(Number(p.malId)) } : {}),
+      });
+      return { ok: true, status: 'added', bookmark: saved };
+    })()
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'ADD_FAILED' }));
     return true;
   }
 

@@ -1,4 +1,5 @@
 import { getStationById } from '../shared/radio-stations.js';
+import { sanitizeUrl } from '../shared/sanitizer.js';
 
 let audioEl = null;
 let currentStationId = 'lofi';
@@ -43,8 +44,14 @@ function broadcastState() {
     .catch(() => {});
 }
 
+function clampVolume(pct, fallback = 55) {
+  const num = Number(pct);
+  const safe = Number.isFinite(num) ? num : fallback;
+  return Math.max(0, Math.min(100, Math.round(safe)));
+}
+
 function applyVolume(pct) {
-  volumePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 55)));
+  volumePct = clampVolume(pct, volumePct);
   if (audioEl) {
     audioEl.volume = volumePct / 100;
   }
@@ -98,8 +105,13 @@ function ensureAudioElement() {
 function startCurrentStream() {
   const el = ensureAudioElement();
   const { url } = getCurrentStreamInfo();
+  const safeUrl = sanitizeUrl(url);
+  if (!safeUrl) {
+    tryFailover('invalid_stream_url');
+    return;
+  }
   el.pause();
-  el.src = url;
+  el.src = safeUrl;
   el.volume = volumePct / 100;
   el.load();
   el.play().catch(() => {
@@ -108,7 +120,7 @@ function startCurrentStream() {
 }
 
 function playStation(stationId, vol, streamIdx = 0) {
-  if (vol !== undefined) volumePct = Math.max(0, Math.min(100, Math.round(Number(vol) || 55)));
+  if (vol !== undefined) volumePct = clampVolume(vol, volumePct);
   const station = getStationById(stationId || currentStationId);
   currentStationId = station.id;
   currentStreamIndex = ((Number(streamIdx) || 0) % station.streams.length + station.streams.length) % station.streams.length;

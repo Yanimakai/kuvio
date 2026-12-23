@@ -245,7 +245,17 @@ const settingCinemaMode = document.getElementById('setting-cinema-mode');
 const settingYtLongVideos = document.getElementById('setting-yt-long-videos');
 const settingMisclickGuard = document.getElementById('setting-misclick-guard');
 const settingVideoSpeed = document.getElementById('setting-video-speed');
+const settingSkipIntro = document.getElementById('setting-skip-intro');
+const settingSkipIntroSec = document.getElementById('setting-skip-intro-sec');
+const settingIgnoreSiteRow = document.getElementById('setting-ignore-site-row');
+const settingIgnoreSiteHost = document.getElementById('setting-ignore-site-host');
+const settingIgnoreCurrentSite = document.getElementById('setting-ignore-current-site');
+const ignoredDomainsListEl = document.getElementById('ignored-domains-list');
+const ignoredDomainsEmptyEl = document.getElementById('ignored-domains-empty');
+const storageMeterValueEl = document.getElementById('storage-meter-value');
+const storageMeterFillEl = document.getElementById('storage-meter-fill');
 const btnOpenWelcome = document.getElementById('btn-open-welcome');
+let activeTabHostForRules = '';
 const settingLanguage = document.getElementById('setting-language');
 const settingTheme = document.getElementById('setting-theme');
 const btnOpenImport = document.getElementById('btn-open-import');
@@ -779,13 +789,13 @@ function getEffectiveStatus(bm) {
 }
 
 function closeAllStatusMenus() {
-  document.querySelectorAll('.status-menu, .chapter-menu, .card-more-menu').forEach((menu) => menu.remove());
+  document.querySelectorAll('.status-menu, .chapter-menu, .card-more-menu, .rewatch-popover').forEach((menu) => menu.remove());
 }
 
 document.addEventListener('click', closeAllStatusMenus);
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  const openMenus = document.querySelectorAll('.status-menu, .chapter-menu, .card-more-menu');
+  const openMenus = document.querySelectorAll('.status-menu, .chapter-menu, .card-more-menu, .rewatch-popover');
   if (openMenus.length > 0) {
     closeAllStatusMenus();
     return;
@@ -1006,6 +1016,151 @@ async function loadBookmarks() {
   }
 }
 
+function isValidFirstChapterUrl(bm) {
+  if (!bm?.firstUrl) return false;
+  const fc = Number(bm.firstChapter);
+  if (!Number.isFinite(fc) || fc < 0 || fc > 1) return false;
+  try {
+    const u = new URL(bm.firstUrl);
+    const epParam = u.searchParams.get('episode_no');
+    if (epParam && Number(epParam) > 1.5) return false;
+    const m = u.pathname.match(
+      /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|episode|ep|ch)[-_/.=]?0*(\d+(?:[.,]\d{1,2})?)\b/i
+    );
+    if (m?.[1] && Number.parseFloat(m[1].replace(',', '.')) > 1.5) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+function buildRestartUrl(bm) {
+  if (!bm?.url) return bm?.url || '';
+  if (bm.type === 'movie') return bm.url;
+
+  // Niveau 1 : URL du Ch. 1 / Ép. 1 (ou Prologue ch. 0) déjà mémorisée et vérifiée
+  if (isValidFirstChapterUrl(bm)) {
+    return bm.firstUrl;
+  }
+
+  // Niveau 2 : réécriture prudente uniquement sur les motifs explicites sûrs (sans ID opaque)
+  const curCh = Number(bm.chapter) || 0;
+  if (bm.type !== 'youtube' && curCh > 1) {
+    try {
+      const u = new URL(bm.url);
+      const isOpaqueHost =
+        /(?:^|\.)(netflix|disneyplus|primevideo|crunchyroll|mangadex|comick|scan-manga)\./i.test(u.hostname);
+      const hasOpaquePathId =
+        /_\d{4,}(?:\.html?)?$/i.test(u.pathname) ||
+        /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(u.pathname);
+
+      if (!isOpaqueHost && !hasOpaquePathId) {
+        const chStr = String(curCh);
+        const escaped = chStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+        if (u.searchParams.has('episode_no') && Number(u.searchParams.get('episode_no')) === curCh) {
+          u.searchParams.set('episode_no', '1');
+          return u.toString();
+        }
+
+        const safePathRe = new RegExp(
+          `((?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|episode|ep|ch|c)[-_/.]?)0*${escaped}((?:[-_](?:vf|vostfr|fr|en|eng|raw|sub|dub|hd))?(?:\\.html?)?/?$)`,
+          'i'
+        );
+        if (safePathRe.test(u.pathname)) {
+          u.pathname = u.pathname.replace(safePathRe, '$11$2');
+          return u.toString();
+        }
+      }
+    } catch {
+      // Garde l'URL d'origine si non parsable
+    }
+  }
+
+  // Niveau 3 : page fiche de la série si connue, sinon repli sûr (jamais de 404 ni d'ancien ch. 425 empoisonné)
+  return bm.seriesUrl || (isValidFirstChapterUrl(bm) ? bm.firstUrl : null) || bm.url;
+}
+
+async function clearSavedResumeForUrl(rawUrl) {
+  if (!rawUrl) return;
+  let normKey = '';
+  try {
+    const u = new URL(rawUrl);
+    u.hash = '';
+    ['utm_source', 'utm_medium', 'utm_campaign', 'fbclid', 'ref'].forEach((p) =>
+      u.searchParams.delete(p)
+    );
+    u.pathname = u.pathname.replace(/\/+$/, '') || '/';
+    normKey = `${u.origin.toLowerCase()}${u.pathname}${u.search}`;
+  } catch {
+    normKey = String(rawUrl).split('#')[0].replace(/\/+$/, '');
+  }
+  if (!normKey) return;
+
+  try {
+    const keysToCheck = ['scroll_positions_v1', 'video_resume_v1'];
+    const data = await chrome.storage.local.get(keysToCheck);
+    const updates = {};
+    for (const storeKey of keysToCheck) {
+      const map = data?.[storeKey];
+      if (!map || typeof map !== 'object') continue;
+      let changed = false;
+      for (const candidate of [normKey, `${normKey}/`]) {
+        if (Object.prototype.hasOwnProperty.call(map, candidate)) {
+          delete map[candidate];
+          changed = true;
+        }
+      }
+      if (changed) updates[storeKey] = map;
+    }
+    if (Object.keys(updates).length > 0) {
+      await chrome.storage.local.set(updates);
+    }
+  } catch {
+    // Silencieux si storage indisponible
+  }
+}
+
+function formatPreviousPosition(bm) {
+  if (!bm) return '';
+  if (bm.type === 'movie') {
+    const ts = Number(bm.previousTimestamp) || 0;
+    if (ts <= 0) return '';
+    const h = Math.floor(ts / 3600);
+    const m = Math.floor((ts % 3600) / 60);
+    const s = Math.floor(ts % 60);
+    return h > 0
+      ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+      : `${m}:${String(s).padStart(2, '0')}`;
+  }
+  const ch = Number(bm.previousChapter) || 0;
+  if (ch <= 0) return '';
+  if (bm.type === 'anime' || bm.type === 'series' || bm.type === 'youtube') {
+    const season = Number(bm.previousSeason) || 0;
+    return season > 0 ? `S${season} · Ep. ${ch}` : `Ep. ${ch}`;
+  }
+  return `Ch. ${ch}`;
+}
+
+function createRewatchIconSvg() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'card-rewatch-icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.4');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const p1 = document.createElementNS(NS, 'path');
+  p1.setAttribute('d', 'M3 12a9 9 0 1 0 3-6.7L3 8');
+  const p2 = document.createElementNS(NS, 'path');
+  p2.setAttribute('d', 'M3 3v5h5');
+  svg.append(p1, p2);
+  return svg;
+}
+
 function renderList() {
   listEl.replaceChildren();
 
@@ -1205,11 +1360,99 @@ function renderList() {
       effectiveStatus === 'completed' &&
       hasVerifiedBridgeSync(bm, customBridgesCache);
 
-    if (statusBadge || releaseBadge || hasRating || bmFolders.length > 0 || showBridgePill) {
+    const showRewatchBadge = Number(bm.rewatchCount) > 0;
+
+    if (statusBadge || releaseBadge || hasRating || bmFolders.length > 0 || showBridgePill || showRewatchBadge) {
       const badgesRow = document.createElement('div');
       badgesRow.className = 'card-badges';
       if (statusBadge) badgesRow.appendChild(statusBadge);
       if (releaseBadge) badgesRow.appendChild(releaseBadge);
+      if (showRewatchBadge) {
+        const rwWrap = document.createElement('div');
+        rwWrap.className = 'card-rewatch-wrap';
+
+        const rwBadge = document.createElement('button');
+        rwBadge.type = 'button';
+        rwBadge.className = 'card-rewatch-badge';
+        const cycleNum = Number(bm.rewatchCount) + 1;
+        const prevPosLabel = formatPreviousPosition(bm);
+        const runTitle = t('rewatchBadgeTooltip').replace('{n}', String(cycleNum));
+        const prevLine = prevPosLabel ? t('rewatchPrevLabel').replace('{pos}', prevPosLabel) : '';
+        rwBadge.title = prevLine ? `${runTitle} · ${prevLine}` : runTitle;
+        rwBadge.setAttribute('aria-label', rwBadge.title);
+
+        const rwCountSpan = document.createElement('span');
+        rwCountSpan.textContent = `×${cycleNum}`;
+        rwBadge.append(createRewatchIconSvg(), rwCountSpan);
+
+        rwBadge.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const alreadyOpen = rwWrap.querySelector('.rewatch-popover');
+          closeAllStatusMenus();
+          if (alreadyOpen) return;
+
+          const pop = document.createElement('div');
+          pop.className = 'rewatch-popover';
+          pop.addEventListener('click', (pe) => pe.stopPropagation());
+
+          const popTitle = document.createElement('div');
+          popTitle.className = 'rewatch-popover-title';
+          popTitle.textContent = runTitle;
+          pop.appendChild(popTitle);
+
+          if (prevLine) {
+            const popPrev = document.createElement('div');
+            popPrev.className = 'rewatch-popover-prev';
+            popPrev.textContent = prevLine;
+            pop.appendChild(popPrev);
+          }
+
+          const canJumpBack =
+            bm.type === 'movie'
+              ? (Number(bm.previousTimestamp) || 0) > (Number(bm.timestamp) || 0)
+              : (Number(bm.previousChapter) || 0) > (Number(bm.chapter) || 0);
+
+          if (canJumpBack && prevPosLabel) {
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.className = 'btn-small btn-primary rewatch-popover-btn';
+            restoreBtn.textContent = t('rewatchRestoreBtn').replace('{pos}', prevPosLabel);
+            restoreBtn.addEventListener('click', async () => {
+              closeAllStatusMenus();
+              const snapshot = JSON.parse(JSON.stringify(bm));
+              await upsertBookmark({
+                ...bm,
+                chapter: bm.previousChapter || bm.chapter,
+                season: bm.previousSeason ?? bm.season ?? null,
+                url: bm.previousUrl || bm.url,
+                timestamp: bm.previousTimestamp || 0,
+                resetAt: Date.now(),
+              });
+              await loadBookmarks();
+              showStatus(
+                t('rewatchRestoredToast')
+                  .replace('{title}', bm.title)
+                  .replace('{pos}', prevPosLabel),
+                false,
+                {
+                  actionLabel: t('btnUndo'),
+                  duration: 5000,
+                  onAction: async () => {
+                    await restoreBookmark(snapshot);
+                    await loadBookmarks();
+                  },
+                }
+              );
+            });
+            pop.appendChild(restoreBtn);
+          }
+
+          rwWrap.appendChild(pop);
+        });
+
+        rwWrap.appendChild(rwBadge);
+        badgesRow.appendChild(rwWrap);
+      }
 
       if (showBridgePill) {
         const bridgeBtn = document.createElement('button');
@@ -1355,6 +1598,101 @@ function renderList() {
         openEditPanel(bm);
       });
       menu.appendChild(itemEdit);
+
+      const canRestart =
+        Number(bm.chapter) > 1 ||
+        getEffectiveStatus(bm) === 'completed' ||
+        Number(bm.timestamp || 0) > 60;
+      if (canRestart) {
+        const isVideoBm = ['anime', 'series', 'movie', 'youtube'].includes(bm.type);
+        const itemRestart = document.createElement('button');
+        itemRestart.type = 'button';
+        itemRestart.className = 'status-menu-item';
+        itemRestart.textContent = isVideoBm ? t('btnRewatch') : t('btnReread');
+        itemRestart.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          closeAllStatusMenus();
+          const snapshot = JSON.parse(JSON.stringify(bm));
+          const nextRewatchCount = (Number(bm.rewatchCount) || 0) + 1;
+          const curCh = Number(bm.chapter) || 0;
+          const oldPrevCh = Number(bm.previousChapter) || 0;
+          const curTs = Number(bm.timestamp) || 0;
+          const oldPrevTs = Number(bm.previousTimestamp) || 0;
+          const curIsHigher =
+            bm.type === 'movie'
+              ? curTs >= oldPrevTs
+              : curCh >= oldPrevCh;
+          const nextPrevCh = Math.max(curCh, oldPrevCh);
+          const nextPrevTs = Math.max(curTs, oldPrevTs);
+          let enrichedBm = { ...bm };
+          if (!isValidFirstChapterUrl(enrichedBm) && !enrichedBm.seriesUrl) {
+            try {
+              const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+              if (activeTab?.id && activeTab.url && enrichedBm.url) {
+                const tabOrigin = new URL(activeTab.url).origin;
+                const bmOrigin = new URL(enrichedBm.url).origin;
+                if (tabOrigin === bmOrigin) {
+                  const res = await chrome.tabs.sendMessage(activeTab.id, {
+                    action: 'GET_RESTART_LINKS',
+                    title: enrichedBm.title,
+                  });
+                  if (res?.ok) {
+                    if (res.firstUrl && res.firstChapter !== null && res.firstChapter !== undefined) {
+                      enrichedBm.firstChapter = res.firstChapter;
+                      enrichedBm.firstUrl = res.firstUrl;
+                    }
+                    if (res.seriesUrl) {
+                      enrichedBm.seriesUrl = res.seriesUrl;
+                    }
+                  }
+                }
+              }
+            } catch {
+              // Silencieux si l'onglet n'a pas le content script
+            }
+          }
+          const cleanFirst = isValidFirstChapterUrl(enrichedBm);
+          const restartUrl = buildRestartUrl(enrichedBm);
+          await upsertBookmark({
+            ...enrichedBm,
+            chapter: 1,
+            season: bm.season ? 1 : null,
+            url: restartUrl || bm.url,
+            ...(!cleanFirst ? { firstChapter: null, firstUrl: null } : {}),
+            chapterProgress: 0,
+            timestamp: 0,
+            episodeCompleted: false,
+            status: 'watching',
+            rewatchCount: nextRewatchCount,
+            previousChapter: nextPrevCh > 0 ? nextPrevCh : null,
+            previousSeason: curIsHigher ? (bm.season ?? null) : (bm.previousSeason ?? null),
+            previousUrl: curIsHigher ? (bm.url || null) : (bm.previousUrl || null),
+            previousTimestamp: nextPrevTs > 0 ? nextPrevTs : null,
+            resetAt: Date.now(),
+          });
+          await clearSavedResumeForUrl(bm.url);
+          if (restartUrl && restartUrl !== bm.url) {
+            await clearSavedResumeForUrl(restartUrl);
+          }
+          await loadBookmarks();
+          showStatus(
+            t('rewatchStartedToast')
+              .replace('{title}', bm.title)
+              .replace('{n}', String(nextRewatchCount + 1)),
+            false,
+            {
+              actionLabel: t('btnUndo'),
+              duration: 5500,
+              onAction: async () => {
+                await restoreBookmark(snapshot);
+                await loadBookmarks();
+                showStatus(t('bookmarkRestored').replace('{title}', snapshot.title));
+              },
+            }
+          );
+        });
+        menu.appendChild(itemRestart);
+      }
 
       if (bm.type === 'anime') {
         const itemBridge = document.createElement('button');
@@ -3590,6 +3928,38 @@ btnComputeAffinity?.addEventListener('click', async () => {
   }
 });
 
+function guessManualPrefill(rawTitle = '', rawUrl = '') {
+  const url = String(rawUrl || '');
+  const lower = `${url} ${rawTitle}`.toLowerCase();
+
+  let type = '';
+  if (/youtube\.com|youtu\.be/.test(lower)) type = 'youtube';
+  else if (/webtoon|manhwa|asura|reaper|flame/.test(lower)) type = 'manhwa';
+  else if (/manhua/.test(lower)) type = 'manhua';
+  else if (/novelfrance|royalroad|wuxiaworld|lightnovel|webnovel|novelbin|\/novel\//.test(lower)) type = 'ln';
+  else if (/wattpad|openlibrary|readcomiconline|gutenberg|book/.test(lower)) type = 'book';
+  else if (/\/movie\/|\/film\//.test(lower)) type = 'movie';
+  else if (/crunchyroll|anime-sama|voiranime|hianime|aniwatch|miruro/.test(lower)) type = 'anime';
+  else if (/netflix|disneyplus|primevideo|\/series?\/|\/tv\//.test(lower)) type = 'series';
+  else if (/mangadex|comick|scan|manga/.test(lower)) type = 'manga';
+
+  let chapter = '';
+  const chMatch = `${rawTitle} ${url}`.match(
+    /(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|chap\.?|ch\.?|épisode|episode|ep\.?)\s*[:#/_-]?\s*(\d+(?:[.,]\d{1,2})?)/i
+  );
+  if (chMatch?.[1]) {
+    chapter = chMatch[1].replace(',', '.');
+  }
+
+  let title = String(rawTitle || '')
+    .replace(/\s*[-|–—·•]\s*(crunchyroll|mangadex|comick|webtoons?|netflix|disney\+?|prime video|youtube|anime-sama|voiranime|hianime|movix|scan-manga|novelfrance|royal road|read online|watch online|vostfr|vf).*$/i, '')
+    .replace(/\s*[-|–—·•:]?\s*(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|chap\.?|ch\.?|épisode|episode|ep\.?)\s*[:#-]?\s*\d+(?:[.,]\d{1,2})?.*$/i, '')
+    .trim()
+    .slice(0, 120);
+
+  return { title, chapter, type };
+}
+
 // --- Ajout manuel ---
 btnToggleManual.addEventListener('click', async () => {
   const isOpening = manualPanel.classList.contains('hidden');
@@ -3602,8 +3972,17 @@ btnToggleManual.addEventListener('click', async () => {
     if (tab?.url && sanitizeUrl(tab.url)) {
       manualUrl.value = tab.url;
     }
-    if (tab?.title && !manualTitle.value) {
+    const guess = guessManualPrefill(tab?.title || '', tab?.url || '');
+    if (guess.title && !manualTitle.value) {
+      manualTitle.value = guess.title;
+    } else if (tab?.title && !manualTitle.value) {
       manualTitle.value = tab.title.slice(0, 120);
+    }
+    if (guess.chapter && !manualChapter.value) {
+      manualChapter.value = guess.chapter;
+    }
+    if (guess.type && manualType) {
+      manualType.value = guess.type;
     }
   } catch {
     // Silencieux si aucun onglet web actif
@@ -4676,6 +5055,13 @@ function applySettingsToUI() {
   if (settingYtLongVideos) settingYtLongVideos.checked = Boolean(appSettings.youtubeLongVideosEnabled);
   if (settingMisclickGuard) settingMisclickGuard.checked = appSettings.misclickGuardEnabled !== false;
   if (settingVideoSpeed) settingVideoSpeed.checked = appSettings.videoSpeedEnabled !== false;
+  if (settingSkipIntro) settingSkipIntro.checked = appSettings.skipIntroEnabled !== false;
+  if (settingSkipIntroSec) {
+    settingSkipIntroSec.value = String(appSettings.skipIntroSeconds || 85);
+    settingSkipIntroSec.disabled = appSettings.skipIntroEnabled === false;
+    settingSkipIntroSec.closest('.settings-skip-input-wrap')?.classList.toggle('is-disabled', appSettings.skipIntroEnabled === false);
+  }
+  renderIgnoredDomainsUI();
   settingLanguage.value = appSettings.language || 'en';
   if (settingTheme) {
     settingTheme.value =
@@ -4697,12 +5083,86 @@ function applySettingsToUI() {
   countBadge.textContent = String(visibleCount);
 }
 
+async function refreshStorageMeterUI() {
+  if (!storageMeterValueEl || !storageMeterFillEl) return;
+  try {
+    let bytes = 0;
+    if (typeof chrome.storage.local.getBytesInUse === 'function') {
+      bytes = await chrome.storage.local.getBytesInUse(null);
+    } else {
+      const all = await chrome.storage.local.get(null);
+      bytes = new Blob([JSON.stringify(all)]).size;
+    }
+    const maxBytes = 10 * 1024 * 1024;
+    const mb = bytes / (1024 * 1024);
+    const pct = Math.max(1, Math.min(100, (bytes / maxBytes) * 100));
+    storageMeterValueEl.textContent = `${mb.toFixed(mb < 1 ? 2 : 1)} MB / 10 MB`;
+    storageMeterFillEl.style.width = `${pct.toFixed(1)}%`;
+  } catch {
+    storageMeterValueEl.textContent = '— / 10 MB';
+  }
+}
+
+function renderIgnoredDomainsUI() {
+  const list = Array.isArray(appSettings.ignoredDomains) ? appSettings.ignoredDomains : [];
+  if (settingIgnoreSiteRow && settingIgnoreCurrentSite && settingIgnoreSiteHost) {
+    if (activeTabHostForRules) {
+      settingIgnoreSiteRow.classList.remove('hidden');
+      settingIgnoreSiteHost.textContent = activeTabHostForRules;
+      settingIgnoreCurrentSite.checked = list.includes(activeTabHostForRules);
+    } else {
+      settingIgnoreSiteRow.classList.add('hidden');
+    }
+  }
+  if (ignoredDomainsListEl && ignoredDomainsEmptyEl) {
+    ignoredDomainsListEl.replaceChildren();
+    if (list.length === 0) {
+      ignoredDomainsListEl.classList.add('hidden');
+      ignoredDomainsEmptyEl.classList.remove('hidden');
+    } else {
+      ignoredDomainsListEl.classList.remove('hidden');
+      ignoredDomainsEmptyEl.classList.add('hidden');
+      for (const domain of list) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'ignored-domain-chip';
+        chip.textContent = `${domain} ×`;
+        chip.title = domain;
+        chip.addEventListener('click', async () => {
+          const next = (appSettings.ignoredDomains || []).filter((d) => d !== domain);
+          appSettings = await saveSettings({ ignoredDomains: next });
+          renderIgnoredDomainsUI();
+          showStatus(t('settingsSaved'));
+        });
+        ignoredDomainsListEl.appendChild(chip);
+      }
+    }
+  }
+}
+
+async function refreshActiveTabHostForRules() {
+  activeTabHostForRules = '';
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.url && /^https?:\/\//i.test(tab.url)) {
+      const host = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '');
+      if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) {
+        activeTabHostForRules = host;
+      }
+    }
+  } catch {
+    activeTabHostForRules = '';
+  }
+}
+
 btnToggleSettings.addEventListener('click', async () => {
   const isOpening = settingsPanel.classList.contains('hidden');
   closeAllPanels();
   if (isOpening) {
     appSettings = await getSettings();
+    await refreshActiveTabHostForRules();
     applySettingsToUI();
+    refreshStorageMeterUI();
     if (chrome.sidePanel?.getPanelBehavior && settingSidePanel) {
       const behavior = await chrome.sidePanel.getPanelBehavior().catch(() => null);
       if (behavior && typeof behavior.openPanelOnActionClick === 'boolean') {
@@ -4900,6 +5360,37 @@ settingMisclickGuard?.addEventListener('change', async () => {
 
 settingVideoSpeed?.addEventListener('change', async () => {
   appSettings = await saveSettings({ videoSpeedEnabled: settingVideoSpeed.checked });
+  showStatus(t('settingsSaved'));
+});
+
+settingSkipIntro?.addEventListener('change', async () => {
+  const enabled = settingSkipIntro.checked;
+  if (settingSkipIntroSec) {
+    settingSkipIntroSec.disabled = !enabled;
+    settingSkipIntroSec.closest('.settings-skip-input-wrap')?.classList.toggle('is-disabled', !enabled);
+  }
+  appSettings = await saveSettings({ skipIntroEnabled: enabled });
+  showStatus(t('settingsSaved'));
+});
+
+settingSkipIntroSec?.addEventListener('change', async () => {
+  const raw = Number(settingSkipIntroSec.value);
+  const clamped = Number.isFinite(raw) ? Math.max(5, Math.min(300, Math.round(raw))) : 85;
+  settingSkipIntroSec.value = String(clamped);
+  appSettings = await saveSettings({ skipIntroSeconds: clamped });
+  showStatus(t('settingsSaved'));
+});
+
+settingIgnoreCurrentSite?.addEventListener('change', async () => {
+  if (!activeTabHostForRules) return;
+  const current = new Set(Array.isArray(appSettings.ignoredDomains) ? appSettings.ignoredDomains : []);
+  if (settingIgnoreCurrentSite.checked) {
+    current.add(activeTabHostForRules);
+  } else {
+    current.delete(activeTabHostForRules);
+  }
+  appSettings = await saveSettings({ ignoredDomains: Array.from(current) });
+  renderIgnoredDomainsUI();
   showStatus(t('settingsSaved'));
 });
 

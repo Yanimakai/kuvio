@@ -7,7 +7,7 @@
   const CHAPTER_END_PERCENT = 0.95;
 
   const CHAPTER_URL_RE =
-    /(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter|\/works\/\d+|\/s\/\d+\/\d+|wattpad\.com\/\d+-)/i;
+    /(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter|\/works\/\d+|\/s\/\d+\/\d+|wattpad\.com\/\d+-)/i;
 
   const RESUME_LABELS = {
     en: 'Continue where you left off',
@@ -62,6 +62,52 @@
   let lastSentKey = '';
   let lastSentPct = -1;
   let currentUrlKey = '';
+  let ignoredDomains = [];
+
+  function isCurrentHostIgnored() {
+    if (!ignoredDomains.length) return false;
+    const host = window.location.hostname.toLowerCase().replace(/^www\./, '');
+    return ignoredDomains.some((d) => host === d || host.endsWith(`.${d}`));
+  }
+
+  function applyIgnoredDomains(settings) {
+    ignoredDomains = Array.isArray(settings?.ignoredDomains)
+      ? settings.ignoredDomains.map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, '')).filter(Boolean)
+      : [];
+  }
+
+  function getScrollTarget() {
+    const maxDocScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxDocScroll > 120) return null;
+    const minHeight = window.innerHeight * 0.45;
+    let best = null;
+    let bestArea = 0;
+    const candidates = document.querySelectorAll('main, article, section, div');
+    for (let i = 0; i < candidates.length && i < 800; i++) {
+      const el = candidates[i];
+      if (el.scrollHeight - el.clientHeight <= 120) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < minHeight || rect.width < 220) continue;
+      const style = window.getComputedStyle(el);
+      if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
+      const area = rect.width * rect.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = el;
+      }
+    }
+    return best;
+  }
+
+  function getCurrentScrollY(target = getScrollTarget()) {
+    if (target) return target.scrollTop || 0;
+    return window.scrollY || document.documentElement.scrollTop || 0;
+  }
+
+  function getMaxScroll(target = getScrollTarget()) {
+    if (target) return Math.max(1, target.scrollHeight - target.clientHeight);
+    return Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  }
 
   // Cache léger pour éviter de relire le storage à chaque scroll
   let bookmarksStorageKey = null;
@@ -245,8 +291,9 @@
   }
 
   function capturePosition() {
-    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const target = getScrollTarget();
+    const scrollY = getCurrentScrollY(target);
+    const maxScroll = getMaxScroll(target);
 
     const images = getReaderImages();
     const isImageReader = images.length >= 3;
@@ -329,6 +376,7 @@
   }
 
   async function saveCurrentPosition() {
+    if (isCurrentHostIgnored()) return;
     if (!(await isTrackedReadingPage())) return;
 
     const pos = capturePosition();
@@ -376,13 +424,17 @@
     }, 1500);
   }
 
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  }
+
   function highlightParagraph(el) {
     if (!el) return;
     const prevBg = el.style.backgroundColor;
     const prevRadius = el.style.borderRadius;
     const prevTransition = el.style.transition;
 
-    el.style.transition = 'background-color 0.4s ease';
+    el.style.transition = prefersReducedMotion() ? 'none' : 'background-color 0.4s ease';
     el.style.borderRadius = '6px';
     el.style.backgroundColor = 'rgba(245, 184, 65, 0.22)';
 
@@ -419,12 +471,16 @@
   }
 
   function scrollToSavedPosition(saved) {
+    const target = getScrollTarget();
+    const containerOffset = target ? target.getBoundingClientRect().top : 0;
+
     const computeTarget = () => {
+      const curScrollY = getCurrentScrollY(target);
       const images = getReaderImages();
       if (saved.imageIndex >= 0 && images[saved.imageIndex]) {
         const img = images[saved.imageIndex];
         const rect = img.getBoundingClientRect();
-        const absTop = rect.top + window.scrollY;
+        const absTop = rect.top - containerOffset + curScrollY;
         return {
           y: Math.max(0, absTop + rect.height * (saved.imageOffsetRatio || 0)),
           paragraphEl: null,
@@ -436,7 +492,7 @@
         const targetP = findSavedParagraph(saved, paragraphs);
         if (targetP) {
           const rect = targetP.getBoundingClientRect();
-          const absTop = rect.top + window.scrollY;
+          const absTop = rect.top - containerOffset + curScrollY;
           return {
             y: Math.max(0, absTop - 36),
             paragraphEl: targetP,
@@ -444,25 +500,46 @@
         }
       }
 
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const maxScroll = getMaxScroll(target);
       if (saved.scrollPercent > 0) {
         return { y: Math.round(saved.scrollPercent * maxScroll), paragraphEl: null };
       }
       return { y: saved.scrollY || 0, paragraphEl: null };
     };
 
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    const scrollToY = (y) => {
+      if (target) target.scrollTo({ top: y, behavior });
+      else window.scrollTo({ top: y, behavior });
+    };
+
+    let userScrolledManually = false;
+    const onManualInput = () => {
+      userScrolledManually = true;
+    };
+    window.addEventListener('wheel', onManualInput, { passive: true, once: true });
+    window.addEventListener('touchstart', onManualInput, { passive: true, once: true });
+    setTimeout(() => {
+      window.removeEventListener('wheel', onManualInput);
+      window.removeEventListener('touchstart', onManualInput);
+    }, 1800);
+
     const first = computeTarget();
-    window.scrollTo({ top: first.y, behavior: 'smooth' });
+    scrollToY(first.y);
     if (first.paragraphEl) {
       setTimeout(() => highlightParagraph(first.paragraphEl), 350);
     }
 
-    setTimeout(() => {
+    const stabilize = () => {
+      if (userScrolledManually) return;
       const adjusted = computeTarget();
-      if (Math.abs(window.scrollY - adjusted.y) > 120) {
-        window.scrollTo({ top: adjusted.y, behavior: 'smooth' });
+      if (Math.abs(getCurrentScrollY(target) - adjusted.y) > 120) {
+        scrollToY(adjusted.y);
       }
-    }, 650);
+    };
+
+    setTimeout(stabilize, 650);
+    setTimeout(stabilize, 1400);
   }
 
   function clearPillDom() {
@@ -523,6 +600,13 @@
         font-weight: 600;
         color: #f8fafc;
         white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .mt-btn-go:focus-visible,
+      .mt-btn-close:focus-visible {
+        outline: 2px solid #f5b841;
+        outline-offset: 2px;
+        border-radius: 999px;
       }
       .mt-arrow {
         font-size: 14px;
@@ -551,6 +635,15 @@
       .mt-btn-close:hover {
         background: rgba(255, 255, 255, 0.12);
         color: #f8fafc;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mt-wrap,
+        .mt-arrow {
+          animation: none;
+        }
+        .mt-btn-close {
+          transition: none;
+        }
       }
     `;
 
@@ -581,7 +674,9 @@
     const btnClose = document.createElement('button');
     btnClose.className = 'mt-btn-close';
     btnClose.type = 'button';
-    btnClose.title = CLOSE_LABELS[lang] || CLOSE_LABELS.en;
+    const closeLabel = CLOSE_LABELS[lang] || CLOSE_LABELS.en;
+    btnClose.title = closeLabel;
+    btnClose.setAttribute('aria-label', closeLabel);
     btnClose.textContent = '✕';
     btnClose.addEventListener('click', removeResumePill);
 
@@ -591,11 +686,20 @@
   }
 
   async function checkAndShowResumePill() {
+    if (isCurrentHostIgnored()) {
+      clearPillDom();
+      return;
+    }
     const key = getChapterKey();
     const isTracked = await isTrackedReadingPage();
 
     try {
       const data = await chrome.storage.local.get([STORAGE_KEY, 'settings_v1']);
+      applyIgnoredDomains(data.settings_v1);
+      if (isCurrentHostIgnored()) {
+        clearPillDom();
+        return;
+      }
       const map = data[STORAGE_KEY] && typeof data[STORAGE_KEY] === 'object' ? data[STORAGE_KEY] : {};
 
       // Si cette page n'est pas un favori suivi, on n'affiche rien et on nettoie un éventuel ancien faux positif
@@ -618,7 +722,7 @@
       if (
         saved &&
         (saved.scrollY >= MIN_SCROLL_TO_SAVE || saved.scrollPercent >= 0.06) &&
-        window.scrollY < 250
+        getCurrentScrollY() < 250
       ) {
         showResumePill(saved, lang);
       }
@@ -641,22 +745,32 @@
     currentUrlKey = getChapterKey();
     checkAndShowResumePill();
 
-    // Si le détecteur vient d'ajouter/mettre à jour un favori, on invalide le cache
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== 'local') return;
-      if (bookmarksStorageKey && !changes[bookmarksStorageKey]) return;
-      invalidateTrackedCache();
-    });
+    // Si le détecteur vient d'ajouter/mettre à jour un favori ou les paramètres, on réactualise
+    try {
+      chrome.storage?.onChanged?.addListener((changes, areaName) => {
+        if (areaName !== 'local') return;
+        if (changes.settings_v1?.newValue) {
+          applyIgnoredDomains(changes.settings_v1.newValue);
+          if (isCurrentHostIgnored()) {
+            clearPillDom();
+          }
+        }
+        if (bookmarksStorageKey && !changes[bookmarksStorageKey]) return;
+        invalidateTrackedCache();
+      });
+    } catch {
+      // Extension context invalidated
+    }
 
-    window.addEventListener(
+    document.addEventListener(
       'scroll',
       () => {
-        if (pillHost && window.scrollY > 350) {
+        if (pillHost && getCurrentScrollY() > 350) {
           removeResumePill();
         }
         scheduleSave();
       },
-      { passive: true }
+      { passive: true, capture: true }
     );
 
     document.addEventListener('visibilitychange', () => {
@@ -667,6 +781,7 @@
 
     // Détection des changements de chapitre sans rechargement (sites SPA comme NovelFrance)
     window.addEventListener('popstate', handleUrlChange);
+    window.addEventListener('hashchange', handleUrlChange);
     const observer = new MutationObserver(handleUrlChange);
     if (document.body) {
       observer.observe(document.body, { childList: true, subtree: true });

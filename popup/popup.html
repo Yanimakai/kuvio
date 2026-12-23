@@ -684,6 +684,9 @@
         <button id="btn-open-welcome" class="btn-secondary" type="button" style="width: 100%;" data-i18n="settingsOpenWelcome">
           Open welcome guide
         </button>
+        <a id="link-web-hub" class="btn-secondary btn-link-full" href="https://yanimakai.github.io/kuvio/" target="_blank" rel="noopener noreferrer" data-i18n="settingsWebHub">
+          Open Kuvio Web Hub
+        </a>
         <a id="link-support-kofi" class="btn-support-kofi" href="https://ko-fi.com/kuvio" target="_blank" rel="noopener noreferrer">
           <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
@@ -694,6 +697,16 @@
           </svg>
           <span data-i18n="settingsSupportKofi">Support Kuvio (Ko-fi)</span>
         </a>
+      </div>
+
+      <div id="storage-meter-box" class="settings-card storage-meter-card">
+        <div class="storage-meter-head">
+          <span class="storage-meter-label" data-i18n="settingsStorageLabel">Storage</span>
+          <span id="storage-meter-value" class="storage-meter-value">— / 10 MB</span>
+        </div>
+        <div class="storage-meter-track" aria-hidden="true">
+          <div id="storage-meter-fill" class="storage-meter-fill"></div>
+        </div>
       </div>
 
       <div class="settings-card danger-card">
@@ -899,6 +912,31 @@
           <input id="setting-video-speed" type="checkbox" class="toggle-input" checked />
           <span class="toggle-switch"></span>
         </label>
+        <div class="settings-skip-row">
+          <label class="settings-toggle-row settings-skip-toggle">
+            <span data-i18n="settingsSkipIntro">Skip Intro / Outro</span>
+            <input id="setting-skip-intro" type="checkbox" class="toggle-input" checked />
+            <span class="toggle-switch"></span>
+          </label>
+          <div class="settings-skip-input-wrap">
+            <input id="setting-skip-intro-sec" type="number" min="5" max="300" step="5" value="85" aria-label="Skip seconds" />
+            <span class="settings-skip-unit">s</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-site-card" class="settings-card">
+        <h3 class="settings-card-title" data-i18n="settingsSiteRules">Site rules</h3>
+        <label id="setting-ignore-site-row" class="settings-toggle-row hidden">
+          <span class="ignore-site-label-wrap">
+            <span data-i18n="settingsIgnoreSite">Ignore this site</span>
+            <span id="setting-ignore-site-host" class="ignore-site-host"></span>
+          </span>
+          <input id="setting-ignore-current-site" type="checkbox" class="toggle-input" />
+          <span class="toggle-switch"></span>
+        </label>
+        <div id="ignored-domains-list" class="ignored-domains-list hidden"></div>
+        <p id="ignored-domains-empty" class="tl-hint" style="margin: 0;" data-i18n="settingsIgnoredNone">No ignored sites.</p>
       </div>
     </div>
   </section>

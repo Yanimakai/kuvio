@@ -13,7 +13,21 @@ import {
 const BOOKMARKS_KEY = 'bookmarks_v1';
 const SETTINGS_KEY = 'settings_v1';
 const TOMBSTONES_KEY = 'sync_tombstones_v1';
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 100;
+
+function pruneOldTombstones(map, now = Date.now()) {
+  if (!map || typeof map !== 'object') return false;
+  let pruned = false;
+  for (const [id, ts] of Object.entries(map)) {
+    const num = Number(ts) || 0;
+    if (num <= 0 || now - num > TOMBSTONE_TTL_MS) {
+      delete map[id];
+      pruned = true;
+    }
+  }
+  return pruned;
+}
 
 let syncRunning = false;
 let applyingRemote = false;
@@ -34,7 +48,7 @@ export async function recordBookmarkTombstones(ids) {
   const res = await chrome.storage.local.get(TOMBSTONES_KEY);
   const map = res?.[TOMBSTONES_KEY] || {};
   const now = Date.now();
-  let changed = false;
+  let changed = pruneOldTombstones(map, now);
   for (const id of ids) {
     if (!id) continue;
     map[id] = now;
@@ -103,20 +117,87 @@ function mergeBookmark(local, remote) {
   // Last-Write-Wins pour les métadonnées (note, avis, titre, couverture...)
   const winner = remoteTs > localTs ? { ...local, ...remote } : { ...remote, ...local };
 
-  // Sécurité progression : on ne régresse jamais sur le chapitre/épisode
-  const localCh = Number(local?.chapter) || 0;
-  const remoteCh = Number(remote?.chapter) || 0;
-  if (localCh > remoteCh) {
+  const rewatchCount = Math.max(Number(local?.rewatchCount) || 0, Number(remote?.rewatchCount) || 0);
+  if (rewatchCount > 0) {
+    winner.rewatchCount = rewatchCount;
+  } else {
+    delete winner.rewatchCount;
+  }
+
+  const localPrevCh = Number(local?.previousChapter) || 0;
+  const remotePrevCh = Number(remote?.previousChapter) || 0;
+  const localPrevTs = Number(local?.previousTimestamp) || 0;
+  const remotePrevTs = Number(remote?.previousTimestamp) || 0;
+  if (localPrevCh > 0 || remotePrevCh > 0) {
+    const prevSource = remotePrevCh > localPrevCh ? remote : local;
+    winner.previousChapter = prevSource.previousChapter;
+    if (prevSource.previousSeason) winner.previousSeason = prevSource.previousSeason;
+    else delete winner.previousSeason;
+    if (prevSource.previousUrl) winner.previousUrl = prevSource.previousUrl;
+    else delete winner.previousUrl;
+    if (Number(prevSource.previousTimestamp) > 0) winner.previousTimestamp = Math.floor(Number(prevSource.previousTimestamp));
+    else delete winner.previousTimestamp;
+  } else if (localPrevTs > 0 || remotePrevTs > 0) {
+    const prevSource = remotePrevTs > localPrevTs ? remote : local;
+    winner.previousTimestamp = Math.floor(Number(prevSource.previousTimestamp));
+    if (prevSource.previousUrl) winner.previousUrl = prevSource.previousUrl;
+  }
+
+  const localFirstCh = Number(local?.firstChapter) || 0;
+  const remoteFirstCh = Number(remote?.firstChapter) || 0;
+  if (localFirstCh > 0 && local?.firstUrl && remoteFirstCh > 0 && remote?.firstUrl) {
+    const firstSource = remoteFirstCh < localFirstCh ? remote : local;
+    winner.firstChapter = firstSource.firstChapter;
+    winner.firstUrl = firstSource.firstUrl;
+  } else if (localFirstCh > 0 && local?.firstUrl) {
+    winner.firstChapter = local.firstChapter;
+    winner.firstUrl = local.firstUrl;
+  } else if (remoteFirstCh > 0 && remote?.firstUrl) {
+    winner.firstChapter = remote.firstChapter;
+    winner.firstUrl = remote.firstUrl;
+  }
+
+  const mergedSeriesUrl = winner.seriesUrl || local?.seriesUrl || remote?.seriesUrl || null;
+  if (mergedSeriesUrl) winner.seriesUrl = mergedSeriesUrl;
+
+  const localResetAt = Number(local?.resetAt) || 0;
+  const remoteResetAt = Number(remote?.resetAt) || 0;
+  const maxResetAt = Math.max(localResetAt, remoteResetAt);
+  if (maxResetAt > 0) {
+    winner.resetAt = maxResetAt;
+  }
+
+  const localResetWins = localResetAt > 0 && localResetAt > remoteTs && localResetAt >= remoteResetAt;
+  const remoteResetWins = remoteResetAt > 0 && remoteResetAt > localTs && remoteResetAt > localResetAt;
+
+  if (localResetWins) {
     winner.chapter = local.chapter;
     if (local.url) winner.url = local.url;
     if (local.timestamp !== undefined) winner.timestamp = local.timestamp;
     if (local.chapterProgress !== undefined) winner.chapterProgress = local.chapterProgress;
-  }
-  if (localCh === remoteCh) {
-    const localVideoTs = Number(local?.timestamp) || 0;
-    const remoteVideoTs = Number(remote?.timestamp) || 0;
-    if (localVideoTs > remoteVideoTs) {
-      winner.timestamp = local.timestamp;
+    if (local.status !== undefined) winner.status = local.status;
+  } else if (remoteResetWins) {
+    winner.chapter = remote.chapter;
+    if (remote.url) winner.url = remote.url;
+    if (remote.timestamp !== undefined) winner.timestamp = remote.timestamp;
+    if (remote.chapterProgress !== undefined) winner.chapterProgress = remote.chapterProgress;
+    if (remote.status !== undefined) winner.status = remote.status;
+  } else {
+    // Sécurité progression : on ne régresse jamais sur le chapitre/épisode
+    const localCh = Number(local?.chapter) || 0;
+    const remoteCh = Number(remote?.chapter) || 0;
+    if (localCh > remoteCh) {
+      winner.chapter = local.chapter;
+      if (local.url) winner.url = local.url;
+      if (local.timestamp !== undefined) winner.timestamp = local.timestamp;
+      if (local.chapterProgress !== undefined) winner.chapterProgress = local.chapterProgress;
+    }
+    if (localCh === remoteCh) {
+      const localVideoTs = Number(local?.timestamp) || 0;
+      const remoteVideoTs = Number(remote?.timestamp) || 0;
+      if (localVideoTs > remoteVideoTs) {
+        winner.timestamp = local.timestamp;
+      }
     }
   }
 
@@ -150,6 +231,7 @@ export async function syncNow({ full = false } = {}) {
     const localBookmarks = { ...(storageRes?.[BOOKMARKS_KEY] || {}) };
     const localSettings = storageRes?.[SETTINGS_KEY] || null;
     const tombstones = { ...(storageRes?.[TOMBSTONES_KEY] || {}) };
+    const tombstonesPruned = pruneOldTombstones(tombstones, syncStartedAt);
 
     let localChanged = false;
     const remoteIndex = new Map();
@@ -264,10 +346,18 @@ export async function syncNow({ full = false } = {}) {
     }
 
     // 5. Écrit les éventuels changements locaux sans redéclencher un push en boucle
-    if (localChanged || settingsChanged || Object.keys(tombstones).length > 0) {
+    if (localChanged || settingsChanged || tombstonesPruned || Object.keys(tombstones).length > 0) {
       applyingRemote = true;
       try {
-        const updates = { [TOMBSTONES_KEY]: {} };
+        const latestRes = await chrome.storage.local.get(TOMBSTONES_KEY);
+        const remainingTombstones = { ...(latestRes?.[TOMBSTONES_KEY] || {}) };
+        pruneOldTombstones(remainingTombstones, syncStartedAt);
+        for (const [id, ts] of Object.entries(tombstones)) {
+          if (Number(remainingTombstones[id]) <= Number(ts)) {
+            delete remainingTombstones[id];
+          }
+        }
+        const updates = { [TOMBSTONES_KEY]: remainingTombstones };
         if (localChanged) updates[BOOKMARKS_KEY] = localBookmarks;
         if (settingsChanged && nextSettings) updates[SETTINGS_KEY] = nextSettings;
         await chrome.storage.local.set(updates);

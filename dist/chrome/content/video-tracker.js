@@ -10,6 +10,46 @@
   const IGNORED_HOSTS = /(twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
   let youtubeTrackingEnabled = false;
   let youtubeLongVideosEnabled = false;
+  let misclickGuardEnabled = true;
+  let enabledCategories = null;
+  let ignoredDomains = [];
+  let intentionalSeekUntil = 0;
+
+  window.addEventListener('kuvio:intentional-seek', () => {
+    intentionalSeekUntil = Date.now() + 2500;
+  });
+
+  function isCurrentHostIgnored() {
+    if (!ignoredDomains.length) return false;
+    const host = (window.location.hostname || '').toLowerCase().replace(/^www\./, '');
+    return ignoredDomains.some((d) => host === d || host.endsWith(`.${d}`));
+  }
+
+  function applyIgnoredDomains(settings) {
+    ignoredDomains = Array.isArray(settings?.ignoredDomains)
+      ? settings.ignoredDomains.map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, '')).filter(Boolean)
+      : [];
+  }
+
+  // Anti-missclick réservé aux contenus longs (épisodes, films) : jamais sur les vidéos courtes
+  const MIN_GUARD_DURATION_SEC = 900;
+
+  function isTypeEnabled(type) {
+    return !Array.isArray(enabledCategories) || enabledCategories.includes(type);
+  }
+
+  function isMainVideoCandidate(v) {
+    if (!(v instanceof HTMLVideoElement)) return false;
+    const rect = v.getBoundingClientRect();
+    if (rect.width >= 250 && rect.height >= 140) return true;
+    return Number(v.duration) >= 600 && rect.width >= 120;
+  }
+
+  function isYouTubeHost() {
+    return /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/i.test(
+      (window.location.hostname || '').toLowerCase()
+    );
+  }
 
   const VIDEO_I18N = {
     en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here' },
@@ -36,17 +76,32 @@
     if (lang && VIDEO_I18N[lang]) currentVideoLang = lang;
     const cats = res?.settings_v1?.enabledCategories;
     youtubeTrackingEnabled = Array.isArray(cats) && cats.includes('youtube');
+    enabledCategories = Array.isArray(cats) ? cats : null;
     youtubeLongVideosEnabled = Boolean(res?.settings_v1?.youtubeLongVideosEnabled);
+    misclickGuardEnabled = res?.settings_v1?.misclickGuardEnabled !== false;
+    applyIgnoredDomains(res?.settings_v1);
   }).catch(() => {});
+
+  let onSettingsChangedHook = null;
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings_v1?.newValue) {
       const next = changes.settings_v1.newValue;
       if (next.language && VIDEO_I18N[next.language]) currentVideoLang = next.language;
-      if (Array.isArray(next.enabledCategories)) {
+      const catsChanged = Array.isArray(next.enabledCategories);
+      if (catsChanged) {
         youtubeTrackingEnabled = next.enabledCategories.includes('youtube');
+        enabledCategories = next.enabledCategories;
       }
       youtubeLongVideosEnabled = Boolean(next.youtubeLongVideosEnabled);
+      const prevGuard = misclickGuardEnabled;
+      misclickGuardEnabled = next.misclickGuardEnabled !== false;
+      const prevIgnored = isCurrentHostIgnored();
+      applyIgnoredDomains(next);
+      const ignoredChanged = prevIgnored !== isCurrentHostIgnored();
+      if (typeof onSettingsChangedHook === 'function') {
+        onSettingsChangedHook({ catsChanged, guardChanged: prevGuard !== misclickGuardEnabled, ignoredChanged });
+      }
     }
   });
 
@@ -59,11 +114,30 @@
     return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
   }
 
+  function collectVideosDeep(root, out, depth = 0, state = { roots: 0 }) {
+    if (!root || depth > 4 || state.roots > 150) return;
+    if (typeof root.querySelectorAll === 'function') {
+      root.querySelectorAll('video').forEach((v) => out.push(v));
+      const all = root.querySelectorAll('*');
+      for (let i = 0; i < all.length && state.roots <= 150; i++) {
+        const el = all[i];
+        if (el.shadowRoot) {
+          state.roots++;
+          collectVideosDeep(el.shadowRoot, out, depth + 1, state);
+        }
+      }
+    }
+  }
+
   function findMainVideo() {
-    return Array.from(document.querySelectorAll('video')).find((v) => {
-      const rect = v.getBoundingClientRect();
-      return rect.width >= 250 && rect.height >= 140;
-    });
+    const videos = [];
+    collectVideosDeep(document, videos);
+    return (
+      videos.find((v) => {
+        const rect = v.getBoundingClientRect();
+        return rect.width >= 250 && rect.height >= 140;
+      }) || videos.find(isMainVideoCandidate)
+    );
   }
 
   // Retourne l'élément plein écran (s'il ne s'agit pas d'une balise <video> nue) ou <html>
@@ -187,8 +261,11 @@
     let iframeJumpOrigin = 0;
     let iframeJumpTimer = null;
     let pendingIframeProgress = null;
+    // Autorisation envoyée par la page principale (contenu suivi + réglage activé)
+    let topGuardAllowed = false;
 
     function clearIframeJumpGuard(action = 'cancel') {
+      const wasActive = iframeJumpActive;
       if (iframeJumpTimer) {
         clearTimeout(iframeJumpTimer);
         iframeJumpTimer = null;
@@ -219,6 +296,13 @@
         );
       } else {
         pendingIframeProgress = null;
+        // Déverrouille la sauvegarde côté page principale si une pilule était affichée
+        if (wasActive) {
+          window.top.postMessage(
+            { source: 'MT_VIDEO_IFRAME', type: 'JUMP_RESOLVED', action: 'cancelled' },
+            '*'
+          );
+        }
       }
     }
 
@@ -266,14 +350,24 @@
     document.addEventListener('webkitfullscreenchange', onIframeFullscreenChange);
 
     function notifyTop(videoEl, force = false) {
+      if (videoEl !== attachedVideo) return; // Un seul lecteur suivi à la fois (ignore pubs et aperçus)
       const current = Math.floor(videoEl.currentTime || 0);
       const duration = Math.floor(videoEl.duration || 0);
       if (duration > 0 && duration < 180) return; // Ignore les pubs courtes
 
+      const guardAllowed =
+        misclickGuardEnabled &&
+        topGuardAllowed &&
+        !isYouTubeHost() &&
+        duration >= MIN_GUARD_DURATION_SEC;
+
       if (
+        guardAllowed &&
         Date.now() > ignoreJumpUntil &&
+        Date.now() > intentionalSeekUntil &&
         stableTime >= 15 &&
-        Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC
+        Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC &&
+        current !== stableTime
       ) {
         const isEndReset = current < 5 && duration > 0 && stableTime / duration > 0.9;
         const fromTime = stableTime;
@@ -306,22 +400,66 @@
       );
     }
 
+    const listenedVideos = new WeakSet();
+
+    // Nouvelle source (changement d'épisode, pub, vidéo suivante) : repart d'une base saine
+    function resetIframeBaseline() {
+      stableTime = Math.floor(attachedVideo?.currentTime || 0);
+      ignoreJumpUntil = Date.now() + 4000;
+      clearIframeJumpGuard('cancel');
+    }
+
     function attachIframeVideo(videoEl) {
       if (attachedVideo === videoEl) return;
       attachedVideo = videoEl;
-      stableTime = Math.floor(videoEl.currentTime || 0);
+      resetIframeBaseline();
 
+      if (listenedVideos.has(videoEl)) return;
+      listenedVideos.add(videoEl);
       videoEl.addEventListener('timeupdate', () => notifyTop(videoEl, false));
       videoEl.addEventListener('pause', () => notifyTop(videoEl, true));
       videoEl.addEventListener('seeked', () => notifyTop(videoEl, true));
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) notifyTop(videoEl, true);
-      });
-      window.addEventListener('pagehide', () => notifyTop(videoEl, true));
+      for (const evt of ['loadstart', 'emptied', 'loadedmetadata']) {
+        videoEl.addEventListener(evt, () => {
+          if (videoEl === attachedVideo) resetIframeBaseline();
+        });
+      }
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && attachedVideo) notifyTop(attachedVideo, true);
+    });
+    window.addEventListener('pagehide', () => {
+      if (attachedVideo) notifyTop(attachedVideo, true);
+    });
+
+    // Capte la vidéo réellement lue, même si elle est dimensionnée ou insérée tardivement
+    document.addEventListener(
+      'playing',
+      (e) => {
+        const v = e.target;
+        if (v !== attachedVideo && isMainVideoCandidate(v)) attachIframeVideo(v);
+      },
+      true
+    );
 
     window.addEventListener('message', (e) => {
       if (e.data?.source !== 'MT_VIDEO_TOP') return;
+      // N'accepte que les ordres venant du cadre parent, puis les relaie aux sous-cadres (lecteurs imbriqués)
+      if (e.source !== window.parent) return;
+      document.querySelectorAll('iframe').forEach((frame) => {
+        try {
+          frame.contentWindow?.postMessage(e.data, '*');
+        } catch {
+          // Silencieux
+        }
+      });
+
+      if (e.data.type === 'GUARD_STATE') {
+        topGuardAllowed = e.data.enabled === true;
+        if (!topGuardAllowed && iframeJumpActive) clearIframeJumpGuard('confirmed');
+        return;
+      }
 
       if (e.data.type === 'CLEAR_GUARD') {
         clearIframeJumpGuard('cancel');
@@ -340,13 +478,25 @@
       }
     });
 
+    onSettingsChangedHook = () => {
+      if (!misclickGuardEnabled && iframeJumpActive) {
+        clearIframeJumpGuard('confirmed');
+      }
+    };
+
+    let checkTimer = null;
     const check = () => {
+      checkTimer = null;
+      if (attachedVideo?.isConnected) return;
       const vid = findMainVideo();
       if (vid) attachIframeVideo(vid);
     };
+    const scheduleCheck = () => {
+      if (!checkTimer) checkTimer = setTimeout(check, 500);
+    };
 
     check();
-    new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+    new MutationObserver(scheduleCheck).observe(document.documentElement, { childList: true, subtree: true });
     return;
   }
 
@@ -793,54 +943,327 @@ function cleanVideoTitle(raw) {
     return null;
   }
 
-  function extractPagePosterUrl() {
-    const metaSelectors = [
-      'meta[property="og:image"]',
-      'meta[name="twitter:image"]',
-      'meta[property="og:image:secure_url"]',
-    ];
-    for (const sel of metaSelectors) {
-      const content = (document.querySelector(sel)?.getAttribute('content') || '').trim();
-      if (/^https?:\/\//i.test(content) && !/(logo|favicon|avatar|icon|sprite)/i.test(content)) {
-        return content;
-      }
-    }
+  function getHostRoot() {
+    return window.location.hostname
+      .replace(/^www\./i, '')
+      .split('.')[0]
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
 
-    try {
-      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
-        const parsed = JSON.parse(script.textContent || '');
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        for (const item of list) {
-          if (item && /movie/i.test(String(item['@type'] || '')) && item.image) {
-            const img = typeof item.image === 'string'
-              ? item.image
-              : (Array.isArray(item.image) ? item.image[0] : item.image.url);
-            if (typeof img === 'string' && /^https?:\/\//i.test(img)) return img;
-          }
+  // Parcourt les blocs JSON-LD (y compris @graph / mainEntity) et renvoie le premier objet Movie
+  function findLdJsonMovie() {
+    for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+      let parsed;
+      try {
+        parsed = JSON.parse(script.textContent || '');
+      } catch {
+        continue;
+      }
+      const stack = [parsed];
+      let visited = 0;
+      while (stack.length && visited++ < 200) {
+        const node = stack.pop();
+        if (!node || typeof node !== 'object') continue;
+        if (Array.isArray(node)) {
+          stack.push(...node);
+          continue;
         }
-      }
-    } catch {
-      // Silencieux
-    }
-
-    const imgs = Array.from(document.querySelectorAll('img'));
-    for (const img of imgs) {
-      const src = img.currentSrc || img.src || '';
-      if (!/^https?:\/\//i.test(src) || /(logo|favicon|avatar|icon|banner|ad)/i.test(src)) continue;
-      const r = img.getBoundingClientRect();
-      if (r.width >= 110 && r.height >= 160) {
-        const ratio = r.width / r.height;
-        if (ratio >= 0.55 && ratio <= 0.85) return src;
+        const types = Array.isArray(node['@type']) ? node['@type'] : [node['@type']];
+        if (types.some((t) => /^movie$/i.test(String(t || '')))) return node;
+        if (node['@graph']) stack.push(node['@graph']);
+        if (node.mainEntity) stack.push(node.mainEntity);
       }
     }
     return null;
   }
 
+  function extractPagePosterUrl({ skipCache = false } = {}) {
+    // 1. JSON-LD Movie image
+    const ldMovie = findLdJsonMovie();
+    if (ldMovie?.image) {
+      const img = typeof ldMovie.image === 'string'
+        ? ldMovie.image
+        : (Array.isArray(ldMovie.image) ? ldMovie.image[0] : ldMovie.image.url);
+      if (typeof img === 'string' && /^https?:\/\//i.test(img)) return img;
+    }
+
+    // 2. Vraie affiche verticale dans le DOM (préférence TMDB / IMDb)
+    const imgs = Array.from(document.querySelectorAll('img'));
+    let fallbackVertical = null;
+    for (const img of imgs) {
+      const src = img.currentSrc || img.src || '';
+      if (!/^https?:\/\//i.test(src) || /(logo|favicon|avatar|icon|banner|og[-_]?image|ad)/i.test(src)) continue;
+      const r = img.getBoundingClientRect();
+      if (r.width >= 110 && r.height >= 160) {
+        const ratio = r.width / r.height;
+        if (ratio >= 0.55 && ratio <= 0.85) {
+          if (/(image\.tmdb\.org|media-amazon\.com)/i.test(src)) return src;
+          if (!fallbackVertical) fallbackVertical = src;
+        }
+      }
+    }
+    if (fallbackVertical) return fallbackVertical;
+
+    // 3. Meta og:image / twitter:image en rejetant les bannières génériques de site
+    const ogWidth = Number(document.querySelector('meta[property="og:image:width"]')?.getAttribute('content') || 0);
+    const ogHeight = Number(document.querySelector('meta[property="og:image:height"]')?.getAttribute('content') || 0);
+    const isLandscapeBanner = ogWidth > 0 && ogHeight > 0 && ogWidth / ogHeight > 1.25;
+    const ogAlt = (
+      document.querySelector('meta[property="og:image:alt"]')?.getAttribute('content') ||
+      document.querySelector('meta[name="twitter:image:alt"]')?.getAttribute('content') ||
+      ''
+    ).toLowerCase();
+    const hostRoot = getHostRoot();
+    const hasGenericAlt = /\blogo\b/i.test(ogAlt) || Boolean(hostRoot && hostRoot.length >= 3 && new RegExp(`\\b${hostRoot}\\b`, 'i').test(ogAlt));
+
+    if (!isLandscapeBanner && !hasGenericAlt) {
+      const metaSelectors = [
+        'meta[property="og:image"]',
+        'meta[name="twitter:image"]',
+        'meta[property="og:image:secure_url"]',
+      ];
+      for (const sel of metaSelectors) {
+        const content = (document.querySelector(sel)?.getAttribute('content') || '').trim();
+        if (
+          /^https?:\/\//i.test(content) &&
+          !/(logo|favicon|avatar|icon|sprite|og[-_]?image|og[-_]?banner|social[-_]?card|share[-_]?image|default[-_]?og|meta[-_]?image|placeholder)/i.test(content) &&
+          !/^https?:\/\/[^/]+\/(?:og|share|social|banner|cover|default)\.[a-z0-9]+$/i.test(content)
+        ) {
+          return content;
+        }
+      }
+    }
+
+    if (!skipCache) {
+      const cached = getCachedMovieContext();
+      if (cached?.coverUrl && /^https?:\/\//i.test(cached.coverUrl)) {
+        return cached.coverUrl;
+      }
+    }
+
+    return null;
+  }
+
+  const LEGACY_MOVIE_TITLE_SESSION_KEY = 'kuvio_movie_titles_v1';
+  const MOVIE_CONTEXT_SESSION_KEY = 'kuvio_movie_context_v2';
+  const MOVIE_CONTEXT_STORAGE_KEY = 'movie_context_v2';
+  const MOVIE_CONTEXT_TTL_MS = 30 * 60 * 1000;
+  const MOVIE_CONTEXT_PERSIST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  let movieContextStore = { byId: {}, byUrl: {}, lastDetail: null };
+  let movieContextHydrated = false;
+  let topInitStarted = false;
+
+  function loadMovieContextFromSession() {
+    try {
+      sessionStorage.removeItem(LEGACY_MOVIE_TITLE_SESSION_KEY);
+      const raw = sessionStorage.getItem(MOVIE_CONTEXT_SESSION_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        movieContextStore = {
+          byId: parsed.byId && typeof parsed.byId === 'object' ? parsed.byId : {},
+          byUrl: parsed.byUrl && typeof parsed.byUrl === 'object' ? parsed.byUrl : {},
+          lastDetail: parsed.lastDetail && typeof parsed.lastDetail === 'object' ? parsed.lastDetail : null,
+        };
+      }
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function hydrateMovieContextFromStorage(res) {
+    const now = Date.now();
+    if (!movieContextStore.byUrl || typeof movieContextStore.byUrl !== 'object') {
+      movieContextStore.byUrl = {};
+    }
+    const persisted = res?.[MOVIE_CONTEXT_STORAGE_KEY];
+    if (persisted && typeof persisted === 'object') {
+      const originPrefix = `${window.location.origin}::`;
+      for (const [k, v] of Object.entries(persisted)) {
+        if (!v || typeof v !== 'object' || now - Number(v.ts || 0) > MOVIE_CONTEXT_PERSIST_TTL_MS) continue;
+        if (k.startsWith(originPrefix)) {
+          const id = k.slice(originPrefix.length);
+          if (/^\d+$/.test(id)) {
+            movieContextStore.byId[id] = v;
+          }
+        } else if (/^\d+$/.test(k) && v.origin === window.location.origin) {
+          movieContextStore.byId[k] = v;
+        }
+      }
+    }
+
+    const bookmarks = res?.bookmarks_v1;
+    if (bookmarks && typeof bookmarks === 'object') {
+      for (const bm of Object.values(bookmarks)) {
+        if (!bm || bm.type !== 'movie' || !bm.url || !bm.title) continue;
+        try {
+          const u = new URL(bm.url);
+          if (u.origin !== window.location.origin) continue;
+          const entry = {
+            title: bm.title,
+            coverUrl: bm.coverUrl && /^https?:\/\//i.test(bm.coverUrl) ? bm.coverUrl : null,
+            url: bm.url,
+            movieId: null,
+            origin: u.origin,
+            ts: now,
+          };
+          const cleanUrl = `${u.origin}${u.pathname}`.replace(/\/+$/, '');
+          movieContextStore.byUrl[cleanUrl] = entry;
+          const m = u.pathname.match(/\/(?:movie|movies|film|films)\/(\d+)(?:\/|$)/i);
+          if (m && m[1] && !movieContextStore.byId[m[1]]) {
+            movieContextStore.byId[m[1]] = { ...entry, movieId: m[1] };
+          }
+        } catch {
+          // Ignore invalid URL
+        }
+      }
+    }
+
+    movieContextHydrated = true;
+    if (topInitStarted && typeof refreshTopDetection === 'function') {
+      refreshTopDetection();
+    }
+  }
+
+  function persistMovieContext() {
+    try {
+      const now = Date.now();
+      const freshEntries = Object.entries(movieContextStore.byId || {})
+        .filter(([k, v]) => /^\d+$/.test(k) && v && now - Number(v.ts || 0) <= MOVIE_CONTEXT_PERSIST_TTL_MS)
+        .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
+        .slice(0, 30);
+      const byId = {};
+      for (const [k, v] of freshEntries) byId[k] = v;
+      movieContextStore.byId = byId;
+      sessionStorage.setItem(MOVIE_CONTEXT_SESSION_KEY, JSON.stringify(movieContextStore));
+
+      if (chrome.storage?.local?.get && freshEntries.length > 0) {
+        chrome.storage.local
+          .get(MOVIE_CONTEXT_STORAGE_KEY)
+          .then((res) => {
+            const existing = res?.[MOVIE_CONTEXT_STORAGE_KEY] && typeof res[MOVIE_CONTEXT_STORAGE_KEY] === 'object'
+              ? { ...res[MOVIE_CONTEXT_STORAGE_KEY] }
+              : {};
+            for (const [k, v] of freshEntries) {
+              const origin = v.origin || window.location.origin;
+              existing[`${origin}::${k}`] = { ...v, origin };
+            }
+            const trimmed = Object.entries(existing)
+              .filter(([, v]) => v && now - Number(v.ts || 0) <= MOVIE_CONTEXT_PERSIST_TTL_MS)
+              .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
+              .slice(0, 80);
+            const nextMap = {};
+            for (const [k, v] of trimmed) nextMap[k] = v;
+            return chrome.storage.local.set({ [MOVIE_CONTEXT_STORAGE_KEY]: nextMap });
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function getMovieNumericIdFromPath() {
+    const m = window.location.pathname.match(/\/(?:movie|movies|film|films)\/(\d+)(?:\/|$)/i);
+    return m ? m[1] : null;
+  }
+
+  function isMovieDetailPage() {
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    if (/(youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com|google\.|wikipedia\.org|github\.com)/i.test(host)) {
+      return false;
+    }
+    if (/\/(scan|scans|manga|chapter|chapitre|novel)(?:\/|$)/i.test(path)) return false;
+    if (/\/(?:movies|films|movie|film)\/?$/i.test(path)) return false;
+    return /(?:^|\/)(?:movie|movies|film|films|fiche|title)\/[^/]+/i.test(path) || hasSchemaOrMetaMovieSignal();
+  }
+
+  function isBareWatchPath() {
+    return /\/(?:watch|play|lecture|player)\//i.test(window.location.pathname.toLowerCase());
+  }
+
+  function cacheMovieDetailContext() {
+    if (!isMovieDetailPage()) return;
+    const rawTitle = extractMovieTitleFromPage({ skipCache: true });
+    const title = cleanMovieTitle(rawTitle);
+    if (!title) return;
+    const coverUrl = extractPagePosterUrl({ skipCache: true });
+    const movieId = getMovieNumericIdFromPath();
+    const now = Date.now();
+    const entry = {
+      title,
+      coverUrl: coverUrl && /^https?:\/\//i.test(coverUrl) ? coverUrl : null,
+      url: window.location.href,
+      movieId: movieId || null,
+      origin: window.location.origin,
+      ts: now,
+    };
+    if (movieId) {
+      movieContextStore.byId[movieId] = entry;
+    }
+    if (!isBareWatchPath() || movieId) {
+      movieContextStore.lastDetail = entry;
+    }
+    persistMovieContext();
+  }
+
+  function getCachedMovieContext() {
+    const now = Date.now();
+    const movieId = getMovieNumericIdFromPath();
+
+    // Règle 1 : Correspondance exacte par ID numérique (risque de faux positif nul)
+    if (movieId && movieContextStore.byId?.[movieId]) {
+      const entry = movieContextStore.byId[movieId];
+      if (now - Number(entry.ts || 0) <= MOVIE_CONTEXT_PERSIST_TTL_MS) {
+        const cleanTitle = cleanMovieTitle(entry.title);
+        if (cleanTitle) {
+          return { title: cleanTitle, coverUrl: entry.coverUrl || null };
+        }
+      }
+    }
+
+    // Règle 1b : Correspondance exacte par URL de favori film (ex. clic direct sur Resume)
+    const cleanCurrentUrl = `${window.location.origin}${window.location.pathname}`.replace(/\/+$/, '');
+    if (movieContextStore.byUrl?.[cleanCurrentUrl]) {
+      const entry = movieContextStore.byUrl[cleanCurrentUrl];
+      const cleanTitle = cleanMovieTitle(entry.title);
+      if (cleanTitle) {
+        return { title: cleanTitle, coverUrl: entry.coverUrl || null };
+      }
+    }
+
+    // Règle 2 : Dernière fiche film sur la même origine (garde-fous stricts anti-mélange)
+    const last = movieContextStore.lastDetail;
+    if (
+      last &&
+      now - Number(last.ts || 0) <= MOVIE_CONTEXT_TTL_MS &&
+      last.origin === window.location.origin
+    ) {
+      if (movieId && last.movieId && last.movieId !== movieId) {
+        return null;
+      }
+      const cleanTitle = cleanMovieTitle(last.title);
+      if (cleanTitle) {
+        return { title: cleanTitle, coverUrl: last.coverUrl || null };
+      }
+    }
+
+    return null;
+  }
+
+  loadMovieContextFromSession();
+  chrome.storage?.local
+    ?.get([MOVIE_CONTEXT_STORAGE_KEY, 'bookmarks_v1'])
+    .then((res) => hydrateMovieContextFromStorage(res))
+    .catch(() => {});
+
   function cleanMovieTitle(raw) {
     if (!raw) return '';
     let title = String(raw)
       .replace(/^\s*(?:regarder|voir|watch|stream(?:ing)?|film)\s+/i, '')
-      .replace(/\s*[-|–—•:]\s*(?:dashflix|1waves|waves|coflix|cinepulse|french[-\s]?stream|voirfilm|fmovies|lookmovie|flixhq|soap2day|hdtoday|netflix|disney\+|prime\s*video|streaming|vf|vostfr).*$/i, '')
+      .replace(/\s*[-|–—•:·]\s*(?:regarder|voir|watch|stream(?:ing)?)\b.*$/i, '')
+      .replace(/\s*[-|–—•:·]\s*(?:dashflix|1waves|waves|coflix|cinepulse|french[-\s]?stream|voirfilm|fmovies|lookmovie|flixhq|soap2day|hdtoday|netflix|disney\+|prime\s*video|movix|frembed|vidsrc|braflix|vidbinge|nunflix|netmirror|wiflix|papadustream|streamingdivx|cpasmieux|sadisflix|streamonsport|senpai-stream|animesama|voirseries|seriesflv|cuevana|pelisplus|myflixer|sflix|bflix|goku|himovies|hurawatch|solarmovie|yesmovies|putlocker|123movies|gomovies|streaming|vf|vostfr).*$/i, '')
       .replace(/\s+(?:en\s+)?streaming\b.*$/i, '')
       .replace(/\s+(?:film\s+complet|full\s+movie|watch\s+online|regarder\s+gratuit(?:ement)?)\b.*$/i, '')
       .replace(/\b(?:vf|vostfr|hd|full\s*hd|4k|1080p|720p|bluray|webrip|gratuit|free|online)\b/gi, ' ')
@@ -849,50 +1272,213 @@ function cleanVideoTitle(raw) {
       .replace(/\s*[-|–—•:]+\s*$/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (/^(?:accueil|home|films?|movies?|streaming|regarder|watch|video|player)$/i.test(title)) {
+
+    // Retire le nom du site (ex. "Ex Machina — Movix" ou "Movix | Ex Machina")
+    const hostRoot = getHostRoot();
+    if (hostRoot && hostRoot.length >= 3) {
+      title = title
+        .replace(new RegExp(`\\s*[-|–—•:·]\\s*${hostRoot}\\b.*$`, 'i'), '')
+        .replace(new RegExp(`^${hostRoot}\\b\\s*[-|–—•:·]\\s*`, 'i'), '')
+        .replace(/\(\s*(?:19|20)\d{2}\s*\)\s*$/g, '')
+        .trim();
+      if (new RegExp(`^${hostRoot}$`, 'i').test(title)) return '';
+    }
+
+    if (/^(?:accueil|home|films?|movies?|s[ée]ries?|series|anim[ée]s?|streaming|regarder|watch|video|player|retour|back|connexion|login|profil|profile|recherche|search|serveurs?|servers?|lecteurs?|players?|sources?|qualit[ée]|quality|audio|sous-titres?|subtitles?|similaires?|similar|recommandations?|recommended|casting|cast|synopsis|commentaires?|comments?|partager|share|favoris|watchlist|chargement|loading|erreur|error|menu|parametres|settings)$/i.test(title)) {
       return '';
     }
+    // Rejette les emojis / pictogrammes (ex. messages de soutien ou modales UI)
+    try {
+      if (/\p{Extended_Pictographic}/u.test(title)) return '';
+    } catch {
+      // Ignoré sur moteurs sans support Unicode property escapes
+    }
+    // Rejette les phrases conversationnelles, support, dons, cookies, erreurs
+    if (/\b(?:merci\b|ton\s+aide|votre\s+aide|thank\s+you|thanks\s+for|your\s+help|soutenir|faire\s+un\s+don|donate|signaler\s+un|report\s+a\s+bug|rejoindre\s+(?:le\s+|notre\s+)?discord|join\s+(?:our\s+)?discord|cookies?|confidentialit[ée]|privacy\s+policy|conditions\s+d['’]utilisation|terms\s+of|abonnez|subscribe|chargement\s+en\s+cours|aucune?\s+source|erreur\s+de\s+lecture)\b/i.test(title)) {
+      return '';
+    }
+    if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(title)) return '';
+    if (/^(?:vf|vostfr|hd|4k|1080p|720p|480p|sd|cam|ts|sub|dub|fr|en|\d+p)$/i.test(title)) return '';
+    // Slogans génériques de site ("Films, séries et animés", "Movies & TV Shows")
+    const genericWords = title.match(/\b(?:films?|movies?|séries?|series|animés?|animes?|tv\s*shows?|streaming|gratuit|free)\b/gi) || [];
+    if (genericWords.length >= 2) return '';
     return title.length >= 2 ? title.slice(0, 140) : '';
   }
 
-  function extractMovieTitleFromPage() {
+  function isInvalidTitleElement(el, { allowHiddenHud = false } = {}) {
+    if (!el || typeof el.closest !== 'function') return true;
+    const baseReject = allowHiddenHud
+      ? 'nav, footer, aside, button, a, select, option, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [class*="modal" i], [class*="popup" i], [class*="dialog" i], [class*="toast" i], [class*="donate" i], [class*="support" i], [class*="feedback" i], [class*="report" i], [class*="cookie" i], [class*="consent" i], [class*="notif" i]'
+      : 'nav, footer, aside, button, a, select, option, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [hidden], [aria-hidden="true"], [class*="modal" i], [class*="popup" i], [class*="dialog" i], [class*="toast" i], [class*="donate" i], [class*="support" i], [class*="feedback" i], [class*="report" i], [class*="cookie" i], [class*="consent" i], [class*="notif" i]';
+    if (el.closest(baseReject)) {
+      return true;
+    }
+    if (!allowHiddenHud) {
+      try {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return true;
+      } catch {
+        // Silencieux
+      }
+    }
+    return false;
+  }
+
+  function extractMovieTitleFromPage({ skipCache = false } = {}) {
+    // Pass 1 : JSON-LD Movie
+    const ldMovie = findLdJsonMovie();
+    if (ldMovie?.name) {
+      const cleaned = cleanMovieTitle(ldMovie.name);
+      if (cleaned) return cleaned;
+    }
+
+    // Pass 2 : mediaSession (source native du lecteur quand renseignée)
     try {
-      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
-        const parsed = JSON.parse(script.textContent || '');
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        for (const item of list) {
-          if (item && /movie/i.test(String(item['@type'] || '')) && item.name) {
-            const cleaned = cleanMovieTitle(item.name);
-            if (cleaned) return cleaned;
-          }
-        }
+      const msTitle = navigator.mediaSession?.metadata?.title;
+      if (msTitle) {
+        const cleanedMs = cleanMovieTitle(msTitle);
+        if (cleanedMs) return cleanedMs;
       }
     } catch {
       // Silencieux
     }
 
-    const h1 = document.querySelector('main h1, article h1, .movie-title, .film-title, h1');
-    if (h1) {
-      const cleaned = cleanMovieTitle(h1.textContent || '');
+    // Pass 3 : Titres principaux & sélecteurs explicites hors header et modales
+    const mainSelectorGroups = [
+      'main h1',
+      'article h1',
+      '[class*="movie-title" i], [class*="film-title" i], [class*="media-title" i], [class*="player-title" i], [class*="video-title" i], [data-testid*="title" i]',
+      'h1',
+    ];
+    for (const sel of mainSelectorGroups) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (isInvalidTitleElement(el) || el.closest('header')) continue;
+        const cleaned = cleanMovieTitle(el.textContent || '');
+        if (cleaned) return cleaned;
+      }
+    }
+
+    // Pass 4 : document.title (souvent mis à jour en SPA)
+    const fromDocTitle = cleanMovieTitle(document.title || '');
+    if (fromDocTitle) return fromDocTitle;
+
+    // Pass 5 : og:title / twitter:title
+    for (const sel of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+      const val = document.querySelector(sel)?.getAttribute('content') || '';
+      const cleanedMeta = cleanMovieTitle(val);
+      if (cleanedMeta) return cleanedMeta;
+    }
+
+    // Pass 6 : Niveaux de titres séparés par priorité stricte (cible ex. <h2> du lecteur Movix)
+    const allowHiddenHud = isBareWatchPath();
+    for (const sel of ['header h1', 'main h2, article h2', 'h2', 'header h3']) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (isInvalidTitleElement(el, { allowHiddenHud })) continue;
+        const cleaned = cleanMovieTitle(el.textContent || '');
+        if (cleaned) return cleaned;
+      }
+    }
+    for (const el of document.querySelectorAll('h3')) {
+      if (isInvalidTitleElement(el)) continue;
+      try {
+        const fs = parseFloat(window.getComputedStyle(el).fontSize || '0');
+        if (fs > 0 && fs < 16) continue;
+      } catch {
+        // Silencieux
+      }
+      const cleaned = cleanMovieTitle(el.textContent || '');
+      if (cleaned) return cleaned;
+    }
+    for (const el of document.querySelectorAll('[class*="topbar" i] span, [class*="topbar" i] p, [class*="top-bar" i] span, [class*="top-bar" i] p, [class*="player" i] [class*="title" i]')) {
+      if (isInvalidTitleElement(el) || el.children.length > 0) continue;
+      const raw = (el.textContent || '').trim();
+      if (raw.length < 2 || raw.length > 100) continue;
+      const cleaned = cleanMovieTitle(raw);
       if (cleaned) return cleaned;
     }
 
-    const og = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
-    const cleanedOg = cleanMovieTitle(og);
-    if (cleanedOg) return cleanedOg;
+    // Pass 7 : Attributs des éléments lecteur
+    for (const el of document.querySelectorAll('video[title], video[aria-label], iframe[title], iframe[aria-label]')) {
+      const raw = el.getAttribute('title') || el.getAttribute('aria-label') || '';
+      const cleanedAttr = cleanMovieTitle(raw);
+      if (cleanedAttr) return cleanedAttr;
+    }
 
-    return cleanMovieTitle(document.title || '');
+    // Pass 8 : Affiche/backdrop/logo de titre TMDB (img alt)
+    for (const img of document.querySelectorAll('img[alt]')) {
+      const rawAlt = (img.getAttribute('alt') || '').trim();
+      if (!rawAlt || /(avatar|icon|favicon|banner|profil|profile)/i.test(rawAlt)) continue;
+      const src = img.currentSrc || img.src || '';
+      const isMediaImg = /(image\.tmdb\.org|media-amazon\.com|tmdb\.org|imdb|poster|backdrop|cover)/i.test(src);
+      if (!isMediaImg && /\blogo\b/i.test(rawAlt)) continue;
+      const rect = img.getBoundingClientRect();
+      if (isMediaImg || (rect.width >= 90 && rect.height >= 120)) {
+        const candidateAlt = isMediaImg
+          ? rawAlt.replace(/\b(?:logo|poster|backdrop|affiche)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+          : rawAlt;
+        const cleanedAlt = cleanMovieTitle(candidateAlt);
+        if (cleanedAlt) return cleanedAlt;
+      }
+    }
+
+    // Pass 9 : Fallback slug d'URL uniquement si non numérique (ex. /film/ex-machina-2014)
+    const slugMatch = window.location.pathname.match(/\/(?:film|films|movie|movies)\/([^/]+)\/?$/i);
+    if (slugMatch) {
+      let rawSlug = slugMatch[1];
+      try {
+        rawSlug = decodeURIComponent(rawSlug);
+      } catch {
+        // Silencieux
+      }
+      if (!/^\d+$/.test(rawSlug)) {
+        const slugTitle = rawSlug
+          .replace(/^(?:watch|regarder|film|movie)-/i, '')
+          .replace(/-(?:19|20)\d{2}$/, '')
+          .replace(/-\d{4,}$/, '')
+          .replace(/[-_]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+        const cleanedSlug = cleanMovieTitle(slugTitle);
+        if (cleanedSlug) return cleanedSlug;
+      }
+    }
+
+    // Pass 10 : Cache propre issu de la fiche film visitée juste avant le lecteur
+    if (!skipCache) {
+      const cached = getCachedMovieContext();
+      if (cached?.title) return cached.title;
+    }
+
+    return '';
   }
 
   function hasSchemaOrMetaMovieSignal() {
     const ogType = (document.querySelector('meta[property="og:type"]')?.getAttribute('content') || '').toLowerCase();
     if (ogType.includes('movie')) return true;
-    try {
-      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
-        if (/"@type"\s*:\s*"Movie"/i.test(script.textContent || '')) return true;
+    return Boolean(findLdJsonMovie());
+  }
+
+  function hasPlayerElementOnPage() {
+    const videos = [];
+    collectVideosDeep(document, videos);
+    if (videos.length > 0) return true;
+    if (/\/watch\/(?:movie|film)\/\d+/i.test(window.location.pathname) || /\/(?:movie|film)\/\d+\/watch/i.test(window.location.pathname)) {
+      return true;
+    }
+    if (document.querySelector('.video-js, .plyr, media-player')) {
+      return true;
+    }
+    const iframes = document.querySelectorAll('iframe');
+    for (const frame of iframes) {
+      const src = (frame.getAttribute('src') || '').trim();
+      const allow = (frame.getAttribute('allow') || '').toLowerCase();
+      if (/^(?:https?:|\/\/|blob:)/i.test(src) || allow.includes('autoplay') || allow.includes('fullscreen') || frame.hasAttribute('allowfullscreen')) {
+        return true;
       }
-    } catch {
-      // Silencieux
+      const rect = frame.getBoundingClientRect();
+      if (rect.width >= 280 && rect.height >= 160) return true;
+    }
+    if (isBareWatchPath() && document.querySelector('#player, .player')) {
+      return true;
     }
     return false;
   }
@@ -911,13 +1497,15 @@ function cleanVideoTitle(raw) {
       return null;
     }
 
-    const hasPlayerOnPage = Boolean(
-      findMainVideo() ||
-      document.querySelector('iframe[src*="http"], iframe[allowfullscreen], .player, #player, [class*="player" i]')
-    );
-    const hasUrlMovieSignal = /(?:^|\/)(?:film|films|movie|movies|voirfilm|regarder-film|watch-movie)(?:\/|-|$)/i.test(path);
-    const hasMetaMovie = hasSchemaOrMetaMovieSignal();
     const isLongVideoPlaying = Number(liveDurationSec) >= 2700; // >= 45 min (vrai long-métrage)
+    // Ignore les pages catalogue/liste (/movies, /films) sans identifiant ni vidéo longue
+    if (!isLongVideoPlaying && /\/(?:movies|films|movie|film)\/?$/i.test(path)) {
+      return null;
+    }
+
+    const hasPlayerOnPage = hasPlayerElementOnPage();
+    const hasUrlMovieSignal = /(?:^|\/)(?:film|films|movie|movies|voirfilm|regarder-film|watch-movie|stream-film|cinema|long-metrage)(?:\/|-|_|$)/i.test(path);
+    const hasMetaMovie = hasSchemaOrMetaMovieSignal();
 
     if (!isLongVideoPlaying && !(hasPlayerOnPage && (hasUrlMovieSignal || hasMetaMovie))) {
       return null;
@@ -967,8 +1555,9 @@ function cleanVideoTitle(raw) {
       if (eMatch) episode = Number(eMatch[1]);
     }
 
-    if (!season) season = detectSeasonFromDOM();
-    if (!episode) episode = detectEpisodeFromDOM();
+    const isExplicitMoviePath = /(?:^|\/)(?:movie|movies|film|films)(?:\/|$)/i.test(window.location.pathname);
+    if (!season && !(isExplicitMoviePath && !episode)) season = detectSeasonFromDOM();
+    if (!episode && !isExplicitMoviePath) episode = detectEpisodeFromDOM();
 
     if (!episode || !Number.isFinite(episode)) {
       const effectiveDuration = Math.max(Number(liveDurationSec) || 0, Number(findMainVideo()?.duration) || 0);
@@ -1150,8 +1739,14 @@ function cleanVideoTitle(raw) {
     }
   }
 
-  async function saveVideoProgress(current, duration, force = false) {
-    if (jumpGuardActive || iframeGuardActive) {
+  let hasSavedRealProgressForSig = false;
+  let fallbackSavedForSig = false;
+  let movieVisibleMs = 0;
+  let lastMovieCheckTs = 0;
+  const MOVIE_FALLBACK_VISIBLE_MS = 10000;
+
+  async function saveVideoProgress(current, duration, force = false, { fallbackVisit = false } = {}) {
+    if (!fallbackVisit && (jumpGuardActive || iframeGuardActive)) {
       pendingProgress = { current, duration };
       return;
     }
@@ -1159,37 +1754,43 @@ function cleanVideoTitle(raw) {
     const wasUnset = !episodeInfo;
     episodeInfo = detectEpisodeInfo(duration);
     if (!episodeInfo) return;
-    if (wasUnset) {
+    if (fallbackVisit && (episodeInfo.type !== 'movie' || !isTypeEnabled('movie'))) return;
+    if (wasUnset && isTypeEnabled(episodeInfo.type)) {
       notifyVideoBadge(true, episodeInfo.title);
       checkSavedResume();
     }
 
     const now = Date.now();
-    if (!force && (Math.abs(current - lastSavedTime) < 2 || now - lastSaveTs < TOP_INTERVAL_MS)) {
+    if (!fallbackVisit && !force && (Math.abs(current - lastSavedTime) < 2 || now - lastSaveTs < TOP_INTERVAL_MS)) {
       return;
     }
 
-    lastSavedTime = current;
-    lastSaveTs = now;
+    if (!fallbackVisit) {
+      hasSavedRealProgressForSig = true;
+      lastSavedTime = current;
+      lastSaveTs = now;
+    }
 
     try {
       const { settings_v1 } = await chrome.storage.local.get('settings_v1');
       const enabled = settings_v1?.enabledCategories;
       if (Array.isArray(enabled) && !enabled.includes(episodeInfo.type)) return;
 
-      const res = await chrome.storage.local.get(VIDEO_RESUME_KEY);
-      const map = res[VIDEO_RESUME_KEY] && typeof res[VIDEO_RESUME_KEY] === 'object' ? res[VIDEO_RESUME_KEY] : {};
-      map[getEpisodeStorageKey(episodeInfo)] = { timestamp: current, duration, updatedAt: now };
+      if (!fallbackVisit || current > 0) {
+        const res = await chrome.storage.local.get(VIDEO_RESUME_KEY);
+        const map = res[VIDEO_RESUME_KEY] && typeof res[VIDEO_RESUME_KEY] === 'object' ? res[VIDEO_RESUME_KEY] : {};
+        map[getEpisodeStorageKey(episodeInfo)] = { timestamp: current, duration, updatedAt: now };
 
-      const keys = Object.keys(map);
-      if (keys.length > MAX_VIDEO_RESUMES) {
-        keys
-          .sort((a, b) => (map[a]?.updatedAt || 0) - (map[b]?.updatedAt || 0))
-          .slice(0, keys.length - MAX_VIDEO_RESUMES)
-          .forEach((oldKey) => delete map[oldKey]);
+        const keys = Object.keys(map);
+        if (keys.length > MAX_VIDEO_RESUMES) {
+          keys
+            .sort((a, b) => (map[a]?.updatedAt || 0) - (map[b]?.updatedAt || 0))
+            .slice(0, keys.length - MAX_VIDEO_RESUMES)
+            .forEach((oldKey) => delete map[oldKey]);
+        }
+
+        await chrome.storage.local.set({ [VIDEO_RESUME_KEY]: map });
       }
-
-      await chrome.storage.local.set({ [VIDEO_RESUME_KEY]: map });
 
       chrome.runtime.sendMessage(
         {
@@ -1201,8 +1802,9 @@ function cleanVideoTitle(raw) {
             season: episodeInfo.season,
             type: episodeInfo.type,
             url: window.location.href,
-            timestamp: current,
-            duration,
+            timestamp: fallbackVisit ? 0 : current,
+            duration: fallbackVisit ? 0 : duration,
+            ...(fallbackVisit ? { fallbackVisit: true } : {}),
             ...(episodeInfo.coverUrl ? { coverUrl: episodeInfo.coverUrl } : {}),
           },
         },
@@ -1268,20 +1870,50 @@ function cleanVideoTitle(raw) {
     true
   );
 
+  const attachedLocalVideos = new WeakSet();
+  let activeLocalVideo = null;
+  let lastLocalUrl = window.location.href;
+  let lastObservedEpisodeSig = '';
+  let videoBadgeActive = false;
+
+  function resetLocalBaseline(vid) {
+    localStableTime = Math.floor(vid?.currentTime || 0);
+    localIgnoreJumpUntil = Date.now() + 4000;
+    clearJumpGuard(false);
+  }
+
   function handleLocalVideoTick(vid, force = false) {
+    if (vid !== activeLocalVideo) return;
+    if (window.location.href !== lastLocalUrl) {
+      lastLocalUrl = window.location.href;
+      resetLocalBaseline(vid);
+      return;
+    }
+
     const current = Math.floor(vid.currentTime || 0);
     const duration = Math.floor(vid.duration || 0);
-    if (duration > 0 && duration < 180) return;
+    if (duration > 0 && duration < 180) {
+      localIgnoreJumpUntil = Date.now() + 4000;
+      return;
+    }
+
+    const guardAllowed =
+      misclickGuardEnabled &&
+      !isYouTubeHost() &&
+      Boolean(episodeInfo && isTypeEnabled(episodeInfo.type)) &&
+      duration >= MIN_GUARD_DURATION_SEC;
 
     if (
+      guardAllowed &&
       Date.now() > localIgnoreJumpUntil &&
+      Date.now() > intentionalSeekUntil &&
       localStableTime >= 15 &&
       Math.abs(current - localStableTime) >= JUMP_THRESHOLD_SEC
     ) {
       const isEndReset = current < 5 && duration > 0 && localStableTime / duration > 0.9;
       const fromTime = localStableTime;
       localStableTime = current;
-      if (!isEndReset) {
+      if (!isEndReset && fromTime !== current) {
         handleLocalBigJump(fromTime, current, duration);
         return;
       }
@@ -1293,10 +1925,6 @@ function cleanVideoTitle(raw) {
     if (current < 5) return;
     saveVideoProgress(current, duration, force);
   }
-
-  const attachedLocalVideos = new WeakSet();
-  let lastObservedEpisodeSig = '';
-  let videoBadgeActive = false;
 
   function notifyVideoBadge(active, title = '') {
     if (!active && !videoBadgeActive) return;
@@ -1311,46 +1939,109 @@ function cleanVideoTitle(raw) {
     }
   }
 
-  function attachLocalVideoIfNeeded() {
-    const localVid = findMainVideo();
-    if (!localVid || attachedLocalVideos.has(localVid)) return;
+  function attachLocalVideoIfNeeded(candidate = null) {
+    const localVid = candidate || findMainVideo();
+    if (!localVid) return;
 
+    if (activeLocalVideo !== localVid) {
+      activeLocalVideo = localVid;
+      resetLocalBaseline(localVid);
+    }
+
+    if (attachedLocalVideos.has(localVid)) return;
     attachedLocalVideos.add(localVid);
-    localStableTime = Math.floor(localVid.currentTime || 0);
     localVid.addEventListener('timeupdate', () => handleLocalVideoTick(localVid, false));
     localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
     localVid.addEventListener('seeked', () => handleLocalVideoTick(localVid, true));
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) handleLocalVideoTick(localVid, true);
-    });
+    for (const evt of ['loadstart', 'emptied', 'loadedmetadata']) {
+      localVid.addEventListener(evt, () => {
+        if (localVid === activeLocalVideo) resetLocalBaseline(localVid);
+      });
+    }
   }
 
-  function refreshTopDetection() {
-    attachLocalVideoIfNeeded();
-    const detected = detectEpisodeInfo();
-    episodeInfo = detected;
+  // Un seul écouteur documentaire (évite toute fuite sur les lecteurs SPA)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && activeLocalVideo) handleLocalVideoTick(activeLocalVideo, true);
+  });
+  document.addEventListener(
+    'playing',
+    (e) => {
+      if (isMainVideoCandidate(e.target)) attachLocalVideoIfNeeded(e.target);
+    },
+    true
+  );
 
-    if (!detected) {
+  function refreshTopDetection() {
+    if (isCurrentHostIgnored()) {
       if (lastObservedEpisodeSig) {
         lastObservedEpisodeSig = '';
         notifyVideoBadge(false);
       }
+      clearJumpGuard(true);
+      postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: false });
+      return;
+    }
+    attachLocalVideoIfNeeded();
+    if (isMovieDetailPage()) {
+      cacheMovieDetailContext();
+    }
+    const detected = detectEpisodeInfo();
+    episodeInfo = detected;
+
+    if (!detected || !isTypeEnabled(detected.type)) {
+      if (lastObservedEpisodeSig) {
+        lastObservedEpisodeSig = '';
+        notifyVideoBadge(false);
+      }
+      postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: false });
       return;
     }
 
+    const allowGuard = misclickGuardEnabled && !isYouTubeHost();
+    postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: allowGuard });
+
     const sig = `${window.location.href}|${detected.title}|${detected.season || 0}|${detected.episode}`;
+    const now = Date.now();
     if (sig !== lastObservedEpisodeSig) {
       lastObservedEpisodeSig = sig;
+      hasSavedRealProgressForSig = false;
+      fallbackSavedForSig = false;
+      movieVisibleMs = 0;
+      lastMovieCheckTs = now;
       lastSavedTime = 0;
       localStableTime = 0;
+      localIgnoreJumpUntil = now + 4000;
       clearJumpGuard(false);
       iframeGuardActive = false;
       notifyVideoBadge(true, detected.title);
       checkSavedResume();
+    } else if (detected.type === 'movie' && !hasSavedRealProgressForSig && !fallbackSavedForSig) {
+      if (document.visibilityState === 'visible') {
+        movieVisibleMs += Math.min(5000, Math.max(0, now - lastMovieCheckTs));
+        lastMovieCheckTs = now;
+        if (movieVisibleMs >= MOVIE_FALLBACK_VISIBLE_MS) {
+          fallbackSavedForSig = true;
+          saveVideoProgress(0, 0, true, { fallbackVisit: true });
+        }
+      } else {
+        lastMovieCheckTs = now;
+      }
     }
   }
 
+  onSettingsChangedHook = ({ catsChanged, guardChanged, ignoredChanged }) => {
+    if ((guardChanged && !misclickGuardEnabled) || (ignoredChanged && isCurrentHostIgnored())) {
+      clearJumpGuard(true);
+      postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: false });
+    }
+    if (catsChanged || guardChanged || ignoredChanged) {
+      refreshTopDetection();
+    }
+  };
+
   function initTop() {
+    topInitStarted = true;
     refreshTopDetection();
 
     // Surveille les navigations SPA et les changements d'épisode (Netflix, Crunchyroll, Disney+, Prime Video)

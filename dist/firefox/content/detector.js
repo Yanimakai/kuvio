@@ -20,15 +20,17 @@
     /\[[^\]]*\]|\([^)]*(vf|fr|eng|scan|raw|novel|ln|wn)[^)]*\)/gi,
   ];
 
-  // Sites explicitement non-lecteurs (stats gaming, dev, réseaux sociaux, utilitaires)
+  // Sites explicitement non-lecteurs (stats gaming, dev, réseaux sociaux, utilitaires, docs/news)
   const IGNORED_NON_READER_HOSTS =
-    /(?:^|\.)(deeplol\.gg|op\.gg|u\.gg|leagueofgraphs\.com|porofessor\.gg|mobalytics\.gg|blitz\.gg|tracker\.gg|lolalytics\.com|dpm\.lol|riotgames\.com|leagueoflegends\.com|github\.com|gitlab\.com|stackoverflow\.com|reddit\.com|discord\.com|twitter\.com|x\.com|youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|linkedin\.com|wikipedia\.org|google\.|bing\.com|duckduckgo\.com|notion\.so|figma\.com|canva\.com|mail\.google\.com|outlook\.|amazon\.|ebay\.|netflix\.com|disneyplus\.com|primevideo\.com|steampowered\.com|store\.steampowered\.com)$/i;
+    /(?:^|\.)(deeplol\.gg|op\.gg|u\.gg|leagueofgraphs\.com|porofessor\.gg|mobalytics\.gg|blitz\.gg|tracker\.gg|lolalytics\.com|dpm\.lol|riotgames\.com|leagueoflegends\.com|github\.com|gitlab\.com|stackoverflow\.com|reddit\.com|discord\.com|twitter\.com|x\.com|youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|linkedin\.com|wikipedia\.org|google\.|bing\.com|duckduckgo\.com|notion\.so|figma\.com|canva\.com|mail\.google\.com|outlook\.|amazon\.|ebay\.|netflix\.com|disneyplus\.com|primevideo\.com|steampowered\.com|store\.steampowered\.com|medium\.com|substack\.com|dev\.to|hashnode\.dev|readthedocs\.io|readthedocs\.org|developer\.mozilla\.org|docs\.google\.com|w3schools\.com|geeksforgeeks\.org|coursera\.org|udemy\.com|bbc\.com|cnn\.com|lemonde\.fr|lefigaro\.fr|nytimes\.com|theguardian\.com)$/i;
 
   const EXPLICIT_CHAPTER_PATTERNS = [
-    /\b(?:chapitre|chapter|chap\.?|ch\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
+    /\b(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|chap\.?|cap\.?|ch\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\b(?:épisode|episode|ep\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\b(?:issue|partie|part)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
     /\bS\d{1,2}E(\d{1,4})\b/i,
+    /第\s*(\d+(?:[.,]\d{1,2})?)\s*[話话章回]/,
+    /(\d+(?:[.,]\d{1,2})?)\s*화/,
   ];
 
   // Capture les chapitres/épisodes (le motif "#42" n'est autorisé que sur une vraie page de lecture)
@@ -145,6 +147,13 @@
    */
   function hasNovelTextBody() {
     if (getReaderImageCount() >= 3) return false;
+    if (
+      document.querySelectorAll(
+        'img.wp-manga-chapter-img, .reading-content img, #readerarea img, .page-break img'
+      ).length >= 4
+    ) {
+      return false;
+    }
 
     let paraCount = 0;
     let totalChars = 0;
@@ -220,12 +229,19 @@
       return 'book';
     }
 
-    if (/\b(manhwa|webtoon|webtoons|tapas)\b/.test(combined)) return 'manhwa';
-    if (/\b(manhua)\b/.test(combined)) return 'manhua';
+    if (/\/(manhwa|webtoon|webtoons)\b/.test(pathname) || /\b(manhwa|webtoon|webtoons|tapas)\b/.test(combined)) {
+      return 'manhwa';
+    }
+    if (/\/(manhua)\b/.test(pathname) || /\b(manhua)\b/.test(combined)) {
+      return 'manhua';
+    }
+    if (/\/(manga|scan|scans)\b/.test(pathname) || /\b(manga|scan|scans)\b/.test(combined)) {
+      return 'manga';
+    }
 
     if (hasNovelTextBody()) return 'ln';
 
-    if (/\b(manga|scan|chapitre|chapter)\b/.test(combined)) return 'manga';
+    if (/\b(chapitre|chapter)\b/.test(combined)) return 'manga';
     return 'other';
   }
 
@@ -241,14 +257,22 @@
         const pathMatch = path.match(/\/novel\/([^/]+)\/(?:chapter|chapitre|ch)[-_]?(\d+(?:[.,]\d{1,2})?)/i);
         if (!pathMatch) return { ignored: true };
 
-        const slug = decodeURIComponent(pathMatch[1]);
+        let slug = pathMatch[1];
+        try {
+          slug = decodeURIComponent(pathMatch[1]);
+        } catch {
+          slug = pathMatch[1];
+        }
         const chapter =
           parseChapterNumber(pathMatch[2]) ?? extractChapterFromString(document.title);
         if (chapter === null) return { ignored: true };
 
         // 1. Priorité au lien de retour vers la fiche /novel/<slug> (sans le nom du chapitre)
         let title = '';
-        const novelLinks = Array.from(document.querySelectorAll(`a[href*="/novel/${pathMatch[1]}"]`));
+        const novelTarget = `/novel/${pathMatch[1]}`;
+        const novelLinks = Array.from(document.querySelectorAll('a[href*="/novel/"]')).filter(
+          (a) => (a.getAttribute('href') || '').includes(novelTarget)
+        );
         for (const link of novelLinks) {
           const href = link.getAttribute('href') || '';
           if (/\/(?:chapter|chapitre|ch)[-_]?\d+/i.test(href)) continue;
@@ -642,7 +666,224 @@
 
   // --- 6. Orchestrateur de la cascade ---
 
+  function normalizeRestartMatchText(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function extractFirstChapterLinkFromPage(detectedTitle = '') {
+    // A. Menu déroulant natif (<select>)
+    const selects = document.querySelectorAll('select');
+    for (const select of selects) {
+      const options = Array.from(select.options || []);
+      const chOptions = [];
+      const numericIdOptions = [];
+      let numericLabelCount = 0;
+      const selectedOpt = select.options?.[select.selectedIndex] || null;
+      const selectedVal = String(selectedOpt?.value || '').trim();
+
+      for (const opt of options) {
+        const label = cleanText(opt.textContent || '');
+        if (!label || /\bpage\s*\d+/i.test(label)) continue;
+
+        let ch = extractChapterFromString(label);
+        if (ch === null) {
+          const numMatch = label.match(/^0*(\d+(?:[.,]\d{1,2})?)(?:\s*[-:|]|$)/);
+          if (numMatch) {
+            ch = parseChapterNumber(numMatch[1]);
+            if (ch !== null) numericLabelCount++;
+          }
+        }
+        if (ch === null) continue;
+
+        const candidates = [
+          opt.dataset?.url,
+          opt.dataset?.href,
+          opt.getAttribute('data-link'),
+          opt.getAttribute('data-redirect'),
+          opt.value,
+        ].map((v) => String(v || '').trim()).filter(Boolean);
+
+        const rawUrl = candidates.find(
+          (v) =>
+            !/^\d+$/.test(v) &&
+            (/^https?:\/\//i.test(v) ||
+              v.startsWith('//') ||
+              v.includes('/') ||
+              /\.html?(?:[?#]|$)/i.test(v) ||
+              v.includes('-'))
+        );
+        if (rawUrl) {
+          chOptions.push({ ch, rawUrl });
+        }
+
+        const optVal = String(opt.value || '').trim();
+        if (/^\d{4,}$/.test(optVal)) {
+          numericIdOptions.push({ ch, id: optVal });
+        }
+      }
+
+      const minRequired = numericLabelCount > 0 ? 4 : 3;
+      if (chOptions.length >= minRequired) {
+        const best =
+          chOptions.find((o) => o.ch === 1) ||
+          chOptions.find((o) => o.ch === 0) ||
+          chOptions
+            .filter((o) => o.ch > 0 && o.ch <= 1)
+            .sort((a, b) => a.ch - b.ch)[0];
+        if (best) {
+          try {
+            const resolved = new URL(best.rawUrl, window.location.href);
+            if (resolved.origin === window.location.origin) {
+              return { firstChapter: best.ch, firstUrl: resolved.href };
+            }
+          } catch {
+            // URL invalide
+          }
+        }
+      }
+
+      // A2. Reconstruction vérifiée par ID interne (ex. scan-manga.com : <option value="584300">)
+      if (
+        numericIdOptions.length >= 3 &&
+        /^\d{4,}$/.test(selectedVal) &&
+        window.location.pathname.includes(`_${selectedVal}`)
+      ) {
+        const ch1 =
+          numericIdOptions.find((o) => o.ch === 1 && o.id !== selectedVal) ||
+          numericIdOptions.find((o) => o.ch === 0 && o.id !== selectedVal);
+        const curCh = extractChapterFromString(window.location.pathname);
+        if (ch1 && curCh !== null && curCh > 1) {
+          let nextPath = window.location.pathname.replace(`_${selectedVal}`, `_${ch1.id}`);
+          const escapedCur = String(curCh).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const chSegRe = new RegExp(`((?:chapitre|chapter|ch)[-_]?)0*${escapedCur}\\b`, 'i');
+          if (chSegRe.test(nextPath)) {
+            nextPath = nextPath.replace(chSegRe, '$11');
+          }
+          try {
+            const resolved = new URL(nextPath, window.location.origin);
+            if (resolved.origin === window.location.origin && resolved.href !== window.location.href) {
+              return { firstChapter: 1, firstUrl: resolved.href };
+            }
+          } catch {
+            // URL invalide
+          }
+        }
+      }
+    }
+
+    // B. Liens directs vers le chapitre 1 dans la page (menus custom, listes de chapitres)
+    const targetNorm = normalizeRestartMatchText(detectedTitle);
+    const targetWords = targetNorm.split(' ').filter((w) => w.length >= 2);
+    if (!targetWords.length) return null;
+
+    const ch1Re =
+      /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch|episode|ep)[-_/.]?0*1(?:[-_](?:fr|vf|en|eng|vostfr|raw)|[/_.]|$)/i;
+    const links = document.querySelectorAll('a[href]');
+    for (let i = 0; i < links.length && i < 500; i++) {
+      const a = links[i];
+      const rawHref = (a.getAttribute('href') || '').trim();
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue;
+      let resolved;
+      try {
+        resolved = new URL(rawHref, window.location.href);
+      } catch {
+        continue;
+      }
+      if (resolved.origin !== window.location.origin) continue;
+      const pathAndSearch = resolved.pathname + resolved.search;
+      if (!ch1Re.test(pathAndSearch)) continue;
+      const hay = normalizeRestartMatchText(`${resolved.pathname} ${a.textContent || ''}`);
+      const matchedCount = targetWords.filter((w) => hay.includes(w)).length;
+      const titleMatch = targetWords.length === 1 ? matchedCount === 1 : matchedCount >= 2;
+      if (titleMatch) {
+        return { firstChapter: 1, firstUrl: resolved.href };
+      }
+    }
+    return null;
+  }
+
+  function extractSeriesUrlFromPage(detectedTitle) {
+    const targetNorm = normalizeRestartMatchText(detectedTitle);
+    const targetWords = targetNorm.split(' ').filter((w) => w.length >= 2);
+    if (!targetWords.length) return null;
+
+    const currentHref = window.location.href.split('#')[0].replace(/\/+$/, '');
+    const EXCLUDED_SERIES_PATH_RE =
+      /(?:chapter|chapitre|lecture-en-ligne|\/ch[-_/]?\d+|episode[-_]?no=|\/search|\/recherche|\/genre|\/tag|\/auteur|\/author|\/compte|\/login|\/profil|\/comment|\/news|\/forum|\/top)/i;
+    const links = document.querySelectorAll('a[href]');
+    let fallbackMatch = null;
+    for (let i = 0; i < links.length && i < 450; i++) {
+      const a = links[i];
+      const rawHref = (a.getAttribute('href') || '').trim();
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue;
+      let resolved;
+      try {
+        resolved = new URL(rawHref, window.location.href);
+      } catch {
+        continue;
+      }
+      if (resolved.origin !== window.location.origin) continue;
+      const cleanHref = resolved.href.split('#')[0].replace(/\/+$/, '');
+      if (cleanHref === currentHref) continue;
+      if (EXCLUDED_SERIES_PATH_RE.test(resolved.pathname + resolved.search)) {
+        continue;
+      }
+
+      const pathNorm = normalizeRestartMatchText(resolved.pathname);
+      const pathTokens = pathNorm.split(' ').filter(Boolean);
+      const pathMatchedCount = targetWords.filter((w) => pathTokens.includes(w)).length;
+      const pathMatchesTitle =
+        targetWords.length === 1 ? pathMatchedCount === 1 : pathMatchedCount >= 2;
+
+      const labelCandidates = [
+        a.textContent,
+        a.getAttribute('title'),
+        a.getAttribute('aria-label'),
+      ]
+        .map(normalizeRestartMatchText)
+        .filter((s) => s.length >= 2);
+
+      const labelMatchesTitle = labelCandidates.some((textNorm) => {
+        if (textNorm === targetNorm) return true;
+        const matchedCount = targetWords.filter((w) => textNorm.includes(w)).length;
+        return targetWords.length === 1
+          ? textNorm.split(' ').includes(targetWords[0])
+          : matchedCount >= 2;
+      });
+
+      if (pathMatchesTitle) {
+        return resolved.href;
+      }
+      if (labelMatchesTitle && !fallbackMatch) {
+        fallbackMatch = resolved.href;
+      }
+    }
+    return fallbackMatch;
+  }
+
+  let ignoredDomains = [];
+
+  function isCurrentHostIgnored() {
+    if (!ignoredDomains.length) return false;
+    const host = window.location.hostname.toLowerCase().replace(/^www\./, '');
+    return ignoredDomains.some((d) => host === d || host.endsWith(`.${d}`));
+  }
+
+  function applyIgnoredDomains(settings) {
+    const raw = Array.isArray(settings?.ignoredDomains) ? settings.ignoredDomains : [];
+    ignoredDomains = raw
+      .map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, ''))
+      .filter(Boolean);
+  }
+
   function runDetection() {
+    if (isCurrentHostIgnored()) return null;
     const host = window.location.hostname.toLowerCase();
     if (IGNORED_NON_READER_HOSTS.test(host)) {
       return null;
@@ -668,8 +909,13 @@
 
     if (!result) return null;
 
+    const firstLink = extractFirstChapterLinkFromPage(result.title);
+    const seriesUrl = extractSeriesUrlFromPage(result.title);
+
     return Object.freeze({
       ...result,
+      ...(firstLink ? { firstChapter: firstLink.firstChapter, firstUrl: firstLink.firstUrl } : {}),
+      ...(seriesUrl ? { seriesUrl } : {}),
       url: window.location.href,
       detectedAt: Date.now(),
     });
@@ -679,13 +925,28 @@
 
   let lastDetectedKey = '';
   let badgeWasActive = false;
+  let retryTimer = null;
 
-  function notifyTrackingBadge(active, title = '') {
+  function clearRetryTimer() {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  }
+
+  function notifyTrackingBadge(active, title = '', detection = null) {
     if (!active && !badgeWasActive) return;
     badgeWasActive = Boolean(active);
     try {
       chrome.runtime.sendMessage(
-        { action: 'TRACKING_STATUS_PING', active: Boolean(active), title },
+        {
+          action: 'TRACKING_STATUS_PING',
+          active: Boolean(active),
+          title,
+          ...(detection?.firstChapter ? { firstChapter: detection.firstChapter } : {}),
+          ...(detection?.firstUrl ? { firstUrl: detection.firstUrl } : {}),
+          ...(detection?.seriesUrl ? { seriesUrl: detection.seriesUrl } : {}),
+        },
         () => void chrome.runtime.lastError
       );
     } catch {
@@ -693,14 +954,24 @@
     }
   }
 
-  function checkPage() {
+  function checkPage(isRetry = false) {
     const detection = runDetection();
     if (!detection) {
+      globalThis.__MANGA_TRACKER__?.cleanupActiveTracker?.();
+      lastDetectedKey = '';
       notifyTrackingBadge(false);
+      if (!isRetry && !isCurrentHostIgnored()) {
+        clearRetryTimer();
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          checkPage(true);
+        }, 2600);
+      }
       return;
     }
 
-    notifyTrackingBadge(true, detection.title);
+    clearRetryTimer();
+    notifyTrackingBadge(true, detection.title, detection);
 
     const key = `${detection.title}|${detection.chapter}|${detection.url}`;
     if (key === lastDetectedKey) return;
@@ -709,15 +980,60 @@
     globalThis.__MANGA_TRACKER__?.trackDetection?.(detection);
   }
 
-  setTimeout(checkPage, 1000);
-
   let lastUrl = window.location.href;
-  const observer = new MutationObserver(() => {
-    if (window.location.href !== lastUrl) {
-      lastUrl = window.location.href;
-      setTimeout(checkPage, 1000);
-    }
-  });
+  function onPossibleUrlChange() {
+    if (window.location.href === lastUrl) return;
+    lastUrl = window.location.href;
+    clearRetryTimer();
+    setTimeout(() => checkPage(false), 1000);
+  }
+
+  try {
+    chrome.storage?.local
+      ?.get('settings_v1')
+      .then((res) => {
+        applyIgnoredDomains(res?.settings_v1);
+        setTimeout(() => checkPage(false), 1000);
+      })
+      .catch(() => {
+        setTimeout(() => checkPage(false), 1000);
+      });
+
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area !== 'local' || !changes.settings_v1?.newValue) return;
+      const prev = JSON.stringify(ignoredDomains);
+      applyIgnoredDomains(changes.settings_v1.newValue);
+      if (JSON.stringify(ignoredDomains) !== prev) {
+        clearRetryTimer();
+        checkPage(false);
+      }
+    });
+  } catch {
+    setTimeout(() => checkPage(false), 1000);
+  }
+
+  window.addEventListener('popstate', onPossibleUrlChange);
+  window.addEventListener('hashchange', onPossibleUrlChange);
+
+  try {
+    chrome.runtime?.onMessage?.addListener((msg, _sender, sendResponse) => {
+      if (msg?.action !== 'GET_RESTART_LINKS') return false;
+      const t = msg.title || runDetection()?.title || '';
+      const firstLink = extractFirstChapterLinkFromPage(t);
+      const seriesUrl = extractSeriesUrlFromPage(t);
+      sendResponse({
+        ok: true,
+        firstChapter: firstLink?.firstChapter || null,
+        firstUrl: firstLink?.firstUrl || null,
+        seriesUrl: seriesUrl || null,
+      });
+      return false;
+    });
+  } catch {
+    // Silencieux si contexte invalidé
+  }
+
+  const observer = new MutationObserver(onPossibleUrlChange);
 
   if (document.body) {
     observer.observe(document.body, { childList: true, subtree: true });

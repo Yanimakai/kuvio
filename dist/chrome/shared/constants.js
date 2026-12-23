@@ -56,4 +56,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   minReadTimeSeconds: 15,
   minScrollPercent: 30,
   missclickJumpThreshold: 5,
+  skipIntroEnabled: true,
+  skipIntroSeconds: 85,
+  ignoredDomains: [],
 });

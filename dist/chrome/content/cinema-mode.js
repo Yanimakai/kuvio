@@ -381,9 +381,11 @@
   let sampleCanvas = null;
 
   function isTypingInField(target) {
-    if (!target) return false;
-    const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+    if (!target || typeof target !== 'object') return false;
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (target.isContentEditable) return true;
+    return Boolean(target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
   }
 
   function getReaderImages() {
@@ -549,6 +551,11 @@
       .mt-curtain-right {
         right: 0;
         box-shadow: -18px 0 36px -8px rgba(0, 0, 0, 0.55);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mt-curtain {
+          transition: none;
+        }
       }
     `;
 
@@ -723,18 +730,25 @@
     const fsActive = isPageFullscreen();
     pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying || audioLoading);
     pop?.classList.toggle('is-open', popoverOpen);
-    if (btnMain) {
+      if (btnMain) {
       btnMain.classList.toggle('is-cinema-active', cinemaActive);
       btnMain.title = ct('toggleTip');
+      btnMain.setAttribute('aria-label', ct('toggleTip'));
     }
-    if (btnConfig) btnConfig.title = ct('customizeTip');
+    if (btnConfig) {
+      btnConfig.title = ct('customizeTip');
+      btnConfig.setAttribute('aria-label', ct('customizeTip'));
+    }
     if (btnSound) {
       btnSound.classList.toggle('is-sound-active', audioPlaying || audioLoading);
       btnSound.title = ct('soundTip');
+      btnSound.setAttribute('aria-label', ct('soundTip'));
     }
     if (btnFs) {
+      const fsLabel = fsActive ? ct('exitFullscreenTip') : ct('fullscreenTip');
       btnFs.classList.toggle('is-fs-active', fsActive);
-      btnFs.title = fsActive ? ct('exitFullscreenTip') : ct('fullscreenTip');
+      btnFs.title = fsLabel;
+      btnFs.setAttribute('aria-label', fsLabel);
       btnFs.replaceChildren(createSvgIcon(fsActive ? 'fs-exit' : 'fs-enter'));
     }
     if (titleEl) titleEl.textContent = ct('title');
@@ -1130,6 +1144,27 @@
         cursor: pointer;
         margin: 0;
       }
+      .mt-icon-btn:focus-visible,
+      .mt-preset-btn:focus-visible,
+      .mt-mood-btn:focus-visible,
+      .mt-zen-btn:focus-visible,
+      .mt-next-stream-btn:focus-visible {
+        outline: 2px solid #f5b841;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mt-cinema-pill,
+        .mt-icon-btn,
+        .mt-zen-btn,
+        .mt-next-stream-btn,
+        .mt-mood-btn,
+        .mt-preset-btn {
+          transition: none;
+        }
+        .mt-icon-btn:active {
+          transform: none;
+        }
+      }
     `;
 
     const wrap = document.createElement('div');
@@ -1481,33 +1516,37 @@
     }
   });
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    if (changes.settings_v1?.newValue) {
-      const next = changes.settings_v1.newValue;
-      if (next.language && CINEMA_I18N[next.language]) {
-        currentLang = next.language;
+  try {
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area !== 'local') return;
+      if (changes.settings_v1?.newValue) {
+        const next = changes.settings_v1.newValue;
+        if (next.language && CINEMA_I18N[next.language]) {
+          currentLang = next.language;
+          syncDockUI();
+        }
+        const nextEnabled = next.cinemaModeEnabled !== false;
+        if (nextEnabled !== featureEnabled) {
+          featureEnabled = nextEnabled;
+          if (!featureEnabled) destroyAll({ stopMusic: true });
+          else tryMount();
+        }
+      }
+      if (changes[CINEMA_AUDIO_STATE_KEY]?.newValue) {
+        applyRemoteAudioState(changes[CINEMA_AUDIO_STATE_KEY].newValue);
+      }
+      if (changes[CINEMA_STORAGE_KEY]?.newValue) {
+        prefs = { ...prefs, ...changes[CINEMA_STORAGE_KEY].newValue };
         syncDockUI();
+        if (cinemaActive) {
+          updateBackdropLayout();
+          startAmbientLoop();
+        }
       }
-      const nextEnabled = next.cinemaModeEnabled !== false;
-      if (nextEnabled !== featureEnabled) {
-        featureEnabled = nextEnabled;
-        if (!featureEnabled) destroyAll({ stopMusic: true });
-        else tryMount();
-      }
-    }
-    if (changes[CINEMA_AUDIO_STATE_KEY]?.newValue) {
-      applyRemoteAudioState(changes[CINEMA_AUDIO_STATE_KEY].newValue);
-    }
-    if (changes[CINEMA_STORAGE_KEY]?.newValue) {
-      prefs = { ...prefs, ...changes[CINEMA_STORAGE_KEY].newValue };
-      syncDockUI();
-      if (cinemaActive) {
-        updateBackdropLayout();
-        startAmbientLoop();
-      }
-    }
-  });
+    });
+  } catch {
+    // Extension context invalidated
+  }
 
   async function init() {
     try {

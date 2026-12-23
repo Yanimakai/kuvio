@@ -1,4 +1,4 @@
-import { normalizeTitleKey, sanitizeUrl } from '../shared/sanitizer.js';
+import { normalizeTitleKey, sanitizeCoverUrl, sanitizeUrl } from '../shared/sanitizer.js';
 import { recordReadingActivity, recordVideoActivity } from '../shared/activity.js';
 import { getStationById } from '../shared/radio-stations.js';
 import {
@@ -33,6 +33,17 @@ import {
   upsertBookmark,
   findBookmarkByVideoUrl,
 } from '../shared/storage.js';
+
+function isUrlIgnoredBySettings(rawUrl, settings) {
+  const list = Array.isArray(settings?.ignoredDomains) ? settings.ignoredDomains : [];
+  if (!list.length || !rawUrl) return false;
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '');
+    return list.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
 
 const COMIC_TYPES = ['manga', 'manhwa', 'manhua', 'other'];
 const NOVEL_TYPES = ['ln'];
@@ -235,7 +246,7 @@ async function setTabTrackingBadge(tabId, active, title = '') {
         await chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' });
       }
       if (chrome.action.setTitle) {
-        const label = title ? `Manga Tracker · ${title}` : 'Manga Tracker';
+        const label = title ? `Kuvio · ${title}` : 'Kuvio';
         await chrome.action.setTitle({ tabId, title: label });
       }
     } else {
@@ -253,6 +264,21 @@ chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'loading') {
     setTabTrackingBadge(tabId, false);
   }
+});
+
+chrome.storage?.onChanged?.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes.settings_v1?.newValue) return;
+  const nextSettings = changes.settings_v1.newValue;
+  const ignored = Array.isArray(nextSettings.ignoredDomains) ? nextSettings.ignoredDomains : [];
+  if (!ignored.length || !chrome.tabs?.query) return;
+  chrome.tabs.query({}, (tabs) => {
+    if (chrome.runtime?.lastError || !Array.isArray(tabs)) return;
+    for (const tab of tabs) {
+      if (tab?.id !== undefined && tab.url && isUrlIgnoredBySettings(tab.url, nextSettings)) {
+        setTabTrackingBadge(tab.id, false);
+      }
+    }
+  });
 });
 
 /**
@@ -609,13 +635,21 @@ async function fetchSeriesFromTVMaze(rawTitle) {
 }
 
 async function handlePageDetected(payload) {
-  const { title, chapter, url, type, coverUrl: pageCoverUrl } = payload;
+  const { title, chapter, url, type, coverUrl: pageCoverUrl, firstChapter, firstUrl, seriesUrl } = payload;
+  const restartMeta = {
+    ...(firstChapter ? { firstChapter } : {}),
+    ...(firstUrl ? { firstUrl } : {}),
+    ...(seriesUrl ? { seriesUrl } : {}),
+  };
 
   if (isVideoStreamingUrl(url)) {
     return { status: 'ignored_video_page' };
   }
 
   const settings = await getSettings();
+  if (isUrlIgnoredBySettings(url, settings)) {
+    return { status: 'ignored_domain' };
+  }
   const isLightNovel = type === 'ln';
   const isBook = type === 'book';
   const lookupTypes = isBook ? BOOK_TYPES : (isLightNovel ? NOVEL_TYPES : COMIC_TYPES);
@@ -649,6 +683,7 @@ async function handlePageDetected(payload) {
         url,
         type: 'book',
         aliases: [title],
+        ...restartMeta,
         coverUrl: existing.customCover
           ? existing.coverUrl
           : (existing.coverUrl || pageCoverUrl || resolvedBook?.coverUrl || null),
@@ -678,6 +713,7 @@ async function handlePageDetected(payload) {
         url,
         type: 'ln',
         aliases: [title, ...(resolvedLn?.aliases || [])],
+        ...restartMeta,
         coverUrl: existing.customCover
           ? existing.coverUrl
           : (existing.coverUrl || resolvedLn?.coverUrl || pageCoverUrl || null),
@@ -706,6 +742,7 @@ async function handlePageDetected(payload) {
       url,
       type: finalType,
       aliases: [title],
+      ...restartMeta,
       coverUrl: existing.customCover
         ? existing.coverUrl
         : (existing.coverUrl || resolved?.coverUrl || pageCoverUrl || null),
@@ -734,6 +771,7 @@ async function handlePageDetected(payload) {
       url,
       type: 'book',
       aliases: [title],
+      ...restartMeta,
       coverUrl: pageCoverUrl || resolvedBook?.coverUrl || null,
     });
     await recordReadingActivity({
@@ -765,6 +803,7 @@ async function handlePageDetected(payload) {
       url,
       type: 'ln',
       aliases: resolvedLn?.aliases || [title],
+      ...restartMeta,
       coverUrl: resolvedLn?.coverUrl || pageCoverUrl || null,
     });
     await recordReadingActivity({
@@ -795,6 +834,7 @@ async function handlePageDetected(payload) {
     url,
     type: finalType,
     aliases: resolved?.aliases || [title],
+    ...restartMeta,
     coverUrl: resolved?.coverUrl || pageCoverUrl || null,
   });
   await recordReadingActivity({
@@ -811,7 +851,7 @@ async function handlePageDetected(payload) {
 }
 
 async function handleConfirmUpdate(payload) {
-  const { id, title, chapter, url, type } = payload;
+  const { id, title, chapter, url, type, firstChapter, firstUrl, seriesUrl } = payload;
   const bookmarks = await getAllBookmarks();
   const existing = bookmarks[id];
   if (!existing) throw new Error('Bookmark introuvable.');
@@ -823,6 +863,9 @@ async function handleConfirmUpdate(payload) {
     url,
     type: existing.type || type,
     aliases: [title],
+    ...(firstChapter ? { firstChapter } : {}),
+    ...(firstUrl ? { firstUrl } : {}),
+    ...(seriesUrl ? { seriesUrl } : {}),
   });
   await recordReadingActivity({
     bookmarkId: updated.id,
@@ -836,6 +879,9 @@ async function handleConfirmUpdate(payload) {
 
 async function processVideoProgress(payload) {
   const settings = await getSettings();
+  if (isUrlIgnoredBySettings(payload?.url, settings)) {
+    return null;
+  }
   const data = { ...payload };
   const isFallbackVisit = Boolean(data.fallbackVisit);
   delete data.fallbackVisit;
@@ -1692,7 +1738,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.action === 'TRACKING_STATUS_PING') {
     if (sender.tab?.id !== undefined) {
-      setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || '');
+      getSettings()
+        .then(async (settings) => {
+          if (isUrlIgnoredBySettings(sender.tab?.url, settings)) {
+            return setTabTrackingBadge(sender.tab.id, false);
+          }
+          await setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || '');
+          if (message.active && message.title && (message.firstUrl || message.seriesUrl)) {
+            const existing = await findBookmarkByTitle(message.title);
+            if (existing) {
+              const existingFirstCh = Number(existing.firstChapter) || Infinity;
+              const incomingFirstCh = Number(message.firstChapter);
+              const needsFirst =
+                message.firstUrl &&
+                message.firstChapter !== undefined &&
+                message.firstChapter !== null &&
+                Number.isFinite(incomingFirstCh) &&
+                (
+                  !existing.firstUrl ||
+                  incomingFirstCh < existingFirstCh ||
+                  (incomingFirstCh <= existingFirstCh && existing.firstUrl !== message.firstUrl)
+                );
+              const needsSeries = message.seriesUrl && !existing.seriesUrl;
+              if (needsFirst || needsSeries) {
+                await upsertBookmark({
+                  ...existing,
+                  ...(needsFirst ? { firstChapter: message.firstChapter, firstUrl: message.firstUrl } : {}),
+                  ...(needsSeries ? { seriesUrl: message.seriesUrl } : {}),
+                });
+              }
+            }
+          }
+        })
+        .catch(() => setTabTrackingBadge(sender.tab.id, Boolean(message.active), message.title || ''))
+        .finally(() => sendResponse({ ok: true }));
+      return true;
     }
     sendResponse({ ok: true });
     return false;
@@ -1844,6 +1924,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true, ...result });
       })
       .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.action === 'WEB_HUB_ADD_BOOKMARK' && message.payload) {
+    const senderUrl = String(sender.tab?.url || '');
+    if (!senderUrl.startsWith('https://yanimakai.github.io/kuvio')) {
+      sendResponse({ ok: false, error: 'FORBIDDEN_ORIGIN' });
+      return false;
+    }
+
+    (async () => {
+      const p = message.payload;
+      const title = String(p.title || '').trim().slice(0, 200);
+      if (!title) return { ok: false, error: 'INVALID_TITLE' };
+
+      const allowedTypes = new Set(['anime', 'movie', 'series', 'manga', 'manhwa', 'manhua', 'ln', 'book']);
+      const rawType = String(p.type || p.category || 'anime').toLowerCase();
+      const type = allowedTypes.has(rawType) ? rawType : 'anime';
+
+      const existing = await findBookmarkByTitle(title, [type]);
+      if (existing) {
+        return { ok: true, status: 'exists', bookmark: existing };
+      }
+
+      const fallbackUrl = p.anilistId && Number(p.anilistId) > 0
+        ? `https://anilist.co/${type === 'anime' ? 'anime' : 'manga'}/${Math.floor(Number(p.anilistId))}`
+        : `https://anilist.co/search/${type === 'anime' ? 'anime' : 'manga'}?search=${encodeURIComponent(title)}`;
+      const safeUrl = sanitizeUrl(p.url) || sanitizeUrl(fallbackUrl);
+      const safeCover = p.coverUrl ? sanitizeCoverUrl(p.coverUrl) : null;
+
+      const saved = await upsertBookmark({
+        title,
+        chapter: 0,
+        type,
+        status: 'planning',
+        url: safeUrl,
+        ...(safeCover ? { coverUrl: safeCover } : {}),
+        ...(p.anilistId && Number(p.anilistId) > 0 ? { anilistId: Math.floor(Number(p.anilistId)) } : {}),
+        ...(p.malId && Number(p.malId) > 0 ? { malId: Math.floor(Number(p.malId)) } : {}),
+      });
+      return { ok: true, status: 'added', bookmark: saved };
+    })()
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'ADD_FAILED' }));
     return true;
   }
 

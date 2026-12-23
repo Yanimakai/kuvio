@@ -30,9 +30,9 @@ const COMMA_DECIMAL_LANGS = new Set(['fr', 'es', 'pt', 'de', 'it', 'ru', 'id']);
 
 const TIERLIST_COPY = {
   en: {
-    pageTitle: 'Kuvio — My Tier List',
+    pageTitle: 'Kuvio · My Tier List',
     heading: 'My Tier List',
-    canvasTitle: 'My Tier List — Kuvio',
+    canvasTitle: 'My Tier List · Kuvio',
     loading: 'Loading...',
     showScores: 'Show ratings',
     showEmpty: 'Show empty tiers',
@@ -45,16 +45,16 @@ const TIERLIST_COPY = {
     downloaded: 'PNG image downloaded!',
     downloadErr: 'Unable to generate PNG.',
     copied: 'Image copied! Paste it with Ctrl + V in Discord, WhatsApp, or anywhere.',
-    copyErr: 'Copy blocked by browser — use "Download PNG".',
+    copyErr: 'Copy blocked by browser: use "Download PNG".',
     shareTitle: 'My Tier List',
     shareText: 'Here is my Tier List generated with Kuvio!',
     shareFallback: 'Native share unavailable here: image copied to clipboard (Ctrl + V)!',
     shareErr: 'Share canceled or unavailable.',
   },
   fr: {
-    pageTitle: 'Kuvio — Ma Tier List',
+    pageTitle: 'Kuvio · Ma Tier List',
     heading: 'Ma Tier List',
-    canvasTitle: 'Ma Tier List — Kuvio',
+    canvasTitle: 'Ma Tier List · Kuvio',
     loading: 'Chargement...',
     showScores: 'Afficher les notes',
     showEmpty: 'Afficher les tiers vides',
@@ -67,16 +67,16 @@ const TIERLIST_COPY = {
     downloaded: 'Image PNG téléchargée !',
     downloadErr: 'Impossible de générer le PNG.',
     copied: 'Image copiée ! Tu peux faire Ctrl + V dans WhatsApp, Discord ou Gmail.',
-    copyErr: 'Copie bloquée par le navigateur — utilise « Télécharger PNG ».',
+    copyErr: 'Copie bloquée par le navigateur : utilise « Télécharger PNG ».',
     shareTitle: 'Ma Tier List',
     shareText: 'Voici ma Tier List générée avec Kuvio !',
     shareFallback: 'Partage natif non supporté ici : image copiée dans le presse-papiers (Ctrl + V) !',
     shareErr: 'Partage annulé ou indisponible.',
   },
   zh: {
-    pageTitle: 'Kuvio — 我的排行榜',
+    pageTitle: 'Kuvio · 我的排行榜',
     heading: '我的 Tier List',
-    canvasTitle: '我的 Tier List — Kuvio',
+    canvasTitle: '我的 Tier List · Kuvio',
     loading: '加载中...',
     showScores: '显示评分',
     showEmpty: '显示空白等级',
@@ -89,16 +89,16 @@ const TIERLIST_COPY = {
     downloaded: 'PNG 图片已下载！',
     downloadErr: '无法生成 PNG 图片。',
     copied: '图片已复制！可直接 Ctrl + V 粘贴到 Discord、微信等处。',
-    copyErr: '浏览器阻止了复制 — 请使用“下载 PNG”。',
+    copyErr: '浏览器阻止了复制，请使用“下载 PNG”。',
     shareTitle: '我的 Tier List',
     shareText: '这是我用 Kuvio 生成的 Tier List！',
     shareFallback: '不支持系统分享：图片已复制到剪贴板 (Ctrl + V)！',
     shareErr: '分享已取消或不可用。',
   },
   es: {
-    pageTitle: 'Kuvio — Mi Tier List',
+    pageTitle: 'Kuvio · Mi Tier List',
     heading: 'Mi Tier List',
-    canvasTitle: 'Mi Tier List — Kuvio',
+    canvasTitle: 'Mi Tier List · Kuvio',
     loading: 'Cargando...',
     showScores: 'Mostrar notas',
     showEmpty: 'Mostrar niveles vacíos',
@@ -111,16 +111,16 @@ const TIERLIST_COPY = {
     downloaded: '¡Imagen PNG descargada!',
     downloadErr: 'No se pudo generar el PNG.',
     copied: '¡Imagen copiada! Puedes pegarla con Ctrl + V en Discord o WhatsApp.',
-    copyErr: 'Copia bloqueada por el navegador — usa «Descargar PNG».',
+    copyErr: 'Copia bloqueada por el navegador: usa «Descargar PNG».',
     shareTitle: 'Mi Tier List',
     shareText: '¡Aquí tienes mi Tier List creada con Kuvio!',
     shareFallback: 'Compartir no disponible aquí: ¡imagen copiada al portapapeles (Ctrl + V)!',
     shareErr: 'Compartir cancelado o no disponible.',
   },
   ar: {
-    pageTitle: 'Kuvio — قائمة الترتيب الخاصة بي',
+    pageTitle: 'Kuvio · قائمة الترتيب الخاصة بي',
     heading: 'قائمة Tier List الخاصة بي',
-    canvasTitle: 'Tier List — Kuvio',
+    canvasTitle: 'Tier List · Kuvio',
     loading: 'جارٍ التحميل...',
     showScores: 'إظهار التقييمات',
     showEmpty: 'إظهار الفئات الفارغة',
@@ -133,16 +133,16 @@ const TIERLIST_COPY = {
     downloaded: 'تم تنزيل صورة PNG!',
     downloadErr: 'تعذّر إنشاء صورة PNG.',
     copied: 'تم نسخ الصورة! يمكنك لصقها عبر Ctrl + V في Discord أو WhatsApp.',
-    copyErr: 'المتصفح منع النسخ — استخدم «تنزيل PNG».',
+    copyErr: 'المتصفح منع النسخ: استخدم «تنزيل PNG».',
     shareTitle: 'قائمة Tier List الخاصة بي',
     shareText: 'هذه قائمتي التي أنشأتها عبر Kuvio!',
     shareFallback: 'المشاركة غير مدعومة هنا: تم نسخ الصورة إلى الحافظة (Ctrl + V)!',
     shareErr: 'تم إلغاء المشاركة أو أنها غير متوفرة.',
   },
   pt: {
-    pageTitle: 'Kuvio — Minha Tier List',
+    pageTitle: 'Kuvio · Minha Tier List',
     heading: 'Minha Tier List',
-    canvasTitle: 'Minha Tier List — Kuvio',
+    canvasTitle: 'Minha Tier List · Kuvio',
     loading: 'Carregando...',
     showScores: 'Mostrar notas',
     showEmpty: 'Mostrar tiers vazios',
@@ -155,16 +155,16 @@ const TIERLIST_COPY = {
     downloaded: 'Imagem PNG baixada!',
     downloadErr: 'Não foi possível gerar o PNG.',
     copied: 'Imagem copiada! Cole com Ctrl + V no WhatsApp ou Discord.',
-    copyErr: 'Cópia bloqueada pelo navegador — use "Baixar PNG".',
+    copyErr: 'Cópia bloqueada pelo navegador: use "Baixar PNG".',
     shareTitle: 'Minha Tier List',
     shareText: 'Confira minha Tier List gerada com o Kuvio!',
     shareFallback: 'Compartilhamento nativo indisponível: imagem copiada para a área de transferência (Ctrl + V)!',
     shareErr: 'Compartilhamento cancelado ou indisponível.',
   },
   id: {
-    pageTitle: 'Kuvio — Tier List Saya',
+    pageTitle: 'Kuvio · Tier List Saya',
     heading: 'Tier List Saya',
-    canvasTitle: 'Tier List Saya — Kuvio',
+    canvasTitle: 'Tier List Saya · Kuvio',
     loading: 'Memuat...',
     showScores: 'Tampilkan nilai',
     showEmpty: 'Tampilkan tier kosong',
@@ -177,16 +177,16 @@ const TIERLIST_COPY = {
     downloaded: 'Gambar PNG diunduh!',
     downloadErr: 'Gagal membuat PNG.',
     copied: 'Gambar disalin! Tempel dengan Ctrl + V di Discord atau WhatsApp.',
-    copyErr: 'Salin diblokir browser — gunakan "Unduh PNG".',
+    copyErr: 'Salin diblokir browser: gunakan "Unduh PNG".',
     shareTitle: 'Tier List Saya',
     shareText: 'Ini Tier List buatan saya dengan Kuvio!',
     shareFallback: 'Berbagi tidak didukung di sini: gambar disalin ke papan klip (Ctrl + V)!',
     shareErr: 'Berbagi dibatalkan atau tidak tersedia.',
   },
   ja: {
-    pageTitle: 'Kuvio — マイ Tier List',
+    pageTitle: 'Kuvio · マイ Tier List',
     heading: 'マイ Tier List',
-    canvasTitle: 'マイ Tier List — Kuvio',
+    canvasTitle: 'マイ Tier List · Kuvio',
     loading: '読み込み中...',
     showScores: '評価を表示',
     showEmpty: '空のランクを表示',
@@ -206,9 +206,9 @@ const TIERLIST_COPY = {
     shareErr: '共有がキャンセルされたか利用できません。',
   },
   ru: {
-    pageTitle: 'Kuvio — Мой Tier List',
+    pageTitle: 'Kuvio · Мой Tier List',
     heading: 'Мой Tier List',
-    canvasTitle: 'Мой Tier List — Kuvio',
+    canvasTitle: 'Мой Tier List · Kuvio',
     loading: 'Загрузка...',
     showScores: 'Показать оценки',
     showEmpty: 'Показать пустые уровни',
@@ -221,16 +221,16 @@ const TIERLIST_COPY = {
     downloaded: 'Изображение PNG скачано!',
     downloadErr: 'Не удалось создать PNG.',
     copied: 'Изображение скопировано! Вставьте через Ctrl + V в Discord или Telegram.',
-    copyErr: 'Копирование заблокировано браузером — используйте «Скачать PNG».',
+    copyErr: 'Копирование заблокировано браузером: используйте «Скачать PNG».',
     shareTitle: 'Мой Tier List',
     shareText: 'Вот мой Tier List, созданный в Kuvio!',
     shareFallback: 'Системный шеринг недоступен: изображение скопировано в буфер обмена (Ctrl + V)!',
     shareErr: 'Отправка отменена или недоступна.',
   },
   de: {
-    pageTitle: 'Kuvio — Meine Tier List',
+    pageTitle: 'Kuvio · Meine Tier List',
     heading: 'Meine Tier List',
-    canvasTitle: 'Meine Tier List — Kuvio',
+    canvasTitle: 'Meine Tier List · Kuvio',
     loading: 'Wird geladen...',
     showScores: 'Bewertungen anzeigen',
     showEmpty: 'Leere Stufen anzeigen',
@@ -243,16 +243,16 @@ const TIERLIST_COPY = {
     downloaded: 'PNG-Bild heruntergeladen!',
     downloadErr: 'PNG konnte nicht erstellt werden.',
     copied: 'Bild kopiert! Mit Strg + V in Discord oder WhatsApp einfügen.',
-    copyErr: 'Kopieren vom Browser blockiert — nutze „PNG herunterladen“.',
+    copyErr: 'Kopieren vom Browser blockiert: nutze „PNG herunterladen“.',
     shareTitle: 'Meine Tier List',
     shareText: 'Hier ist meine mit Kuvio erstellte Tier List!',
     shareFallback: 'Teilen hier nicht unterstützt: Bild in die Zwischenablage kopiert (Strg + V)!',
     shareErr: 'Teilen abgebrochen oder nicht verfügbar.',
   },
   it: {
-    pageTitle: 'Kuvio — La mia Tier List',
+    pageTitle: 'Kuvio · La mia Tier List',
     heading: 'La mia Tier List',
-    canvasTitle: 'La mia Tier List — Kuvio',
+    canvasTitle: 'La mia Tier List · Kuvio',
     loading: 'Caricamento...',
     showScores: 'Mostra voti',
     showEmpty: 'Mostra livelli vuoti',
@@ -265,7 +265,7 @@ const TIERLIST_COPY = {
     downloaded: 'Immagine PNG scaricata!',
     downloadErr: 'Impossibile generare il PNG.',
     copied: 'Immagine copiata! Incollala con Ctrl + V su WhatsApp o Discord.',
-    copyErr: 'Copia bloccata dal browser — usa «Scarica PNG».',
+    copyErr: 'Copia bloccata dal browser: usa «Scarica PNG».',
     shareTitle: 'La mia Tier List',
     shareText: 'Ecco la mia Tier List creata con Kuvio!',
     shareFallback: 'Condivisione nativa non disponibile: immagine copiata negli appunti (Ctrl + V)!',
@@ -452,10 +452,21 @@ function renderBoard() {
     for (const bm of tier.items) {
       const card = document.createElement('div');
       card.className = 'tier-card';
-      card.title = `${bm.title} — ${formatScore(bm.rating)} / 10`;
-      card.addEventListener('click', () => {
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      const cardLabel = `${bm.title} · ${formatScore(bm.rating)} / 10`;
+      card.title = cardLabel;
+      card.setAttribute('aria-label', cardLabel);
+      const openCard = () => {
         const safeUrl = sanitizeUrl(bm.url);
         if (safeUrl) chrome.tabs.create({ url: safeUrl });
+      };
+      card.addEventListener('click', openCard);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCard();
+        }
       });
 
       const safeCover = sanitizeCoverUrl(bm.coverUrl);
@@ -501,7 +512,7 @@ function renderBoard() {
 // --- Rendu haute résolution sur Canvas (adapté au thème clair/sombre) ---
 function loadImageForCanvas(url) {
   return new Promise((resolve) => {
-    const safeUrl = sanitizeUrl(url);
+    const safeUrl = sanitizeCoverUrl(url);
     if (!safeUrl) {
       resolve(null);
       return;

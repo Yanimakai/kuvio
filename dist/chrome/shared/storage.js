@@ -18,7 +18,22 @@ import {
   sanitizeReview,
 } from './sanitizer.js';
 
-const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'ln', 'other',];
+const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'ln', 'other',];
+
+let bookmarksQueue = Promise.resolve();
+let settingsQueue = Promise.resolve();
+
+function withBookmarksLock(fn) {
+  const task = bookmarksQueue.then(() => fn());
+  bookmarksQueue = task.catch(() => {});
+  return task;
+}
+
+function withSettingsLock(fn) {
+  const task = settingsQueue.then(() => fn());
+  settingsQueue = task.catch(() => {});
+  return task;
+}
 
 /**
  * Récupère tous les bookmarks enregistrés (dictionnaire indexé par ID).
@@ -110,6 +125,117 @@ export function prepareBookmark(input, existing = null) {
     ? parseOptionalPositiveInt(input.season)
     : (existing?.season ?? null);
 
+  const rawRewatchCount =
+    input && Object.prototype.hasOwnProperty.call(input, 'rewatchCount')
+      ? input.rewatchCount
+      : existing?.rewatchCount;
+  const rewatchNum = Number(rawRewatchCount);
+  const rewatchCount = Number.isFinite(rewatchNum)
+    ? Math.max(0, Math.min(999, Math.floor(rewatchNum)))
+    : 0;
+
+  const rawResetAt =
+    input && Object.prototype.hasOwnProperty.call(input, 'resetAt')
+      ? input.resetAt
+      : existing?.resetAt;
+  const resetNum = Number(rawResetAt);
+  const resetAt = Number.isFinite(resetNum) && resetNum > 0 ? Math.floor(resetNum) : null;
+
+  const rawPrevCh =
+    input && Object.prototype.hasOwnProperty.call(input, 'previousChapter')
+      ? input.previousChapter
+      : existing?.previousChapter;
+  const prevChSan = rawPrevCh !== null && rawPrevCh !== undefined && rawPrevCh !== '' ? sanitizeChapter(rawPrevCh) : null;
+  const previousChapter = prevChSan !== null && prevChSan > 0 ? prevChSan : null;
+
+  const rawPrevSeason =
+    input && Object.prototype.hasOwnProperty.call(input, 'previousSeason')
+      ? input.previousSeason
+      : existing?.previousSeason;
+  const previousSeason = parseOptionalPositiveInt(rawPrevSeason);
+
+  const rawPrevUrl =
+    input && Object.prototype.hasOwnProperty.call(input, 'previousUrl')
+      ? input.previousUrl
+      : existing?.previousUrl;
+  const previousUrl = rawPrevUrl ? sanitizeUrl(rawPrevUrl) : null;
+
+  const rawPrevTs =
+    input && Object.prototype.hasOwnProperty.call(input, 'previousTimestamp')
+      ? input.previousTimestamp
+      : existing?.previousTimestamp;
+  const prevTsNum = Number(rawPrevTs);
+  const previousTimestamp = Number.isFinite(prevTsNum) && prevTsNum > 0 ? Math.floor(prevTsNum) : null;
+
+function isUrlForHigherChapter(rawUrl, expectedChapter) {
+  if (!rawUrl || !Number.isFinite(Number(expectedChapter))) return false;
+  const exp = Number(expectedChapter);
+  try {
+    const u = new URL(rawUrl);
+    const epParam = u.searchParams.get('episode_no');
+    if (epParam && /^\d+(?:\.\d+)?$/.test(epParam)) {
+      if (Number(epParam) > exp + 0.5) return true;
+    }
+    const m = u.pathname.match(
+      /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|episode|ep|ch)[-_/.=]?0*(\d+(?:[.,]\d{1,2})?)\b/i
+    );
+    if (m?.[1]) {
+      const urlCh = Number.parseFloat(m[1].replace(',', '.'));
+      if (Number.isFinite(urlCh) && urlCh > exp + 0.5) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+  const existingFirstChRaw = parseOptionalPositiveInt(existing?.firstChapter) ?? (Number(existing?.firstChapter) > 0 ? Number(existing.firstChapter) : null);
+  const existingFirstUrlRaw = existing?.firstUrl ? sanitizeUrl(existing.firstUrl) : null;
+  const existingFirstPoisoned =
+    existingFirstUrlRaw &&
+    existingFirstChRaw !== null &&
+    isUrlForHigherChapter(existingFirstUrlRaw, existingFirstChRaw);
+
+  const existingFirstCh = existingFirstPoisoned ? null : existingFirstChRaw;
+  const existingFirstUrl = existingFirstPoisoned ? null : existingFirstUrlRaw;
+
+  const incomingFirstCh = input?.firstChapter !== undefined && input?.firstChapter !== null ? sanitizeChapter(input.firstChapter) : null;
+  const incomingFirstUrl = input?.firstUrl ? sanitizeUrl(input.firstUrl) : null;
+
+  let firstChapter = existingFirstCh;
+  let firstUrl = existingFirstUrl;
+
+  if (
+    Object.prototype.hasOwnProperty.call(input || {}, 'firstUrl') &&
+    input.firstUrl === null &&
+    Object.prototype.hasOwnProperty.call(input || {}, 'firstChapter') &&
+    input.firstChapter === null
+  ) {
+    firstChapter = null;
+    firstUrl = null;
+  } else if (
+    incomingFirstUrl &&
+    incomingFirstCh !== null &&
+    incomingFirstCh >= 0 &&
+    !isUrlForHigherChapter(incomingFirstUrl, incomingFirstCh)
+  ) {
+    if (!firstUrl || firstChapter === null || incomingFirstCh <= firstChapter) {
+      firstChapter = incomingFirstCh;
+      firstUrl = incomingFirstUrl;
+    }
+  } else if (chapter > 0 && url && !input?.resetAt && !isUrlForHigherChapter(url, chapter)) {
+    if (!firstUrl || firstChapter === null || chapter <= firstChapter) {
+      firstChapter = chapter;
+      firstUrl = url;
+    }
+  }
+
+  const rawSeriesUrl =
+    input && Object.prototype.hasOwnProperty.call(input, 'seriesUrl') && input.seriesUrl
+      ? input.seriesUrl
+      : existing?.seriesUrl;
+  const seriesUrl = rawSeriesUrl ? sanitizeUrl(rawSeriesUrl) : null;
+
   const now = Date.now();
   return {
     id,
@@ -123,6 +249,15 @@ export function prepareBookmark(input, existing = null) {
     ...(customCover ? { customCover: true } : {}),
     ...(pinned ? { pinned: true } : {}),
     ...(folders.length > 0 ? { folders } : {}),
+    ...(rewatchCount > 0 ? { rewatchCount } : {}),
+    ...(resetAt ? { resetAt } : {}),
+    ...(previousChapter ? { previousChapter } : {}),
+    ...(previousSeason ? { previousSeason } : {}),
+    ...(previousUrl ? { previousUrl } : {}),
+    ...(previousTimestamp ? { previousTimestamp } : {}),
+    ...(firstChapter ? { firstChapter } : {}),
+    ...(firstUrl ? { firstUrl } : {}),
+    ...(seriesUrl ? { seriesUrl } : {}),
     rating: input?.rating !== undefined ? sanitizeRating(input.rating) : (existing?.rating ?? null),
     review: input?.review !== undefined ? sanitizeReview(input.review) : (existing?.review ?? ''),
     season,
@@ -154,27 +289,31 @@ export function prepareBookmark(input, existing = null) {
  * Enregistre un dictionnaire complet de bookmarks en une seule écriture atomique.
  */
 export async function saveBookmarksMap(bookmarksMap, clearedTombstoneIds = []) {
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarksMap });
-  if (clearedTombstoneIds.length > 0) {
-    await clearBookmarkTombstones(clearedTombstoneIds);
-  }
+  return withBookmarksLock(async () => {
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarksMap });
+    if (clearedTombstoneIds.length > 0) {
+      await clearBookmarkTombstones(clearedTombstoneIds);
+    }
+  });
 }
 
 /**
  * Crée ou met à jour un bookmark après validation stricte de tous les champs.
  */
 export async function upsertBookmark(input) {
-  const bookmarks = await getAllBookmarks();
-  const cleanId = sanitizeText(input?.id, 100);
-  const existing = cleanId ? bookmarks[cleanId] : null;
-  const bookmark = prepareBookmark(input, existing);
+  return withBookmarksLock(async () => {
+    const bookmarks = await getAllBookmarks();
+    const cleanId = sanitizeText(input?.id, 100);
+    const existing = cleanId ? bookmarks[cleanId] : null;
+    const bookmark = prepareBookmark(input, existing);
 
-  bookmarks[bookmark.id] = bookmark;
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+    bookmarks[bookmark.id] = bookmark;
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
 
-  await clearBookmarkTombstone(bookmark.id);
+    await clearBookmarkTombstone(bookmark.id);
 
-  return bookmark;
+    return bookmark;
+  });
 }
 
 /**
@@ -184,13 +323,15 @@ export async function deleteBookmark(id) {
   const cleanId = sanitizeText(id, 100);
   if (!cleanId) return false;
 
-  const bookmarks = await getAllBookmarks();
-  if (!bookmarks[cleanId]) return false;
+  return withBookmarksLock(async () => {
+    const bookmarks = await getAllBookmarks();
+    if (!bookmarks[cleanId]) return false;
 
-  delete bookmarks[cleanId];
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
-  await recordBookmarkTombstone(cleanId);
-  return true;
+    delete bookmarks[cleanId];
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+    await recordBookmarkTombstone(cleanId);
+    return true;
+  });
 }
 
 export async function findBookmarkByTitle(rawTitle, allowedTypes = null) {
@@ -260,19 +401,21 @@ export async function findBookmarkByVideoUrl(rawUrl, rawTitle, allowedTypes = nu
  * Met à jour uniquement la note et l'avis d'un bookmark existant.
  */
 export async function updateBookmarkReview(id, { rating, review }) {
-  const bookmarks = await getAllBookmarks();
-  const existing = bookmarks[id];
-  if (!existing) throw new Error('Bookmark introuvable.');
+  return withBookmarksLock(async () => {
+    const bookmarks = await getAllBookmarks();
+    const existing = bookmarks[id];
+    if (!existing) throw new Error('Bookmark introuvable.');
 
-  bookmarks[id] = {
-    ...existing,
-    rating: sanitizeRating(rating),
-    review: sanitizeReview(review),
-    updatedAt: Date.now(),
-  };
+    bookmarks[id] = {
+      ...existing,
+      rating: sanitizeRating(rating),
+      review: sanitizeReview(review),
+      updatedAt: Date.now(),
+    };
 
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
-  return bookmarks[id];
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: bookmarks });
+    return bookmarks[id];
+  });
 }
 
 /**
@@ -322,6 +465,24 @@ export async function getSettings() {
     cinemaModeEnabled:
       typeof merged.cinemaModeEnabled === 'boolean' ? merged.cinemaModeEnabled : true,
     youtubeLongVideosEnabled: Boolean(merged.youtubeLongVideosEnabled),
+    misclickGuardEnabled:
+      typeof merged.misclickGuardEnabled === 'boolean' ? merged.misclickGuardEnabled : true,
+    videoSpeedEnabled:
+      typeof merged.videoSpeedEnabled === 'boolean' ? merged.videoSpeedEnabled : true,
+    skipIntroEnabled:
+      typeof merged.skipIntroEnabled === 'boolean' ? merged.skipIntroEnabled : true,
+    skipIntroSeconds: (() => {
+      const n = Number(merged.skipIntroSeconds);
+      if (!Number.isFinite(n)) return 85;
+      return Math.max(5, Math.min(300, Math.round(n)));
+    })(),
+    ignoredDomains: Array.from(
+      new Set(
+        (Array.isArray(merged.ignoredDomains) ? merged.ignoredDomains : [])
+          .map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, ''))
+          .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
+      )
+    ).slice(0, 100),
     language: typeof merged.language === 'string' ? merged.language : 'en',
     theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',
@@ -336,28 +497,34 @@ export async function getSettings() {
  * Enregistre partiellement ou totalement les paramètres utilisateur.
  */
 export async function saveSettings(partial) {
-  const current = await getSettings();
-  const next = { ...current, ...partial, updatedAt: Date.now() };
-  await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
-  return next;
+  return withSettingsLock(async () => {
+    const current = await getSettings();
+    const next = { ...current, ...partial, updatedAt: Date.now() };
+    await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
+    return next;
+  });
 }
 
 export async function clearAllBookmarks() {
-  const existing = await getAllBookmarks();
-  const ids = Object.keys(existing);
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: {} });
-  if (ids.length > 0) {
-    await recordBookmarkTombstones(ids);
-  }
+  return withBookmarksLock(async () => {
+    const existing = await getAllBookmarks();
+    const ids = Object.keys(existing);
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: {} });
+    if (ids.length > 0) {
+      await recordBookmarkTombstones(ids);
+    }
+  });
 }
 
 export async function restoreBookmark(bookmark) {
   if (!bookmark || !bookmark.id) return null;
-  const all = await getAllBookmarks();
-  all[bookmark.id] = bookmark;
-  await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
-  await clearBookmarkTombstone(bookmark.id);
-  return bookmark;
+  return withBookmarksLock(async () => {
+    const all = await getAllBookmarks();
+    all[bookmark.id] = bookmark;
+    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
+    await clearBookmarkTombstone(bookmark.id);
+    return bookmark;
+  });
 }
 
 /**
@@ -366,22 +533,24 @@ export async function restoreBookmark(bookmark) {
 export async function removeFolderFromAllBookmarks(folderId) {
   const cleanId = sanitizeText(folderId, 64);
   if (!cleanId) return;
-  const all = await getAllBookmarks();
-  const now = Date.now();
-  let changed = false;
-  for (const bm of Object.values(all)) {
-    if (Array.isArray(bm.folders) && bm.folders.includes(cleanId)) {
-      const next = bm.folders.filter((f) => f !== cleanId);
-      if (next.length > 0) {
-        bm.folders = next;
-      } else {
-        delete bm.folders;
+  return withBookmarksLock(async () => {
+    const all = await getAllBookmarks();
+    const now = Date.now();
+    let changed = false;
+    for (const bm of Object.values(all)) {
+      if (Array.isArray(bm.folders) && bm.folders.includes(cleanId)) {
+        const next = bm.folders.filter((f) => f !== cleanId);
+        if (next.length > 0) {
+          bm.folders = next;
+        } else {
+          delete bm.folders;
+        }
+        bm.updatedAt = now;
+        changed = true;
       }
-      bm.updatedAt = now;
-      changed = true;
     }
-  }
-  if (changed) {
-    await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
-  }
+    if (changed) {
+      await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: all });
+    }
+  });
 }

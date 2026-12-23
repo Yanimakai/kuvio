@@ -66,6 +66,19 @@ export function initExtensionBridge() {
           username: String(msg.username || 'Kuvio')
         });
       }
+      return;
+    }
+
+    if (msg.type === 'KUVIO_EXT_ADD_RESULT' && msg.requestId) {
+      const entry = pending.get(msg.requestId);
+      if (!entry) return;
+      clearTimeout(entry.timer);
+      pending.delete(msg.requestId);
+      if (!msg.ok) {
+        entry.reject(new Error(msg.error || 'ADD_FAILED'));
+      } else {
+        entry.resolve({ ok: true, status: String(msg.status || 'added') });
+      }
     }
   });
 
@@ -90,6 +103,29 @@ export function requestExtensionLibrary(timeoutMs = 2400) {
     pending.set(requestId, { resolve, reject, timer });
     try {
       window.postMessage({ type: 'KUVIO_WEB_GET_LIBRARY', requestId }, window.location.origin || '*');
+    } catch {
+      clearTimeout(timer);
+      pending.delete(requestId);
+      reject(new Error('EXT_NOT_INSTALLED'));
+    }
+  });
+}
+
+export function addBookmarkToExtension(item, timeoutMs = 2500) {
+  initExtensionBridge();
+  return new Promise((resolve, reject) => {
+    const requestId = `kv_add_${Date.now()}_${++reqCounter}`;
+    const timer = setTimeout(() => {
+      pending.delete(requestId);
+      reject(new Error('EXT_NOT_INSTALLED'));
+    }, timeoutMs);
+
+    pending.set(requestId, { resolve, reject, timer });
+    try {
+      window.postMessage(
+        { type: 'KUVIO_WEB_ADD_BOOKMARK', requestId, item },
+        window.location.origin || '*'
+      );
     } catch {
       clearTimeout(timer);
       pending.delete(requestId);

@@ -19,6 +19,8 @@
   };
 
   let currentLang = 'en';
+  let autoScrollEnabled = true;
+  let ignoredDomains = [];
 
   let isScrolling = false;
   let speedLevel = 3;
@@ -26,6 +28,39 @@
   let lastTimestamp = 0;
   let pixelAccumulator = 0;
   let dockHost = null;
+  let lastUrl = window.location.href;
+  let urlCheckTimer = null;
+  let retryInitTimer = null;
+  let stopScrollFn = null;
+
+  function isCurrentHostIgnored() {
+    if (!ignoredDomains.length) return false;
+    const host = window.location.hostname.toLowerCase().replace(/^www\./, '');
+    return ignoredDomains.some((d) => host === d || host.endsWith(`.${d}`));
+  }
+
+  function getScrollTarget() {
+    const maxDocScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxDocScroll > 120) return null;
+    const minHeight = window.innerHeight * 0.45;
+    let best = null;
+    let bestArea = 0;
+    const candidates = document.querySelectorAll('main, article, section, div');
+    for (let i = 0; i < candidates.length && i < 800; i++) {
+      const el = candidates[i];
+      if (el.scrollHeight - el.clientHeight <= 120) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < minHeight || rect.width < 220) continue;
+      const style = window.getComputedStyle(el);
+      if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
+      const area = rect.width * rect.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = el;
+      }
+    }
+    return best;
+  }
 
   function getReaderImages() {
     return Array.from(document.querySelectorAll('img')).filter((img) => {
@@ -38,9 +73,10 @@
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.)/i;
 
   function isLikelyChapterPage() {
+    if (isCurrentHostIgnored()) return false;
     if (IGNORED_HOSTS.test(window.location.hostname)) return false;
     const url = window.location.href.toLowerCase();
-    if (/(chapter|chapitre|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/works\/\d+|\/s\/\d+\/\d+)/i.test(url)) {
+    if (/(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/works\/\d+|\/s\/\d+\/\d+)/i.test(url)) {
       return true;
     }
     return getReaderImages().length >= 3;
@@ -252,14 +288,27 @@
       const moveY = Math.floor(pixelAccumulator);
 
       if (moveY >= 1) {
-        window.scrollBy(0, moveY);
+        const target = getScrollTarget();
+        if (target) {
+          target.scrollTop += moveY;
+        } else {
+          window.scrollBy(0, moveY);
+        }
         pixelAccumulator -= moveY;
       }
 
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (window.scrollY >= maxScroll - 2) {
-        stopScroll();
-        return;
+      const target = getScrollTarget();
+      if (target) {
+        if (target.scrollTop >= target.scrollHeight - target.clientHeight - 2) {
+          stopScroll();
+          return;
+        }
+      } else {
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        if (window.scrollY >= maxScroll - 2) {
+          stopScroll();
+          return;
+        }
       }
 
       rafId = requestAnimationFrame(step);
@@ -283,6 +332,7 @@
       }
       updateUI();
     };
+    stopScrollFn = stopScroll;
 
     const toggleScroll = () => {
       if (isScrolling) stopScroll();
@@ -328,23 +378,76 @@
     document.documentElement.appendChild(dockHost);
   }
 
+  function syncDockVisibility() {
+    if (!autoScrollEnabled || isCurrentHostIgnored()) {
+      stopScrollFn?.();
+      if (dockHost) dockHost.style.display = 'none';
+      return;
+    }
+    if (isLikelyChapterPage()) {
+      createDock();
+      if (dockHost) dockHost.style.display = '';
+    } else {
+      stopScrollFn?.();
+      if (dockHost) dockHost.style.display = 'none';
+    }
+  }
+
+  function applySettings(settings) {
+    if (!settings || typeof settings !== 'object') return;
+    autoScrollEnabled = settings.autoScrollEnabled !== false;
+    if (settings.language && AUTOSCROLL_I18N[settings.language]) {
+      currentLang = settings.language;
+    }
+    ignoredDomains = Array.isArray(settings.ignoredDomains)
+      ? settings.ignoredDomains.map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, '')).filter(Boolean)
+      : [];
+  }
+
+  function handleUrlChange() {
+    if (window.location.href === lastUrl) return;
+    lastUrl = window.location.href;
+    stopScrollFn?.();
+    if (urlCheckTimer) clearTimeout(urlCheckTimer);
+    if (retryInitTimer) clearTimeout(retryInitTimer);
+    urlCheckTimer = setTimeout(() => {
+      urlCheckTimer = null;
+      syncDockVisibility();
+      if (!dockHost || dockHost.style.display === 'none') {
+        retryInitTimer = setTimeout(() => {
+          retryInitTimer = null;
+          syncDockVisibility();
+        }, 2000);
+      }
+    }, 700);
+  }
+
   async function init() {
     try {
       const data = await chrome.storage.local.get(['settings_v1', SPEED_STORAGE_KEY]);
-      if (data.settings_v1 && data.settings_v1.autoScrollEnabled === false) return;
-      if (data.settings_v1?.language && AUTOSCROLL_I18N[data.settings_v1.language]) {
-        currentLang = data.settings_v1.language;
-      }
+      applySettings(data.settings_v1);
 
       if (Number.isInteger(data[SPEED_STORAGE_KEY]) && data[SPEED_STORAGE_KEY] >= 1 && data[SPEED_STORAGE_KEY] <= 10) {
         speedLevel = data[SPEED_STORAGE_KEY];
       }
+
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes.settings_v1?.newValue) return;
+        applySettings(changes.settings_v1.newValue);
+        syncDockVisibility();
+      });
     } catch {
       // Continue avec les valeurs par défaut
     }
 
-    if (!isLikelyChapterPage()) return;
-    createDock();
+    syncDockVisibility();
+
+    window.addEventListener('popstate', handleUrlChange);
+    window.addEventListener('hashchange', handleUrlChange);
+    const observer = new MutationObserver(handleUrlChange);
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   if (document.readyState === 'complete') {

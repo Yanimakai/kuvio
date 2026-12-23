@@ -51,7 +51,14 @@
     {
       "matches": ["<all_urls>"],
       "all_frames": true,
-      "js": ["content/video-tracker.js"],
+      "js": ["content/video-tracker.js", "content/video-speed.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://yanimakai.github.io/kuvio/*"
+      ],
+      "js": ["content/kuvio-web-bridge.js"],
       "run_at": "document_idle"
     }
   ],
@@ -62,6 +69,10 @@
       "16": "icons/icon16.png",
       "48": "icons/icon48.png"
     }
+  },
+  "options_ui": {
+    "page": "popup/popup.html",
+    "open_in_tab": true
   },
   "commands": {
     "_execute_action": {
@@ -77,10 +88,18 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "manga-tracker@kubera.dev",
-      "strict_min_version": "121.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent",
+          "browsingActivity",
+          "authenticationInfo",
+          "personallyIdentifyingInfo"
+        ]
+      }
     },
     "gecko_android": {
-      "strict_min_version": "120.0"
+      "strict_min_version": "142.0"
     }
   }
 }

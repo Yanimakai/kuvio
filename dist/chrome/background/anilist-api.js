@@ -91,8 +91,9 @@ function isCloseMangaTitleMatch(queryTitle, candidates) {
  */
 export async function resolveMediaWithAniList(rawTitle) {
   const cleanTitle = sanitizeText(rawTitle);
-  const cacheKey = `MANGA:${normalizeTitleKey(cleanTitle)}`;
-  if (!cleanTitle || !cacheKey) return null;
+  const normalizedKey = normalizeTitleKey(cleanTitle);
+  if (!cleanTitle || !normalizedKey) return null;
+  const cacheKey = `MANGA:${normalizedKey}`;
 
   // 1. Vérifie le cache local (rafraîchit si l'ancienne entrée n'a pas encore coverUrl ou mediaType)
   const cache = await getAliasCache();
@@ -104,25 +105,42 @@ export async function resolveMediaWithAniList(rawTitle) {
   }
 
   // 2. Appel réseau sécurisé avec timeout strict
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const postAniList = async (retry429 = true) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch(ANILIST_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          query: SEARCH_QUERY,
+          variables: {
+            search: cleanTitle,
+            type: 'MANGA',
+          },
+        }),
+        signal: controller.signal,
+      });
+      if (retry429 && response.status === 429) {
+        const retryAfterSec = Number(response.headers?.get('Retry-After'));
+        const delayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(3000, Math.round(retryAfterSec * 1000))
+          : 1000;
+        clearTimeout(timeoutId);
+        await new Promise((r) => setTimeout(r, delayMs));
+        return postAniList(false);
+      }
+      return response;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
 
   try {
-    const response = await fetch(ANILIST_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        query: SEARCH_QUERY,
-        variables: {
-          search: cleanTitle,
-          type: 'MANGA',
-        },
-      }),
-      signal: controller.signal,
-    });
+    const response = await postAniList(true);
 
     if (!response.ok) return null;
 
@@ -169,7 +187,5 @@ export async function resolveMediaWithAniList(rawTitle) {
     return resolved;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeoutId);
   }
 }

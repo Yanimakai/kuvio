@@ -7,7 +7,7 @@ import { getLang } from '../i18n.js?v=23';
 import { icon } from '../../js/icons.js?v=23';
 import { getHashParams } from '../router.js?v=23';
 import { createRouletteController } from './roulette-view.js?v=23';
-import { onExtensionStatusChange } from '../ext-bridge.js?v=23';
+import { isExtensionConnected, addBookmarkToExtension, onExtensionStatusChange } from '../ext-bridge.js?v=23';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -1263,6 +1263,7 @@ export function createMatchController(showToast) {
                   </div>
                   <div class="match-result-actions">
                     <a href="${escapeHtml(getWatchLink(item))}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${mt('watchSearch')}</a>
+                    ${isExtensionConnected() ? `<button type="button" class="btn btn-surface btn-sm" data-m-add-ext="${escapeHtml(item.id)}">+ Kuvio</button>` : ''}
                   </div>
                 </div>
               </article>
@@ -1597,6 +1598,41 @@ export function createMatchController(showToast) {
           'https://yanimakai.github.io/kuvio/#/match'
         ].filter(Boolean);
         navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast(mt('copiedSummary'))).catch(() => showToast(mt('copiedSummary')));
+        return;
+      }
+
+      const addExtBtn = e.target.closest('[data-m-add-ext]');
+      if (addExtBtn) {
+        const targetId = addExtBtn.dataset.mAddExt;
+        const found = deck.find((d) => String(d.id) === String(targetId));
+        if (!found) return;
+        addExtBtn.disabled = true;
+        const rawFmt = String(found.format || '').toLowerCase();
+        const type = rawFmt.includes('movie') || rawFmt.includes('film')
+          ? 'movie'
+          : rawFmt.includes('tv') && found.poolType !== 'anime'
+            ? 'series'
+            : 'anime';
+        addBookmarkToExtension({
+          title: found.title,
+          type,
+          coverUrl: getItemCover(found) || '',
+          anilistId: found.anilistId || null,
+          malId: found.malId || null,
+          url: getWatchLink(found),
+        })
+          .then((res) => {
+            addExtBtn.textContent = '✓ Kuvio';
+            showToast(
+              res.status === 'exists'
+                ? (getLang() === 'fr' ? 'Déjà dans Kuvio' : 'Already in Kuvio')
+                : (getLang() === 'fr' ? 'Ajouté à Kuvio (À voir)' : 'Added to Kuvio (Plan to watch)')
+            );
+          })
+          .catch(() => {
+            addExtBtn.disabled = false;
+            showToast(getLang() === 'fr' ? 'Extension indisponible' : 'Extension unavailable');
+          });
         return;
       }
 

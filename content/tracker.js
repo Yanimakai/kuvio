@@ -19,12 +19,40 @@
     globalThis.__MANGA_TRACKER__?.removeToast?.();
   }
 
+  function findInnerScrollContainer() {
+    const minHeight = window.innerHeight * 0.4;
+    let best = null;
+    let bestArea = 0;
+    const candidates = document.querySelectorAll('main, article, section, div');
+    for (let i = 0; i < candidates.length && i < 800; i++) {
+      const el = candidates[i];
+      const scrollable = el.scrollHeight - el.clientHeight;
+      if (scrollable <= 80) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < minHeight || rect.width < 220) continue;
+      const style = window.getComputedStyle(el);
+      if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
+      const area = rect.width * rect.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = el;
+      }
+    }
+    return best;
+  }
+
   function getScrollPercent() {
     const doc = document.documentElement;
-    const scrollTop = window.scrollY || doc.scrollTop || 0;
     const maxScroll = doc.scrollHeight - window.innerHeight;
-    if (maxScroll <= 50) return 0;
-    return Math.min(100, Math.round((scrollTop / maxScroll) * 100));
+    if (maxScroll > 80) {
+      const scrollTop = window.scrollY || doc.scrollTop || 0;
+      return Math.min(100, Math.round((scrollTop / maxScroll) * 100));
+    }
+    const inner = findInnerScrollContainer();
+    if (!inner) return 0;
+    const innerMax = inner.scrollHeight - inner.clientHeight;
+    if (innerMax <= 50) return 0;
+    return Math.min(100, Math.round((inner.scrollTop / innerMax) * 100));
   }
 
   function sendForceUpdate(bookmarkId, detection) {
@@ -38,6 +66,9 @@
             url: detection.url,
             title: detection.title,
             type: detection.type,
+            ...(detection.firstChapter ? { firstChapter: detection.firstChapter } : {}),
+            ...(detection.firstUrl ? { firstUrl: detection.firstUrl } : {}),
+            ...(detection.seriesUrl ? { seriesUrl: detection.seriesUrl } : {}),
           },
         },
         (response) => {
@@ -137,19 +168,19 @@
         startReadTimer();
         document.addEventListener('visibilitychange', onVisibilityChange);
 
-        // Déclencheur 2 : Scroll suffisant sur la page
+        // Déclencheur 2 : Scroll suffisant sur la page (fenêtre ou conteneur interne)
         const onScroll = () => {
           if (getScrollPercent() >= settings.minScrollPercent) {
             commit();
           }
         };
 
-        window.addEventListener('scroll', onScroll, { passive: true });
+        document.addEventListener('scroll', onScroll, { passive: true, capture: true });
 
         activeCleanup = () => {
           if (timerId !== null) clearTimeout(timerId);
           document.removeEventListener('visibilitychange', onVisibilityChange);
-          window.removeEventListener('scroll', onScroll);
+          document.removeEventListener('scroll', onScroll, { capture: true });
         };
       });
     } catch {
@@ -159,4 +190,5 @@
 
   globalThis.__MANGA_TRACKER__ = globalThis.__MANGA_TRACKER__ || {};
   globalThis.__MANGA_TRACKER__.trackDetection = trackDetection;
+  globalThis.__MANGA_TRACKER__.cleanupActiveTracker = cleanupActiveTracker;
 })();

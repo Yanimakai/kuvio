@@ -23,17 +23,25 @@
   };
 
   let currentLang = 'en';
-  chrome.storage?.local?.get('settings_v1').then((res) => {
-    const lang = res?.settings_v1?.language;
-    if (lang && TOAST_I18N[lang]) currentLang = lang;
-  }).catch(() => {});
+  try {
+    chrome.storage?.local?.get('settings_v1')?.then((res) => {
+      const lang = res?.settings_v1?.language;
+      if (lang && TOAST_I18N[lang]) currentLang = lang;
+    }).catch(() => {});
+  } catch {
+    // Extension context invalidated
+  }
 
-  chrome.storage?.onChanged?.addListener((changes, area) => {
-    if (area === 'local' && changes.settings_v1?.newValue?.language) {
-      const lang = changes.settings_v1.newValue.language;
-      if (TOAST_I18N[lang]) currentLang = lang;
-    }
-  });
+  try {
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area === 'local' && changes.settings_v1?.newValue?.language) {
+        const lang = changes.settings_v1.newValue.language;
+        if (TOAST_I18N[lang]) currentLang = lang;
+      }
+    });
+  } catch {
+    // Extension context invalidated
+  }
 
   let currentHost = null;
   let dismissTimer = null;
@@ -66,12 +74,12 @@
     style.textContent = `
       .card {
         width: 310px;
-        background: #18181b;
+        background: rgba(11, 12, 16, 0.96);
         color: #f4f4f5;
-        border: 1px solid #3f3f46;
+        border: 1px solid rgba(245, 184, 65, 0.45);
         border-radius: 12px;
         padding: 14px 16px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
         font-family: system-ui, -apple-system, sans-serif;
         font-size: 13px;
         line-height: 1.4;
@@ -84,13 +92,14 @@
       .header {
         font-weight: 600;
         font-size: 13px;
-        color: #fbbf24;
+        color: #f5b841;
         margin-bottom: 6px;
       }
       .body {
         color: #d4d4d8;
         margin-bottom: 12px;
         word-break: break-word;
+        font-variant-numeric: tabular-nums;
       }
       .actions {
         display: flex;
@@ -107,13 +116,25 @@
         transition: opacity 0.15s ease;
       }
       button:hover { opacity: 0.85; }
+      button:focus-visible {
+        outline: 2px solid #f5b841;
+        outline-offset: 2px;
+      }
       .btn-ignore {
         background: #27272a;
         color: #e4e4e7;
       }
       .btn-confirm {
-        background: #3b82f6;
-        color: #ffffff;
+        background: #f5b841;
+        color: #0b0c10;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .card {
+          animation: none;
+        }
+        button {
+          transition: none;
+        }
       }
     `;
 
@@ -121,6 +142,8 @@
 
     const card = document.createElement('div');
     card.className = 'card';
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-live', 'polite');
     if (currentLang === 'ar') card.dir = 'rtl';
 
     const header = document.createElement('div');

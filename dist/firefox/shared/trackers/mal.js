@@ -50,7 +50,7 @@ export async function refreshMalTokenIfNeeded() {
     refresh_token: auth.refreshToken,
   });
 
-  const res = await fetch(MAL_TOKEN_URL, {
+  const res = await fetchWithTimeout(MAL_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
@@ -78,6 +78,7 @@ export async function connectMal() {
 
   const redirectUri = chrome.identity.getRedirectURL();
   const codeVerifier = generateCodeVerifier(64);
+  const state = generateCodeVerifier(32);
 
   const authParams = new URLSearchParams({
     response_type: 'code',
@@ -85,6 +86,7 @@ export async function connectMal() {
     code_challenge: codeVerifier,
     code_challenge_method: 'plain', // MAL v2 ne supporte que "plain"
     redirect_uri: redirectUri,
+    state,
   });
 
   const redirectResponse = await chrome.identity.launchWebAuthFlow({
@@ -97,6 +99,9 @@ export async function connectMal() {
   }
 
   const callbackUrl = new URL(redirectResponse);
+  if (callbackUrl.searchParams.get('state') !== state) {
+    throw new Error('Validation OAuth MyAnimeList échouée (state invalide).');
+  }
   const code = callbackUrl.searchParams.get('code');
   if (!code) {
     throw new Error('Autorisation MyAnimeList annulée ou refusée.');
@@ -110,7 +115,7 @@ export async function connectMal() {
     redirect_uri: redirectUri,
   });
 
-  const tokenRes = await fetch(MAL_TOKEN_URL, {
+  const tokenRes = await fetchWithTimeout(MAL_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: tokenBody,
@@ -125,7 +130,7 @@ export async function connectMal() {
   const accessToken = tokenData.access_token;
 
   // Récupère le pseudo MAL
-  const meRes = await fetch(`${MAL_API_BASE}/users/@me`, {
+  const meRes = await fetchWithTimeout(`${MAL_API_BASE}/users/@me`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const me = meRes.ok ? await meRes.json() : null;

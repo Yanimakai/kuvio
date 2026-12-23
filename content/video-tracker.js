@@ -12,6 +12,25 @@
   let youtubeLongVideosEnabled = false;
   let misclickGuardEnabled = true;
   let enabledCategories = null;
+  let ignoredDomains = [];
+  let intentionalSeekUntil = 0;
+
+  window.addEventListener('kuvio:intentional-seek', () => {
+    intentionalSeekUntil = Date.now() + 2500;
+  });
+
+  function isCurrentHostIgnored() {
+    if (!ignoredDomains.length) return false;
+    const host = (window.location.hostname || '').toLowerCase().replace(/^www\./, '');
+    return ignoredDomains.some((d) => host === d || host.endsWith(`.${d}`));
+  }
+
+  function applyIgnoredDomains(settings) {
+    ignoredDomains = Array.isArray(settings?.ignoredDomains)
+      ? settings.ignoredDomains.map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, '')).filter(Boolean)
+      : [];
+  }
+
   // Anti-missclick réservé aux contenus longs (épisodes, films) : jamais sur les vidéos courtes
   const MIN_GUARD_DURATION_SEC = 900;
 
@@ -60,6 +79,7 @@
     enabledCategories = Array.isArray(cats) ? cats : null;
     youtubeLongVideosEnabled = Boolean(res?.settings_v1?.youtubeLongVideosEnabled);
     misclickGuardEnabled = res?.settings_v1?.misclickGuardEnabled !== false;
+    applyIgnoredDomains(res?.settings_v1);
   }).catch(() => {});
 
   let onSettingsChangedHook = null;
@@ -76,8 +96,11 @@
       youtubeLongVideosEnabled = Boolean(next.youtubeLongVideosEnabled);
       const prevGuard = misclickGuardEnabled;
       misclickGuardEnabled = next.misclickGuardEnabled !== false;
+      const prevIgnored = isCurrentHostIgnored();
+      applyIgnoredDomains(next);
+      const ignoredChanged = prevIgnored !== isCurrentHostIgnored();
       if (typeof onSettingsChangedHook === 'function') {
-        onSettingsChangedHook({ catsChanged, guardChanged: prevGuard !== misclickGuardEnabled });
+        onSettingsChangedHook({ catsChanged, guardChanged: prevGuard !== misclickGuardEnabled, ignoredChanged });
       }
     }
   });
@@ -341,6 +364,7 @@
       if (
         guardAllowed &&
         Date.now() > ignoreJumpUntil &&
+        Date.now() > intentionalSeekUntil &&
         stableTime >= 15 &&
         Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC &&
         current !== stableTime
@@ -1022,8 +1046,12 @@ function cleanVideoTitle(raw) {
 
   const LEGACY_MOVIE_TITLE_SESSION_KEY = 'kuvio_movie_titles_v1';
   const MOVIE_CONTEXT_SESSION_KEY = 'kuvio_movie_context_v2';
+  const MOVIE_CONTEXT_STORAGE_KEY = 'movie_context_v2';
   const MOVIE_CONTEXT_TTL_MS = 30 * 60 * 1000;
-  let movieContextStore = { byId: {}, lastDetail: null };
+  const MOVIE_CONTEXT_PERSIST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  let movieContextStore = { byId: {}, byUrl: {}, lastDetail: null };
+  let movieContextHydrated = false;
+  let topInitStarted = false;
 
   function loadMovieContextFromSession() {
     try {
@@ -1034,6 +1062,7 @@ function cleanVideoTitle(raw) {
       if (parsed && typeof parsed === 'object') {
         movieContextStore = {
           byId: parsed.byId && typeof parsed.byId === 'object' ? parsed.byId : {},
+          byUrl: parsed.byUrl && typeof parsed.byUrl === 'object' ? parsed.byUrl : {},
           lastDetail: parsed.lastDetail && typeof parsed.lastDetail === 'object' ? parsed.lastDetail : null,
         };
       }
@@ -1042,17 +1071,93 @@ function cleanVideoTitle(raw) {
     }
   }
 
+  function hydrateMovieContextFromStorage(res) {
+    const now = Date.now();
+    if (!movieContextStore.byUrl || typeof movieContextStore.byUrl !== 'object') {
+      movieContextStore.byUrl = {};
+    }
+    const persisted = res?.[MOVIE_CONTEXT_STORAGE_KEY];
+    if (persisted && typeof persisted === 'object') {
+      const originPrefix = `${window.location.origin}::`;
+      for (const [k, v] of Object.entries(persisted)) {
+        if (!v || typeof v !== 'object' || now - Number(v.ts || 0) > MOVIE_CONTEXT_PERSIST_TTL_MS) continue;
+        if (k.startsWith(originPrefix)) {
+          const id = k.slice(originPrefix.length);
+          if (/^\d+$/.test(id)) {
+            movieContextStore.byId[id] = v;
+          }
+        } else if (/^\d+$/.test(k) && v.origin === window.location.origin) {
+          movieContextStore.byId[k] = v;
+        }
+      }
+    }
+
+    const bookmarks = res?.bookmarks_v1;
+    if (bookmarks && typeof bookmarks === 'object') {
+      for (const bm of Object.values(bookmarks)) {
+        if (!bm || bm.type !== 'movie' || !bm.url || !bm.title) continue;
+        try {
+          const u = new URL(bm.url);
+          if (u.origin !== window.location.origin) continue;
+          const entry = {
+            title: bm.title,
+            coverUrl: bm.coverUrl && /^https?:\/\//i.test(bm.coverUrl) ? bm.coverUrl : null,
+            url: bm.url,
+            movieId: null,
+            origin: u.origin,
+            ts: now,
+          };
+          const cleanUrl = `${u.origin}${u.pathname}`.replace(/\/+$/, '');
+          movieContextStore.byUrl[cleanUrl] = entry;
+          const m = u.pathname.match(/\/(?:movie|movies|film|films)\/(\d+)(?:\/|$)/i);
+          if (m && m[1] && !movieContextStore.byId[m[1]]) {
+            movieContextStore.byId[m[1]] = { ...entry, movieId: m[1] };
+          }
+        } catch {
+          // Ignore invalid URL
+        }
+      }
+    }
+
+    movieContextHydrated = true;
+    if (topInitStarted && typeof refreshTopDetection === 'function') {
+      refreshTopDetection();
+    }
+  }
+
   function persistMovieContext() {
     try {
       const now = Date.now();
       const freshEntries = Object.entries(movieContextStore.byId || {})
-        .filter(([k, v]) => /^\d+$/.test(k) && v && now - Number(v.ts || 0) <= MOVIE_CONTEXT_TTL_MS)
+        .filter(([k, v]) => /^\d+$/.test(k) && v && now - Number(v.ts || 0) <= MOVIE_CONTEXT_PERSIST_TTL_MS)
         .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
         .slice(0, 30);
       const byId = {};
       for (const [k, v] of freshEntries) byId[k] = v;
       movieContextStore.byId = byId;
       sessionStorage.setItem(MOVIE_CONTEXT_SESSION_KEY, JSON.stringify(movieContextStore));
+
+      if (chrome.storage?.local?.get && freshEntries.length > 0) {
+        chrome.storage.local
+          .get(MOVIE_CONTEXT_STORAGE_KEY)
+          .then((res) => {
+            const existing = res?.[MOVIE_CONTEXT_STORAGE_KEY] && typeof res[MOVIE_CONTEXT_STORAGE_KEY] === 'object'
+              ? { ...res[MOVIE_CONTEXT_STORAGE_KEY] }
+              : {};
+            for (const [k, v] of freshEntries) {
+              const origin = v.origin || window.location.origin;
+              existing[`${origin}::${k}`] = { ...v, origin };
+            }
+            const trimmed = Object.entries(existing)
+              .filter(([, v]) => v && now - Number(v.ts || 0) <= MOVIE_CONTEXT_PERSIST_TTL_MS)
+              .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
+              .slice(0, 80);
+            const nextMap = {};
+            for (const [k, v] of trimmed) nextMap[k] = v;
+            return chrome.storage.local.set({ [MOVIE_CONTEXT_STORAGE_KEY]: nextMap });
+          })
+          .catch(() => {});
+      }
     } catch {
       // Silencieux
     }
@@ -1110,11 +1215,21 @@ function cleanVideoTitle(raw) {
     // Règle 1 : Correspondance exacte par ID numérique (risque de faux positif nul)
     if (movieId && movieContextStore.byId?.[movieId]) {
       const entry = movieContextStore.byId[movieId];
-      if (now - Number(entry.ts || 0) <= MOVIE_CONTEXT_TTL_MS) {
+      if (now - Number(entry.ts || 0) <= MOVIE_CONTEXT_PERSIST_TTL_MS) {
         const cleanTitle = cleanMovieTitle(entry.title);
         if (cleanTitle) {
           return { title: cleanTitle, coverUrl: entry.coverUrl || null };
         }
+      }
+    }
+
+    // Règle 1b : Correspondance exacte par URL de favori film (ex. clic direct sur Resume)
+    const cleanCurrentUrl = `${window.location.origin}${window.location.pathname}`.replace(/\/+$/, '');
+    if (movieContextStore.byUrl?.[cleanCurrentUrl]) {
+      const entry = movieContextStore.byUrl[cleanCurrentUrl];
+      const cleanTitle = cleanMovieTitle(entry.title);
+      if (cleanTitle) {
+        return { title: cleanTitle, coverUrl: entry.coverUrl || null };
       }
     }
 
@@ -1138,6 +1253,10 @@ function cleanVideoTitle(raw) {
   }
 
   loadMovieContextFromSession();
+  chrome.storage?.local
+    ?.get([MOVIE_CONTEXT_STORAGE_KEY, 'bookmarks_v1'])
+    .then((res) => hydrateMovieContextFromStorage(res))
+    .catch(() => {});
 
   function cleanMovieTitle(raw) {
     if (!raw) return '';
@@ -1186,16 +1305,21 @@ function cleanVideoTitle(raw) {
     return title.length >= 2 ? title.slice(0, 140) : '';
   }
 
-  function isInvalidTitleElement(el) {
+  function isInvalidTitleElement(el, { allowHiddenHud = false } = {}) {
     if (!el || typeof el.closest !== 'function') return true;
-    if (el.closest('nav, footer, aside, button, a, select, option, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [hidden], [aria-hidden="true"], [class*="modal" i], [class*="popup" i], [class*="dialog" i], [class*="toast" i], [class*="donate" i], [class*="support" i], [class*="feedback" i], [class*="report" i], [class*="cookie" i], [class*="consent" i], [class*="notif" i]')) {
+    const baseReject = allowHiddenHud
+      ? 'nav, footer, aside, button, a, select, option, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [class*="modal" i], [class*="popup" i], [class*="dialog" i], [class*="toast" i], [class*="donate" i], [class*="support" i], [class*="feedback" i], [class*="report" i], [class*="cookie" i], [class*="consent" i], [class*="notif" i]'
+      : 'nav, footer, aside, button, a, select, option, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [hidden], [aria-hidden="true"], [class*="modal" i], [class*="popup" i], [class*="dialog" i], [class*="toast" i], [class*="donate" i], [class*="support" i], [class*="feedback" i], [class*="report" i], [class*="cookie" i], [class*="consent" i], [class*="notif" i]';
+    if (el.closest(baseReject)) {
       return true;
     }
-    try {
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return true;
-    } catch {
-      // Silencieux
+    if (!allowHiddenHud) {
+      try {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return true;
+      } catch {
+        // Silencieux
+      }
     }
     return false;
   }
@@ -1246,9 +1370,10 @@ function cleanVideoTitle(raw) {
     }
 
     // Pass 6 : Niveaux de titres séparés par priorité stricte (cible ex. <h2> du lecteur Movix)
+    const allowHiddenHud = isBareWatchPath();
     for (const sel of ['header h1', 'main h2, article h2', 'h2', 'header h3']) {
       for (const el of document.querySelectorAll(sel)) {
-        if (isInvalidTitleElement(el)) continue;
+        if (isInvalidTitleElement(el, { allowHiddenHud })) continue;
         const cleaned = cleanMovieTitle(el.textContent || '');
         if (cleaned) return cleaned;
       }
@@ -1781,6 +1906,7 @@ function cleanVideoTitle(raw) {
     if (
       guardAllowed &&
       Date.now() > localIgnoreJumpUntil &&
+      Date.now() > intentionalSeekUntil &&
       localStableTime >= 15 &&
       Math.abs(current - localStableTime) >= JUMP_THRESHOLD_SEC
     ) {
@@ -1847,6 +1973,15 @@ function cleanVideoTitle(raw) {
   );
 
   function refreshTopDetection() {
+    if (isCurrentHostIgnored()) {
+      if (lastObservedEpisodeSig) {
+        lastObservedEpisodeSig = '';
+        notifyVideoBadge(false);
+      }
+      clearJumpGuard(true);
+      postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: false });
+      return;
+    }
     attachLocalVideoIfNeeded();
     if (isMovieDetailPage()) {
       cacheMovieDetailContext();
@@ -1895,17 +2030,18 @@ function cleanVideoTitle(raw) {
     }
   }
 
-  onSettingsChangedHook = ({ catsChanged, guardChanged }) => {
-    if (guardChanged && !misclickGuardEnabled) {
+  onSettingsChangedHook = ({ catsChanged, guardChanged, ignoredChanged }) => {
+    if ((guardChanged && !misclickGuardEnabled) || (ignoredChanged && isCurrentHostIgnored())) {
       clearJumpGuard(true);
       postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: false });
     }
-    if (catsChanged || guardChanged) {
+    if (catsChanged || guardChanged || ignoredChanged) {
       refreshTopDetection();
     }
   };
 
   function initTop() {
+    topInitStarted = true;
     refreshTopDetection();
 
     // Surveille les navigations SPA et les changements d'épisode (Netflix, Crunchyroll, Disney+, Prime Video)

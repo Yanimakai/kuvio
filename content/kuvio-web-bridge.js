@@ -5,7 +5,7 @@
   const ALLOWED_ORIGIN = 'https://yanimakai.github.io';
   const MAX_MESSAGE_BYTES = 4096;
   const MAX_EXPORT_ITEMS = 2000;
-  const ALLOWED_TYPES = new Set(['KUVIO_WEB_PING', 'KUVIO_WEB_GET_LIBRARY']);
+  const ALLOWED_TYPES = new Set(['KUVIO_WEB_PING', 'KUVIO_WEB_GET_LIBRARY', 'KUVIO_WEB_ADD_BOOKMARK']);
 
   function isAllowedOrigin(origin) {
     return typeof origin === 'string' && origin === ALLOWED_ORIGIN;
@@ -65,8 +65,9 @@
           reply({ type: 'KUVIO_EXT_LIBRARY', requestId: rawReqId, error: 'READ_FAILED' });
           return;
         }
-        const res = await chrome.storage.local.get(['bookmarks_v1']);
+        const res = await chrome.storage.local.get(['bookmarks_v1', 'settings_v1']);
         const raw = res?.bookmarks_v1;
+        const username = String(res?.settings_v1?.profileName || '').trim().slice(0, 28) || 'Kuvio';
         const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.values(raw) : [];
         // Strip internal/sensitive fields; share only public media metadata & progress
         const bookmarks = list
@@ -90,12 +91,49 @@
             site: String(b.site || '').slice(0, 120),
             anilistId: b.anilistId ? Number(b.anilistId) || null : null,
             malId: b.malId ? Number(b.malId) || null : null,
+            rewatchCount: Number(b.rewatchCount) || 0,
             updatedAt: Number(b.updatedAt || b.lastRead) || 0,
             completedAt: Number(b.completedAt) || 0
           }));
-        reply({ type: 'KUVIO_EXT_LIBRARY', requestId: rawReqId, bookmarks, username: 'Kuvio' });
+        reply({ type: 'KUVIO_EXT_LIBRARY', requestId: rawReqId, bookmarks, username });
       } catch {
         reply({ type: 'KUVIO_EXT_LIBRARY', requestId: rawReqId, error: 'READ_FAILED' });
+      }
+      return;
+    }
+
+    if (msg.type === 'KUVIO_WEB_ADD_BOOKMARK') {
+      const rawReqId = msg.requestId;
+      const validReqId =
+        (typeof rawReqId === 'string' && rawReqId.length > 0 && rawReqId.length <= 128) ||
+        (typeof rawReqId === 'number' && Number.isFinite(rawReqId));
+      if (!validReqId) return;
+
+      const item = msg.item;
+      if (!item || typeof item !== 'object' || typeof item.title !== 'string' || !item.title.trim()) {
+        reply({ type: 'KUVIO_EXT_ADD_RESULT', requestId: rawReqId, ok: false, error: 'INVALID_ITEM' });
+        return;
+      }
+
+      try {
+        chrome.runtime.sendMessage(
+          { action: 'WEB_HUB_ADD_BOOKMARK', payload: item },
+          (res) => {
+            if (chrome.runtime?.lastError) {
+              reply({ type: 'KUVIO_EXT_ADD_RESULT', requestId: rawReqId, ok: false, error: 'EXT_ERROR' });
+              return;
+            }
+            reply({
+              type: 'KUVIO_EXT_ADD_RESULT',
+              requestId: rawReqId,
+              ok: Boolean(res?.ok),
+              status: res?.status || '',
+              error: res?.error || null,
+            });
+          }
+        );
+      } catch {
+        reply({ type: 'KUVIO_EXT_ADD_RESULT', requestId: rawReqId, ok: false, error: 'EXT_ERROR' });
       }
     }
   });
