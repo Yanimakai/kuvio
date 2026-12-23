@@ -19,7 +19,8 @@ foreach ($target in @('chrome', 'firefox')) {
   if (Test-Path $out) { Remove-Item -Recurse -Force $out }
   New-Item -ItemType Directory -Force -Path $out | Out-Null
 
-  Get-ChildItem | Where-Object { $exclude -notcontains $_.Name } | ForEach-Object {
+  $targetExclude = if ($target -eq 'firefox') { $exclude + @('offscreen') } else { $exclude }
+  Get-ChildItem | Where-Object { $targetExclude -notcontains $_.Name } | ForEach-Object {
     Copy-Item -Path $_.FullName -Destination $out -Recurse -Force
   }
 

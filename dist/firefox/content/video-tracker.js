@@ -1017,8 +1017,13 @@ function cleanVideoTitle(raw) {
     if (host.includes('animationdigitalnetwork.')) {
       if (!/\/video\//i.test(path)) return null;
       const domTitle = (document.querySelector('h1, [class*="title" i] a, [class*="show" i]')?.textContent || '').trim();
-      const rawTitle = ldShowTitle || ms.artist || ms.album || domTitle || (document.title || '').replace(/\s*[-|–—]\s*adn.*$/i, '');
-      const showTitle = cleanVideoTitle(rawTitle);
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        domTitle,
+        (document.title || '').replace(/\s*[-|–—]\s*adn.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ldEp?.name || ''} ${ms.title} ${document.title} ${path}`);
       if (showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'anime' };
@@ -1034,7 +1039,13 @@ function cleanVideoTitle(raw) {
     if (host.includes('hidive.com')) {
       if (!/\/(?:video|watch|stream)\//i.test(path)) return null;
       const domTitle = (document.querySelector('h1, [class*="series-title" i]')?.textContent || '').trim();
-      const showTitle = cleanVideoTitle(ldShowTitle || ms.artist || ms.album || domTitle || (document.title || '').replace(/\s*[-|–—]\s*hidive.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        domTitle,
+        (document.title || '').replace(/\s*[-|–—]\s*hidive.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title} ${path}`);
       if (showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'anime' };
@@ -1046,7 +1057,13 @@ function cleanVideoTitle(raw) {
     if (/(?:^|\.)(?:max\.com|hbomax\.com)$/i.test(host)) {
       if (!/\/(?:video\/watch|episode|feature)\//i.test(path)) return null;
       const titleEl = document.querySelector('[data-testid*="player-title" i], [data-testid*="title" i], h1');
-      const showTitle = cleanVideoTitle(ldShowTitle || ms.artist || ms.album || (titleEl?.textContent || '').trim() || (document.title || '').replace(/\s*[-|–—]\s*(?:hbo\s*)?max.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        (titleEl?.textContent || '').trim(),
+        (document.title || '').replace(/\s*[-|–—]\s*(?:hbo\s*)?max.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title}`);
       if (showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series' };
@@ -1063,7 +1080,13 @@ function cleanVideoTitle(raw) {
       if (!/\/(?:episode|movie)\//i.test(path)) return null;
       const vid = findMainVideo();
       if (!vid && !ms.title) return null;
-      const showTitle = cleanVideoTitle(ldShowTitle || ms.artist || ms.album || (document.querySelector('h1')?.textContent || '').trim() || (document.title || '').replace(/\s*[-|–—]\s*apple\s*tv.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        (document.querySelector('h1')?.textContent || '').trim(),
+        (document.title || '').replace(/\s*[-|–—]\s*apple\s*tv.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title}`);
       if (/\/episode\//i.test(path) && showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series' };
@@ -1079,7 +1102,14 @@ function cleanVideoTitle(raw) {
       if (!/\/shows\/[^/]+\/video\/|\/movies\/video\//i.test(path)) return null;
       const slugM = path.match(/\/shows\/([^/]+)\/video\//i);
       const slugTitle = slugM ? decodeURIComponent(slugM[1]).replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';
-      const showTitle = cleanVideoTitle(ldShowTitle || ms.artist || ms.album || (document.querySelector('h1')?.textContent || '').trim() || slugTitle || (document.title || '').replace(/\s*[-|–—]\s*paramount\+.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        (document.querySelector('h1')?.textContent || '').trim(),
+        slugTitle,
+        (document.title || '').replace(/\s*[-|–—]\s*paramount\+.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title} ${path}`);
       if (showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series' };
@@ -1096,7 +1126,13 @@ function cleanVideoTitle(raw) {
       if (!/\/h\//i.test(path) || /\/live\//i.test(path)) return null;
       const vid = findMainVideo();
       if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
-      const showTitle = cleanVideoTitle(ldShowTitle || ms.artist || ms.album || (document.querySelector('h1')?.textContent || '').trim() || (document.title || '').replace(/\s*[-|–—]\s*canal\+.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        (document.querySelector('h1')?.textContent || '').trim(),
+        (document.title || '').replace(/\s*[-|–—]\s*canal\+.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title}`);
       if (showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series' };
@@ -1113,7 +1149,12 @@ function cleanVideoTitle(raw) {
       const vid = findMainVideo();
       if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
       const rawT = (document.querySelector('h1')?.textContent || '').trim() || document.querySelector('meta[property="og:title"]')?.getAttribute('content') || ms.title || '';
-      const showTitle = cleanVideoTitle(rawT.replace(/\s*[-|–—]\s*arte.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        rawT.replace(/\s*[-|–—]\s*arte.*$/i, ''),
+        ms.artist,
+        ms.album,
+        (document.title || '').replace(/\s*[-|–—]\s*arte.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${rawT} ${ms.title}`);
       let ep = parsed.episode;
       if (!ep) {
@@ -1134,7 +1175,13 @@ function cleanVideoTitle(raw) {
       if (!/\.html$/i.test(path) || /\/france-info\//i.test(path)) return null;
       const vid = findMainVideo();
       if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
-      const showTitle = cleanVideoTitle(ldShowTitle || ms.artist || ms.album || (document.querySelector('h1')?.textContent || '').trim() || (document.title || '').replace(/\s*[-|–—]\s*france\.?tv.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        (document.querySelector('h1')?.textContent || '').trim(),
+        (document.title || '').replace(/\s*[-|–—]\s*france\.?tv.*$/i, ''),
+      ]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title}`);
       if (showTitle && (parsed.episode || ldEpisode)) {
         return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series' };
@@ -1150,7 +1197,12 @@ function cleanVideoTitle(raw) {
       const hash = window.location.hash || '';
       if (!/^#\/player\//i.test(hash)) return null;
       const hm = hash.match(/(?:tt\d+|tmdb:\d+):(\d{1,2}):(\d{1,4})/i);
-      const showTitle = cleanVideoTitle(ms.album || ms.artist || ms.title || (document.querySelector('[class*="title" i]')?.textContent || '').trim());
+      const showTitle = pickCleanVideoTitle([
+        ms.album,
+        ms.artist,
+        ms.title,
+        (document.querySelector('[class*="title" i]')?.textContent || '').trim(),
+      ]);
       if (showTitle && hm) {
         return { title: showTitle, season: Number(hm[1]), episode: Number(hm[2]), type: 'series', coverUrl: ms.coverUrl || null };
       }
@@ -1166,7 +1218,7 @@ function cleanVideoTitle(raw) {
       const vid = findMainVideo();
       if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
       const domTitle = (document.querySelector('[data-testid="metadataTitleLink"], .videoOsdTitle, .pageTitle')?.textContent || '').trim();
-      const showTitle = cleanVideoTitle(ms.album || ms.artist || domTitle || ms.title);
+      const showTitle = pickCleanVideoTitle([ms.album, ms.artist, domTitle, ms.title]);
       const parsed = parseSeasonEpisodeText(`${ms.title} ${domTitle} ${document.title}`);
       if (showTitle && parsed.episode) {
         return { title: showTitle, season: parsed.season || 1, episode: parsed.episode, type: guessMediaType(window.location.href, `${showTitle} ${ms.title}`), coverUrl: ms.coverUrl || null };
@@ -1183,7 +1235,7 @@ function cleanVideoTitle(raw) {
       const domTitle = (document.querySelector('.film-name a, .anisc-detail .film-name, h2.film-name')?.textContent || '').trim();
       const slugM = path.match(/\/watch\/([^/]+)/i);
       const slugTitle = slugM ? decodeURIComponent(slugM[1]).replace(/-\d{3,}$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';
-      const showTitle = cleanVideoTitle(domTitle || slugTitle || document.title);
+      const showTitle = pickCleanVideoTitle([domTitle, slugTitle, document.title]);
       const activeEpEl = document.querySelector('.ep-item.active[data-number], a.ssl-item.active[data-number], [data-number].active');
       const epAttr = Number(activeEpEl?.getAttribute('data-number') || 0);
       const ep = epAttr >= 1 && epAttr <= 2500 ? epAttr : (parseSeasonEpisodeText(document.title).episode || detectEpisodeFromDOM());
@@ -1197,7 +1249,10 @@ function cleanVideoTitle(raw) {
     if (/(?:^|\.)animepahe\./i.test(host)) {
       if (!/\/play\//i.test(path)) return null;
       const domTitle = (document.querySelector('.anime-title a, .theatre-info h1 a')?.textContent || '').trim();
-      const showTitle = cleanVideoTitle(domTitle || (document.title || '').replace(/\s*::\s*animepahe.*$/i, ''));
+      const showTitle = pickCleanVideoTitle([
+        domTitle,
+        (document.title || '').replace(/\s*::\s*animepahe.*$/i, ''),
+      ]);
       const menuText = (document.querySelector('#episodeMenu, .episode-menu .active')?.textContent || '').trim();
       const ep = parseSeasonEpisodeText(`${menuText} ${document.title}`).episode || detectEpisodeFromDOM();
       if (showTitle && ep) {
@@ -2769,10 +2824,10 @@ function cleanVideoTitle(raw) {
     // Surveille les navigations SPA et les changements d'épisode (Netflix, Crunchyroll, Disney+, Prime Video)
     let spaTimer = null;
     const scheduleRefresh = () => {
-      if (spaTimer) return;
+      if (document.hidden || spaTimer) return;
       spaTimer = setTimeout(() => {
         spaTimer = null;
-        refreshTopDetection();
+        if (!document.hidden) refreshTopDetection();
       }, 1200);
     };
 
@@ -2782,7 +2837,12 @@ function cleanVideoTitle(raw) {
         subtree: true,
       });
     }
-    setInterval(refreshTopDetection, 4000);
+    setInterval(() => {
+      if (!document.hidden) refreshTopDetection();
+    }, 4000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshTopDetection();
+    });
   }
 
   if (document.readyState === 'complete') {

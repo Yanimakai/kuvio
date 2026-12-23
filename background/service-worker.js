@@ -1655,8 +1655,42 @@ async function dispatchCinemaAudioCommand(type, payload = {}) {
   return { ok: false };
 }
 
+function isExtensionOriginSender(sender) {
+  const extBase = chrome.runtime.getURL('');
+  return typeof sender?.url === 'string' && sender.url.startsWith(extBase);
+}
+
+const PRIVILEGED_TYPES = new Set([
+  'SET_SIDE_PANEL',
+  'ANILIST_GET_STATUS',
+  'ANILIST_CONNECT',
+  'ANILIST_DISCONNECT',
+  'ANILIST_EXPORT_ALL',
+  'MAL_GET_STATUS',
+  'MAL_CONNECT',
+  'MAL_DISCONNECT',
+  'MAL_EXPORT_ALL',
+  'TRAKT_GET_STATUS',
+  'TRAKT_CONNECT',
+  'TRAKT_DISCONNECT',
+  'TRAKT_EXPORT_ALL',
+  'TRACKER_SYNC_BOOKMARK',
+  'AUTH_GET_STATUS',
+  'AUTH_SIGN_IN',
+  'AUTH_SIGN_UP',
+  'AUTH_SIGN_OUT',
+  'SYNC_NOW',
+  'REFRESH_RELEASE_CACHE',
+  'OFFSCREEN_AUDIO_STATE',
+  'FETCH_COVER',
+]);
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (sender?.id && sender.id !== chrome.runtime.id) return false;
+  if (sender?.id !== chrome.runtime.id) return false;
+  if (message?.type && PRIVILEGED_TYPES.has(message.type) && !isExtensionOriginSender(sender)) {
+    sendResponse({ ok: false, error: 'FORBIDDEN_SENDER' });
+    return false;
+  }
 
   if (message?.type === 'SET_SIDE_PANEL') {
     const enabled = Boolean(message.enabled);
@@ -2038,7 +2072,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.action === 'WEB_HUB_ADD_BOOKMARK' && message.payload) {
     const senderUrl = String(sender.tab?.url || '');
-    if (!senderUrl.startsWith('https://yanimakai.github.io/kuvio')) {
+    const isKuvioWebHub =
+      senderUrl === 'https://yanimakai.github.io/kuvio' ||
+      senderUrl.startsWith('https://yanimakai.github.io/kuvio/') ||
+      senderUrl.startsWith('https://yanimakai.github.io/kuvio?') ||
+      senderUrl.startsWith('https://yanimakai.github.io/kuvio#');
+    if (!isKuvioWebHub) {
       sendResponse({ ok: false, error: 'FORBIDDEN_ORIGIN' });
       return false;
     }

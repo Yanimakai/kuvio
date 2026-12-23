@@ -610,7 +610,7 @@
     stopAmbientLoop();
     if (!cinemaActive || prefs.preset !== 'ambient') return;
     const tick = () => {
-      if (!cinemaActive || prefs.preset !== 'ambient') return;
+      if (document.hidden || !cinemaActive || prefs.preset !== 'ambient') return;
       const rgb = sampleVisiblePanelRgb();
       if (rgb) {
         lastAmbientRgb = rgb;
