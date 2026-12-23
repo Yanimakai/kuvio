@@ -34,7 +34,7 @@
   }
 
   // Anti-missclick réservé aux contenus longs (épisodes, films) : jamais sur les vidéos courtes
-  const MIN_GUARD_DURATION_SEC = 900;
+  const MIN_GUARD_DURATION_SEC = 360;
 
   function isTypeEnabled(type) {
     return !Array.isArray(enabledCategories) || enabledCategories.includes(type);
@@ -131,21 +131,40 @@
     }
   }
 
+  function collectIframesDeep(root, out, depth = 0, state = { roots: 0 }) {
+    if (!root || depth > 4 || state.roots > 150) return;
+    if (typeof root.querySelectorAll === 'function') {
+      root.querySelectorAll('iframe').forEach((f) => out.push(f));
+      const all = root.querySelectorAll('*');
+      for (let i = 0; i < all.length && state.roots <= 150; i++) {
+        const el = all[i];
+        if (el.shadowRoot) {
+          state.roots++;
+          collectIframesDeep(el.shadowRoot, out, depth + 1, state);
+        }
+      }
+    }
+  }
+
   function findMainVideo() {
     const videos = [];
     collectVideosDeep(document, videos);
+    const isLarge = (v) => {
+      const rect = v.getBoundingClientRect();
+      return rect.width >= 250 && rect.height >= 140;
+    };
     return (
-      videos.find((v) => {
-        const rect = v.getBoundingClientRect();
-        return rect.width >= 250 && rect.height >= 140;
-      }) || videos.find(isMainVideoCandidate)
+      videos.find((v) => !v.paused && isLarge(v)) ||
+      videos.find((v) => v.currentTime > 0 && isLarge(v)) ||
+      videos.find(isLarge) ||
+      videos.find(isMainVideoCandidate)
     );
   }
 
-  // Retourne l'élément plein écran (s'il ne s'agit pas d'une balise <video> nue) ou <html>
+  // Retourne l'élément plein écran (ou son shadowRoot ouvert) ou <html>
   function getOverlayMountTarget() {
     const fs = document.fullscreenElement || document.webkitFullscreenElement;
-    if (fs && fs.tagName !== 'VIDEO') return fs;
+    if (fs && fs.tagName !== 'VIDEO') return fs.shadowRoot || fs;
     return document.documentElement;
   }
 
@@ -256,6 +275,16 @@
     let lastSent = 0;
     let stableTime = 0;
     let ignoreJumpUntil = 0;
+    let lastKnownDuration = 0;
+    let lastSeekEventTs = 0;
+
+    function requestGuardStateFromTop() {
+      try {
+        window.top.postMessage({ source: 'MT_VIDEO_IFRAME', type: 'IFRAME_READY' }, '*');
+      } catch {
+        // Silencieux
+      }
+    }
 
     // État anti-missclick géré directement dans l'iframe (compatible plein écran)
     let iframeJumpHost = null;
@@ -355,13 +384,15 @@
       if (videoEl !== attachedVideo) return; // Un seul lecteur suivi à la fois (ignore pubs et aperçus)
       const current = Math.floor(videoEl.currentTime || 0);
       const duration = Math.floor(videoEl.duration || 0);
-      if (duration > 0 && duration < 180) return; // Ignore les pubs courtes
+      if (duration > 0) lastKnownDuration = duration;
+      const effectiveDuration = duration > 0 ? duration : lastKnownDuration;
+      if (effectiveDuration > 0 && effectiveDuration < 180) return; // Ignore les pubs courtes
 
       const guardAllowed =
         misclickGuardEnabled &&
         topGuardAllowed &&
         !isYouTubeHost() &&
-        duration >= MIN_GUARD_DURATION_SEC;
+        effectiveDuration >= MIN_GUARD_DURATION_SEC;
 
       if (
         guardAllowed &&
@@ -371,18 +402,26 @@
         Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC &&
         current !== stableTime
       ) {
-        const isEndReset = current < 5 && duration > 0 && stableTime / duration > 0.9;
+        const isEndReset = current < 5 && effectiveDuration > 0 && stableTime / effectiveDuration > 0.9;
         const fromTime = stableTime;
         stableTime = current;
 
         if (!isEndReset) {
-          triggerIframeMissclick(fromTime, current, duration);
+          triggerIframeMissclick(fromTime, current, effectiveDuration);
           return;
         }
       }
 
       if (!videoEl.seeking) {
-        stableTime = current;
+        if (
+          Date.now() <= ignoreJumpUntil ||
+          Date.now() <= intentionalSeekUntil ||
+          stableTime < 15 ||
+          Math.abs(current - stableTime) <= 10 ||
+          Date.now() - lastSeekEventTs > 1500
+        ) {
+          stableTime = current;
+        }
       }
 
       if (iframeJumpActive) {
@@ -408,6 +447,8 @@
     function resetIframeBaseline() {
       stableTime = Math.floor(attachedVideo?.currentTime || 0);
       ignoreJumpUntil = Date.now() + 4000;
+      lastKnownDuration = 0;
+      lastSeekEventTs = 0;
       clearIframeJumpGuard('cancel');
     }
 
@@ -415,17 +456,26 @@
       if (attachedVideo === videoEl) return;
       attachedVideo = videoEl;
       resetIframeBaseline();
+      requestGuardStateFromTop();
 
       if (listenedVideos.has(videoEl)) return;
       listenedVideos.add(videoEl);
       videoEl.addEventListener('timeupdate', () => notifyTop(videoEl, false));
       videoEl.addEventListener('pause', () => notifyTop(videoEl, true));
+      videoEl.addEventListener('seeking', () => {
+        if (videoEl === attachedVideo) lastSeekEventTs = Date.now();
+      });
       videoEl.addEventListener('seeked', () => notifyTop(videoEl, true));
-      for (const evt of ['loadstart', 'emptied', 'loadedmetadata']) {
+      for (const evt of ['loadstart', 'emptied']) {
         videoEl.addEventListener(evt, () => {
           if (videoEl === attachedVideo) resetIframeBaseline();
         });
       }
+      videoEl.addEventListener('loadedmetadata', () => {
+        if (videoEl === attachedVideo && (videoEl.currentTime || 0) < 5) {
+          resetIframeBaseline();
+        }
+      });
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -447,9 +497,11 @@
 
     window.addEventListener('message', (e) => {
       if (e.data?.source !== 'MT_VIDEO_TOP') return;
-      // N'accepte que les ordres venant du cadre parent, puis les relaie aux sous-cadres (lecteurs imbriqués)
-      if (e.source !== window.parent) return;
-      document.querySelectorAll('iframe').forEach((frame) => {
+      // N'accepte que les ordres venant d'un cadre ancêtre, puis les relaie aux sous-cadres (lecteurs imbriqués)
+      if (e.source !== window.parent && e.source !== window.top) return;
+      const subFrames = [];
+      collectIframesDeep(document, subFrames);
+      subFrames.forEach((frame) => {
         try {
           frame.contentWindow?.postMessage(e.data, '*');
         } catch {
@@ -498,6 +550,7 @@
     };
 
     check();
+    requestGuardStateFromTop();
     new MutationObserver(scheduleCheck).observe(document.documentElement, { childList: true, subtree: true });
     return;
   }
@@ -521,6 +574,21 @@
   let pendingProgress = null;
   let localStableTime = 0;
   let localIgnoreJumpUntil = 0;
+  let localLastKnownDuration = 0;
+  let localLastSeekTs = 0;
+
+  function getCanonicalVideoPageUrl() {
+    try {
+      const u = new URL(window.location.href);
+      u.hash = '';
+      u.searchParams.delete('t');
+      u.searchParams.delete('time');
+      u.searchParams.delete('start');
+      return u.toString();
+    } catch {
+      return window.location.href.split('#')[0];
+    }
+  }
 
   function guessMediaType(url, title) {
     const haystack = `${url} ${title}`.toLowerCase();
@@ -1264,11 +1332,17 @@ function cleanVideoTitle(raw) {
     // 4n. Miruro & FrAnime
     if (/(?:^|\.)(miruro|franime)\./i.test(host)) {
       if (!/\/(?:watch|anime)(?:\/|$)/i.test(path)) return null;
+      const slugM = path.match(/\/watch\/[^/]+\/([^/?#]+)/i);
+      const slugTitle = slugM
+        ? decodeURIComponent(slugM[1]).replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+        : '';
       const showTitle = pickCleanVideoTitle([
         document.title,
         document.querySelector('a[href*="/info"], [class*="anime-title" i]')?.textContent,
         document.querySelector('main h1, main h2')?.textContent,
         getCachedSeriesContext()?.title,
+        document.querySelector('h1, h2')?.textContent,
+        slugTitle,
       ]);
       const sp = new URLSearchParams(window.location.search);
       const qpEp = Number(sp.get('ep') || sp.get('episode') || 0);
@@ -2328,7 +2402,9 @@ function cleanVideoTitle(raw) {
   }
 
   function postToIframes(message) {
-    document.querySelectorAll('iframe').forEach((frame) => {
+    const frames = [];
+    collectIframesDeep(document, frames);
+    frames.forEach((frame) => {
       try {
         frame.contentWindow?.postMessage(message, '*');
       } catch {
@@ -2567,9 +2643,30 @@ function cleanVideoTitle(raw) {
     }
   }
 
+  function replyGuardStateToSource(source) {
+    if (!source || typeof source.postMessage !== 'function') return;
+    const detected = episodeInfo || detectEpisodeInfo();
+    if (detected && !episodeInfo) episodeInfo = detected;
+    const enabled =
+      misclickGuardEnabled &&
+      !isYouTubeHost() &&
+      !isCurrentHostIgnored() &&
+      Boolean(detected && isTypeEnabled(detected.type));
+    try {
+      source.postMessage({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled }, '*');
+    } catch {
+      // Silencieux
+    }
+  }
+
   window.addEventListener('message', (e) => {
     if (!e.source || e.source === window) return;
     if (e.data?.source !== 'MT_VIDEO_IFRAME') return;
+
+    if (e.data.type === 'IFRAME_READY') {
+      replyGuardStateToSource(e.source);
+      return;
+    }
 
     const rawTime = Number(e.data.currentTime);
     const rawDur = Number(e.data.duration);
@@ -2590,6 +2687,7 @@ function cleanVideoTitle(raw) {
     }
 
     if (e.data.type === 'TIME_UPDATE' && safeTime !== null) {
+      replyGuardStateToSource(e.source);
       saveVideoProgress(safeTime, safeDur, Boolean(e.data.force));
     }
   });
@@ -2609,10 +2707,13 @@ function cleanVideoTitle(raw) {
   document.addEventListener(
     'click',
     (e) => {
+      if (e.target?.closest?.('video, [role="slider"], [class*="player" i], [class*="vds-" i], [class*="art-" i], [class*="plyr" i], [class*="jw-" i], [class*="shaka-" i]')) {
+        return;
+      }
       const el = e.target?.closest?.('a, button, li, div, span');
       if (!el) return;
       const num = extractEpisodeNumberFromText(el.textContent);
-      if (!num) return;
+      if (!num || num === episodeInfo?.episode) return;
 
       lastClickedEpisode = num;
       lastClickedUrl = window.location.href;
@@ -2630,27 +2731,32 @@ function cleanVideoTitle(raw) {
 
   const attachedLocalVideos = new WeakSet();
   let activeLocalVideo = null;
-  let lastLocalUrl = window.location.href;
+  let lastLocalUrl = getCanonicalVideoPageUrl();
   let lastObservedEpisodeSig = '';
   let videoBadgeActive = false;
 
   function resetLocalBaseline(vid) {
     localStableTime = Math.floor(vid?.currentTime || 0);
     localIgnoreJumpUntil = Date.now() + 4000;
+    localLastKnownDuration = 0;
+    localLastSeekTs = 0;
     clearJumpGuard(false);
   }
 
   function handleLocalVideoTick(vid, force = false) {
     if (vid !== activeLocalVideo) return;
-    if (window.location.href !== lastLocalUrl) {
-      lastLocalUrl = window.location.href;
+    const canonicalUrl = getCanonicalVideoPageUrl();
+    if (canonicalUrl !== lastLocalUrl) {
+      lastLocalUrl = canonicalUrl;
       resetLocalBaseline(vid);
       return;
     }
 
     const current = Math.floor(vid.currentTime || 0);
     const duration = Math.floor(vid.duration || 0);
-    if (duration > 0 && duration < 180) {
+    if (duration > 0) localLastKnownDuration = duration;
+    const effectiveDuration = duration > 0 ? duration : localLastKnownDuration;
+    if (effectiveDuration > 0 && effectiveDuration < 180) {
       localIgnoreJumpUntil = Date.now() + 4000;
       return;
     }
@@ -2659,7 +2765,7 @@ function cleanVideoTitle(raw) {
       misclickGuardEnabled &&
       !isYouTubeHost() &&
       Boolean(episodeInfo && isTypeEnabled(episodeInfo.type)) &&
-      duration >= MIN_GUARD_DURATION_SEC;
+      effectiveDuration >= MIN_GUARD_DURATION_SEC;
 
     if (
       guardAllowed &&
@@ -2668,20 +2774,28 @@ function cleanVideoTitle(raw) {
       localStableTime >= 15 &&
       Math.abs(current - localStableTime) >= JUMP_THRESHOLD_SEC
     ) {
-      const isEndReset = current < 5 && duration > 0 && localStableTime / duration > 0.9;
+      const isEndReset = current < 5 && effectiveDuration > 0 && localStableTime / effectiveDuration > 0.9;
       const fromTime = localStableTime;
       localStableTime = current;
       if (!isEndReset && fromTime !== current) {
-        handleLocalBigJump(fromTime, current, duration);
+        handleLocalBigJump(fromTime, current, effectiveDuration);
         return;
       }
     }
 
     if (!vid.seeking) {
-      localStableTime = current;
+      if (
+        Date.now() <= localIgnoreJumpUntil ||
+        Date.now() <= intentionalSeekUntil ||
+        localStableTime < 15 ||
+        Math.abs(current - localStableTime) <= 10 ||
+        Date.now() - localLastSeekTs > 1500
+      ) {
+        localStableTime = current;
+      }
     }
     if (current < 5) return;
-    saveVideoProgress(current, duration, force);
+    saveVideoProgress(current, effectiveDuration, force);
   }
 
   function notifyVideoBadge(active, title = '') {
@@ -2698,6 +2812,13 @@ function cleanVideoTitle(raw) {
   }
 
   function attachLocalVideoIfNeeded(candidate = null) {
+    if (
+      !candidate &&
+      activeLocalVideo?.isConnected &&
+      (!activeLocalVideo.paused || activeLocalVideo.currentTime > 0)
+    ) {
+      return;
+    }
     const localVid = candidate || findMainVideo();
     if (!localVid) return;
 
@@ -2710,12 +2831,20 @@ function cleanVideoTitle(raw) {
     attachedLocalVideos.add(localVid);
     localVid.addEventListener('timeupdate', () => handleLocalVideoTick(localVid, false));
     localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
+    localVid.addEventListener('seeking', () => {
+      if (localVid === activeLocalVideo) localLastSeekTs = Date.now();
+    });
     localVid.addEventListener('seeked', () => handleLocalVideoTick(localVid, true));
-    for (const evt of ['loadstart', 'emptied', 'loadedmetadata']) {
+    for (const evt of ['loadstart', 'emptied']) {
       localVid.addEventListener(evt, () => {
         if (localVid === activeLocalVideo) resetLocalBaseline(localVid);
       });
     }
+    localVid.addEventListener('loadedmetadata', () => {
+      if (localVid === activeLocalVideo && (localVid.currentTime || 0) < 5) {
+        resetLocalBaseline(localVid);
+      }
+    });
   }
 
   // Un seul écouteur documentaire (évite toute fuite sur les lecteurs SPA)
@@ -2771,7 +2900,7 @@ function cleanVideoTitle(raw) {
     const allowGuard = misclickGuardEnabled && !isYouTubeHost();
     postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: allowGuard });
 
-    const sig = `${window.location.href}|${detected.title}|${detected.season || 0}|${detected.episode}`;
+    const sig = `${getCanonicalVideoPageUrl()}|${detected.title}|${detected.season || 0}|${detected.episode}`;
     const now = Date.now();
     if (sig !== lastObservedEpisodeSig) {
       lastObservedEpisodeSig = sig;
