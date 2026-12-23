@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Kuvio - 阅读与观影进度追踪"
+    "message": "Kuvio - 漫画、动漫与影视追踪"
   },
   "extShortName": {
     "message": "Kuvio"
   },
   "extDesc": {
-    "message": "自动保存你在漫画、动漫和视频网站上的阅读与观看进度，支持可选的外部账号同步。"
+    "message": "自动保存阅读漫画与网漫、观看动漫、电影和剧集的进度，并支持可选的 AniList 同步功能。"
   },
   "cmdOpen": {
     "message": "打开 Kuvio"

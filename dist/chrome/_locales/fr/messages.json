@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Kuvio - Suivi de lecture et de visionnage"
+    "message": "Kuvio - Suivi Manga, Animé & Films"
   },
   "extShortName": {
     "message": "Kuvio"
   },
   "extDesc": {
-    "message": "Enregistre automatiquement ta progression sur tes mangas, animés et sites de streaming, avec synchronisation optionnelle."
+    "message": "Sauvegarde automatiquement tes chapitres de manga et webtoon, ainsi que tes épisodes d'animés, films et séries. Synchro AniList."
   },
   "cmdOpen": {
     "message": "Ouvrir Kuvio"

@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Kuvio - Lese- und Streaming-Tracker"
+    "message": "Kuvio - Manga, Anime & Film-Tracker"
   },
   "extShortName": {
     "message": "Kuvio"
   },
   "extDesc": {
-    "message": "Speichert automatisch deinen Fortschritt bei Mangas, Animes und auf Streaming-Seiten, mit optionaler Synchronisierung."
+    "message": "Speichere automatisch deinen Fortschritt beim Lesen von Mangas und Webtoons sowie beim Schauen von Animes, Filmen und Serien."
   },
   "cmdOpen": {
     "message": "Kuvio öffnen"

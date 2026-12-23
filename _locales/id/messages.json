@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Kuvio - Pelacak bacaan dan tontonan"
+    "message": "Kuvio - Pelacak Manga, Anime & Film"
   },
   "extShortName": {
     "message": "Kuvio"
   },
   "extDesc": {
-    "message": "Simpan otomatis progres membaca manga serta menonton anime dan situs streaming, dengan sinkronisasi opsional."
+    "message": "Simpan otomatis progres membaca manga dan webtoon serta menonton anime, film, dan serial TV. Mendukung sinkronisasi AniList."
   },
   "cmdOpen": {
     "message": "Buka Kuvio"

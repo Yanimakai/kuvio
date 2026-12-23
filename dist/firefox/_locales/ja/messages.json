@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Kuvio - 読書・視聴進捗トラッカー"
+    "message": "Kuvio - 漫画・アニメ・映画トラッカー"
   },
   "extShortName": {
     "message": "Kuvio"
   },
   "extDesc": {
-    "message": "漫画やアニメ、動画配信サイトでの読書・視聴の進捗を自動で保存します。外部サービスとの同期にも対応。"
+    "message": "漫画やWebtoonの読書、アニメ・映画・ドラマの視聴進捗を自動で保存します。AniList連携にも対応しています。"
   },
   "cmdOpen": {
     "message": "Kuvio を開く"
