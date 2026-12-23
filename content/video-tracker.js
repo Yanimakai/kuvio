@@ -953,7 +953,7 @@ function cleanVideoTitle(raw) {
     return null;
   }
 
-  function extractPagePosterUrl() {
+  function extractPagePosterUrl({ skipCache = false } = {}) {
     // 1. JSON-LD Movie image
     const ldMovie = findLdJsonMovie();
     if (ldMovie?.image) {
@@ -1010,24 +1010,49 @@ function cleanVideoTitle(raw) {
       }
     }
 
+    if (!skipCache) {
+      const cached = getCachedMovieContext();
+      if (cached?.coverUrl && /^https?:\/\//i.test(cached.coverUrl)) {
+        return cached.coverUrl;
+      }
+    }
+
     return null;
   }
 
-  const MOVIE_TITLE_SESSION_KEY = 'kuvio_movie_titles_v1';
-  const movieTitleByIdCache = new Map();
+  const LEGACY_MOVIE_TITLE_SESSION_KEY = 'kuvio_movie_titles_v1';
+  const MOVIE_CONTEXT_SESSION_KEY = 'kuvio_movie_context_v2';
+  const MOVIE_CONTEXT_TTL_MS = 30 * 60 * 1000;
+  let movieContextStore = { byId: {}, lastDetail: null };
 
-  function loadMovieTitleCacheFromSession() {
+  function loadMovieContextFromSession() {
     try {
-      const raw = sessionStorage.getItem(MOVIE_TITLE_SESSION_KEY);
+      sessionStorage.removeItem(LEGACY_MOVIE_TITLE_SESSION_KEY);
+      const raw = sessionStorage.getItem(MOVIE_CONTEXT_SESSION_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        for (const [k, v] of Object.entries(parsed)) {
-          if (/^\d+$/.test(k) && typeof v === 'string' && v.trim()) {
-            movieTitleByIdCache.set(k, v.trim());
-          }
-        }
+        movieContextStore = {
+          byId: parsed.byId && typeof parsed.byId === 'object' ? parsed.byId : {},
+          lastDetail: parsed.lastDetail && typeof parsed.lastDetail === 'object' ? parsed.lastDetail : null,
+        };
       }
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function persistMovieContext() {
+    try {
+      const now = Date.now();
+      const freshEntries = Object.entries(movieContextStore.byId || {})
+        .filter(([k, v]) => /^\d+$/.test(k) && v && now - Number(v.ts || 0) <= MOVIE_CONTEXT_TTL_MS)
+        .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
+        .slice(0, 30);
+      const byId = {};
+      for (const [k, v] of freshEntries) byId[k] = v;
+      movieContextStore.byId = byId;
+      sessionStorage.setItem(MOVIE_CONTEXT_SESSION_KEY, JSON.stringify(movieContextStore));
     } catch {
       // Silencieux
     }
@@ -1038,27 +1063,81 @@ function cleanVideoTitle(raw) {
     return m ? m[1] : null;
   }
 
-  function saveMovieTitleForId(id, title) {
-    if (!id || !title) return;
-    movieTitleByIdCache.set(id, title);
-    try {
-      const obj = {};
-      const entries = Array.from(movieTitleByIdCache.entries()).slice(-40);
-      for (const [k, v] of entries) obj[k] = v;
-      sessionStorage.setItem(MOVIE_TITLE_SESSION_KEY, JSON.stringify(obj));
-    } catch {
-      // Silencieux
+  function isMovieDetailPage() {
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    if (/(youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com|google\.|wikipedia\.org|github\.com)/i.test(host)) {
+      return false;
     }
+    if (/\/(scan|scans|manga|chapter|chapitre|novel)(?:\/|$)/i.test(path)) return false;
+    if (/\/(?:movies|films|movie|film)\/?$/i.test(path)) return false;
+    return /(?:^|\/)(?:movie|movies|film|films|fiche|title)\/[^/]+/i.test(path) || hasSchemaOrMetaMovieSignal();
   }
 
-  function cacheCurrentPageMovieTitle() {
+  function isBareWatchPath() {
+    return /\/(?:watch|play|lecture|player)\//i.test(window.location.pathname.toLowerCase());
+  }
+
+  function cacheMovieDetailContext() {
+    if (!isMovieDetailPage()) return;
+    const rawTitle = extractMovieTitleFromPage({ skipCache: true });
+    const title = cleanMovieTitle(rawTitle);
+    if (!title) return;
+    const coverUrl = extractPagePosterUrl({ skipCache: true });
     const movieId = getMovieNumericIdFromPath();
-    if (!movieId) return;
-    const title = extractMovieTitleFromPage({ skipCache: true });
-    if (title) saveMovieTitleForId(movieId, title);
+    const now = Date.now();
+    const entry = {
+      title,
+      coverUrl: coverUrl && /^https?:\/\//i.test(coverUrl) ? coverUrl : null,
+      url: window.location.href,
+      movieId: movieId || null,
+      origin: window.location.origin,
+      ts: now,
+    };
+    if (movieId) {
+      movieContextStore.byId[movieId] = entry;
+    }
+    if (!isBareWatchPath() || movieId) {
+      movieContextStore.lastDetail = entry;
+    }
+    persistMovieContext();
   }
 
-  loadMovieTitleCacheFromSession();
+  function getCachedMovieContext() {
+    const now = Date.now();
+    const movieId = getMovieNumericIdFromPath();
+
+    // Règle 1 : Correspondance exacte par ID numérique (risque de faux positif nul)
+    if (movieId && movieContextStore.byId?.[movieId]) {
+      const entry = movieContextStore.byId[movieId];
+      if (now - Number(entry.ts || 0) <= MOVIE_CONTEXT_TTL_MS) {
+        const cleanTitle = cleanMovieTitle(entry.title);
+        if (cleanTitle) {
+          return { title: cleanTitle, coverUrl: entry.coverUrl || null };
+        }
+      }
+    }
+
+    // Règle 2 : Dernière fiche film sur la même origine (garde-fous stricts anti-mélange)
+    const last = movieContextStore.lastDetail;
+    if (
+      last &&
+      now - Number(last.ts || 0) <= MOVIE_CONTEXT_TTL_MS &&
+      last.origin === window.location.origin
+    ) {
+      if (movieId && last.movieId && last.movieId !== movieId) {
+        return null;
+      }
+      const cleanTitle = cleanMovieTitle(last.title);
+      if (cleanTitle) {
+        return { title: cleanTitle, coverUrl: last.coverUrl || null };
+      }
+    }
+
+    return null;
+  }
+
+  loadMovieContextFromSession();
 
   function cleanMovieTitle(raw) {
     if (!raw) return '';
@@ -1200,15 +1279,19 @@ function cleanVideoTitle(raw) {
       if (cleanedAttr) return cleanedAttr;
     }
 
-    // Pass 8 : Affiche/backdrop img alt
+    // Pass 8 : Affiche/backdrop/logo de titre TMDB (img alt)
     for (const img of document.querySelectorAll('img[alt]')) {
-      const alt = (img.getAttribute('alt') || '').trim();
-      if (!alt || /(logo|avatar|icon|favicon|banner|profil|profile)/i.test(alt)) continue;
+      const rawAlt = (img.getAttribute('alt') || '').trim();
+      if (!rawAlt || /(avatar|icon|favicon|banner|profil|profile)/i.test(rawAlt)) continue;
       const src = img.currentSrc || img.src || '';
-      const isMediaImg = /(tmdb\.org|imdb|media-amazon|poster|backdrop|cover)/i.test(src);
+      const isMediaImg = /(image\.tmdb\.org|media-amazon\.com|tmdb\.org|imdb|poster|backdrop|cover)/i.test(src);
+      if (!isMediaImg && /\blogo\b/i.test(rawAlt)) continue;
       const rect = img.getBoundingClientRect();
       if (isMediaImg || (rect.width >= 90 && rect.height >= 120)) {
-        const cleanedAlt = cleanMovieTitle(alt);
+        const candidateAlt = isMediaImg
+          ? rawAlt.replace(/\b(?:logo|poster|backdrop|affiche)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+          : rawAlt;
+        const cleanedAlt = cleanMovieTitle(candidateAlt);
         if (cleanedAlt) return cleanedAlt;
       }
     }
@@ -1234,12 +1317,10 @@ function cleanVideoTitle(raw) {
       }
     }
 
-    // Pass 10 : Cache de titre issu de la fiche /movie/<id> visitée juste avant /watch/movie/<id>
+    // Pass 10 : Cache propre issu de la fiche film visitée juste avant le lecteur
     if (!skipCache) {
-      const movieId = getMovieNumericIdFromPath();
-      if (movieId && movieTitleByIdCache.has(movieId)) {
-        return movieTitleByIdCache.get(movieId);
-      }
+      const cached = getCachedMovieContext();
+      if (cached?.title) return cached.title;
     }
 
     return '';
@@ -1258,7 +1339,7 @@ function cleanVideoTitle(raw) {
     if (/\/watch\/(?:movie|film)\/\d+/i.test(window.location.pathname) || /\/(?:movie|film)\/\d+\/watch/i.test(window.location.pathname)) {
       return true;
     }
-    if (document.querySelector('.video-js, .plyr, media-player, video-js, [id*="player" i], [class*="player" i], [class*="video-container" i]')) {
+    if (document.querySelector('.video-js, .plyr, media-player')) {
       return true;
     }
     const iframes = document.querySelectorAll('iframe');
@@ -1270,6 +1351,9 @@ function cleanVideoTitle(raw) {
       }
       const rect = frame.getBoundingClientRect();
       if (rect.width >= 280 && rect.height >= 160) return true;
+    }
+    if (isBareWatchPath() && document.querySelector('#player, .player')) {
+      return true;
     }
     return false;
   }
@@ -1764,8 +1848,8 @@ function cleanVideoTitle(raw) {
 
   function refreshTopDetection() {
     attachLocalVideoIfNeeded();
-    if (getMovieNumericIdFromPath()) {
-      cacheCurrentPageMovieTitle();
+    if (isMovieDetailPage()) {
+      cacheMovieDetailContext();
     }
     const detected = detectEpisodeInfo();
     episodeInfo = detected;

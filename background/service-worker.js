@@ -253,6 +253,16 @@ async function lookupCoverForTitle(title, mediaType) {
  */
 async function fetchMovieFromImdb(rawTitle) {
   const cleanTitle = String(rawTitle || '').trim();
+  if (!cleanTitle || cleanTitle.length > 100) return null;
+  try {
+    if (/\p{Extended_Pictographic}/u.test(cleanTitle)) return null;
+  } catch {
+    // Ignoré si non supporté
+  }
+  if (/\b(?:merci\b|ton\s+aide|votre\s+aide|thank\s+you|thanks\s+for|your\s+help|soutenir|donate|discord|cookies?|confidentialit[ée]|privacy\s+policy)\b/i.test(cleanTitle)) {
+    return null;
+  }
+
   const key = normalizeTitleKey(cleanTitle);
   if (!key) return null;
 
@@ -273,13 +283,17 @@ async function fetchMovieFromImdb(rawTitle) {
     );
     if (candidates.length === 0) return null;
 
-    const exactMovie = candidates.find(
-      (c) =>
-        ['movie', 'tvMovie'].includes(c.qid) &&
-        normalizeTitleKey(c.l || '') === key
+    const movieCandidates = candidates.filter(
+      (c) => ['movie', 'tvMovie'].includes(c.qid) || c.q === 'feature'
     );
-    const anyMovie = candidates.find((c) => ['movie', 'tvMovie'].includes(c.qid) || c.q === 'feature');
-    const best = exactMovie || anyMovie || candidates[0];
+    const exactMovie = movieCandidates.find((c) => normalizeTitleKey(c.l || '') === key);
+    const closeMovie = movieCandidates.find((c) => isTitleCloseMatch(cleanTitle, [c.l || '']));
+    // Tolère les titres localisés (ex. "Le Parrain" -> "The Godfather") uniquement si très populaire
+    const localizedMovie = movieCandidates.find(
+      (c) => Number(c.rank) > 0 && Number(c.rank) <= 25000
+    );
+    const best = exactMovie || closeMovie || localizedMovie;
+    if (!best) return null;
 
     // Redimensionne proprement via le CDN Amazon (rapide & net)
     const rawImg = String(best.i.imageUrl);
