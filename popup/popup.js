@@ -286,7 +286,7 @@ const btnRunImport = document.getElementById('btn-run-import');
 
 const IS_FIREFOX = /\bFirefox\//i.test(navigator.userAgent);
 const POPUP_URL_PARAMS = new URLSearchParams(window.location.search);
-const IS_TAB_MODE = POPUP_URL_PARAMS.get('tab') === '1';
+let IS_TAB_MODE = POPUP_URL_PARAMS.get('tab') === '1';
 
 const firefoxPermBanner = document.getElementById('firefox-perm-banner');
 const btnFfGrantPerm = document.getElementById('btn-ff-grant-perm');
@@ -5577,7 +5577,23 @@ function applyTabModeOnInit() {
     document.documentElement.classList.add('mobile-fluid');
     document.body.classList.add('mobile-mode');
   }
-  if (!IS_TAB_MODE) return;
+  if (!IS_TAB_MODE) {
+    if (chrome.tabs?.getCurrent) {
+      chrome.tabs
+        .getCurrent()
+        .then((tab) => {
+          if (tab) {
+            IS_TAB_MODE = true;
+            document.documentElement.classList.remove('mobile-fluid');
+            document.body.classList.remove('mobile-mode');
+            document.documentElement.classList.add('is-fluid');
+            document.body.classList.add('tab-mode');
+          }
+        })
+        .catch(() => {});
+    }
+    return;
+  }
   document.documentElement.classList.add('is-fluid');
   document.body.classList.add('tab-mode');
 

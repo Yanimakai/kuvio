@@ -154,15 +154,55 @@ async function syncSidePanelBehavior() {
   }
 }
 
+async function syncAndroidActionBehavior() {
+  if (!chrome.runtime?.getPlatformInfo || !chrome.action?.setPopup) return;
+  try {
+    const info = await chrome.runtime.getPlatformInfo();
+    if (info?.os === 'android') {
+      await chrome.action.setPopup({ popup: '' });
+    }
+  } catch {
+    // Ignoré si non supporté
+  }
+}
+
+async function openKuvioInTab() {
+  const targetUrl = chrome.runtime.getURL('popup/popup.html?tab=1');
+  try {
+    if (chrome.tabs?.query) {
+      const existing = await chrome.tabs.query({
+        url: chrome.runtime.getURL('popup/popup.html*'),
+      });
+      if (existing?.length > 0 && typeof existing[0].id === 'number') {
+        await chrome.tabs.update(existing[0].id, { active: true });
+        if (typeof existing[0].windowId === 'number' && chrome.windows?.update) {
+          await chrome.windows.update(existing[0].windowId, { focused: true }).catch(() => {});
+        }
+        return;
+      }
+    }
+  } catch {
+    // Fallback ouverture d'un nouvel onglet
+  }
+  await chrome.tabs.create({ url: targetUrl });
+}
+
+chrome.action?.onClicked?.addListener(() => {
+  openKuvioInTab().catch(() => {});
+});
+
 chrome.runtime.onStartup.addListener(() => {
   syncSidePanelBehavior();
+  syncAndroidActionBehavior();
   syncNow().catch(() => {});
 });
 
 syncSidePanelBehavior();
+syncAndroidActionBehavior();
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   await syncSidePanelBehavior();
+  await syncAndroidActionBehavior();
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   }
