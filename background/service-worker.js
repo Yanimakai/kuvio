@@ -826,8 +826,9 @@ async function processVideoProgress(payload) {
 
   const skipExternalTvLookup = data.type === 'movie' || data.type === 'youtube';
 
-  // Pour les films sans affiche (ex. Dashflix, 1waves), récupère l'affiche HD officielle via IMDb
-  if (data.type === 'movie' && (!data.coverUrl && !existing?.customCover)) {
+  // Pour les films, privilégie systématiquement l'affiche HD officielle via IMDb
+  const hasOfficialMoviePoster = /media-amazon\.com|image\.tmdb\.org/i.test(data.coverUrl || '');
+  if (data.type === 'movie' && !existing?.customCover && (!hasOfficialMoviePoster || !existing)) {
     const movieMeta = await fetchMovieFromImdb(data.title);
     if (movieMeta) {
       if (!existing && movieMeta.id) data.id = movieMeta.id;

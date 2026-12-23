@@ -954,18 +954,7 @@ function cleanVideoTitle(raw) {
   }
 
   function extractPagePosterUrl() {
-    const metaSelectors = [
-      'meta[property="og:image"]',
-      'meta[name="twitter:image"]',
-      'meta[property="og:image:secure_url"]',
-    ];
-    for (const sel of metaSelectors) {
-      const content = (document.querySelector(sel)?.getAttribute('content') || '').trim();
-      if (/^https?:\/\//i.test(content) && !/(logo|favicon|avatar|icon|sprite)/i.test(content)) {
-        return content;
-      }
-    }
-
+    // 1. JSON-LD Movie image
     const ldMovie = findLdJsonMovie();
     if (ldMovie?.image) {
       const img = typeof ldMovie.image === 'string'
@@ -974,16 +963,53 @@ function cleanVideoTitle(raw) {
       if (typeof img === 'string' && /^https?:\/\//i.test(img)) return img;
     }
 
+    // 2. Vraie affiche verticale dans le DOM (préférence TMDB / IMDb)
     const imgs = Array.from(document.querySelectorAll('img'));
+    let fallbackVertical = null;
     for (const img of imgs) {
       const src = img.currentSrc || img.src || '';
-      if (!/^https?:\/\//i.test(src) || /(logo|favicon|avatar|icon|banner|ad)/i.test(src)) continue;
+      if (!/^https?:\/\//i.test(src) || /(logo|favicon|avatar|icon|banner|og[-_]?image|ad)/i.test(src)) continue;
       const r = img.getBoundingClientRect();
       if (r.width >= 110 && r.height >= 160) {
         const ratio = r.width / r.height;
-        if (ratio >= 0.55 && ratio <= 0.85) return src;
+        if (ratio >= 0.55 && ratio <= 0.85) {
+          if (/(image\.tmdb\.org|media-amazon\.com)/i.test(src)) return src;
+          if (!fallbackVertical) fallbackVertical = src;
+        }
       }
     }
+    if (fallbackVertical) return fallbackVertical;
+
+    // 3. Meta og:image / twitter:image en rejetant les bannières génériques de site
+    const ogWidth = Number(document.querySelector('meta[property="og:image:width"]')?.getAttribute('content') || 0);
+    const ogHeight = Number(document.querySelector('meta[property="og:image:height"]')?.getAttribute('content') || 0);
+    const isLandscapeBanner = ogWidth > 0 && ogHeight > 0 && ogWidth / ogHeight > 1.25;
+    const ogAlt = (
+      document.querySelector('meta[property="og:image:alt"]')?.getAttribute('content') ||
+      document.querySelector('meta[name="twitter:image:alt"]')?.getAttribute('content') ||
+      ''
+    ).toLowerCase();
+    const hostRoot = getHostRoot();
+    const hasGenericAlt = /\blogo\b/i.test(ogAlt) || Boolean(hostRoot && hostRoot.length >= 3 && new RegExp(`\\b${hostRoot}\\b`, 'i').test(ogAlt));
+
+    if (!isLandscapeBanner && !hasGenericAlt) {
+      const metaSelectors = [
+        'meta[property="og:image"]',
+        'meta[name="twitter:image"]',
+        'meta[property="og:image:secure_url"]',
+      ];
+      for (const sel of metaSelectors) {
+        const content = (document.querySelector(sel)?.getAttribute('content') || '').trim();
+        if (
+          /^https?:\/\//i.test(content) &&
+          !/(logo|favicon|avatar|icon|sprite|og[-_]?image|og[-_]?banner|social[-_]?card|share[-_]?image|default[-_]?og|meta[-_]?image|placeholder)/i.test(content) &&
+          !/^https?:\/\/[^/]+\/(?:og|share|social|banner|cover|default)\.[a-z0-9]+$/i.test(content)
+        ) {
+          return content;
+        }
+      }
+    }
+
     return null;
   }
 
@@ -1063,12 +1089,36 @@ function cleanVideoTitle(raw) {
     if (/^(?:accueil|home|films?|movies?|s[ée]ries?|series|anim[ée]s?|streaming|regarder|watch|video|player|retour|back|connexion|login|profil|profile|recherche|search|serveurs?|servers?|lecteurs?|players?|sources?|qualit[ée]|quality|audio|sous-titres?|subtitles?|similaires?|similar|recommandations?|recommended|casting|cast|synopsis|commentaires?|comments?|partager|share|favoris|watchlist|chargement|loading|erreur|error|menu|parametres|settings)$/i.test(title)) {
       return '';
     }
+    // Rejette les emojis / pictogrammes (ex. messages de soutien ou modales UI)
+    try {
+      if (/\p{Extended_Pictographic}/u.test(title)) return '';
+    } catch {
+      // Ignoré sur moteurs sans support Unicode property escapes
+    }
+    // Rejette les phrases conversationnelles, support, dons, cookies, erreurs
+    if (/\b(?:merci\b|ton\s+aide|votre\s+aide|thank\s+you|thanks\s+for|your\s+help|soutenir|faire\s+un\s+don|donate|signaler\s+un|report\s+a\s+bug|rejoindre\s+(?:le\s+|notre\s+)?discord|join\s+(?:our\s+)?discord|cookies?|confidentialit[ée]|privacy\s+policy|conditions\s+d['’]utilisation|terms\s+of|abonnez|subscribe|chargement\s+en\s+cours|aucune?\s+source|erreur\s+de\s+lecture)\b/i.test(title)) {
+      return '';
+    }
     if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(title)) return '';
     if (/^(?:vf|vostfr|hd|4k|1080p|720p|480p|sd|cam|ts|sub|dub|fr|en|\d+p)$/i.test(title)) return '';
     // Slogans génériques de site ("Films, séries et animés", "Movies & TV Shows")
     const genericWords = title.match(/\b(?:films?|movies?|séries?|series|animés?|animes?|tv\s*shows?|streaming|gratuit|free)\b/gi) || [];
     if (genericWords.length >= 2) return '';
     return title.length >= 2 ? title.slice(0, 140) : '';
+  }
+
+  function isInvalidTitleElement(el) {
+    if (!el || typeof el.closest !== 'function') return true;
+    if (el.closest('nav, footer, aside, button, a, select, option, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [hidden], [aria-hidden="true"], [class*="modal" i], [class*="popup" i], [class*="dialog" i], [class*="toast" i], [class*="donate" i], [class*="support" i], [class*="feedback" i], [class*="report" i], [class*="cookie" i], [class*="consent" i], [class*="notif" i]')) {
+      return true;
+    }
+    try {
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return true;
+    } catch {
+      // Silencieux
+    }
+    return false;
   }
 
   function extractMovieTitleFromPage({ skipCache = false } = {}) {
@@ -1079,35 +1129,30 @@ function cleanVideoTitle(raw) {
       if (cleaned) return cleaned;
     }
 
-    // Pass 2 : Titres principaux hors header, nav, footer et aside
+    // Pass 2 : mediaSession (source native du lecteur quand renseignée)
+    try {
+      const msTitle = navigator.mediaSession?.metadata?.title;
+      if (msTitle) {
+        const cleanedMs = cleanMovieTitle(msTitle);
+        if (cleanedMs) return cleanedMs;
+      }
+    } catch {
+      // Silencieux
+    }
+
+    // Pass 3 : Titres principaux & sélecteurs explicites hors header et modales
     const mainSelectorGroups = [
       'main h1',
       'article h1',
       '[class*="movie-title" i], [class*="film-title" i], [class*="media-title" i], [class*="player-title" i], [class*="video-title" i], [data-testid*="title" i]',
       'h1',
-      'main h2, article h2',
     ];
     for (const sel of mainSelectorGroups) {
       for (const el of document.querySelectorAll(sel)) {
-        if (el.closest('header, nav, footer, aside')) continue;
+        if (isInvalidTitleElement(el) || el.closest('header')) continue;
         const cleaned = cleanMovieTitle(el.textContent || '');
         if (cleaned) return cleaned;
       }
-    }
-
-    // Pass 3 : Barre supérieure du lecteur plein écran (header SPA type Movix)
-    for (const el of document.querySelectorAll('header h1, header h2, header h3, h2, h3')) {
-      if (el.closest('nav, footer, aside, button, a')) continue;
-      const cleaned = cleanMovieTitle(el.textContent || '');
-      if (cleaned) return cleaned;
-    }
-    for (const el of document.querySelectorAll('[class*="title" i], [class*="topbar" i] span, [class*="top-bar" i] span, [class*="header" i] span, [class*="header" i] p')) {
-      if (el.closest('nav, footer, aside, button, a, select, option')) continue;
-      if (el.children.length > 0) continue;
-      const raw = (el.textContent || '').trim();
-      if (raw.length < 2 || raw.length > 100) continue;
-      const cleaned = cleanMovieTitle(raw);
-      if (cleaned) return cleaned;
     }
 
     // Pass 4 : document.title (souvent mis à jour en SPA)
@@ -1121,14 +1166,41 @@ function cleanVideoTitle(raw) {
       if (cleanedMeta) return cleanedMeta;
     }
 
-    // Pass 6 : Attributs des éléments lecteur
+    // Pass 6 : Niveaux de titres séparés par priorité stricte (cible ex. <h2> du lecteur Movix)
+    for (const sel of ['header h1', 'main h2, article h2', 'h2', 'header h3']) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (isInvalidTitleElement(el)) continue;
+        const cleaned = cleanMovieTitle(el.textContent || '');
+        if (cleaned) return cleaned;
+      }
+    }
+    for (const el of document.querySelectorAll('h3')) {
+      if (isInvalidTitleElement(el)) continue;
+      try {
+        const fs = parseFloat(window.getComputedStyle(el).fontSize || '0');
+        if (fs > 0 && fs < 16) continue;
+      } catch {
+        // Silencieux
+      }
+      const cleaned = cleanMovieTitle(el.textContent || '');
+      if (cleaned) return cleaned;
+    }
+    for (const el of document.querySelectorAll('[class*="topbar" i] span, [class*="topbar" i] p, [class*="top-bar" i] span, [class*="top-bar" i] p, [class*="player" i] [class*="title" i]')) {
+      if (isInvalidTitleElement(el) || el.children.length > 0) continue;
+      const raw = (el.textContent || '').trim();
+      if (raw.length < 2 || raw.length > 100) continue;
+      const cleaned = cleanMovieTitle(raw);
+      if (cleaned) return cleaned;
+    }
+
+    // Pass 7 : Attributs des éléments lecteur
     for (const el of document.querySelectorAll('video[title], video[aria-label], iframe[title], iframe[aria-label]')) {
       const raw = el.getAttribute('title') || el.getAttribute('aria-label') || '';
       const cleanedAttr = cleanMovieTitle(raw);
       if (cleanedAttr) return cleanedAttr;
     }
 
-    // Pass 7 : Affiche/backdrop img alt
+    // Pass 8 : Affiche/backdrop img alt
     for (const img of document.querySelectorAll('img[alt]')) {
       const alt = (img.getAttribute('alt') || '').trim();
       if (!alt || /(logo|avatar|icon|favicon|banner|profil|profile)/i.test(alt)) continue;
@@ -1141,7 +1213,7 @@ function cleanVideoTitle(raw) {
       }
     }
 
-    // Pass 8 : Fallback slug d'URL uniquement si non numérique (ex. /film/ex-machina-2014)
+    // Pass 9 : Fallback slug d'URL uniquement si non numérique (ex. /film/ex-machina-2014)
     const slugMatch = window.location.pathname.match(/\/(?:film|films|movie|movies)\/([^/]+)\/?$/i);
     if (slugMatch) {
       let rawSlug = slugMatch[1];
@@ -1162,7 +1234,7 @@ function cleanVideoTitle(raw) {
       }
     }
 
-    // Pass 9 : Cache de titre issu de la fiche /movie/<id> visitée juste avant /watch/movie/<id>
+    // Pass 10 : Cache de titre issu de la fiche /movie/<id> visitée juste avant /watch/movie/<id>
     if (!skipCache) {
       const movieId = getMovieNumericIdFromPath();
       if (movieId && movieTitleByIdCache.has(movieId)) {
