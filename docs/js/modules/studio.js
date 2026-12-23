@@ -3,12 +3,12 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8, 16 or 32 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=23';
-import { getMasterPool } from '../../data/pool-engine.js?v=23';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=23';
-import { getLang } from '../i18n.js?v=23';
-import { icon } from '../icons.js?v=23';
-import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=23';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=24';
+import { getMasterPool } from '../../data/pool-engine.js?v=24';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=24';
+import { getLang } from '../i18n.js?v=24';
+import { icon } from '../icons.js?v=24';
+import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=24';
 
 function safeUrl(raw) {
   if (!raw || typeof raw !== 'string') return '';
@@ -1318,16 +1318,19 @@ export function createStudioController(showToast) {
               </div>
               ${tCustomPicks.length ? `
                 <div class="match-picked-grid">
-                  ${tCustomPicks.map((it) => `
+                  ${tCustomPicks.map((it) => {
+                    const c = safeUrl(it.coverUrl);
+                    return `
                     <div class="match-picked-card">
-                      <div class="match-custom-thumb">${it.coverUrl ? `<img src="${it.coverUrl}" alt="" />` : esc(it.title.slice(0, 2).toUpperCase())}</div>
+                      <div class="match-custom-thumb">${c ? `<img src="${esc(c)}" alt="" />` : esc(it.title.slice(0, 2).toUpperCase())}</div>
                       <div class="match-picked-info">
                         <div class="match-picked-title">${esc(it.title)}</div>
                         <div class="match-picked-meta">${esc(it.format || '')} ${it.year ? `· ${it.year}` : ''}</div>
                       </div>
                       <button type="button" class="match-picked-rm" data-t-custom-rm="${esc(it.id)}" aria-label="Remove">${icon('x', { size: 13 })}</button>
                     </div>
-                  `).join('')}
+                  `;
+                  }).join('')}
                 </div>
               ` : ''}
             </div>

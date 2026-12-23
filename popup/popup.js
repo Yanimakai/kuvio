@@ -4967,9 +4967,13 @@ fileImport.addEventListener('change', async (e) => {
   if (!file) return;
 
   try {
+    if (file.size > 15 * 1024 * 1024) {
+      showStatus(t('errInvalidJson'), true);
+      return;
+    }
     const text = await file.text();
     const data = JSON.parse(text);
-    const items = Array.isArray(data?.bookmarks) ? data.bookmarks : [];
+    const items = Array.isArray(data?.bookmarks) ? data.bookmarks.slice(0, 5000) : [];
     const existingMap = await getAllBookmarks();
     const nextMap = { ...existingMap };
     const touchedIds = [];
@@ -4977,7 +4981,12 @@ fileImport.addEventListener('change', async (e) => {
 
     for (const item of items) {
       try {
-        const existing = item?.id ? nextMap[item.id] : null;
+        const rawId = typeof item?.id === 'string' ? item.id : '';
+        const isSafeId =
+          rawId &&
+          !['__proto__', 'constructor', 'prototype'].includes(rawId) &&
+          Object.prototype.hasOwnProperty.call(nextMap, rawId);
+        const existing = isSafeId ? nextMap[rawId] : null;
         const prepared = prepareBookmark(item, existing);
         nextMap[prepared.id] = prepared;
         touchedIds.push(prepared.id);

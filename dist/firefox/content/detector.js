@@ -1016,7 +1016,8 @@
   window.addEventListener('hashchange', onPossibleUrlChange);
 
   try {
-    chrome.runtime?.onMessage?.addListener((msg, _sender, sendResponse) => {
+    chrome.runtime?.onMessage?.addListener((msg, sender, sendResponse) => {
+      if (sender?.id && sender.id !== chrome.runtime.id) return false;
       if (msg?.action !== 'GET_RESTART_LINKS') return false;
       const t = msg.title || runDetection()?.title || '';
       const firstLink = extractFirstChapterLinkFromPage(t);

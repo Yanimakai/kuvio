@@ -1816,7 +1816,13 @@ function cleanVideoTitle(raw) {
   }
 
   window.addEventListener('message', (e) => {
+    if (!e.source || e.source === window) return;
     if (e.data?.source !== 'MT_VIDEO_IFRAME') return;
+
+    const rawTime = Number(e.data.currentTime);
+    const rawDur = Number(e.data.duration);
+    const safeTime = Number.isFinite(rawTime) && rawTime >= 0 && rawTime <= 86400 ? rawTime : null;
+    const safeDur = Number.isFinite(rawDur) && rawDur >= 0 && rawDur <= 86400 ? rawDur : 0;
 
     if (e.data.type === 'JUMP_PAUSE_SAVE') {
       iframeGuardActive = true;
@@ -1825,14 +1831,14 @@ function cleanVideoTitle(raw) {
 
     if (e.data.type === 'JUMP_RESOLVED') {
       iframeGuardActive = false;
-      if (e.data.action === 'confirmed' && Number.isFinite(e.data.currentTime)) {
-        saveVideoProgress(e.data.currentTime, e.data.duration || 0, true);
+      if (e.data.action === 'confirmed' && safeTime !== null) {
+        saveVideoProgress(safeTime, safeDur, true);
       }
       return;
     }
 
-    if (e.data.type === 'TIME_UPDATE') {
-      saveVideoProgress(e.data.currentTime, e.data.duration, Boolean(e.data.force));
+    if (e.data.type === 'TIME_UPDATE' && safeTime !== null) {
+      saveVideoProgress(safeTime, safeDur, Boolean(e.data.force));
     }
   });
 

@@ -1,5 +1,5 @@
 // Kuvio Studio Web - Hash SPA Router (with View Transitions & route lifecycle events)
-import { getLang, STAGE_MODULES, t } from './i18n.js?v=23';
+import { getLang, STAGE_MODULES, t } from './i18n.js?v=24';
 
 const VALID_ROUTES = ['home', 'daily', 'match', 'bridge', 'affinity', 'studio', 'tools'];
 const DEDICATED_VIEWS = ['home', 'daily', 'match', 'affinity', 'studio', 'tools'];

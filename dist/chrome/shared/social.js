@@ -339,7 +339,14 @@ async function loadImageSafeForCanvas(rawUrl) {
         img.src = safe;
       });
     }
-    const resp = await fetch(safe);
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+    let resp;
+    try {
+      resp = await fetch(safe, controller ? { signal: controller.signal } : undefined);
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
     if (!resp.ok) return null;
     const blob = await resp.blob();
     const objUrl = URL.createObjectURL(blob);

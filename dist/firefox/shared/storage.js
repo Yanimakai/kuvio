@@ -51,6 +51,30 @@ function parseOptionalPositiveInt(val) {
   return Number.isFinite(num) && num > 0 ? Math.floor(num) : null;
 }
 
+const FORBIDDEN_BOOKMARK_IDS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isUrlForHigherChapter(rawUrl, expectedChapter) {
+  if (!rawUrl || !Number.isFinite(Number(expectedChapter))) return false;
+  const exp = Number(expectedChapter);
+  try {
+    const u = new URL(rawUrl);
+    const epParam = u.searchParams.get('episode_no');
+    if (epParam && /^\d+(?:\.\d+)?$/.test(epParam)) {
+      if (Number(epParam) > exp + 0.5) return true;
+    }
+    const m = u.pathname.match(
+      /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|episode|ep|ch)[-_/.=]?0*(\d+(?:[.,]\d{1,2})?)\b/i
+    );
+    if (m?.[1]) {
+      const urlCh = Number.parseFloat(m[1].replace(',', '.'));
+      if (Number.isFinite(urlCh) && urlCh > exp + 0.5) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 /**
  * Construit et valide un objet bookmark normalisé sans écrire en storage.
  */
@@ -63,7 +87,9 @@ export function prepareBookmark(input, existing = null) {
   if (chapter === null) throw new Error('Numéro de chapitre invalide.');
   if (!url) throw new Error('URL invalide ou non sécurisée.');
 
-  const id = sanitizeText(input?.id, 100) || existing?.id || `local_${crypto.randomUUID()}`;
+  const rawId = sanitizeText(input?.id, 100);
+  const safeInputId = rawId && !FORBIDDEN_BOOKMARK_IDS.has(rawId) ? rawId : '';
+  const id = safeInputId || existing?.id || `local_${crypto.randomUUID()}`;
 
   const type = VALID_MEDIA_TYPES.has(input?.type)
     ? input.type
@@ -166,28 +192,6 @@ export function prepareBookmark(input, existing = null) {
       : existing?.previousTimestamp;
   const prevTsNum = Number(rawPrevTs);
   const previousTimestamp = Number.isFinite(prevTsNum) && prevTsNum > 0 ? Math.floor(prevTsNum) : null;
-
-function isUrlForHigherChapter(rawUrl, expectedChapter) {
-  if (!rawUrl || !Number.isFinite(Number(expectedChapter))) return false;
-  const exp = Number(expectedChapter);
-  try {
-    const u = new URL(rawUrl);
-    const epParam = u.searchParams.get('episode_no');
-    if (epParam && /^\d+(?:\.\d+)?$/.test(epParam)) {
-      if (Number(epParam) > exp + 0.5) return true;
-    }
-    const m = u.pathname.match(
-      /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|episode|ep|ch)[-_/.=]?0*(\d+(?:[.,]\d{1,2})?)\b/i
-    );
-    if (m?.[1]) {
-      const urlCh = Number.parseFloat(m[1].replace(',', '.'));
-      if (Number.isFinite(urlCh) && urlCh > exp + 0.5) return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
-}
 
   const existingFirstChRaw = parseOptionalPositiveInt(existing?.firstChapter) ?? (Number(existing?.firstChapter) > 0 ? Number(existing.firstChapter) : null);
   const existingFirstUrlRaw = existing?.firstUrl ? sanitizeUrl(existing.firstUrl) : null;
