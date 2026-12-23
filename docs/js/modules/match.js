@@ -1,13 +1,13 @@
 // Kuvio Studio Web · Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=22';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=22';
-import { getLang } from '../i18n.js?v=22';
-import { icon } from '../../js/icons.js?v=22';
-import { getHashParams } from '../router.js?v=22';
-import { createRouletteController } from './roulette-view.js?v=22';
-import { onExtensionStatusChange } from '../ext-bridge.js?v=22';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=23';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=23';
+import { getLang } from '../i18n.js?v=23';
+import { icon } from '../../js/icons.js?v=23';
+import { getHashParams } from '../router.js?v=23';
+import { createRouletteController } from './roulette-view.js?v=23';
+import { onExtensionStatusChange } from '../ext-bridge.js?v=23';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -475,7 +475,8 @@ export function createMatchController(showToast) {
   const root = document.getElementById('route-match');
 
   let phase = 'setup'; // 'setup' | 'loading' | 'invite' | 'couch' | 'swiping' | 'share' | 'results' | 'error'
-  let setupMode = 'auto'; // 'auto' | 'custom' | 'roulette'
+  let setupMode = 'auto'; // 'auto' | 'custom' | 'roulette' (UI: 2 top tabs Duo Match / Solo Pick; custom is inside Duo Match)
+  let openOpt = null; // null | 'mode' | 'pack' | 'genres' | 'size' | 'name'
   const roulette = createRouletteController(showToast);
   let pack = 'all'; // 'anime' | 'screen' | 'all'
   let includedGenres = new Set();
@@ -871,23 +872,49 @@ export function createMatchController(showToast) {
     const clampedDeck = Math.max(MIN_DECK_SIZE, Math.min(MAX_DECK_SIZE, Number(deckSize) || 16));
     const effectiveCount = Math.min(avail, clampedDeck);
     const hasAnyGenre = includedGenres.size > 0 || excludedGenres.size > 0;
+    const genreActiveCount = includedGenres.size + excludedGenres.size;
     const isCustomSize = !DECK_PRESETS.includes(clampedDeck);
     const pickedIds = new Set(customSelection.map((x) => x.id));
     const customOpts = setupMode === 'custom' ? getCustomSearchOptions() : [];
+    const fr = getLang() === 'fr';
+    const isRoulette = setupMode === 'roulette';
+    const packLabel = pack === 'anime' ? mt('packAnime') : pack === 'screen' ? mt('packScreen') : mt('packAll');
+    const modeLabel = setupMode === 'custom'
+      ? (fr ? `Mes titres (${customSelection.length})` : `My Picks (${customSelection.length})`)
+      : (fr ? 'Auto' : 'Auto');
+    const genreSummary = hasAnyGenre
+      ? (fr ? `${genreActiveCount} actif${genreActiveCount > 1 ? 's' : ''}` : `${genreActiveCount} active`)
+      : (fr ? 'Tous' : 'All');
+    const sizeSummary = fr ? `${clampedDeck} titres` : `${clampedDeck} titles`;
+    const nameSummary = hostName.trim() || (fr ? 'Optionnel' : 'Optional');
+    const togglePill = (key, label, val, isCustom = false) => `
+      <button type="button" class="opt-pill ${openOpt === key ? 'open' : ''} ${isCustom ? 'is-custom' : ''}" data-m-opt="${key}" aria-expanded="${openOpt === key}">
+        <span class="opt-pill-label">${label}</span>
+        <span class="opt-pill-val">${escapeHtml(val)}</span>
+        ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+      </button>`;
 
-    return `
-      <div class="match-setup-shell">
-        <div class="match-mode-switch" role="tablist">
-          <button type="button" class="match-mode-tab ${setupMode === 'auto' ? 'active' : ''}" role="tab" aria-selected="${setupMode === 'auto'}" data-m-setup-mode="auto">${icon('shuffle', { size: 15 })}<span>${mt('modeAutoTab')}</span></button>
-          <button type="button" class="match-mode-tab ${setupMode === 'custom' ? 'active' : ''}" role="tab" aria-selected="${setupMode === 'custom'}" data-m-setup-mode="custom">${icon('list', { size: 15 })}<span>${mt('modeCustomTab')}</span></button>
-          <button type="button" class="match-mode-tab ${setupMode === 'roulette' ? 'active' : ''}" role="tab" aria-selected="${setupMode === 'roulette'}" data-m-setup-mode="roulette">${icon('target', { size: 15 })}<span>${mt('modeRouletteTab')}</span></button>
-        </div>
-
-        ${
-          setupMode === 'auto'
-            ? `
-          <div class="match-step-group">
-            <div class="match-step-label"><span>${mt('step1')}</span></div>
+    const duoPanelHtml = () => {
+      if (openOpt === 'mode') {
+        return `
+          <div class="opt-panel">
+            <div class="match-pack-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+              <button type="button" class="match-pack-card ${setupMode === 'auto' ? 'active' : ''}" data-m-setup-mode="auto">
+                <span class="match-pack-icon">${icon('shuffle', { size: 20 })}</span>
+                <div class="match-pack-title">${fr ? 'Sélection auto' : 'Auto selection'}</div>
+                <div class="match-pack-sub">${fr ? 'Généré depuis le catalogue selon tes filtres' : 'Built from the catalog with your filters'}</div>
+              </button>
+              <button type="button" class="match-pack-card ${setupMode === 'custom' ? 'active' : ''}" data-m-setup-mode="custom">
+                <span class="match-pack-icon">${icon('list', { size: 20 })}</span>
+                <div class="match-pack-title">${fr ? 'Mes titres' : 'My Picks'}</div>
+                <div class="match-pack-sub">${fr ? 'Choisis toi-même les œuvres à faire swiper' : 'Pick the exact titles to swipe together'}</div>
+              </button>
+            </div>
+          </div>`;
+      }
+      if (openOpt === 'pack' && setupMode === 'auto') {
+        return `
+          <div class="opt-panel">
             <div class="match-pack-grid">
               <button type="button" class="match-pack-card ${pack === 'anime' ? 'active' : ''}" data-m-pack="anime">
                 <span class="match-pack-icon">${icon('tv', { size: 20 })}</span>
@@ -905,11 +932,13 @@ export function createMatchController(showToast) {
                 <div class="match-pack-sub">${mt('packAllSub')}</div>
               </button>
             </div>
-          </div>
-
-          <div class="match-step-group">
-            <div class="match-step-label">
-              <span>${mt('step2')}</span>
+          </div>`;
+      }
+      if (openOpt === 'genres' && setupMode === 'auto') {
+        return `
+          <div class="opt-panel">
+            <div class="match-step-label" style="margin-bottom:10px;">
+              <span>${fr ? 'Filtrer par genres' : 'Filter by genres'}</span>
               <div class="match-logic-row">
                 <div class="match-logic-toggle" role="group" aria-label="Genre match logic">
                   <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-m-logic="or">${mt('logicOr')}</button>
@@ -927,26 +956,56 @@ export function createMatchController(showToast) {
                 return `<button type="button" class="match-chip compact ${cls}" data-m-genre="${g}">${stateIcon}<span>${g}</span></button>`;
               }).join('')}
             </div>
-          </div>
-
-          <div class="match-setup-row">
-            <div class="match-step-group" style="margin-bottom:0;">
-              <div class="match-step-label"><span>${mt('step3')}</span></div>
-              <div class="match-size-pills">
-                ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn tabular-nums ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
-                <label class="match-size-custom-wrap ${isCustomSize ? 'active' : ''}">
-                  <span>${mt('sizeCustom')}</span>
-                  <input type="number" id="match-size-input" class="match-size-custom-input tabular-nums" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
-                </label>
-              </div>
+          </div>`;
+      }
+      if (openOpt === 'size' && setupMode === 'auto') {
+        return `
+          <div class="opt-panel">
+            <div class="match-size-pills">
+              ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn tabular-nums ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
+              <label class="match-size-custom-wrap ${isCustomSize ? 'active' : ''}">
+                <span>${mt('sizeCustom')}</span>
+                <input type="number" id="match-size-input" class="match-size-custom-input tabular-nums" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
+              </label>
             </div>
+          </div>`;
+      }
+      if (openOpt === 'name') {
+        return `
+          <div class="opt-panel" style="max-width:380px;">
+            <input type="text" id="match-host-input" class="match-input" maxlength="18" value="${escapeHtml(hostName)}" placeholder="${mt('namePh')}" />
+          </div>`;
+      }
+      return '';
+    };
 
-            <div class="match-step-group" style="margin-bottom:0;">
-              <div class="match-step-label"><span>${mt('step4')}</span></div>
-              <input type="text" id="match-host-input" class="match-input" maxlength="18" value="${escapeHtml(hostName)}" placeholder="${mt('namePh')}" />
-            </div>
+    return `
+      <div class="match-setup-shell">
+        <div class="match-mode-switch" role="tablist" style="grid-template-columns:repeat(2,1fr);">
+          <button type="button" class="match-mode-tab ${!isRoulette ? 'active' : ''}" role="tab" aria-selected="${!isRoulette}" data-m-setup-mode="auto">${icon('heart', { size: 15 })}<span>${fr ? 'Match à Deux' : 'Duo Match'}</span></button>
+          <button type="button" class="match-mode-tab ${isRoulette ? 'active' : ''}" role="tab" aria-selected="${isRoulette}" data-m-setup-mode="roulette">${icon('target', { size: 15 })}<span>${mt('modeRouletteTab')}</span></button>
+        </div>
+
+        ${
+          !isRoulette
+            ? `
+          <div class="opt-bar">
+            ${togglePill('mode', fr ? 'Sélection' : 'Source', modeLabel, setupMode === 'custom')}
+            ${setupMode === 'auto' ? `
+              ${togglePill('pack', 'Pack', packLabel, pack !== 'all')}
+              ${togglePill('genres', 'Genres', genreSummary, hasAnyGenre)}
+              ${togglePill('size', 'Deck', sizeSummary, clampedDeck !== 16)}
+            ` : ''}
+            ${togglePill('name', fr ? 'Pseudo' : 'Name', nameSummary, Boolean(hostName.trim()))}
           </div>
+          ${duoPanelHtml()}
+        `
+            : ''
+        }
 
+        ${
+          setupMode === 'auto'
+            ? `
           <div class="match-setup-footer">
             <span class="tabular-nums" style="font-size:0.84rem;color:${avail < MIN_DECK_SIZE ? '#fca5a5' : 'var(--text-secondary)'};">
               ${avail < MIN_DECK_SIZE ? mt('poolTooSmall') : mt('poolReady', avail, clampedDeck)}
@@ -1009,11 +1068,6 @@ export function createMatchController(showToast) {
                 </div>`
               : `<div class="match-picked-empty">${mt('customEmpty')}</div>`
           }
-
-          <div class="match-step-group" style="margin-bottom:0;max-width:340px;">
-            <div class="match-step-label"><span>${mt('step4')}</span></div>
-            <input type="text" id="match-host-input" class="match-input" maxlength="18" value="${escapeHtml(hostName)}" placeholder="${mt('namePh')}" />
-          </div>
 
           <div class="match-setup-footer">
             <button type="button" class="btn btn-surface" data-m-custom-swipe ${customSelection.length < 2 ? 'disabled' : ''}>${mt('customSwipeFirst')}</button>
@@ -1377,10 +1431,19 @@ export function createMatchController(showToast) {
 
   if (root) {
     root.addEventListener('click', (e) => {
+      const optBtn = e.target.closest('[data-m-opt]');
+      if (optBtn) {
+        const key = optBtn.getAttribute('data-m-opt');
+        openOpt = openOpt === key ? null : key;
+        render();
+        return;
+      }
+
       const setupModeBtn = e.target.closest('[data-m-setup-mode]');
       if (setupModeBtn) {
         const val = setupModeBtn.getAttribute('data-m-setup-mode');
         setupMode = val === 'custom' ? 'custom' : val === 'roulette' ? 'roulette' : 'auto';
+        openOpt = null;
         customDropdownOpen = false;
         render();
         return;
@@ -1430,6 +1493,7 @@ export function createMatchController(showToast) {
       const packBtn = e.target.closest('[data-m-pack]');
       if (packBtn) {
         pack = packBtn.getAttribute('data-m-pack');
+        openOpt = null;
         render();
         return;
       }
@@ -1576,8 +1640,9 @@ export function createMatchController(showToast) {
   window.addEventListener('kuvio:open-submode', (e) => {
     if (e.detail?.route !== 'match') return;
     const mode = e.detail?.mode;
-    if (mode === 'auto' || mode === 'custom' || mode === 'roulette') {
-      setupMode = mode;
+    if (mode === 'auto' || mode === 'duo' || mode === 'custom' || mode === 'roulette') {
+      setupMode = mode === 'duo' ? 'auto' : mode;
+      openOpt = null;
       phase = 'setup';
       customDropdownOpen = false;
       roulette.cancelSpin();

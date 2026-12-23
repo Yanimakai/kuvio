@@ -1,5 +1,5 @@
 // Kuvio Studio Web - Command Palette (Ctrl+K / Cmd+K)
-import { icon } from './icons.js?v=22';
+import { icon } from './icons.js?v=23';
 
 const ITEMS = [
   { route: 'home', mode: null, icon: 'compass', groupFr: 'Navigation', groupEn: 'Navigation', fr: 'Accueil', en: 'Home', kw: 'home accueil start extension' },
@@ -9,9 +9,9 @@ const ITEMS = [
   { route: 'daily', mode: 'higherlower', icon: 'trending', groupFr: 'Kuvio Daily', groupEn: 'Kuvio Daily', fr: 'Higher or Lower', en: 'Higher or Lower', kw: 'daily higher lower score popularity' },
   { route: 'daily', mode: 'noteguessr', icon: 'star', groupFr: 'Kuvio Daily', groupEn: 'Kuvio Daily', fr: 'NoteGuessr', en: 'NoteGuessr', kw: 'daily noteguessr rating note score' },
   { route: 'daily', mode: 'cover', icon: 'grid', groupFr: 'Kuvio Daily', groupEn: 'Kuvio Daily', fr: 'Cover 12 Tuiles', en: '12-Tile Cover', kw: 'daily cover tiles image poster' },
-  { route: 'match', mode: 'auto', icon: 'heart', groupFr: 'Match Soiree', groupEn: 'Movie Night Match', fr: 'Match Auto (Swipe HD)', en: 'Auto Match (HD Swipe)', kw: 'match swipe auto duo friend' },
-  { route: 'match', mode: 'custom', icon: 'sliders', groupFr: 'Match Soiree', groupEn: 'Movie Night Match', fr: 'Selection Perso', en: 'Custom Deck', kw: 'match custom deck list' },
-  { route: 'match', mode: 'roulette', icon: 'shuffle', groupFr: 'Match Soiree', groupEn: 'Movie Night Match', fr: 'Tirage Solo / Roue', en: 'Solo Pick / Wheel', kw: 'match roulette solo wheel random' },
+  { route: 'match', mode: 'auto', icon: 'heart', groupFr: 'Match à Deux & Tirage', groupEn: 'Duo Match & Solo Pick', fr: 'Match à Deux (Swipe HD)', en: 'Duo Match (HD Swipe)', kw: 'match swipe auto duo friend' },
+  { route: 'match', mode: 'custom', icon: 'list', groupFr: 'Match à Deux & Tirage', groupEn: 'Duo Match & Solo Pick', fr: 'Match à Deux (Mes titres)', en: 'Duo Match (My Picks)', kw: 'match custom deck list picks' },
+  { route: 'match', mode: 'roulette', icon: 'target', groupFr: 'Match à Deux & Tirage', groupEn: 'Duo Match & Solo Pick', fr: 'Tirage Solo', en: 'Solo Pick', kw: 'match roulette solo wheel random' },
   { route: 'affinity', mode: 'duel', icon: 'swords', groupFr: 'Affinite & DNA', groupEn: 'Affinity & DNA', fr: "Duel d'Affinite", en: 'Affinity Duel', kw: 'affinity duel compare friends clash' },
   { route: 'affinity', mode: 'dna', icon: 'dna', groupFr: 'Affinite & DNA', groupEn: 'Affinity & DNA', fr: 'Profil Taste DNA', en: 'Taste DNA Profile', kw: 'affinity dna profile stats studio' },
   { route: 'studio', mode: 'tierlist', icon: 'layers', groupFr: 'Studio', groupEn: 'Studio', fr: 'Tier List HD', en: 'HD Tier List', kw: 'studio tierlist ranking png' },

@@ -1,6 +1,6 @@
 // Kuvio Studio Web - Interactive Live Extension Preview Widget in Hero
-import { t } from './i18n.js?v=22';
-import { icon } from './icons.js?v=22';
+import { t } from './i18n.js?v=23';
+import { icon } from './icons.js?v=23';
 
 function esc(str) {
   return String(str ?? '')

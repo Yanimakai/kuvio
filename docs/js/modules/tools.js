@@ -3,10 +3,10 @@
 // 2) Binge Calculator (live AniList/TVMaze lookup + Skip OP/ED + exact finish date)
 // 3) Where to Continue? Bridge (embedded Anime -> Manga / LN lookup)
 
-import { getLang } from '../i18n.js?v=22';
-import { getHashParams } from '../router.js?v=22';
-import { icon } from '../icons.js?v=22';
-import { createBridgeController } from './bridge.js?v=22';
+import { getLang } from '../i18n.js?v=23';
+import { getHashParams } from '../router.js?v=23';
+import { icon } from '../icons.js?v=23';
+import { createBridgeController } from './bridge.js?v=23';
 
 const CAL_CACHE_KEY = 'kuvio_cal_cache_v1';
 const CAL_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -208,6 +208,8 @@ export function createToolsController(showToast) {
   let calDay = 'ALL';
   let calQuery = '';
   let calSort = 'next'; // 'next' | 'score'
+  let openCalDays = false;
+  let openBingeOpt = null; // null | 'details' | 'pace'
 
   // 2) Binge Calculator state
   let bingeQuery = '';
@@ -301,34 +303,50 @@ export function createToolsController(showToast) {
     }
     const nowSec = Math.floor(Date.now() / 1000);
 
+    const activeDayLabel = calDay === 'ALL'
+      ? `${tt('calAll')} (${calItems.length})`
+      : `${days[Number(calDay)]} (${calItems.filter((x) => x.dayOfWeek === Number(calDay)).length})`;
+
     return `
-      <div class="cal-top-row">
-        <p class="cal-tz-label">${icon('globe', { size: 14 })} <span>${esc(tt('calTz', tz))}</span></p>
+      <div class="opt-bar" style="justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <button type="button" class="opt-pill ${openCalDays ? 'open' : ''} ${calDay !== 'ALL' ? 'is-custom' : ''}" data-cal-toggle-days aria-expanded="${openCalDays}">
+            <span class="opt-pill-label">${getLang() === 'fr' ? 'Jour' : 'Day'}</span>
+            <span class="opt-pill-val">${esc(activeDayLabel)}</span>
+            ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+          </button>
+          <button type="button" class="opt-pill ${calSort === 'score' ? 'is-custom' : ''}" data-cal-sort="${calSort === 'score' ? 'next' : 'score'}">
+            <span class="opt-pill-label">${getLang() === 'fr' ? 'Tri' : 'Sort'}</span>
+            <span class="opt-pill-val">${calSort === 'score' ? tt('calSortScore') : tt('calSortNext')}</span>
+          </button>
+        </div>
         <div class="cal-controls-right">
           <input type="text" id="cal-search-input" class="cal-search-input" value="${esc(calQuery)}" placeholder="${tt('calSearchPh')}" autocomplete="off" />
-          <div class="daily-run-toggle">
-            <button type="button" class="daily-run-btn ${calSort === 'next' ? 'active' : ''}" data-cal-sort="next">${tt('calSortNext')}</button>
-            <button type="button" class="daily-run-btn ${calSort === 'score' ? 'active' : ''}" data-cal-sort="score">${tt('calSortScore')}</button>
-          </div>
         </div>
       </div>
 
-      <div class="cal-days-bar">
-        <button type="button" class="cal-day-btn ${calDay === 'ALL' ? 'active' : ''}" data-cal-day="ALL">
-          <span>${tt('calAll')}</span>
-          <span class="cal-day-count">${calItems.length}</span>
-        </button>
-        ${dayOrder.map((dIdx) => {
-          const count = calItems.filter((x) => x.dayOfWeek === dIdx).length;
-          return `
-            <button type="button" class="cal-day-btn ${String(calDay) === String(dIdx) ? 'active' : ''}" data-cal-day="${dIdx}">
-              ${dIdx === todayIdx ? '<span class="cal-today-dot" aria-hidden="true"></span>' : ''}
-              <span>${days[dIdx]}</span>
-              <span class="cal-day-count">${count}</span>
+      ${openCalDays ? `
+        <div class="opt-panel">
+          <div class="cal-days-bar" style="margin-bottom:0;">
+            <button type="button" class="cal-day-btn ${calDay === 'ALL' ? 'active' : ''}" data-cal-day="ALL">
+              <span>${tt('calAll')}</span>
+              <span class="cal-day-count">${calItems.length}</span>
             </button>
-          `;
-        }).join('')}
-      </div>
+            ${dayOrder.map((dIdx) => {
+              const count = calItems.filter((x) => x.dayOfWeek === dIdx).length;
+              return `
+                <button type="button" class="cal-day-btn ${String(calDay) === String(dIdx) ? 'active' : ''}" data-cal-day="${dIdx}">
+                  ${dIdx === todayIdx ? '<span class="cal-today-dot" aria-hidden="true"></span>' : ''}
+                  <span>${days[dIdx]}</span>
+                  <span class="cal-day-count">${count}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <p class="cal-tz-label" style="margin-bottom:12px;">${icon('globe', { size: 13 })} <span>${esc(tt('calTz', tz))}</span></p>
 
       ${filtered.length ? `
       <div class="cal-grid">
@@ -389,32 +407,50 @@ export function createToolsController(showToast) {
           <button type="submit" class="btn btn-amber-solid btn-sm" ${bingeSearching ? 'disabled' : ''}>${bingeSearching ? '...' : tt('bingeSearchBtn')}</button>
         </form>
 
-        <div style="font-family:var(--font-display);font-size:1.3rem;font-weight:800;color:var(--amber-300);">${esc(bingeTitle)}</div>
+        <div style="font-family:var(--font-display);font-size:1.3rem;font-weight:800;color:var(--amber-300);margin-bottom:12px;">${esc(bingeTitle)}</div>
 
-        <div class="binge-inputs-grid">
-          <div class="binge-field">
-            <label for="binge-total">${tt('bingeTotalEp')}</label>
-            <input type="number" id="binge-total" class="match-input" min="0" max="5000" value="${safeTotal}" />
-          </div>
-          <div class="binge-field">
-            <label for="binge-watched">${tt('bingeWatched')}</label>
-            <input type="number" id="binge-watched" class="match-input" min="0" max="5000" value="${safeWatched}" />
-          </div>
-          <div class="binge-field">
-            <label for="binge-dur">${tt('bingeDur')}</label>
-            <input type="number" id="binge-dur" class="match-input" min="1" max="300" value="${safeDur}" />
-          </div>
+        <div class="opt-bar">
+          <button type="button" class="opt-pill ${openBingeOpt === 'details' ? 'open' : ''}" data-binge-opt="details" aria-expanded="${openBingeOpt === 'details'}">
+            <span class="opt-pill-label">${getLang() === 'fr' ? 'Détails' : 'Details'}</span>
+            <span class="opt-pill-val">${safeTotal} ep · ${safeDur} min</span>
+            ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+          </button>
+          <button type="button" class="opt-pill ${openBingeOpt === 'pace' ? 'open' : ''} ${safePace !== 4 ? 'is-custom' : ''}" data-binge-opt="pace" aria-expanded="${openBingeOpt === 'pace'}">
+            <span class="opt-pill-label">${getLang() === 'fr' ? 'Rythme' : 'Pace'}</span>
+            <span class="opt-pill-val">${safePace} ep/${getLang() === 'fr' ? 'j' : 'd'}</span>
+            ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+          </button>
+          <button type="button" class="opt-pill ${bingeSkipOp ? 'is-custom' : ''}" data-binge-skip>
+            <span class="opt-pill-label">Skip OP/ED</span>
+            <span class="opt-pill-val">${bingeSkipOp ? (getLang() === 'fr' ? 'Activé' : 'On') : (getLang() === 'fr' ? 'Off' : 'Off')}</span>
+          </button>
         </div>
 
-        <div style="margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
-          <div style="flex:1;min-width:220px;">
+        ${openBingeOpt === 'details' ? `
+          <div class="opt-panel">
+            <div class="binge-inputs-grid" style="margin-top:0;">
+              <div class="binge-field">
+                <label for="binge-total">${tt('bingeTotalEp')}</label>
+                <input type="number" id="binge-total" class="match-input" min="0" max="5000" value="${safeTotal}" />
+              </div>
+              <div class="binge-field">
+                <label for="binge-watched">${tt('bingeWatched')}</label>
+                <input type="number" id="binge-watched" class="match-input" min="0" max="5000" value="${safeWatched}" />
+              </div>
+              <div class="binge-field">
+                <label for="binge-dur">${tt('bingeDur')}</label>
+                <input type="number" id="binge-dur" class="match-input" min="1" max="300" value="${safeDur}" />
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${openBingeOpt === 'pace' ? `
+          <div class="opt-panel">
             <div style="font-size:0.88rem;font-weight:700;margin-bottom:8px;">${tt('bingePace', safePace)}</div>
             <input type="range" id="binge-pace" min="1" max="15" step="1" value="${safePace}" style="width:100%;accent-color:#f5b841;" />
           </div>
-          <button type="button" class="btn ${bingeSkipOp ? 'btn-amber' : 'btn-surface'} btn-sm" data-binge-skip>
-            ${bingeSkipOp ? icon('check', { size: 13 }) : ''} ${tt('bingeSkipOp')}
-          </button>
-        </div>
+        ` : ''}
 
         <div class="binge-result-banner">
           <div>
@@ -539,11 +575,21 @@ export function createToolsController(showToast) {
         return;
       }
 
+      if (e.target.closest('[data-cal-toggle-days]')) { openCalDays = !openCalDays; render(); return; }
+
       const calBtn = e.target.closest('[data-cal-day]');
-      if (calBtn) { calDay = calBtn.getAttribute('data-cal-day'); render(); return; }
+      if (calBtn) { calDay = calBtn.getAttribute('data-cal-day'); openCalDays = false; render(); return; }
 
       const sortBtn = e.target.closest('[data-cal-sort]');
       if (sortBtn) { calSort = sortBtn.getAttribute('data-cal-sort') === 'score' ? 'score' : 'next'; render(); return; }
+
+      const bingeOptBtn = e.target.closest('[data-binge-opt]');
+      if (bingeOptBtn) {
+        const key = bingeOptBtn.getAttribute('data-binge-opt');
+        openBingeOpt = openBingeOpt === key ? null : key;
+        render();
+        return;
+      }
 
       if (e.target.closest('[data-binge-skip]')) { bingeSkipOp = !bingeSkipOp; render(); }
     });

@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=22';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=23';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=22';
+} from '../../data/universe-engine.js?v=23';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,13 +21,13 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=22';
-import { getLang } from '../i18n.js?v=22';
-import { icon } from '../icons.js?v=22';
-import { getHashParams } from '../router.js?v=22';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=22';
-import { createBlindTestController } from './blindtest-view.js?v=22';
-import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=22';
+} from '../../data/pool-engine.js?v=23';
+import { getLang } from '../i18n.js?v=23';
+import { icon } from '../icons.js?v=23';
+import { getHashParams } from '../router.js?v=23';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=23';
+import { createBlindTestController } from './blindtest-view.js?v=23';
+import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=23';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 
@@ -523,6 +523,7 @@ export function createDailyController(showToast) {
   let pack = 'anime'; // 'anime' | 'manga' | 'screen' | 'personal' | 'all'
   let runType = 'daily';
   let poolScope = 'deck70';
+  let openPackPanel = false;
   let hlMetric = 'members';
 
   // Personal Multi-Tracker State
@@ -1595,6 +1596,18 @@ export function createDailyController(showToast) {
     `;
   }
 
+  function getActivePackSummary() {
+    if (pack === 'personal') return dt('packPersonal');
+    if (mode === 'blindtest') return `Global (${BLINDTEST_CATALOG.length})`;
+    if (mode === 'universe') {
+      return pack === 'manga'
+        ? `${dt('packManga')} (${UNIVERSES_CATALOG.manga.length})`
+        : `${dt('packAnime')} (${UNIVERSES_CATALOG.anime.length})`;
+    }
+    if (pack === 'all') return dt('packAll');
+    return `${dt(pack === 'manga' ? 'packManga' : pack === 'screen' ? 'packScreen' : 'packAnime')} (${getMasterPool(pack).length})`;
+  }
+
   function renderPackButtons() {
     if (mode === 'blindtest') {
       return `
@@ -1663,19 +1676,30 @@ export function createDailyController(showToast) {
                   <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">${icon('calendar', { size: 13 })} ${dt('runDaily')}</button>
                   <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">${icon('refresh', { size: 13 })} ${dt('runPractice')}</button>
                 </div>
-                ${renderPackButtons()}
+                <button type="button" class="opt-pill ${openPackPanel ? 'open' : ''} ${pack !== 'anime' ? 'is-custom' : ''}" data-daily-toggle-pack aria-expanded="${openPackPanel}">
+                  <span class="opt-pill-label">${getLang() === 'fr' ? 'Catalogue' : 'Pool'}</span>
+                  <span class="opt-pill-val">${esc(getActivePackSummary())}</span>
+                  ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+                </button>
               </div>
               <div class="daily-utility-right">
-                ${showPoolToggle && curPoolStatus ? `
-                  <div class="daily-run-toggle">
-                    <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">${icon('layers', { size: 13 })} ${dt('pool70', curPoolStatus.count)}</button>
-                    <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">${icon('flame', { size: 13 })} ${dt('poolFull', curPoolStatus.count)}</button>
-                  </div>` : ''}
                 ${curPoolStatus?.loading ? `<span class="pool-info-chip">${icon('clock', { size: 13 })} ${dt('poolLoading', curPoolStatus.count)}</span>` : ''}
                 ${isGuessMode ? `<span class="daily-stat-pill">${icon('flame', { size: 14 })} ${dt('streak')} <strong>${activeStreak}</strong></span>` : ''}
                 ${runType === 'practice' && isGuessMode ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>${icon('refresh', { size: 13 })} ${dt('newRound')}</button>` : ''}
               </div>
             </div>
+            ${openPackPanel ? `
+              <div class="opt-panel" style="margin-top:10px;margin-bottom:0;">
+                ${renderPackButtons()}
+                ${showPoolToggle && curPoolStatus ? `
+                  <div style="margin-top:12px;">
+                    <div class="daily-run-toggle">
+                      <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">${icon('layers', { size: 13 })} ${dt('pool70', curPoolStatus.count)}</button>
+                      <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">${icon('flame', { size: 13 })} ${dt('poolFull', curPoolStatus.count)}</button>
+                    </div>
+                  </div>` : ''}
+              </div>
+            ` : ''}
           </div>
 
           ${renderPersonalBar()}
@@ -1839,12 +1863,19 @@ export function createDailyController(showToast) {
         return;
       }
 
+      if (e.target.closest('[data-daily-toggle-pack]')) {
+        openPackPanel = !openPackPanel;
+        render();
+        return;
+      }
+
       const packBtn = e.target.closest('[data-daily-pack]');
       if (packBtn) {
         pack = packBtn.getAttribute('data-daily-pack');
         searchQuery = '';
         customUniverseId = null;
         hlState = null; tlState = null; ngState = null;
+        if (pack !== 'personal') openPackPanel = false;
         render();
         hydrateActiveView();
         return;

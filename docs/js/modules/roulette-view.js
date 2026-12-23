@@ -2,11 +2,11 @@
 // Picks 1 anime/manga from your AniList (PLANNING, CURRENT, PAUSED, COMPLETED or ALL),
 // Kuvio extension, or Kuvio catalog using a horizontal reel with length, genre (AND/OR) & veto.
 
-import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=22';
-import { getMasterPool } from '../../data/pool-engine.js?v=22';
-import { getLang } from '../i18n.js?v=22';
-import { icon } from '../../js/icons.js?v=22';
-import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=22';
+import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=23';
+import { getMasterPool } from '../../data/pool-engine.js?v=23';
+import { getLang } from '../i18n.js?v=23';
+import { icon } from '../../js/icons.js?v=23';
+import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=23';
 
 const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',
@@ -150,6 +150,7 @@ export function createRouletteController(showToast) {
   let customPool = [];
 
   let lenFilter = 'all'; // 'all' | 'movie' | 'short' | 'med' | 'long'
+  let openOpt = null; // null | 'source' | 'format' | 'genres'
   let includedGenres = new Set();
   let excludedGenres = new Set();
   let genreMode = 'or'; // 'or' | 'and'
@@ -431,39 +432,70 @@ export function createRouletteController(showToast) {
     ].filter(([, , c]) => c > 0) : [];
 
     const wCover = winner ? safeUrl(winner.coverUrl) : '';
+    const fr = getLang() === 'fr';
+    const genreCount = includedGenres.size + excludedGenres.size;
+    const lenLabelMap = {
+      all: rt('lenAll'),
+      movie: rt('lenMovie'),
+      short: rt('lenShort'),
+      med: rt('lenMed'),
+      long: rt('lenLong')
+    };
+    const srcSummary = source === 'catalog'
+      ? rt('srcCatalog')
+      : source === 'ext'
+        ? (sourceLabel || 'Kuvio')
+        : (sourceLabel || rt('srcAnilist'));
+    const genreSummary = hasGenres
+      ? (fr ? `${genreCount} actif${genreCount > 1 ? 's' : ''}` : `${genreCount} active`)
+      : (fr ? 'Tous' : 'All');
+    const togglePill = (key, label, val, isCustom = false) => `
+      <button type="button" class="opt-pill ${openOpt === key ? 'open' : ''} ${isCustom ? 'is-custom' : ''}" data-rl-opt="${key}" aria-expanded="${openOpt === key}">
+        <span class="opt-pill-label">${label}</span>
+        <span class="opt-pill-val">${esc(val)}</span>
+        ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+      </button>`;
 
     hostEl.innerHTML = `
       <div class="rl-wrap">
-        <div class="rl-source-row">
-          <button type="button" class="match-chip ${source === 'catalog' ? 'active' : ''}" data-rl-src="catalog">${rt('srcCatalog')}</button>
-          <button type="button" class="match-chip ${source === 'anilist' ? 'active' : ''}" data-rl-src="anilist">${rt('srcAnilist')}</button>
-          <button type="button" class="btn-ext-sync ${source === 'ext' ? 'active' : ''} ${isExtensionConnected() ? 'connected' : ''}" data-rl-ext ${alLoading ? 'disabled' : ''}>
-            <span class="ext-sync-dot" aria-hidden="true"></span>
-            <span>${rt('srcExt')}</span>
-          </button>
+        <div class="opt-bar">
+          ${togglePill('source', 'Source', srcSummary, source !== 'catalog')}
+          ${!isManga ? togglePill('format', 'Format', lenLabelMap[lenFilter] || rt('lenAll'), lenFilter !== 'all') : ''}
+          ${togglePill('genres', 'Genres', genreSummary, hasGenres)}
         </div>
 
-        ${source === 'anilist' ? `
-          <form class="aff-form-row" id="rl-al-form" style="margin-bottom:${statusOptions.length ? '10px' : '16px'};max-width:520px;">
-            <input type="text" id="rl-al-input" class="match-input" style="flex:1;min-width:150px;" value="${esc(alUser)}" placeholder="${rt('alPh')}" autocomplete="off" maxlength="40" />
-            <div class="daily-run-toggle">
-              <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-rl-altype="ANIME">Anime</button>
-              <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-rl-altype="MANGA">Manga</button>
+        ${openOpt === 'source' ? `
+          <div class="opt-panel">
+            <div class="rl-source-row" style="margin-bottom:${source === 'anilist' ? '14px' : '0'};">
+              <button type="button" class="match-chip ${source === 'catalog' ? 'active' : ''}" data-rl-src="catalog">${rt('srcCatalog')}</button>
+              <button type="button" class="match-chip ${source === 'anilist' ? 'active' : ''}" data-rl-src="anilist">${rt('srcAnilist')}</button>
+              <button type="button" class="btn-ext-sync ${source === 'ext' ? 'active' : ''} ${isExtensionConnected() ? 'connected' : ''}" data-rl-ext ${alLoading ? 'disabled' : ''}>
+                <span class="ext-sync-dot" aria-hidden="true"></span>
+                <span>${rt('srcExt')}</span>
+              </button>
             </div>
-            <button type="submit" class="btn btn-amber-solid btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? rt('loading') : rt('alLoad')}</button>
-          </form>
-          ${statusOptions.length ? `
-            <div class="match-chips-row compact" style="margin-bottom:16px;">
-              ${statusOptions.map(([k, lbl, c]) => `
-                <button type="button" class="match-chip compact ${alStatus === k ? 'active' : ''}" data-rl-status="${k}">${lbl} <span class="tabular-nums">(${c})</span></button>
-              `).join('')}
-            </div>
-          ` : ''}
+            ${source === 'anilist' ? `
+              <form class="aff-form-row" id="rl-al-form" style="margin-bottom:${statusOptions.length ? '10px' : '0'};max-width:520px;">
+                <input type="text" id="rl-al-input" class="match-input" style="flex:1;min-width:150px;" value="${esc(alUser)}" placeholder="${rt('alPh')}" autocomplete="off" maxlength="40" />
+                <div class="daily-run-toggle">
+                  <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-rl-altype="ANIME">Anime</button>
+                  <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-rl-altype="MANGA">Manga</button>
+                </div>
+                <button type="submit" class="btn btn-amber-solid btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? rt('loading') : rt('alLoad')}</button>
+              </form>
+              ${statusOptions.length ? `
+                <div class="match-chips-row compact">
+                  ${statusOptions.map(([k, lbl, c]) => `
+                    <button type="button" class="match-chip compact ${alStatus === k ? 'active' : ''}" data-rl-status="${k}">${lbl} <span class="tabular-nums">(${c})</span></button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            ` : ''}
+          </div>
         ` : ''}
 
-        ${!isManga ? `
-          <div class="match-step-group" style="margin-bottom:16px;">
-            <div class="match-step-label"><span>${rt('lenLabel')}</span></div>
+        ${openOpt === 'format' && !isManga ? `
+          <div class="opt-panel">
             <div class="match-chips-row compact">
               ${[
                 ['all', rt('lenAll')],
@@ -476,26 +508,28 @@ export function createRouletteController(showToast) {
           </div>
         ` : ''}
 
-        <div class="match-step-group" style="margin-bottom:18px;">
-          <div class="match-step-label">
-            <span>${rt('genreLabel')}</span>
-            <div class="match-logic-row">
-              <div class="match-logic-toggle">
-                <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-rl-logic="or">${rt('logicOr')}</button>
-                <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-rl-logic="and">${rt('logicAnd')}</button>
+        ${openOpt === 'genres' ? `
+          <div class="opt-panel">
+            <div class="match-step-label" style="margin-bottom:10px;">
+              <span>${rt('genreLabel')}</span>
+              <div class="match-logic-row">
+                <div class="match-logic-toggle">
+                  <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-rl-logic="or">${rt('logicOr')}</button>
+                  <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-rl-logic="and">${rt('logicAnd')}</button>
+                </div>
+                ${hasGenres ? `<button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-rl-genre="RESET">${rt('reset')}</button>` : ''}
               </div>
-              ${hasGenres ? `<button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-rl-genre="RESET">${rt('reset')}</button>` : ''}
+            </div>
+            <div class="match-chips-row compact">
+              ${GENRES.map((g) => {
+                const inc = includedGenres.has(g);
+                const exc = excludedGenres.has(g);
+                const stateIcon = inc ? icon('check', { size: 11 }) : exc ? icon('x', { size: 11 }) : '';
+                return `<button type="button" class="match-chip compact ${inc ? 'included' : exc ? 'excluded' : ''}" data-rl-genre="${g}">${stateIcon}<span>${g}</span></button>`;
+              }).join('')}
             </div>
           </div>
-          <div class="match-chips-row compact">
-            ${GENRES.map((g) => {
-              const inc = includedGenres.has(g);
-              const exc = excludedGenres.has(g);
-              const stateIcon = inc ? icon('check', { size: 11 }) : exc ? icon('x', { size: 11 }) : '';
-              return `<button type="button" class="match-chip compact ${inc ? 'included' : exc ? 'excluded' : ''}" data-rl-genre="${g}">${stateIcon}<span>${g}</span></button>`;
-            }).join('')}
-          </div>
-        </div>
+        ` : ''}
 
         ${spinning && reelItems.length ? `
           <div class="rl-viewport">
@@ -561,11 +595,19 @@ export function createRouletteController(showToast) {
 
   function onClick(e) {
     if (!hostEl) return;
+    const optBtn = e.target.closest('[data-rl-opt]');
+    if (optBtn) {
+      const key = optBtn.getAttribute('data-rl-opt');
+      openOpt = openOpt === key ? null : key;
+      render();
+      return;
+    }
     const srcBtn = e.target.closest('[data-rl-src]');
     if (srcBtn) {
       source = srcBtn.getAttribute('data-rl-src');
       winner = null;
       vetoIds.clear();
+      if (source === 'catalog') openOpt = null;
       render();
       return;
     }
@@ -575,7 +617,7 @@ export function createRouletteController(showToast) {
     const stBtn = e.target.closest('[data-rl-status]');
     if (stBtn) { alStatus = stBtn.getAttribute('data-rl-status'); winner = null; vetoIds.clear(); render(); return; }
     const lenBtn = e.target.closest('[data-rl-len]');
-    if (lenBtn) { lenFilter = lenBtn.getAttribute('data-rl-len'); winner = null; render(); return; }
+    if (lenBtn) { lenFilter = lenBtn.getAttribute('data-rl-len'); winner = null; openOpt = null; render(); return; }
     const logicBtn = e.target.closest('[data-rl-logic]');
     if (logicBtn) { genreMode = logicBtn.getAttribute('data-rl-logic') === 'and' ? 'and' : 'or'; winner = null; render(); return; }
     const gBtn = e.target.closest('[data-rl-genre]');

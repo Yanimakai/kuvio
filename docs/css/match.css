@@ -901,7 +901,9 @@
 .match-custom-search-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   padding: 8px 10px 8px 14px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -914,13 +916,20 @@
 }
 
 .match-custom-search-input {
-  flex: 1;
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 100%;
   background: transparent;
   border: 0;
   outline: none;
   color: var(--text-primary);
   font-size: 0.94rem;
   padding: 4px 0;
+}
+
+.match-custom-search-bar button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .match-custom-dropdown {

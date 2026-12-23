@@ -7,9 +7,9 @@ import {
   getBlindTestPool,
   isSameAnimeAnswer,
   resolveTrackPreview
-} from '../../data/blindtest-engine.js?v=22';
-import { getLang } from '../i18n.js?v=22';
-import { icon } from '../icons.js?v=22';
+} from '../../data/blindtest-engine.js?v=23';
+import { getLang } from '../i18n.js?v=23';
+import { icon } from '../icons.js?v=23';
 
 const SNIPPET_STEPS = [5, 10, 18, 30];
 const BT_SAVE_PREFIX = 'kuvio_bt_daily_v1_';

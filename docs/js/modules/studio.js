@@ -3,12 +3,12 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8, 16 or 32 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=22';
-import { getMasterPool } from '../../data/pool-engine.js?v=22';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=22';
-import { getLang } from '../i18n.js?v=22';
-import { icon } from '../icons.js?v=22';
-import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=22';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=23';
+import { getMasterPool } from '../../data/pool-engine.js?v=23';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=23';
+import { getLang } from '../i18n.js?v=23';
+import { icon } from '../icons.js?v=23';
+import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=23';
 
 function safeUrl(raw) {
   if (!raw || typeof raw !== 'string') return '';
@@ -575,6 +575,7 @@ export function createStudioController(showToast) {
   let tiers = Object.fromEntries(tierConfigs.map((t) => [t.id, []]));
   let dock = [];
   let showRulesBar = false;
+  let openTierOpt = null; // null | 'top' | 'import'
   let selectedItemId = null;
   let draggingItemId = null;
 
@@ -586,6 +587,7 @@ export function createStudioController(showToast) {
   let activeGridSlot = 0;
 
   // 3) Tournament state
+  let tOpenOpt = null; // null | 'theme' | 'size' | 'source' | 'genres'
   let tSize = 16; // 8 | 16 | 32
   let tSource = 'anime'; // 'anime' | 'manga' | 'screen' | 'anilist' | 'custom'
   let tThemeId = 'best';
@@ -1020,44 +1022,65 @@ export function createStudioController(showToast) {
         <button type="button" class="btn btn-amber-solid btn-sm studio-export-btn" data-st-tier-export>${icon('download', { size: 14 })} ${st('exportPng')}</button>
       </div>
 
-      <!-- Row 2: Presets / AniList Import / Tiers & Rules / Pool / Clear -->
-      <div class="studio-toolbar studio-toolbar-secondary">
-        <div class="studio-tool-group">
-          <select id="studio-top-type" class="studio-select">
-            <option value="ANIME" ${topType === 'ANIME' ? 'selected' : ''}>${st('topAnime')}</option>
-            <option value="MANGA" ${topType === 'MANGA' ? 'selected' : ''}>${st('topManga')}</option>
-          </select>
-          <select id="studio-top-sort" class="studio-select">
-            <option value="POPULARITY_DESC" ${topSort === 'POPULARITY_DESC' ? 'selected' : ''}>${st('sortPop')}</option>
-            <option value="SCORE_DESC" ${topSort === 'SCORE_DESC' ? 'selected' : ''}>${st('sortScore')}</option>
-          </select>
-          <input type="number" id="studio-top-count" class="studio-num-input" min="4" max="100" value="${topCount}" title="4 - 100" />
-          <button type="button" class="btn btn-surface btn-sm" data-st-load-top ${topLoading ? 'disabled' : ''}>${topLoading ? st('loadingTop') : st('loadTopBtn')}</button>
-        </div>
-
-        <form class="studio-tool-group" id="studio-al-form">
-          <input type="text" id="studio-al-input" class="studio-input studio-al-input" value="${esc(alUser)}" placeholder="${st('alPh')}" />
-          <div class="daily-run-toggle">
-            <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-st-altype="ANIME">Anime</button>
-            <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-st-altype="MANGA">Manga</button>
-          </div>
-          <div class="daily-run-toggle">
-            <button type="button" class="daily-run-btn ${alImportMode === 'auto' ? 'active' : ''}" data-st-almode="auto">${st('alModeAuto')}</button>
-            <button type="button" class="daily-run-btn ${alImportMode === 'dock' ? 'active' : ''}" data-st-almode="dock">${st('alModeDock')}</button>
-          </div>
-          <button type="submit" class="btn btn-surface btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? st('alLoading') : st('alImportBtn')}</button>
-          <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-st-ext-import ${alLoading ? 'disabled' : ''} title="Kuvio Extension">
-            <span class="ext-sync-dot" aria-hidden="true"></span>
-            <span>Kuvio</span>
-          </button>
-        </form>
-
-        <div class="studio-tool-group studio-tool-right">
-          <button type="button" class="btn ${showRulesBar ? 'btn-amber' : 'btn-surface'} btn-sm" data-st-toggle-rules>${icon('sliders', { size: 14 })} ${st('rulesBtn')}</button>
+      <!-- Row 2: Progressive Disclosure Option Pills -->
+      <div class="opt-bar">
+        <button type="button" class="opt-pill ${openTierOpt === 'top' ? 'open' : ''}" data-st-topt="top" aria-expanded="${openTierOpt === 'top'}">
+          <span class="opt-pill-label">${getLang() === 'fr' ? 'Charger un Top' : 'Load Top'}</span>
+          <span class="opt-pill-val">${topType === 'ANIME' ? st('topAnime') : st('topManga')} (${topCount})</span>
+          ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+        </button>
+        <button type="button" class="opt-pill ${openTierOpt === 'import' ? 'open' : ''}" data-st-topt="import" aria-expanded="${openTierOpt === 'import'}">
+          <span class="opt-pill-label">${getLang() === 'fr' ? 'Importer' : 'Import'}</span>
+          <span class="opt-pill-val">${alUser ? `@${esc(alUser)}` : 'AniList / Kuvio'}</span>
+          ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+        </button>
+        <button type="button" class="opt-pill ${showRulesBar ? 'open is-custom' : ''}" data-st-toggle-rules aria-expanded="${showRulesBar}">
+          ${icon('sliders', { size: 13 })}
+          <span class="opt-pill-val">${st('rulesBtn')}</span>
+        </button>
+        <div class="opt-pill-right">
           ${hasAnyRanked ? `<button type="button" class="btn btn-ghost btn-sm" data-st-send-dock>${st('sendAllDock')}</button>` : ''}
           ${totalCount > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-st-tier-clear>${st('clearBtn')}</button>` : ''}
         </div>
       </div>
+
+      ${openTierOpt === 'top' ? `
+        <div class="opt-panel">
+          <div class="studio-tool-group" style="flex-wrap:wrap;">
+            <select id="studio-top-type" class="studio-select">
+              <option value="ANIME" ${topType === 'ANIME' ? 'selected' : ''}>${st('topAnime')}</option>
+              <option value="MANGA" ${topType === 'MANGA' ? 'selected' : ''}>${st('topManga')}</option>
+            </select>
+            <select id="studio-top-sort" class="studio-select">
+              <option value="POPULARITY_DESC" ${topSort === 'POPULARITY_DESC' ? 'selected' : ''}>${st('sortPop')}</option>
+              <option value="SCORE_DESC" ${topSort === 'SCORE_DESC' ? 'selected' : ''}>${st('sortScore')}</option>
+            </select>
+            <input type="number" id="studio-top-count" class="studio-num-input" min="4" max="100" value="${topCount}" title="4 - 100" />
+            <button type="button" class="btn btn-amber-solid btn-sm" data-st-load-top ${topLoading ? 'disabled' : ''}>${topLoading ? st('loadingTop') : st('loadTopBtn')}</button>
+          </div>
+        </div>
+      ` : ''}
+
+      ${openTierOpt === 'import' ? `
+        <div class="opt-panel">
+          <form class="studio-tool-group" id="studio-al-form" style="flex-wrap:wrap;">
+            <input type="text" id="studio-al-input" class="studio-input studio-al-input" value="${esc(alUser)}" placeholder="${st('alPh')}" />
+            <div class="daily-run-toggle">
+              <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-st-altype="ANIME">Anime</button>
+              <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-st-altype="MANGA">Manga</button>
+            </div>
+            <div class="daily-run-toggle">
+              <button type="button" class="daily-run-btn ${alImportMode === 'auto' ? 'active' : ''}" data-st-almode="auto">${st('alModeAuto')}</button>
+              <button type="button" class="daily-run-btn ${alImportMode === 'dock' ? 'active' : ''}" data-st-almode="dock">${st('alModeDock')}</button>
+            </div>
+            <button type="submit" class="btn btn-amber-solid btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? st('alLoading') : st('alImportBtn')}</button>
+            <button type="button" class="btn-ext-sync ${isExtensionConnected() ? 'connected' : ''}" data-st-ext-import ${alLoading ? 'disabled' : ''} title="Kuvio Extension">
+              <span class="ext-sync-dot" aria-hidden="true"></span>
+              <span>Kuvio</span>
+            </button>
+          </form>
+        </div>
+      ` : ''}
 
       ${showRulesBar ? `
         <div class="studio-rules-bar">
@@ -1186,55 +1209,81 @@ export function createStudioController(showToast) {
     const lang = getLang();
     if (!tBracket) {
       const pickedSet = new Set(tCustomPicks.map((x) => x.id));
+      const activeThemeObj = TOURNEY_THEMES.find((th) => th.id === tThemeId) || TOURNEY_THEMES[0];
+      const themeSummary = tCustomTheme.trim() || (activeThemeObj[lang] || activeThemeObj.en);
+      const sizeSummary = tSize === 8 ? st('tSize8') : tSize === 32 ? st('tSize32') : st('tSize16');
+      const srcLabelMap = {
+        anime: st('tSrcAnime'),
+        manga: st('tSrcManga'),
+        screen: st('tSrcScreen'),
+        anilist: st('tSrcAnilist'),
+        custom: st('tSrcCustom')
+      };
+      const genreCount = tIncludedGenres.size + tExcludedGenres.size;
+      const genreSummary = genreCount ? (lang === 'fr' ? `${genreCount} actif${genreCount > 1 ? 's' : ''}` : `${genreCount} active`) : (lang === 'fr' ? 'Tous' : 'All');
+      const tPill = (key, label, val, isCustom = false) => `
+        <button type="button" class="opt-pill ${tOpenOpt === key ? 'open' : ''} ${isCustom ? 'is-custom' : ''}" data-t-opt="${key}" aria-expanded="${tOpenOpt === key}">
+          <span class="opt-pill-label">${label}</span>
+          <span class="opt-pill-val">${esc(val)}</span>
+          ${icon('chevronDown', { size: 13, cls: 'opt-pill-chev' })}
+        </button>`;
+
       return `
         <div class="match-setup-shell">
-          <h2 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;margin-bottom:20px;">${st('tSetupTitle')}</h2>
+          <h2 style="font-family:var(--font-display);font-size:1.45rem;font-weight:800;margin-bottom:16px;">${st('tSetupTitle')}</h2>
 
-          <!-- 1. Theme Picker -->
-          <div class="match-step-group">
-            <div class="match-step-label"><span>${st('tThemeLabel')}</span></div>
-            <div class="match-chips-row" style="margin-bottom:10px;">
-              ${TOURNEY_THEMES.map((th) => `
-                <button type="button" class="match-chip ${!tCustomTheme.trim() && tThemeId === th.id ? 'active' : ''}" data-t-theme="${th.id}">
-                  ${icon(th.iconName, { size: 14 })} ${th[lang] || th.en}
-                </button>
-              `).join('')}
-            </div>
-            <input type="text" id="t-theme-custom" class="match-input" maxlength="48" value="${esc(tCustomTheme)}" placeholder="${st('tThemeCustomPh')}" />
+          <div class="opt-bar">
+            ${tPill('theme', lang === 'fr' ? 'Thème' : 'Theme', themeSummary, Boolean(tCustomTheme.trim()) || tThemeId !== 'best')}
+            ${tPill('size', 'Format', sizeSummary, tSize !== 16)}
+            ${tPill('source', 'Source', srcLabelMap[tSource] || st('tSrcAnime'), tSource !== 'anime')}
+            ${tSource !== 'custom' ? tPill('genres', 'Genres', genreSummary, genreCount > 0) : ''}
           </div>
 
-          <!-- 2. Bracket Size -->
-          <div class="match-step-group">
-            <div class="match-step-label"><span>${st('tSizeLabel')}</span></div>
-            <div class="match-size-pills" style="grid-template-columns:repeat(3, 1fr);display:grid;">
-              <button type="button" class="match-size-btn ${tSize === 8 ? 'active' : ''}" data-t-size="8">${st('tSize8')}</button>
-              <button type="button" class="match-size-btn ${tSize === 16 ? 'active' : ''}" data-t-size="16">${st('tSize16')}</button>
-              <button type="button" class="match-size-btn ${tSize === 32 ? 'active' : ''}" data-t-size="32">${st('tSize32')}</button>
+          ${tOpenOpt === 'theme' ? `
+            <div class="opt-panel">
+              <div class="match-chips-row" style="margin-bottom:10px;">
+                ${TOURNEY_THEMES.map((th) => `
+                  <button type="button" class="match-chip ${!tCustomTheme.trim() && tThemeId === th.id ? 'active' : ''}" data-t-theme="${th.id}">
+                    ${icon(th.iconName, { size: 14 })} ${th[lang] || th.en}
+                  </button>
+                `).join('')}
+              </div>
+              <input type="text" id="t-theme-custom" class="match-input" maxlength="48" value="${esc(tCustomTheme)}" placeholder="${st('tThemeCustomPh')}" />
             </div>
-          </div>
+          ` : ''}
 
-          <!-- 3. Participants Source -->
-          <div class="match-step-group">
-            <div class="match-step-label"><span>${st('tSrcLabel')}</span></div>
-            <div class="match-chips-row">
-              <button type="button" class="match-chip ${tSource === 'anime' ? 'active' : ''}" data-t-src="anime">${icon('compass', { size: 14 })} ${st('tSrcAnime')}</button>
-              <button type="button" class="match-chip ${tSource === 'manga' ? 'active' : ''}" data-t-src="manga">${icon('book', { size: 14 })} ${st('tSrcManga')}</button>
-              <button type="button" class="match-chip ${tSource === 'screen' ? 'active' : ''}" data-t-src="screen">${icon('film', { size: 14 })} ${st('tSrcScreen')}</button>
-              <button type="button" class="match-chip ${tSource === 'anilist' ? 'active' : ''}" data-t-src="anilist">${icon('target', { size: 14 })} ${st('tSrcAnilist')}</button>
-              <button type="button" class="match-chip ${tSource === 'custom' ? 'active' : ''}" data-t-src="custom">${icon('sparkle', { size: 14 })} ${st('tSrcCustom')}</button>
+          ${tOpenOpt === 'size' ? `
+            <div class="opt-panel">
+              <div class="match-size-pills" style="grid-template-columns:repeat(3, 1fr);display:grid;">
+                <button type="button" class="match-size-btn ${tSize === 8 ? 'active' : ''}" data-t-size="8">${st('tSize8')}</button>
+                <button type="button" class="match-size-btn ${tSize === 16 ? 'active' : ''}" data-t-size="16">${st('tSize16')}</button>
+                <button type="button" class="match-size-btn ${tSize === 32 ? 'active' : ''}" data-t-size="32">${st('tSize32')}</button>
+              </div>
             </div>
-          </div>
+          ` : ''}
 
-          ${tSource !== 'custom' ? `
-            <div class="match-step-group">
-              <div class="match-step-label">
+          ${tOpenOpt === 'source' ? `
+            <div class="opt-panel">
+              <div class="match-chips-row">
+                <button type="button" class="match-chip ${tSource === 'anime' ? 'active' : ''}" data-t-src="anime">${icon('compass', { size: 14 })} ${st('tSrcAnime')}</button>
+                <button type="button" class="match-chip ${tSource === 'manga' ? 'active' : ''}" data-t-src="manga">${icon('book', { size: 14 })} ${st('tSrcManga')}</button>
+                <button type="button" class="match-chip ${tSource === 'screen' ? 'active' : ''}" data-t-src="screen">${icon('film', { size: 14 })} ${st('tSrcScreen')}</button>
+                <button type="button" class="match-chip ${tSource === 'anilist' ? 'active' : ''}" data-t-src="anilist">${icon('target', { size: 14 })} ${st('tSrcAnilist')}</button>
+                <button type="button" class="match-chip ${tSource === 'custom' ? 'active' : ''}" data-t-src="custom">${icon('sparkle', { size: 14 })} ${st('tSrcCustom')}</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${tOpenOpt === 'genres' && tSource !== 'custom' ? `
+            <div class="opt-panel">
+              <div class="match-step-label" style="margin-bottom:10px;">
                 <span>${st('tGenreLabel')}</span>
                 <div class="match-logic-row">
                   <div class="match-logic-toggle">
                     <button type="button" class="match-logic-btn ${tGenreMode === 'or' ? 'active' : ''}" data-t-logic="or">${st('tLogicOr')}</button>
                     <button type="button" class="match-logic-btn ${tGenreMode === 'and' ? 'active' : ''}" data-t-logic="and">${st('tLogicAnd')}</button>
                   </div>
-                  ${(tIncludedGenres.size || tExcludedGenres.size) ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-t-genre="RESET">${st('tGenreReset')}</button>` : ''}
+                  ${genreCount ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-t-genre="RESET">${st('tGenreReset')}</button>` : ''}
                 </div>
               </div>
               <div class="match-chips-row">
@@ -1533,7 +1582,21 @@ export function createStudioController(showToast) {
       if (e.target.closest('[data-st-load-top]')) { loadTopStarter(); return; }
       if (e.target.closest('[data-st-ext-import]')) { importExtensionIntoActiveTool(); return; }
 
-      if (e.target.closest('[data-st-toggle-rules]')) { showRulesBar = !showRulesBar; render(); return; }
+      const tierOptBtn = e.target.closest('[data-st-topt]');
+      if (tierOptBtn) {
+        const key = tierOptBtn.getAttribute('data-st-topt');
+        openTierOpt = openTierOpt === key ? null : key;
+        if (openTierOpt) showRulesBar = false;
+        render();
+        return;
+      }
+
+      if (e.target.closest('[data-st-toggle-rules]')) {
+        showRulesBar = !showRulesBar;
+        if (showRulesBar) openTierOpt = null;
+        render();
+        return;
+      }
 
       if (e.target.closest('[data-st-add-tier]')) { addCustomTier(); return; }
 
@@ -1617,19 +1680,28 @@ export function createStudioController(showToast) {
       }
 
       // Tournament actions
+      const tOptBtn = e.target.closest('[data-t-opt]');
+      if (tOptBtn) {
+        const key = tOptBtn.getAttribute('data-t-opt');
+        tOpenOpt = tOpenOpt === key ? null : key;
+        render();
+        return;
+      }
+
       const thBtn = e.target.closest('[data-t-theme]');
-      if (thBtn) { tThemeId = thBtn.getAttribute('data-t-theme'); tCustomTheme = ''; render(); return; }
+      if (thBtn) { tThemeId = thBtn.getAttribute('data-t-theme'); tCustomTheme = ''; tOpenOpt = null; render(); return; }
 
       const tSizeBtn = e.target.closest('[data-t-size]');
       if (tSizeBtn) {
         tSize = Number(tSizeBtn.getAttribute('data-t-size')) || 16;
         if (tCustomPicks.length > tSize) tCustomPicks = tCustomPicks.slice(0, tSize);
+        tOpenOpt = null;
         render();
         return;
       }
 
       const tSrcBtn = e.target.closest('[data-t-src]');
-      if (tSrcBtn) { tSource = tSrcBtn.getAttribute('data-t-src'); tErr = ''; searchOpen = false; render(); return; }
+      if (tSrcBtn) { tSource = tSrcBtn.getAttribute('data-t-src'); tErr = ''; searchOpen = false; tOpenOpt = null; render(); return; }
 
       const tLogicBtn = e.target.closest('[data-t-logic]');
       if (tLogicBtn) { tGenreMode = tLogicBtn.getAttribute('data-t-logic') === 'and' ? 'and' : 'or'; render(); return; }
