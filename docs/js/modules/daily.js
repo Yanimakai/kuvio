@@ -1,14 +1,14 @@
-// Kuvio Daily — Phase 2 Master Engine v6 (5 Zero-Filler Studio Mini-Games)
+// Kuvio Daily: Phase 2 Master Engine v6 (6 Zero-Filler Studio Mini-Games)
 // 1) Perso du Jour (50+ Anime/Manga Universes + My List)   2) Timeline (3 Lives)
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=21';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=22';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=21';
+} from '../../data/universe-engine.js?v=22';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,12 +21,13 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
-import { getHashParams } from '../router.js?v=21';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=21';
-import { createBlindTestController } from './blindtest-view.js?v=21';
-import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=21';
+} from '../../data/pool-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { icon } from '../icons.js?v=22';
+import { getHashParams } from '../router.js?v=22';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=22';
+import { createBlindTestController } from './blindtest-view.js?v=22';
+import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=22';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 
@@ -67,7 +68,7 @@ const DTEXT = {
   fr: {
     kicker: 'Kuvio Daily · 6 Mini-Jeux',
     title: 'Kuvio Daily',
-    sub: 'Un univers Personnage du Jour chaque matin, Blind Test OP/OST audio, Timeline chronologique, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD. Compatible avec ta propre liste AniList, MAL, Trakt, IMDb ou Kuvio !',
+    sub: 'Six mini-jeux quotidiens animé, manga et cinéma. Joue avec le catalogue ou ta propre liste.',
     modeUniverse: 'Perso du Jour',
     modeBlind: 'Blind Test',
     modeTimeline: 'Timeline',
@@ -123,11 +124,11 @@ const DTEXT = {
     tilesClear: 'Affiche révélée !',
     uniToday: 'Univers du jour',
     uniPick: 'Univers :',
-    uniDailyLocked: '🔒 Univers fixé du jour',
-    uniDailyReroll: '🎲 Reroll (+1 essai)',
-    uniRerollBadge: (n) => `🎲 ${n} reroll${n > 1 ? 's' : ''} (+${n})`,
+    uniDailyLocked: 'Univers fixé du jour',
+    uniDailyReroll: 'Reroll (+1 essai)',
+    uniRerollBadge: (n) => `${n} reroll${n > 1 ? 's' : ''} (+${n})`,
     inTriesWithReroll: (tot, r) => `En ${tot} essais (dont ${r} reroll${r > 1 ? 's' : ''})`,
-    uniGoEndless: '♾️ Choisir un autre univers',
+    uniGoEndless: 'Choisir un autre univers',
     uniLoading: 'Chargement des 25 personnages depuis AniList...',
     uniErr: 'Impossible de charger les personnages de cet univers pour le moment.',
     uniPersonalEmpty: 'Importe d\'abord une liste AniList ou MAL XML dans « Ma Liste » pour tirer un univers de ta propre bibliothèque !',
@@ -157,7 +158,7 @@ const DTEXT = {
     hlDailyOverTitle: 'Défi du jour terminé (1 essai)',
     hlOverDesc: (s, b) => `Tu as enchaîné ${s} bonne${s > 1 ? 's' : ''} réponse${s > 1 ? 's' : ''} (Record : ${b}).`,
     hlReplay: 'Rejouer',
-    hlPlayEndless: '♾️ Continuer en Infini',
+    hlPlayEndless: 'Continuer en Infini',
     hlShare: 'Copier mon score',
     nextDailyIn: 'Prochain défi dans',
     srcAnilistPh: 'Pseudo AniList (ex. Alex, Nao...)',
@@ -182,7 +183,7 @@ const DTEXT = {
   en: {
     kicker: 'Kuvio Daily · 6 Mini-Games',
     title: 'Kuvio Daily',
-    sub: 'A fresh Character-of-the-Day universe every morning, OP/OST Audio Blind Test, chronological Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal. Works with your own AniList, MAL, Trakt, IMDb or Kuvio library!',
+    sub: 'Six daily mini-games across anime, manga and screen. Play the catalog or your own list.',
     modeUniverse: 'Daily Character',
     modeBlind: 'Blind Test',
     modeTimeline: 'Timeline',
@@ -238,11 +239,11 @@ const DTEXT = {
     tilesClear: 'Cover revealed!',
     uniToday: 'Today\'s Universe',
     uniPick: 'Universe:',
-    uniDailyLocked: '🔒 Daily universe locked',
-    uniDailyReroll: '🎲 Reroll (+1 try)',
-    uniRerollBadge: (n) => `🎲 ${n} reroll${n > 1 ? 's' : ''} (+${n})`,
+    uniDailyLocked: 'Daily universe locked',
+    uniDailyReroll: 'Reroll (+1 try)',
+    uniRerollBadge: (n) => `${n} reroll${n > 1 ? 's' : ''} (+${n})`,
     inTriesWithReroll: (tot, r) => `In ${tot} guesses (incl. ${r} reroll${r > 1 ? 's' : ''})`,
-    uniGoEndless: '♾️ Pick another universe',
+    uniGoEndless: 'Pick another universe',
     uniLoading: 'Loading top 25 characters from AniList...',
     uniErr: 'Could not load characters for this universe right now.',
     uniPersonalEmpty: 'Import an AniList or MAL XML list in "My List" first to pick a universe from your own library!',
@@ -272,7 +273,7 @@ const DTEXT = {
     hlDailyOverTitle: 'Daily Run Complete (1 Try)',
     hlOverDesc: (s, b) => `You scored ${s} in a row (Personal Best: ${b}).`,
     hlReplay: 'Play Again',
-    hlPlayEndless: '♾️ Play Endless',
+    hlPlayEndless: 'Play Endless',
     hlShare: 'Copy Score',
     nextDailyIn: 'Next puzzle in',
     srcAnilistPh: 'AniList username (e.g. Alex, Nao...)',
@@ -302,14 +303,45 @@ function dt(key, ...args) {
   return typeof val === 'function' ? val(...args) : val;
 }
 
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeColor(raw, fallback = '#1e293b') {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+}
+
+function formatLocalDateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function getUtcDateInfo() {
   const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(now.getUTCDate()).padStart(2, '0');
-  const key = `${y}-${m}-${d}`;
-  const todayUtc = Date.UTC(y, now.getUTCMonth(), now.getUTCDate());
-  const dayNum = Math.max(1, Math.floor((todayUtc - DAILY_EPOCH) / 86400000) + 1);
+  const y = now.getFullYear();
+  const mo = now.getMonth();
+  const day = now.getDate();
+  const key = formatLocalDateKey(now);
+  const todayLocal = Date.UTC(y, mo, day);
+  const dayNum = Math.max(1, Math.floor((todayLocal - DAILY_EPOCH) / 86400000) + 1);
   return { key, dayNum };
 }
 
@@ -335,8 +367,8 @@ function mulberry32(seed) {
 
 function getCountdownToMidnightUtc() {
   const now = new Date();
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  const diff = Math.max(0, Math.floor((next - now.getTime()) / 1000));
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const diff = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
   return `${String(Math.floor(diff / 3600)).padStart(2, '0')}:${String(Math.floor((diff % 3600) / 60)).padStart(2, '0')}:${String(diff % 60).padStart(2, '0')}`;
 }
 
@@ -354,8 +386,9 @@ function recordDailyWin(modeKey, packId) {
   const k = `${modeKey}_${packId}`;
   const entry = streaks[k] || { count: 0, lastDate: '' };
   if (entry.lastDate === key) return entry.count;
-  const yest = new Date(Date.now() - 86400000);
-  const yKey = `${yest.getUTCFullYear()}-${String(yest.getUTCMonth() + 1).padStart(2, '0')}-${String(yest.getUTCDate()).padStart(2, '0')}`;
+  const yest = new Date();
+  yest.setDate(yest.getDate() - 1);
+  const yKey = formatLocalDateKey(yest);
   entry.count = entry.lastDate === yKey ? entry.count + 1 : 1;
   entry.lastDate = key;
   streaks[k] = entry;
@@ -439,15 +472,17 @@ function formatRedactedHtml(text) {
 }
 
 function renderWorkThumb(item, cls) {
-  const url = getCachedCover(item);
-  if (url) return `<div class="${cls}" style="background:${item.color || '#1e293b'}"><img src="${url}" alt="" loading="lazy" /></div>`;
-  return `<div class="${cls}" style="background:${item.color || '#1e293b'}">${(item.title || '?').slice(0, 2).toUpperCase()}</div>`;
+  const url = safeHttpUrl(getCachedCover(item));
+  const bg = safeColor(item.color);
+  if (url) return `<div class="${cls}" style="background:${bg}"><img src="${esc(url)}" alt="" loading="lazy" /></div>`;
+  return `<div class="${cls}" style="background:${bg}">${esc((item.title || '?').slice(0, 2).toUpperCase())}</div>`;
 }
 
 function renderCharThumb(ch, cls) {
-  const url = ch.imageUrl || '';
-  if (url) return `<div class="${cls}" style="background:${ch.color || '#1e293b'}"><img src="${url}" alt="" loading="lazy" /></div>`;
-  return `<div class="${cls}" style="background:${ch.color || '#1e293b'}">${(ch.name || '?').slice(0, 2).toUpperCase()}</div>`;
+  const url = safeHttpUrl(ch.imageUrl || '');
+  const bg = safeColor(ch.color);
+  if (url) return `<div class="${cls}" style="background:${bg}"><img src="${esc(url)}" alt="" loading="lazy" /></div>`;
+  return `<div class="${cls}" style="background:${bg}">${esc((ch.name || '?').slice(0, 2).toUpperCase())}</div>`;
 }
 
 function getRevealedTileIndices(targetId, wrongCount, finished) {
@@ -1009,10 +1044,10 @@ export function createDailyController(showToast) {
         return [ev.role.state, ev.gender.state, ev.age.state, ev.hair.state, ev.height.state, ev.rank.state].map(sq).join('');
       });
       const tryStr = rrCount > 0 ? `${totalTries} tries (${rrCount} reroll)` : `${totalTries} tries`;
-      return `Kuvio Daily Character #${dayNum} (${activeUniverseData?.title || ''})\n${sess.won ? tryStr : '🏳️'}\n${rows.join('\n')}\n${url}`;
+      return `Kuvio Daily Character #${dayNum} (${activeUniverseData?.title || ''})\n${sess.won ? tryStr : 'X'}\n${rows.join('\n')}\n${url}`;
     }
     const bar = sess.guesses.slice().reverse().map((g) => (g.id === sess.target.id ? '🟩' : '🟥')).join('');
-    return `Kuvio Tile Cover #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} tries ${bar}` : '🏳️'}\n${url}`;
+    return `Kuvio Tile Cover #${dayNum} (${packName})\n${sess.won ? `${sess.guesses.length} tries ${bar}` : 'X'}\n${url}`;
   }
 
   function copyShare(text) {
@@ -1027,7 +1062,7 @@ export function createDailyController(showToast) {
       return `
         <div class="tracker-bar">
           <div class="tracker-row">
-            <span class="badge badge-green">✓ ${dt('srcLoaded', personalMeta.source, personalMeta.label, personalMeta.count)}</span>
+            <span class="badge badge-green">${icon('check', { size: 12 })} ${esc(dt('srcLoaded', personalMeta.source, personalMeta.label, personalMeta.count))}</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-surface btn-sm" data-tracker-edit>${dt('srcChange')}</button>
               <button type="button" class="btn btn-ghost btn-sm" data-tracker-clear>${dt('srcClear')}</button>
@@ -1063,7 +1098,7 @@ export function createDailyController(showToast) {
                 </label>
               </div>`
             : `<form class="anilist-form" id="tracker-user-form">
-                <input type="text" id="tracker-username-input" class="anilist-input" value="${trackerInput.replace(/"/g, '&quot;')}" placeholder="${trackerSource === 'trakt' ? dt('srcTraktPh') : dt('srcAnilistPh')}" autocomplete="off" />
+                <input type="text" id="tracker-username-input" class="anilist-input" value="${esc(trackerInput)}" placeholder="${trackerSource === 'trakt' ? dt('srcTraktPh') : dt('srcAnilistPh')}" autocomplete="off" />
                 <div class="daily-run-toggle">
                   ${
                     trackerSource === 'trakt'
@@ -1076,27 +1111,28 @@ export function createDailyController(showToast) {
                 <button type="submit" class="btn btn-amber-solid btn-sm" ${trackerLoading ? 'disabled' : ''}>${trackerLoading ? dt('srcLoading') : dt('srcLoad')}</button>
               </form>`
         }
-        ${trackerError ? `<div class="anilist-error">${trackerError}</div>` : ''}
+        ${trackerError ? `<div class="anilist-error">${esc(trackerError)}</div>` : ''}
       </div>
     `;
   }
 
   function renderSearchBox(opts, isChar) {
+    const isOpen = searchQuery.trim().length > 0 && opts.length > 0;
     return `
       <div class="daily-search-wrap">
         <div class="daily-search-box">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="${isChar ? dt('searchCharPh') : dt('searchPh')}" />
-          <button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>🏳️ ${dt('giveUp')}</button>
+          <span style="display:inline-flex;color:var(--text-muted);">${icon('search', { size: 17 })}</span>
+          <input type="text" id="daily-search-input" class="daily-search-input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="${isOpen}" aria-controls="daily-dropdown" value="${esc(searchQuery)}" placeholder="${isChar ? dt('searchCharPh') : dt('searchPh')}" />
+          <button type="button" class="btn btn-ghost btn-sm" data-daily-giveup>${icon('flag', { size: 13 })} ${dt('giveUp')}</button>
         </div>
-        <div class="daily-dropdown ${searchQuery.trim().length > 0 && opts.length > 0 ? 'open' : ''}" id="daily-dropdown">
+        <div class="daily-dropdown ${isOpen ? 'open' : ''}" id="daily-dropdown" role="listbox">
           ${opts
             .map((o, i) => `
-              <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${o.id}">
+              <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === highlightIdx}" data-pick-id="${esc(o.id)}">
                 ${isChar ? renderCharThumb(o, 'daily-opt-thumb') : renderWorkThumb(o, 'daily-opt-thumb')}
                 <div>
-                  <div class="daily-opt-title">${isChar ? o.name : o.title}</div>
-                  <div class="daily-opt-meta">${isChar ? (o.work || '') : `${o.year} · ${o.format} · ${o.creator}`}</div>
+                  <div class="daily-opt-title">${esc(isChar ? o.name : o.title)}</div>
+                  <div class="daily-opt-meta">${esc(isChar ? (o.work || '') : `${o.year} · ${o.format} · ${o.creator}`)}</div>
                 </div>
               </button>
             `)
@@ -1110,8 +1146,10 @@ export function createDailyController(showToast) {
     const order = ['universe', 'timeline', 'hl', 'note', 'cover'];
     const nextMode = order[(order.indexOf(mode) + 1) % order.length];
     const isChar = mode === 'universe';
-    const title = isChar ? sess.target.name : sess.target.title;
-    const meta = isChar ? sess.target.work : `${sess.target.year} · ${sess.target.creator} · ⭐ ${sess.target.score.toFixed(1)}`;
+    const title = esc(isChar ? sess.target.name : sess.target.title);
+    const meta = isChar
+      ? esc(sess.target.work)
+      : `${esc(sess.target.year)} · ${esc(sess.target.creator)} · <span class="daily-inline-ico">${icon('star', { size: 12 })} ${sess.target.score.toFixed(1)}</span>`;
     const thumb = isChar ? renderCharThumb(sess.target, 'daily-victory-cover') : renderWorkThumb(sess.target, 'daily-victory-cover');
 
     const rrCount = isChar && runType === 'daily' ? getDailyRerollState().count : 0;
@@ -1128,8 +1166,8 @@ export function createDailyController(showToast) {
             ${runType === 'daily' ? ` · ${dt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdownToMidnightUtc()}</strong>` : ''}
           </p>
           <div class="daily-victory-actions">
-            <button type="button" class="btn btn-amber-solid btn-sm" data-daily-share>${dt('shareBtn')}</button>
-            ${runType === 'practice' ? `<button type="button" class="btn btn-amber btn-sm" data-daily-new-round>${dt('newRound')}</button>` : ''}
+            <button type="button" class="btn btn-amber-solid btn-sm" data-daily-share>${icon('copy', { size: 13 })} ${dt('shareBtn')}</button>
+            ${runType === 'practice' ? `<button type="button" class="btn btn-amber btn-sm" data-daily-new-round>${icon('refresh', { size: 13 })} ${dt('newRound')}</button>` : ''}
             <button type="button" class="btn btn-surface btn-sm" data-daily-mode="${nextMode}">${dt('nextGame')}</button>
           </div>
         </div>
@@ -1144,10 +1182,10 @@ export function createDailyController(showToast) {
       return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${dt('uniPersonalEmpty')}</p></div>`;
     }
     if (universeLoading) {
-      return `<div class="hl-gameover"><p style="color:var(--amber-300);font-weight:700;">⏳ ${dt('uniLoading')}</p></div>`;
+      return `<div class="hl-gameover"><p style="color:var(--amber-300);font-weight:700;display:inline-flex;align-items:center;gap:8px;">${icon('clock', { size: 15 })} ${dt('uniLoading')}</p></div>`;
     }
     if (universeError || !activeUniverseData || !sess) {
-      return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${universeError || dt('uniErr')}</p></div>`;
+      return `<div class="hl-gameover"><p style="color:var(--text-secondary);">${esc(universeError || dt('uniErr'))}</p></div>`;
     }
 
     const rrState = runType === 'daily' ? getDailyRerollState() : { count: 0 };
@@ -1157,27 +1195,29 @@ export function createDailyController(showToast) {
     const c1U = tries >= 2 || finished, c2U = tries >= 4 || finished, c3U = tries >= 6 || finished;
     const c1R = Boolean(sess.revealedClues.c1) || finished, c2R = Boolean(sess.revealedClues.c2) || finished, c3R = Boolean(sess.revealedClues.c3) || finished;
     const opts = !finished ? getFilteredOptions(sess) : [];
+    const safeUniCover = safeHttpUrl(activeUniverseData.coverUrl);
+    const safeClueImg = safeHttpUrl(sess.target.imageUrl);
 
     return `
       <div class="universe-banner">
         <div class="universe-banner-left">
-          ${activeUniverseData.coverUrl ? `<div class="universe-cover"><img src="${activeUniverseData.coverUrl}" alt="" /></div>` : ''}
+          ${safeUniCover ? `<div class="universe-cover"><img src="${esc(safeUniCover)}" alt="" /></div>` : ''}
           <div>
             <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--amber-300);font-weight:700;">${runType === 'daily' ? dt('uniToday') : dt('uniPick')}</div>
-            <div style="font-family:var(--font-display);font-size:1.22rem;font-weight:800;">${activeUniverseData.title}</div>
-            <div style="font-size:0.78rem;color:var(--text-secondary);">${activeUniverseData.characters.length} ${lang === 'fr' ? 'personnages dans ce pool' : 'characters in this pool'}</div>
+            <div style="font-family:var(--font-display);font-size:1.22rem;font-weight:800;">${esc(activeUniverseData.title)}</div>
+            <div style="font-size:0.78rem;color:var(--text-secondary);">${activeUniverseData.characters.length} ${lang === 'fr' ? 'personnages' : 'characters'}</div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
           ${
             runType === 'daily'
-              ? `${rrState.count > 0 ? `<span class="badge badge-amber">${dt('uniRerollBadge', rrState.count)}</span>` : `<span class="badge badge-amber">${dt('uniDailyLocked')}</span>`}
-                 ${!finished && list.length > 1 ? `<button type="button" class="btn btn-surface btn-sm" data-uni-daily-reroll>${dt('uniDailyReroll')}</button>` : ''}
-                 <button type="button" class="btn btn-ghost btn-sm" data-daily-run="practice">${dt('uniGoEndless')}</button>`
-              : `<select id="universe-select" class="universe-select" aria-label="Choose universe">
-                   ${list.map((u) => `<option value="${u.anilistId}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${u.title}</option>`).join('')}
+              ? `${rrState.count > 0 ? `<span class="badge badge-amber">${icon('shuffle', { size: 12 })} ${dt('uniRerollBadge', rrState.count)}</span>` : `<span class="badge badge-amber">${icon('lock', { size: 12 })} ${dt('uniDailyLocked')}</span>`}
+                 ${!finished && list.length > 1 ? `<button type="button" class="btn btn-surface btn-sm" data-uni-daily-reroll>${icon('shuffle', { size: 13 })} ${dt('uniDailyReroll')}</button>` : ''}
+                 <button type="button" class="btn btn-ghost btn-sm" data-daily-run="practice">${icon('refresh', { size: 13 })} ${dt('uniGoEndless')}</button>`
+              : `<select id="universe-select" class="universe-select" aria-label="${lang === 'fr' ? 'Choisir un univers' : 'Choose universe'}">
+                   ${list.map((u) => `<option value="${esc(u.anilistId)}" ${u.anilistId === activeUniverseData.anilistId ? 'selected' : ''}>${esc(u.title)}</option>`).join('')}
                  </select>
-                 <button type="button" class="btn btn-surface btn-sm" data-uni-random>🎲 ${dt('randomUniverse')}</button>`
+                 <button type="button" class="btn btn-surface btn-sm" data-uni-random>${icon('shuffle', { size: 13 })} ${dt('randomUniverse')}</button>`
           }
         </div>
       </div>
@@ -1186,18 +1226,18 @@ export function createDailyController(showToast) {
 
       <div class="clues-bar">
         <button type="button" class="clue-card ${c1U ? 'unlocked' : ''} ${c1R ? 'revealed' : ''}" data-clue="c1" ${!c1U ? 'disabled' : ''}>
-          <div class="clue-head"><span>${dt('uClue1')}</span><span>${c1R ? '✓' : c1U ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
+          <div class="clue-head"><span>${dt('uClue1')}</span><span>${c1R ? icon('check', { size: 12 }) : c1U ? dt('clickReveal') : dt('unlockIn', 2 - tries)}</span></div>
           ${c1R ? `<div class="clue-text">${formatRedactedHtml(sess.target.redactedBio || `${sess.target.role === 'MAIN' ? dt('roleMain') : dt('roleSupp')} · ${sess.target.gender}`)}</div>` : ''}
         </button>
 
         <button type="button" class="clue-card ${c2U ? 'unlocked' : ''} ${c2R ? 'revealed' : ''}" data-clue="c2" ${!c2U ? 'disabled' : ''}>
-          <div class="clue-head"><span>${dt('uClue2')}</span><span>${c2R ? '✓' : c2U ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
-          ${c2R && sess.target.imageUrl ? `<div class="clue-blur-row"><div class="clue-blur-thumb"><img src="${sess.target.imageUrl}" alt="" /></div><span class="clue-text" style="margin-top:0;color:var(--text-secondary);">${sess.target.role === 'MAIN' ? dt('roleMain') : dt('roleSupp')}</span></div>` : ''}
+          <div class="clue-head"><span>${dt('uClue2')}</span><span>${c2R ? icon('check', { size: 12 }) : c2U ? dt('clickReveal') : dt('unlockIn', 4 - tries)}</span></div>
+          ${c2R && safeClueImg ? `<div class="clue-blur-row"><div class="clue-blur-thumb"><img src="${esc(safeClueImg)}" alt="" /></div><span class="clue-text" style="margin-top:0;color:var(--text-secondary);">${sess.target.role === 'MAIN' ? dt('roleMain') : dt('roleSupp')}</span></div>` : ''}
         </button>
 
         <button type="button" class="clue-card ${c3U ? 'unlocked' : ''} ${c3R ? 'revealed' : ''}" data-clue="c3" ${!c3U ? 'disabled' : ''}>
-          <div class="clue-head"><span>${dt('uClue3')}</span><span>${c3R ? '✓' : c3U ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
-          ${c3R ? `<div class="clue-text" style="font-family:var(--font-mono);color:var(--amber-300);">${structureHint(sess.target.name)}</div>` : ''}
+          <div class="clue-head"><span>${dt('uClue3')}</span><span>${c3R ? icon('check', { size: 12 }) : c3U ? dt('clickReveal') : dt('unlockIn', 6 - tries)}</span></div>
+          ${c3R ? `<div class="clue-text" style="font-family:var(--font-mono);color:var(--amber-300);">${esc(structureHint(sess.target.name))}</div>` : ''}
         </button>
       </div>
 
@@ -1245,7 +1285,7 @@ export function createDailyController(showToast) {
             const heightLbl = g.heightCm !== null && g.heightCm !== undefined ? `${g.heightCm} cm` : '?';
             return `
               <div class="loldle-row ${idx === 0 && g.id === sess.lastAddedId ? 'is-new' : ''}" style="grid-template-columns:${gridTpl};">
-                <div class="loldle-cell work-cell">${renderCharThumb(g, 'loldle-work-thumb')}<span>${g.name}</span></div>
+                <div class="loldle-cell work-cell">${renderCharThumb(g, 'loldle-work-thumb')}<span>${esc(g.name)}</span></div>
                 <div class="loldle-cell ${ev.role.state}"><span>${roleLbl}</span></div>
                 <div class="loldle-cell ${ev.gender.state}"><span>${formatGender(g.gender)}</span></div>
                 ${showAge ? `<div class="loldle-cell ${ev.age.state}"><span>${g.age !== null ? g.age : '?'}</span>${ev.age.arrow ? `<span class="loldle-arrow">${ev.age.arrow}</span>` : ''}</div>` : ''}
@@ -1285,26 +1325,29 @@ export function createDailyController(showToast) {
       `;
     }
 
-    const hearts = '❤️'.repeat(st.lives) + '🖤'.repeat(Math.max(0, 3 - st.lives));
+    const hearts = Array.from({ length: 3 }, (_, i) => {
+      const alive = i < st.lives;
+      return `<span class="tl-heart ${alive ? 'alive' : 'lost'}" aria-hidden="true">${icon('heart', { size: 18 })}</span>`;
+    }).join('');
     return `
       <div class="timeline-hud">
-        <div class="timeline-hearts">${hearts}</div>
+        <div class="timeline-hearts" aria-label="${st.lives} / 3">${hearts}</div>
         <div class="daily-stats-strip">
           <span class="daily-stat-pill">${dt('score')} <strong>${st.score}</strong></span>
           <span class="daily-stat-pill">${dt('best')} <strong>${st.best}</strong></span>
         </div>
       </div>
 
-      ${st.feedback ? `<div class="timeline-feedback ${st.feedback.ok ? 'ok' : 'bad'}">${st.feedback.text}</div>` : ''}
+      ${st.feedback ? `<div class="timeline-feedback ${st.feedback.ok ? 'ok' : 'bad'}">${esc(st.feedback.text)}</div>` : ''}
 
       <p style="text-align:center;color:var(--text-secondary);font-size:0.9rem;margin-bottom:12px;">${dt('tlPrompt')}</p>
 
       <div class="timeline-active-card">
         ${renderWorkThumb(st.current, 'timeline-active-poster')}
         <div>
-          <span class="badge badge-amber" style="margin-bottom:6px;">${st.current.format} · ?</span>
-          <h3 style="font-family:var(--font-display);font-size:1.28rem;font-weight:800;">${st.current.title}</h3>
-          <p style="margin-top:4px;font-size:0.86rem;color:var(--text-secondary);">${st.current.creator} · ${(st.current.genres || []).join(' · ')}</p>
+          <span class="badge badge-amber" style="margin-bottom:6px;">${esc(st.current.format)} · ?</span>
+          <h3 style="font-family:var(--font-display);font-size:1.28rem;font-weight:800;">${esc(st.current.title)}</h3>
+          <p style="margin-top:4px;font-size:0.86rem;color:var(--text-secondary);">${esc(st.current.creator)} · ${esc((st.current.genres || []).join(' · '))}</p>
         </div>
       </div>
 
@@ -1313,9 +1356,9 @@ export function createDailyController(showToast) {
         ${st.placed
           .map((item, idx) => `
             <div class="timeline-placed-card ${st.feedback?.itemId === item.id ? (st.feedback.ok ? 'just-ok' : 'just-bad') : ''}">
-              <span class="timeline-placed-year">${item.year}</span>
+              <span class="timeline-placed-year">${esc(item.year)}</span>
               ${renderWorkThumb(item, 'timeline-placed-thumb')}
-              <span class="timeline-placed-title">${item.title}</span>
+              <span class="timeline-placed-title">${esc(item.title)}</span>
             </div>
             <button type="button" class="timeline-slot-btn" data-tl-slot="${idx + 1}"><span>+</span><span>${dt('tlPlaceHere')}</span></button>
           `)
@@ -1332,7 +1375,7 @@ export function createDailyController(showToast) {
     const leftVal = isMembers ? formatNumber(st.left.members) : st.left.score.toFixed(1);
     const rightVal = isMembers ? formatNumber(st.right.members) : st.right.score.toFixed(1);
     const unit = isMembers ? dt('hlMembersUnit') : dt('hlScoreUnit');
-    const leftUrl = getCachedCover(st.left), rightUrl = getCachedCover(st.right);
+    const leftUrl = safeHttpUrl(getCachedCover(st.left)), rightUrl = safeHttpUrl(getCachedCover(st.right));
 
     if (st.phase === 'over') {
       const dispLeft = st.savedLeftVal || leftVal;
@@ -1342,15 +1385,15 @@ export function createDailyController(showToast) {
           <span class="kicker"><span class="kicker-dot"></span>${st.isDaily ? dt('hlDailyOverTitle') : dt('hlOverTitle')}</span>
           <div class="hl-gameover-score">${st.streak}</div>
           <p style="color:var(--text-secondary);font-size:0.95rem;">${dt('hlOverDesc', st.streak, st.best)}</p>
-          <p style="margin-top:10px;font-size:0.85rem;color:var(--text-muted);">${st.left.title} (${dispLeft}) vs ${st.right.title} (<strong style="color:var(--amber-300)">${dispRight}</strong>)</p>
+          <p style="margin-top:10px;font-size:0.85rem;color:var(--text-muted);">${esc(st.left.title)} (${esc(dispLeft)}) vs ${esc(st.right.title)} (<strong style="color:var(--amber-300)">${esc(dispRight)}</strong>)</p>
           ${st.isDaily ? `<p style="margin-top:8px;font-size:0.82rem;color:var(--text-muted);">${dt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdownToMidnightUtc()}</strong></p>` : ''}
           <div style="margin-top:24px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
             ${
               st.isDaily
-                ? `<button type="button" class="btn btn-amber-solid" data-daily-share>${dt('hlShare')}</button>
-                   <button type="button" class="btn btn-surface" data-daily-run="practice">${dt('hlPlayEndless')}</button>`
+                ? `<button type="button" class="btn btn-amber-solid" data-daily-share>${icon('copy', { size: 14 })} ${dt('hlShare')}</button>
+                   <button type="button" class="btn btn-surface" data-daily-run="practice">${icon('refresh', { size: 14 })} ${dt('hlPlayEndless')}</button>`
                 : `<button type="button" class="btn btn-amber-solid" data-hl-replay>${dt('hlReplay')}</button>
-                   <button type="button" class="btn btn-surface" data-daily-share>${dt('hlShare')}</button>`
+                   <button type="button" class="btn btn-surface" data-daily-share>${icon('copy', { size: 14 })} ${dt('hlShare')}</button>`
             }
           </div>
         </div>
@@ -1360,8 +1403,8 @@ export function createDailyController(showToast) {
     return `
       <div class="hl-topbar">
         <div class="daily-run-toggle">
-          <button type="button" class="daily-run-btn ${hlMetric === 'members' ? 'active' : ''}" data-hl-metric="members">👥 ${dt('hlMembers')}</button>
-          <button type="button" class="daily-run-btn ${hlMetric === 'score' ? 'active' : ''}" data-hl-metric="score">⭐ ${dt('hlScore')}</button>
+          <button type="button" class="daily-run-btn ${hlMetric === 'members' ? 'active' : ''}" data-hl-metric="members">${icon('users', { size: 13 })} ${dt('hlMembers')}</button>
+          <button type="button" class="daily-run-btn ${hlMetric === 'score' ? 'active' : ''}" data-hl-metric="score">${icon('star', { size: 13 })} ${dt('hlScore')}</button>
         </div>
         <div class="daily-stats-strip">
           <span class="daily-stat-pill">${dt('streak')} <strong>${st.streak}</strong></span>
@@ -1370,24 +1413,24 @@ export function createDailyController(showToast) {
       </div>
       <div class="hl-arena">
         <div class="hl-card">
-          <div class="hl-card-bg" style="${leftUrl ? `background-image:url('${leftUrl}')` : `background:${st.left.color || '#1e293b'}`}"></div>
+          <div class="hl-card-bg" style="${leftUrl ? `background-image:url('${esc(leftUrl)}')` : `background:${safeColor(st.left.color)}`}"></div>
           <div class="hl-card-scrim"></div>
           <div class="hl-card-content">
             ${renderWorkThumb(st.left, 'hl-poster-mini')}
-            <div class="hl-title">${st.left.title}</div>
-            <div class="hl-meta">${st.left.year} · ${st.left.creator}</div>
+            <div class="hl-title">${esc(st.left.title)}</div>
+            <div class="hl-meta">${esc(st.left.year)} · ${esc(st.left.creator)}</div>
             <div class="hl-value">${leftVal}</div>
             <div class="hl-unit">${unit}</div>
           </div>
         </div>
-        <div class="hl-vs-col"><div class="hl-vs-badge ${st.result || ''}">${st.result === 'correct' ? '✓' : st.result === 'wrong' ? '✕' : 'VS'}</div></div>
+        <div class="hl-vs-col"><div class="hl-vs-badge ${st.result || ''}">${st.result === 'correct' ? icon('check', { size: 22 }) : st.result === 'wrong' ? icon('x', { size: 22 }) : 'VS'}</div></div>
         <div class="hl-card">
-          <div class="hl-card-bg" style="${rightUrl ? `background-image:url('${rightUrl}')` : `background:${st.right.color || '#1e293b'}`}"></div>
+          <div class="hl-card-bg" style="${rightUrl ? `background-image:url('${esc(rightUrl)}')` : `background:${safeColor(st.right.color)}`}"></div>
           <div class="hl-card-scrim"></div>
           <div class="hl-card-content">
             ${renderWorkThumb(st.right, 'hl-poster-mini')}
-            <div class="hl-title">${st.right.title}</div>
-            <div class="hl-meta">${st.right.year} · ${st.right.creator}</div>
+            <div class="hl-title">${esc(st.right.title)}</div>
+            <div class="hl-meta">${esc(st.right.year)} · ${esc(st.right.creator)}</div>
             ${st.phase === 'reveal'
               ? `<div class="hl-value">${rightVal}</div><div class="hl-unit">${unit}</div>`
               : `<div class="hl-unit" style="margin-top:14px;color:var(--text-primary);">${dt('hlVsPrompt')}</div>
@@ -1450,7 +1493,7 @@ export function createDailyController(showToast) {
           <div class="ng-summary-list">
             ${st.history.map((h) => `
               <div class="ng-summary-row">
-                <strong style="color:var(--text-primary);">${h.item.title}</strong>
+                <strong style="color:var(--text-primary);">${esc(h.item.title)}</strong>
                 <span style="font-family:var(--font-mono);color:var(--text-secondary);">${h.guess.toFixed(1)} vs <strong style="color:var(--amber-300);">${h.actual.toFixed(1)}</strong> · <strong style="color:var(--green-400);">+${h.pts}</strong></span>
               </div>
             `).join('')}
@@ -1479,9 +1522,9 @@ export function createDailyController(showToast) {
           <div class="ng-work-row">
             ${renderWorkThumb(cur, 'ng-poster')}
             <div>
-              <span class="badge" style="margin-bottom:8px;">${cur.year} · ${cur.format}</span>
-              <h2 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;">${cur.title}</h2>
-              <p style="margin-top:6px;color:var(--text-secondary);font-size:0.9rem;">${cur.creator} · ${(cur.genres || []).join(' · ')}</p>
+              <span class="badge" style="margin-bottom:8px;">${esc(cur.year)} · ${esc(cur.format)}</span>
+              <h2 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;">${esc(cur.title)}</h2>
+              <p style="margin-top:6px;color:var(--text-secondary);font-size:0.9rem;">${esc(cur.creator)} · ${esc((cur.genres || []).join(' · '))}</p>
               <p style="margin-top:10px;color:var(--amber-300);font-size:0.86rem;font-weight:600;">${dt('ngPrompt')}</p>
             </div>
           </div>
@@ -1523,7 +1566,7 @@ export function createDailyController(showToast) {
     const finished = sess.won || sess.gaveUp;
     const revealed = getRevealedTileIndices(sess.target.id, wrongCount, finished);
     const tileFx = getCoverTileFilter(wrongCount, finished);
-    const coverUrl = getCachedCover(sess.target);
+    const coverUrl = safeHttpUrl(getCachedCover(sess.target));
     const opts = !finished ? getFilteredOptions(sess) : [];
     const lang = getLang();
 
@@ -1537,17 +1580,17 @@ export function createDailyController(showToast) {
     return `
       ${finished ? renderVictoryBanner(sess) : ''}
       <div class="cover-arena">
-        <div class="cover-frame" style="background:${sess.target.color || '#1e293b'}">
-          ${coverUrl ? `<img src="${coverUrl}" alt="Mystery Cover" style="filter:${tileFx.filter};transform:scale(${tileFx.scale});" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2rem;">?</div>`}
+        <div class="cover-frame" style="background:${safeColor(sess.target.color)}">
+          ${coverUrl ? `<img src="${esc(coverUrl)}" alt="${lang === 'fr' ? 'Couverture mystère' : 'Mystery Cover'}" style="filter:${tileFx.filter};transform:scale(${tileFx.scale});" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2rem;">?</div>`}
           <div class="cover-tiles-grid">
             ${Array.from({ length: 12 }, (_, idx) => `<div class="cover-tile ${revealed.has(idx) ? 'revealed' : ''}">${idx + 1}</div>`).join('')}
           </div>
         </div>
         <span class="cover-blur-badge">${finished ? dt('tilesClear') : dt('tilesShown', revealed.size)}</span>
-        ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${c}</span>`).join('')}</div>` : ''}
+        ${metaClues.length ? `<div class="cover-clues-row">${metaClues.map((c) => `<span class="badge badge-amber">${esc(c)}</span>`).join('')}</div>` : ''}
         ${wrongCount >= 5 && !finished && redactedText ? `<p style="max-width:540px;text-align:center;color:var(--text-secondary);font-size:0.86rem;margin-bottom:16px;line-height:1.55;">${formatRedactedHtml(redactedText)}</p>` : ''}
         ${!finished ? `<div style="width:100%;">${renderSearchBox(opts, false)}</div>` : ''}
-        ${sess.guesses.length > 0 ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">✕ ${g.title}</span>`).join('')}</div>` : ''}
+        ${sess.guesses.length > 0 ? `<div class="cover-wrong-list">${sess.guesses.filter((g) => g.id !== sess.target.id).map((g) => `<span class="cover-wrong-chip">${icon('x', { size: 12 })} ${esc(g.title)}</span>`).join('')}</div>` : ''}
       </div>
     `;
   }
@@ -1557,7 +1600,7 @@ export function createDailyController(showToast) {
       return `
         <div class="daily-pack-row">
           <button type="button" class="daily-pack-btn ${pack !== 'personal' ? 'active' : ''}" data-daily-pack="anime">Global (${BLINDTEST_CATALOG.length})</button>
-          <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
+          <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">${icon('target', { size: 13 })} ${dt('packPersonal')}</button>
         </div>`;
     }
     if (mode === 'universe') {
@@ -1565,7 +1608,7 @@ export function createDailyController(showToast) {
         <div class="daily-pack-row">
           <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${UNIVERSES_CATALOG.anime.length})</button>
           <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${UNIVERSES_CATALOG.manga.length})</button>
-          <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
+          <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">${icon('target', { size: 13 })} ${dt('packPersonal')}</button>
         </div>`;
     }
     return `
@@ -1573,7 +1616,7 @@ export function createDailyController(showToast) {
         <button type="button" class="daily-pack-btn ${pack === 'anime' ? 'active' : ''}" data-daily-pack="anime">${dt('packAnime')} (${getMasterPool('anime').length})</button>
         <button type="button" class="daily-pack-btn ${pack === 'manga' ? 'active' : ''}" data-daily-pack="manga">${dt('packManga')} (${getMasterPool('manga').length})</button>
         <button type="button" class="daily-pack-btn ${pack === 'screen' ? 'active' : ''}" data-daily-pack="screen">${dt('packScreen')} (${getMasterPool('screen').length})</button>
-        <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">🎯 ${dt('packPersonal')}</button>
+        <button type="button" class="daily-pack-btn ${pack === 'personal' ? 'active' : ''}" data-daily-pack="personal">${icon('target', { size: 13 })} ${dt('packPersonal')}</button>
         ${mode === 'hl' ? `<button type="button" class="daily-pack-btn ${pack === 'all' ? 'active' : ''}" data-daily-pack="all">${dt('packAll')}</button>` : ''}
       </div>`;
   }
@@ -1600,45 +1643,42 @@ export function createDailyController(showToast) {
         <div class="container">
           <div class="daily-header">
             <div class="daily-title-block">
-              <span class="kicker"><span class="kicker-dot"></span>${dt('kicker')} #${dayNum}</span>
-              <h1>${dt('title')}</h1>
+              <h1>${dt('title')} <span class="daily-day-tag">#${dayNum}</span></h1>
               <p>${dt('sub')}</p>
-            </div>
-            <div class="daily-stats-strip">
-              ${isGuessMode ? `<span class="daily-stat-pill">🔥 ${dt('streak')} <strong>${activeStreak}</strong></span>` : ''}
-              <button type="button" class="btn btn-surface btn-sm" data-route="home">← ${getLang() === 'fr' ? 'Accueil' : 'Home'}</button>
             </div>
           </div>
 
           <div class="daily-controls">
-            <div class="daily-mode-tabs">
-              <button type="button" class="daily-mode-btn ${mode === 'universe' ? 'active' : ''}" data-daily-mode="universe">👤 ${dt('modeUniverse')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'blindtest' ? 'active' : ''}" data-daily-mode="blindtest">🎵 ${dt('modeBlind')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'timeline' ? 'active' : ''}" data-daily-mode="timeline">📅 ${dt('modeTimeline')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'hl' ? 'active' : ''}" data-daily-mode="hl">⚡ ${dt('modeHL')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'note' ? 'active' : ''}" data-daily-mode="note">⭐ ${dt('modeNote')}</button>
-              <button type="button" class="daily-mode-btn ${mode === 'cover' ? 'active' : ''}" data-daily-mode="cover">🧩 ${dt('modeCover')}</button>
+            <div class="daily-mode-tabs" role="tablist" aria-label="${dt('title')}">
+              <button type="button" class="daily-mode-btn ${mode === 'universe' ? 'active' : ''}" role="tab" aria-selected="${mode === 'universe'}" data-daily-mode="universe">${icon('user', { size: 15 })} ${dt('modeUniverse')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'blindtest' ? 'active' : ''}" role="tab" aria-selected="${mode === 'blindtest'}" data-daily-mode="blindtest">${icon('music', { size: 15 })} ${dt('modeBlind')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'timeline' ? 'active' : ''}" role="tab" aria-selected="${mode === 'timeline'}" data-daily-mode="timeline">${icon('calendar', { size: 15 })} ${dt('modeTimeline')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'hl' ? 'active' : ''}" role="tab" aria-selected="${mode === 'hl'}" data-daily-mode="hl">${icon('zap', { size: 15 })} ${dt('modeHL')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'note' ? 'active' : ''}" role="tab" aria-selected="${mode === 'note'}" data-daily-mode="note">${icon('star', { size: 15 })} ${dt('modeNote')}</button>
+              <button type="button" class="daily-mode-btn ${mode === 'cover' ? 'active' : ''}" role="tab" aria-selected="${mode === 'cover'}" data-daily-mode="cover">${icon('grid', { size: 15 })} ${dt('modeCover')}</button>
             </div>
-            ${renderPackButtons()}
+            <div class="daily-utility-row">
+              <div class="daily-utility-left">
+                <div class="daily-run-toggle">
+                  <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">${icon('calendar', { size: 13 })} ${dt('runDaily')}</button>
+                  <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">${icon('refresh', { size: 13 })} ${dt('runPractice')}</button>
+                </div>
+                ${renderPackButtons()}
+              </div>
+              <div class="daily-utility-right">
+                ${showPoolToggle && curPoolStatus ? `
+                  <div class="daily-run-toggle">
+                    <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">${icon('layers', { size: 13 })} ${dt('pool70', curPoolStatus.count)}</button>
+                    <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">${icon('flame', { size: 13 })} ${dt('poolFull', curPoolStatus.count)}</button>
+                  </div>` : ''}
+                ${curPoolStatus?.loading ? `<span class="pool-info-chip">${icon('clock', { size: 13 })} ${dt('poolLoading', curPoolStatus.count)}</span>` : ''}
+                ${isGuessMode ? `<span class="daily-stat-pill">${icon('flame', { size: 14 })} ${dt('streak')} <strong>${activeStreak}</strong></span>` : ''}
+                ${runType === 'practice' && isGuessMode ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>${icon('refresh', { size: 13 })} ${dt('newRound')}</button>` : ''}
+              </div>
+            </div>
           </div>
 
           ${renderPersonalBar()}
-
-          <div class="daily-subbar">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-              <div class="daily-run-toggle">
-                <button type="button" class="daily-run-btn ${runType === 'daily' ? 'active' : ''}" data-daily-run="daily">📅 ${dt('runDaily')} #${dayNum}</button>
-                <button type="button" class="daily-run-btn ${runType === 'practice' ? 'active' : ''}" data-daily-run="practice">♾️ ${dt('runPractice')}</button>
-              </div>
-              ${showPoolToggle && curPoolStatus ? `
-                <div class="daily-run-toggle">
-                  <button type="button" class="daily-run-btn ${poolScope === 'deck70' ? 'active' : ''}" data-pool-scope="deck70">🎲 ${dt('pool70', curPoolStatus.count)}</button>
-                  <button type="button" class="daily-run-btn ${poolScope === 'full' ? 'active' : ''}" data-pool-scope="full">🔥 ${dt('poolFull', curPoolStatus.count)}</button>
-                </div>` : ''}
-              ${curPoolStatus?.loading ? `<span class="pool-info-chip">⏳ ${dt('poolLoading', curPoolStatus.count)}</span>` : ''}
-            </div>
-            ${runType === 'practice' && isGuessMode ? `<button type="button" class="btn btn-surface btn-sm" data-daily-new-round>↻ ${dt('newRound')}</button>` : ''}
-          </div>
 
           ${
             mode === 'universe' ? renderUniverseMode(sess)
@@ -1719,29 +1759,46 @@ export function createDailyController(showToast) {
         const dd = root.querySelector('#daily-dropdown');
         if (!dd) return;
         const opts = getFilteredOptions(sess);
-        dd.classList.toggle('open', searchQuery.trim().length > 0 && opts.length > 0);
+        const isOpen = searchQuery.trim().length > 0 && opts.length > 0;
+        dd.classList.toggle('open', isOpen);
+        input.setAttribute('aria-expanded', String(isOpen));
         dd.innerHTML = opts.map((o, i) => `
-          <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" data-pick-id="${o.id}">
+          <button type="button" class="daily-option ${i === highlightIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === highlightIdx}" data-pick-id="${esc(o.id)}">
             ${isChar ? renderCharThumb(o, 'daily-opt-thumb') : renderWorkThumb(o, 'daily-opt-thumb')}
             <div>
-              <div class="daily-opt-title">${isChar ? o.name : o.title}</div>
-              <div class="daily-opt-meta">${isChar ? (o.work || '') : `${o.year} · ${o.format} · ${o.creator}`}</div>
+              <div class="daily-opt-title">${esc(isChar ? o.name : o.title)}</div>
+              <div class="daily-opt-meta">${esc(isChar ? (o.work || '') : `${o.year} · ${o.format} · ${o.creator}`)}</div>
             </div>
           </button>
         `).join('');
       });
 
       input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          input.setAttribute('aria-expanded', 'false');
+          root.querySelector('#daily-dropdown')?.classList.remove('open');
+          return;
+        }
         const opts = getFilteredOptions(sess);
         if (!opts.length) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           highlightIdx = (highlightIdx + 1) % opts.length;
-          root.querySelectorAll('.daily-option').forEach((el, idx) => el.classList.toggle('highlighted', idx === highlightIdx));
+          const items = root.querySelectorAll('#daily-dropdown .daily-option');
+          items.forEach((el, idx) => {
+            el.classList.toggle('highlighted', idx === highlightIdx);
+            el.setAttribute('aria-selected', String(idx === highlightIdx));
+          });
+          items[highlightIdx]?.scrollIntoView({ block: 'nearest' });
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           highlightIdx = (highlightIdx - 1 + opts.length) % opts.length;
-          root.querySelectorAll('.daily-option').forEach((el, idx) => el.classList.toggle('highlighted', idx === highlightIdx));
+          const items = root.querySelectorAll('#daily-dropdown .daily-option');
+          items.forEach((el, idx) => {
+            el.classList.toggle('highlighted', idx === highlightIdx);
+            el.setAttribute('aria-selected', String(idx === highlightIdx));
+          });
+          items[highlightIdx]?.scrollIntoView({ block: 'nearest' });
         } else if (e.key === 'Enter' && searchQuery.trim().length > 0) {
           e.preventDefault();
           const chosen = opts[highlightIdx] || opts[0];
@@ -1915,6 +1972,20 @@ export function createDailyController(showToast) {
       if (e.target.closest('[data-hl-replay]')) { initHL(true); render(); }
     });
   }
+
+  window.addEventListener('kuvio:open-submode', (e) => {
+    if (e?.detail?.route !== 'daily') return;
+    const next = e.detail.mode;
+    if (next && ['universe', 'blindtest', 'timeline', 'hl', 'note', 'cover'].includes(next)) {
+      mode = next;
+      searchQuery = '';
+      normalizePackForMode();
+      if (root?.classList.contains('active')) {
+        render();
+        hydrateActiveView();
+      }
+    }
+  });
 
   onExtensionStatusChange(() => {
     if (root?.classList.contains('active') && pack === 'personal') render();

@@ -1,12 +1,13 @@
-// Kuvio Studio Web — Match Soirée (Phase 3A)
+// Kuvio Studio Web · Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=21';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
-import { getHashParams } from '../router.js?v=21';
-import { createRouletteController } from './roulette-view.js?v=21';
-import { onExtensionStatusChange } from '../ext-bridge.js?v=21';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=22';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { icon } from '../../js/icons.js?v=22';
+import { getHashParams } from '../router.js?v=22';
+import { createRouletteController } from './roulette-view.js?v=22';
+import { onExtensionStatusChange } from '../ext-bridge.js?v=22';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',
@@ -16,180 +17,180 @@ const GENRE_FILTERS = [
 const DECK_PRESETS = [12, 16, 24];
 const MAX_DECK_SIZE = 100;
 const MIN_DECK_SIZE = 4;
+const MAX_SHARE_TOKEN_LEN = 4096;
+const FETCH_TIMEOUT_MS = 12000;
 const DYNAMIC_RESOLVE_CACHE = new Map();
 
 const MATCH_STRINGS = {
   fr: {
-    kicker: 'Match Soirée · 0 Compte · 0 Serveur',
+    kicker: 'Match Soirée · 0 Compte · Local',
     title: 'Match Soirée',
-    sub: 'Fini les 40 minutes à débattre devant le catalogue. Swipe une pile d\'affiches HD, envoie le lien sur WhatsApp ou passe ton téléphone : découvrez instantanément vos matchs communs.',
-    step1: '1. Que voulez-vous regarder ce soir ?',
-    modeAutoTab: '🎲 Deck Auto',
-    modeCustomTab: '✨ Ma Sélection',
-    modeRouletteTab: '🎯 Tirage Solo',
-    customSearchPh: 'Cherche un animé, un film ou une série à ajouter...',
+    sub: 'Swipez la même pile d\'affiches et révélez instantanément vos matchs communs.',
+    step1: '1. Pack ce soir',
+    modeAutoTab: 'Deck Auto',
+    modeCustomTab: 'Ma Sélection',
+    modeRouletteTab: 'Tirage Solo',
+    customSearchPh: 'Chercher un animé, film ou série...',
     customSearchBtn: 'Chercher',
     customSearching: 'Recherche...',
-    customAdded: 'Ajouté ✓',
+    customAdded: 'Ajouté',
     customAdd: '+ Ajouter',
-    customEmpty: 'Ajoute au moins 2 titres ci-dessus pour créer ta sélection personnalisée à envoyer.',
+    customEmpty: 'Ajoute au moins 2 titres pour créer ta sélection à envoyer.',
     customCount: (n) => `${n} titre${n > 1 ? 's' : ''} dans ta sélection`,
     customClear: 'Tout vider',
-    customSendDirect: (n) => `Envoyer direct (${n} titres) →`,
+    customSendDirect: (n) => `Envoyer direct (${n})`,
     customSwipeFirst: 'Swiper d\'abord',
-    customDirectTitle: (n) => `Tes ${n} propositions sont prêtes !`,
-    customDirectSub: 'Envoie ce lien à ton ami(e) ou partenaire : dès qu\'il/elle termine de swiper ta sélection, tous ses Oui apparaissent en match !',
+    customDirectTitle: (n) => `Tes ${n} propositions sont prêtes.`,
+    customDirectSub: 'Envoie ce lien : chaque Oui de ton ami(e) devient un match immédiat.',
     packAnime: 'Animés',
-    packAnimeSub: 'Shonen, Seinen, films & classiques',
+    packAnimeSub: 'Shonen, Seinen & films',
     packScreen: 'Films & Séries',
-    packScreenSub: 'Cinéma culte, thrillers & séries TV',
+    packScreenSub: 'Cinéma & séries TV',
     packAll: 'Mix Total',
-    packAllSub: 'Le meilleur des deux mondes',
-    step2: '2. Ambiance / Genres (optionnel)',
+    packAllSub: 'Les deux mondes',
+    step2: '2. Genres (optionnel)',
     genreAll: 'Réinitialiser',
-    logicOr: 'OU (au moins un)',
-    logicAnd: 'ET (tous obligatoires)',
+    logicOr: 'OU',
+    logicAnd: 'ET',
     step3: '3. Taille du deck',
     sizeCustom: 'Perso',
     step4: '4. Ton prénom (optionnel)',
-    namePh: 'Ex. Alex, Sam, Chloé...',
-    startBtn: (n) => `Lancer ${n} swipes →`,
-    poolReady: (n, req) => (n < req ? `${n} œuvres trouvées (le deck sera ajusté à ${n})` : `${n} œuvres disponibles pour ce filtre`),
-    poolTooSmall: 'Moins de 4 œuvres pour cette combinaison de genres, assouplis un filtre ou passe en mode OU.',
-    swipeOf: (cur, tot) => `Carte ${cur} / ${tot}`,
+    namePh: 'Ex. Alex, Sam...',
+    startBtn: (n) => `Lancer ${n} swipes`,
+    poolReady: (n, req) => (n < req ? `${n} œuvres trouvées (ajusté à ${n})` : `${n} œuvres prêtes`),
+    poolTooSmall: 'Moins de 4 œuvres pour ce filtre : assouplis un genre ou passe en OU.',
+    swipeOf: (cur, tot) => `${cur} / ${tot}`,
     yesCount: (n) => `${n} Oui`,
-    stampYes: 'OUI ❤️',
-    stampNo: 'NON ✕',
-    stampSuper: 'COUP DE CŒUR ⭐',
-    kbdHint: 'Glisse la carte ou utilise ← Non · ↑ Coup de cœur · → Oui · Z Annuler',
-    p1DoneKicker: 'Tes swipes sont enregistrés !',
+    stampYes: 'OUI',
+    stampNo: 'NON',
+    stampSuper: 'COUP DE CŒUR',
+    kbdHint: 'Glisse ou utilise ← Non · ↑ Coup de cœur · → Oui · Z Annuler',
+    p1DoneKicker: 'Swipes enregistrés',
     p1DoneTitle: (n) => `Tu as aimé ${n} titre${n > 1 ? 's' : ''}.`,
-    p1DoneSub: 'Envoie ce lien magique à ton ami(e) ou partenaire : dès qu\'il/elle termine ses swipes, vos matchs s\'affichent automatiquement (sans jamais voir tes choix à l\'avance).',
-    copyLink: 'Copier le lien d\'invitation',
-    copiedLink: 'Lien Match Soirée copié !',
-    shareWa: 'Envoyer sur WhatsApp',
-    shareNative: 'Partager...',
+    p1DoneSub: 'Envoie ce lien : vos matchs s\'affichent dès que Joueur 2 termine, sans spoil.',
+    copyLink: 'Copier le lien',
+    copiedLink: 'Lien Match Soirée copié.',
+    shareWa: 'WhatsApp',
+    shareNative: 'Partager',
     orDivider: 'ou sur le même écran',
-    couchBtn: '🛋️ Mode Canapé : passer l\'appareil à Joueur 2',
-    restartBtn: 'Créer une nouvelle session',
+    couchBtn: 'Mode Canapé : passer à Joueur 2',
+    restartBtn: 'Nouvelle session',
     couchKicker: 'Mode Canapé · Anti-Spoil',
     couchTitle: 'Passe l\'appareil à Joueur 2',
-    couchSub: (host) => `Les choix de ${host} sont verrouillés et cachés. Saisis ton prénom (optionnel) et lance tes swipes !`,
+    couchSub: (host) => `Les choix de ${host} sont verrouillés. Saisis ton prénom et swipe.`,
     p2InviteKicker: 'Invitation Match Soirée',
-    p2InviteTitle: (host, n) => `${host} a swipé ${n} titres pour ce soir !`,
-    p2InviteSub: 'Swipe exactement la même sélection sans voir ses réponses. À la dernière carte, vos matchs communs apparaissent immédiatement.',
+    p2InviteTitle: (host, n) => `${host} a swipé ${n} titres.`,
+    p2InviteSub: 'Swipe la même sélection sans voir ses réponses pour révéler vos matchs.',
     p2NamePh: 'Ton prénom (ex. Sam...)',
-    p2StartBtn: 'C\'est parti, je swipe ! →',
-    loadingDeck: 'Préparation des affiches HD de la session...',
-    errBadLink: 'Ce lien Match Soirée semble incomplet ou expiré.',
+    p2StartBtn: 'C\'est parti',
+    loadingDeck: 'Chargement des affiches...',
+    errBadLink: 'Ce lien Match Soirée est invalide, corrompu ou expiré.',
     resKicker: (a, b) => `Verdict · ${a} × ${b}`,
-    resTitleSome: (n) => `${n} match${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''} pour ce soir !`,
-    resTitleOne: '1 match parfait trouvé !',
-    resTitleNone: 'Aucun match commun sur cette manche',
-    resSubSome: 'Vous avez dit Oui aux mêmes titres. Utilise la Roue du destin si vous hésitez encore !',
-    resSubNone: 'Pas grave ! Voici vos coups de cœur respectifs pour négocier, ou relancez un deck tout neuf.',
-    wheelTitle: 'Vous hésitez entre vos matchs ?',
-    wheelBtn: '🎰 Tirer au sort notre choix de ce soir',
-    wheelSpinning: 'Tirage en cours...',
-    wheelWinnerBadge: '🏆 CHOIX OFFICIEL DE CE SOIR',
-    superBadge: '⭐ SUPER-MATCH',
-    matchBadge: '💚 MATCH',
-    watchSearch: 'Où regarder ↗',
-    copySummary: 'Copier le résumé des matchs',
-    copiedSummary: 'Résumé des matchs copié !',
+    resTitleSome: (n) => `${n} match${n > 1 ? 's' : ''} commun${n > 1 ? 's' : ''}`,
+    resTitleOne: '1 match parfait',
+    resTitleNone: 'Aucun match commun',
+    resSubSome: 'Utilise le tirage au sort si vous hésitez encore.',
+    resSubNone: 'Voici vos coups de cœur respectifs pour négocier ou relancer.',
+    wheelTitle: 'Hésitation entre vos matchs ?',
+    wheelBtn: 'Tirer au sort',
+    wheelSpinning: 'Tirage...',
+    wheelWinnerBadge: 'CHOIX DE CE SOIR',
+    superBadge: 'SUPER-MATCH',
+    matchBadge: 'MATCH',
+    watchSearch: 'Où regarder',
+    copySummary: 'Copier le résumé',
+    copiedSummary: 'Résumé copié.',
     newSession: 'Nouvelle session',
-    almostTitle: 'Vos coups de cœur de la manche',
+    almostTitle: 'Vos coups de cœur',
     guestDefault: 'Joueur 2',
     hostDefault: 'Joueur 1',
-    backHome: '← Accueil',
-    backSetup: '← Retour',
-    waShareText: (host, url) => `🍿 ${host} t'invite à un Match Soirée sur Kuvio ! Swipe les mêmes titres pour décider quoi regarder ce soir : ${url}`
+    backSetup: 'Retour',
+    waShareText: (host, url) => `${host} t'invite à un Match Soirée sur Kuvio : ${url}`
   },
   en: {
-    kicker: 'Movie Night Match · No Account · Zero Backend',
+    kicker: 'Movie Night Match · Zero Account · Local',
     title: 'Movie Night Match',
-    sub: 'End the 40-minute scroll debate. Swipe a stack of HD posters, send a short link over WhatsApp or hand over your phone, and instantly see every title you both said yes to.',
-    step1: '1. What are you in the mood for tonight?',
-    modeAutoTab: '🎲 Auto Deck',
-    modeCustomTab: '✨ Custom List',
-    modeRouletteTab: '🎯 Solo Pick',
-    customSearchPh: 'Search any anime, movie or TV show to add...',
+    sub: 'Swipe the same poster deck and instantly reveal every mutual match.',
+    step1: '1. Tonight\'s Pack',
+    modeAutoTab: 'Auto Deck',
+    modeCustomTab: 'Custom List',
+    modeRouletteTab: 'Solo Pick',
+    customSearchPh: 'Search any anime, movie or series...',
     customSearchBtn: 'Search',
     customSearching: 'Searching...',
-    customAdded: 'Added ✓',
+    customAdded: 'Added',
     customAdd: '+ Add',
-    customEmpty: 'Add at least 2 titles above to build your custom list to send.',
-    customCount: (n) => `${n} title${n > 1 ? 's' : ''} in your list`,
+    customEmpty: 'Add at least 2 titles to build your shareable list.',
+    customCount: (n) => `${n} title${n > 1 ? 's' : ''} selected`,
     customClear: 'Clear all',
-    customSendDirect: (n) => `Send Link Directly (${n} picks) →`,
+    customSendDirect: (n) => `Send Link (${n})`,
     customSwipeFirst: 'Swipe First',
-    customDirectTitle: (n) => `Your ${n} picks are ready!`,
-    customDirectSub: 'Send this link to your friend or partner: every title they swipe Yes on automatically becomes a match!',
+    customDirectTitle: (n) => `Your ${n} picks are ready.`,
+    customDirectSub: 'Send this link: every title they swipe Yes on becomes a match.',
     packAnime: 'Anime',
-    packAnimeSub: 'Shonen, Seinen, films & classics',
+    packAnimeSub: 'Shonen, Seinen & films',
     packScreen: 'Movies & TV',
-    packScreenSub: 'Cult cinema, thrillers & hit series',
+    packScreenSub: 'Cinema & hit series',
     packAll: 'Full Mix',
     packAllSub: 'Best of both worlds',
-    step2: '2. Mood / Genres (optional)',
+    step2: '2. Genres (optional)',
     genreAll: 'Reset',
-    logicOr: 'OR (any match)',
-    logicAnd: 'AND (must match all)',
+    logicOr: 'OR',
+    logicAnd: 'AND',
     step3: '3. Deck size',
     sizeCustom: 'Custom',
     step4: '4. Your name (optional)',
-    namePh: 'e.g. Alex, Sam, Chloe...',
-    startBtn: (n) => `Start ${n} Swipes →`,
-    poolReady: (n, req) => (n < req ? `${n} titles found (deck will adjust to ${n})` : `${n} titles available for this filter`),
-    poolTooSmall: 'Fewer than 4 titles match that genre combination, relax a filter or switch to OR mode.',
-    swipeOf: (cur, tot) => `Card ${cur} / ${tot}`,
+    namePh: 'e.g. Alex, Sam...',
+    startBtn: (n) => `Start ${n} Swipes`,
+    poolReady: (n, req) => (n < req ? `${n} titles found (adjusted to ${n})` : `${n} titles ready`),
+    poolTooSmall: 'Fewer than 4 titles match: relax a filter or switch to OR.',
+    swipeOf: (cur, tot) => `${cur} / ${tot}`,
     yesCount: (n) => `${n} Yes`,
-    stampYes: 'YES ❤️',
-    stampNo: 'NOPE ✕',
-    stampSuper: 'MUST WATCH ⭐',
-    kbdHint: 'Drag the card or use ← Nope · ↑ Must Watch · → Yes · Z Undo',
-    p1DoneKicker: 'Your swipes are locked in!',
+    stampYes: 'YES',
+    stampNo: 'NOPE',
+    stampSuper: 'MUST WATCH',
+    kbdHint: 'Drag or use ← Nope · ↑ Must Watch · → Yes · Z Undo',
+    p1DoneKicker: 'Swipes locked in',
     p1DoneTitle: (n) => `You liked ${n} title${n > 1 ? 's' : ''}.`,
-    p1DoneSub: 'Send this magic link to your friend or partner: as soon as they finish swiping, your matches appear immediately (without ever spoiling your votes).',
+    p1DoneSub: 'Send this link: matches unlock when Player 2 finishes, spoiler-free.',
     copyLink: 'Copy Invite Link',
-    copiedLink: 'Movie Match link copied!',
-    shareWa: 'Send via WhatsApp',
-    shareNative: 'Share...',
+    copiedLink: 'Movie Match link copied.',
+    shareWa: 'WhatsApp',
+    shareNative: 'Share',
     orDivider: 'or on the same screen',
-    couchBtn: '🛋️ Couch Mode: Hand Device to Player 2',
-    restartBtn: 'Start a New Session',
+    couchBtn: 'Couch Mode: Hand to Player 2',
+    restartBtn: 'New Session',
     couchKicker: 'Couch Mode · Spoiler-Free',
-    couchTitle: 'Hand the device to Player 2',
-    couchSub: (host) => `${host}'s picks are safely hidden. Enter your name (optional) and start swiping!`,
+    couchTitle: 'Hand device to Player 2',
+    couchSub: (host) => `${host}'s picks are locked and hidden. Enter your name and swipe.`,
     p2InviteKicker: 'Movie Night Match Invite',
-    p2InviteTitle: (host, n) => `${host} swiped ${n} titles for tonight!`,
-    p2InviteSub: 'Swipe the exact same stack without seeing their picks. On the last card, your mutual matches unlock instantly.',
+    p2InviteTitle: (host, n) => `${host} swiped ${n} titles.`,
+    p2InviteSub: 'Swipe the same stack without seeing their picks to unlock matches.',
     p2NamePh: 'Your name (e.g. Sam...)',
-    p2StartBtn: 'Let\'s Swipe! →',
-    loadingDeck: 'Loading HD posters for this session...',
-    errBadLink: 'This Movie Match link appears incomplete or invalid.',
+    p2StartBtn: 'Start Swiping',
+    loadingDeck: 'Loading posters...',
+    errBadLink: 'This Movie Match link is invalid, corrupted, or expired.',
     resKicker: (a, b) => `Results · ${a} × ${b}`,
-    resTitleSome: (n) => `${n} mutual match${n > 1 ? 'es' : ''} found!`,
-    resTitleOne: '1 perfect match found!',
-    resTitleNone: 'No mutual matches this round',
-    resSubSome: 'You both said yes to these titles. Spin the Tie-Breaker Wheel if you still cannot choose!',
-    resSubNone: 'No worries! Check out each other\'s favorites below or deal a brand new stack.',
-    wheelTitle: 'Still torn between your matches?',
-    wheelBtn: '🎰 Spin the Wheel for Tonight\'s Pick',
-    wheelSpinning: 'Spinning...',
-    wheelWinnerBadge: '🏆 OFFICIAL TONIGHT\'S PICK',
-    superBadge: '⭐ SUPER MATCH',
-    matchBadge: '💚 MATCH',
-    watchSearch: 'Where to Watch ↗',
-    copySummary: 'Copy Match Summary',
-    copiedSummary: 'Match summary copied!',
+    resTitleSome: (n) => `${n} mutual match${n > 1 ? 'es' : ''}`,
+    resTitleOne: '1 perfect match',
+    resTitleNone: 'No mutual matches',
+    resSubSome: 'Spin the tie-breaker if you still cannot pick.',
+    resSubNone: 'Check each other\'s favorites below or deal a new deck.',
+    wheelTitle: 'Still torn between matches?',
+    wheelBtn: 'Pick Randomly',
+    wheelSpinning: 'Picking...',
+    wheelWinnerBadge: 'TONIGHT\'S PICK',
+    superBadge: 'SUPER MATCH',
+    matchBadge: 'MATCH',
+    watchSearch: 'Where to Watch',
+    copySummary: 'Copy Summary',
+    copiedSummary: 'Summary copied.',
     newSession: 'New Session',
-    almostTitle: 'Your top picks this round',
+    almostTitle: 'Top picks this round',
     guestDefault: 'Player 2',
     hostDefault: 'Player 1',
-    backHome: '← Home',
-    backSetup: '← Back',
-    waShareText: (host, url) => `🍿 ${host} invited you to a Kuvio Movie Night Match! Swipe the same titles to pick what to watch tonight: ${url}`
+    backSetup: 'Back',
+    waShareText: (host, url) => `${host} invited you to a Kuvio Movie Night Match: ${url}`
   }
 };
 
@@ -205,7 +206,40 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(raw) {
+  try {
+    const u = new URL(String(raw || '').trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeColor(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#1e293b';
+}
+
+function prefersReducedMotion() {
+  try {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function encodePayload(obj) {
@@ -216,11 +250,22 @@ function encodePayload(obj) {
 }
 
 function decodePayload(str) {
+  if (typeof str !== 'string' || !str || str.length > MAX_SHARE_TOKEN_LEN) {
+    throw new Error('BAD_TOKEN_LEN');
+  }
+  if (!/^[A-Za-z0-9_-]+$/.test(str)) {
+    throw new Error('BAD_TOKEN_CHARS');
+  }
   const pad = str.length % 4 ? '='.repeat(4 - (str.length % 4)) : '';
   const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + pad;
   const bin = atob(b64);
+  if (bin.length > MAX_SHARE_TOKEN_LEN) throw new Error('BAD_TOKEN_DECODED');
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return JSON.parse(new TextDecoder().decode(bytes));
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('BAD_SCHEMA');
+  }
+  return parsed;
 }
 
 function buildCatalogLookup() {
@@ -262,7 +307,7 @@ async function resolveDeckByIds(ids) {
       const chunk = missingAlIds.slice(i, i + 50);
       try {
         const query = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id title { english romaji } seasonYear format episodes averageScore popularity genres description(asHtml: false) coverImage { extraLarge large color } studios(isMain: true) { nodes { name } } } } }`;
-        const res = await fetch('https://graphql.anilist.co', {
+        const res = await fetchWithTimeout('https://graphql.anilist.co', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({ query, variables: { ids: chunk } })
@@ -298,7 +343,7 @@ async function resolveDeckByIds(ids) {
     await Promise.all(
       missingTvIds.slice(0, 50).map(async (tvId) => {
         try {
-          const res = await fetch(`https://api.tvmaze.com/shows/${tvId}`);
+          const res = await fetchWithTimeout(`https://api.tvmaze.com/shows/${tvId}`);
           if (!res.ok) return;
           const s = await res.json();
           const rawDesc = String(s.summary || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -352,7 +397,7 @@ async function searchRemoteTitles(term) {
   const seen = new Set();
 
   const [alRes, tvRes] = await Promise.allSettled([
-    fetch('https://graphql.anilist.co', {
+    fetchWithTimeout('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
@@ -360,7 +405,7 @@ async function searchRemoteTitles(term) {
         variables: { s: term }
       })
     }).then((r) => (r.ok ? r.json() : null)),
-    fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`)
+    fetchWithTimeout(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`)
       .then((r) => (r.ok ? r.json() : []))
   ]);
 
@@ -461,6 +506,8 @@ export function createMatchController(showToast) {
   let wheelSpinning = false;
   let wheelHighlightId = null;
   let wheelWinnerId = null;
+  let wheelTimer = null;
+  let swipeTimer = null;
 
   let isAnimatingSwipe = false;
   let isPointerDragging = false;
@@ -527,11 +574,16 @@ export function createMatchController(showToast) {
     render();
     try {
       const data = decodePayload(token);
-      if (!data || !Array.isArray(data.ids) || data.ids.length < 2 || data.ids.length > MAX_DECK_SIZE) {
+      if (!Array.isArray(data.ids) || data.ids.length < 2 || data.ids.length > MAX_DECK_SIZE) {
         throw new Error('BAD_PAYLOAD');
       }
-      hostName = data.h || '';
-      const resolved = await resolveDeckByIds(data.ids);
+      const cleanIds = data.ids.filter((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,28}$/.test(id));
+      if (cleanIds.length < 2) throw new Error('BAD_IDS');
+      if (typeof data.r === 'string' && !/^[012]{0,200}$/.test(data.r)) {
+        throw new Error('BAD_VOTES');
+      }
+      hostName = typeof data.h === 'string' ? data.h.trim().slice(0, 18) : '';
+      const resolved = await resolveDeckByIds(cleanIds);
       if (resolved.length < 2) throw new Error('EMPTY_DECK');
       deck = resolved;
       if (typeof data.r === 'string') {
@@ -541,9 +593,11 @@ export function createMatchController(showToast) {
         });
       } else {
         // Backwards compatible with v1 bitmask links
+        const sMask = Number.isInteger(data.s) ? data.s : 0;
+        const yMask = Number.isInteger(data.y) ? data.y : 0;
         p1Votes = deck.map((_, idx) => {
-          const isSuper = Boolean((data.s || 0) & (1 << idx));
-          const isYes = Boolean((data.y || 0) & (1 << idx));
+          const isSuper = Boolean(sMask & (1 << idx));
+          const isYes = Boolean(yMask & (1 << idx));
           return isSuper ? 'super' : isYes ? 'yes' : 'no';
         });
       }
@@ -666,7 +720,7 @@ export function createMatchController(showToast) {
   function triggerSwipe(vote) {
     if (isAnimatingSwipe || phase !== 'swiping' || cursor >= deck.length) return;
     const card = root?.querySelector('.swipe-card.depth-0');
-    if (!card) {
+    if (!card || prefersReducedMotion()) {
       recordVote(vote);
       return;
     }
@@ -674,10 +728,12 @@ export function createMatchController(showToast) {
     const stamp = card.querySelector(`.swipe-stamp.${vote}`);
     if (stamp) stamp.style.opacity = '1';
     card.classList.add(vote === 'yes' ? 'fly-right' : vote === 'no' ? 'fly-left' : 'fly-up');
-    setTimeout(() => {
+    clearTimeout(swipeTimer);
+    swipeTimer = setTimeout(() => {
+      swipeTimer = null;
       isAnimatingSwipe = false;
       recordVote(vote);
-    }, 250);
+    }, 240);
   }
 
   function undoSwipe() {
@@ -712,15 +768,23 @@ export function createMatchController(showToast) {
   function spinWheel() {
     const { matches } = computeMatches();
     if (wheelSpinning || matches.length < 2) return;
+    const winner = matches[Math.floor(Math.random() * matches.length)].item;
+    if (prefersReducedMotion()) {
+      wheelHighlightId = null;
+      wheelWinnerId = winner.id;
+      render();
+      showToast(winner.title);
+      return;
+    }
     wheelSpinning = true;
     wheelWinnerId = null;
-    const winner = matches[Math.floor(Math.random() * matches.length)].item;
     const totalTicks = 14 + Math.floor(Math.random() * 6);
     let tick = 0;
 
     const step = () => {
       if (!root?.classList.contains('active') || phase !== 'results') {
         wheelSpinning = false;
+        wheelTimer = null;
         return;
       }
       if (tick < totalTicks) {
@@ -728,13 +792,14 @@ export function createMatchController(showToast) {
         tick += 1;
         render();
         const delay = 65 + Math.round(Math.pow(tick / totalTicks, 2.2) * 260);
-        setTimeout(step, delay);
+        wheelTimer = setTimeout(step, delay);
       } else {
+        wheelTimer = null;
         wheelSpinning = false;
         wheelHighlightId = null;
         wheelWinnerId = winner.id;
         render();
-        showToast(`🏆 ${winner.title}`);
+        showToast(winner.title);
       }
     };
     step();
@@ -813,9 +878,9 @@ export function createMatchController(showToast) {
     return `
       <div class="match-setup-shell">
         <div class="match-mode-switch" role="tablist">
-          <button type="button" class="match-mode-tab ${setupMode === 'auto' ? 'active' : ''}" data-m-setup-mode="auto">${mt('modeAutoTab')}</button>
-          <button type="button" class="match-mode-tab ${setupMode === 'custom' ? 'active' : ''}" data-m-setup-mode="custom">${mt('modeCustomTab')}</button>
-          <button type="button" class="match-mode-tab ${setupMode === 'roulette' ? 'active' : ''}" data-m-setup-mode="roulette">${mt('modeRouletteTab')}</button>
+          <button type="button" class="match-mode-tab ${setupMode === 'auto' ? 'active' : ''}" role="tab" aria-selected="${setupMode === 'auto'}" data-m-setup-mode="auto">${icon('shuffle', { size: 15 })}<span>${mt('modeAutoTab')}</span></button>
+          <button type="button" class="match-mode-tab ${setupMode === 'custom' ? 'active' : ''}" role="tab" aria-selected="${setupMode === 'custom'}" data-m-setup-mode="custom">${icon('list', { size: 15 })}<span>${mt('modeCustomTab')}</span></button>
+          <button type="button" class="match-mode-tab ${setupMode === 'roulette' ? 'active' : ''}" role="tab" aria-selected="${setupMode === 'roulette'}" data-m-setup-mode="roulette">${icon('target', { size: 15 })}<span>${mt('modeRouletteTab')}</span></button>
         </div>
 
         ${
@@ -825,17 +890,17 @@ export function createMatchController(showToast) {
             <div class="match-step-label"><span>${mt('step1')}</span></div>
             <div class="match-pack-grid">
               <button type="button" class="match-pack-card ${pack === 'anime' ? 'active' : ''}" data-m-pack="anime">
-                <span class="match-pack-emoji">⛩️</span>
+                <span class="match-pack-icon">${icon('tv', { size: 20 })}</span>
                 <div class="match-pack-title">${mt('packAnime')}</div>
                 <div class="match-pack-sub">${mt('packAnimeSub')}</div>
               </button>
               <button type="button" class="match-pack-card ${pack === 'screen' ? 'active' : ''}" data-m-pack="screen">
-                <span class="match-pack-emoji">🎬</span>
+                <span class="match-pack-icon">${icon('film', { size: 20 })}</span>
                 <div class="match-pack-title">${mt('packScreen')}</div>
                 <div class="match-pack-sub">${mt('packScreenSub')}</div>
               </button>
               <button type="button" class="match-pack-card ${pack === 'all' ? 'active' : ''}" data-m-pack="all">
-                <span class="match-pack-emoji">🍿</span>
+                <span class="match-pack-icon">${icon('layers', { size: 20 })}</span>
                 <div class="match-pack-title">${mt('packAll')}</div>
                 <div class="match-pack-sub">${mt('packAllSub')}</div>
               </button>
@@ -850,16 +915,16 @@ export function createMatchController(showToast) {
                   <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-m-logic="or">${mt('logicOr')}</button>
                   <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-m-logic="and">${mt('logicAnd')}</button>
                 </div>
-                ${hasAnyGenre ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-m-genre="RESET">${mt('genreAll')}</button>` : ''}
+                ${hasAnyGenre ? `<button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-m-genre="RESET">${mt('genreAll')}</button>` : ''}
               </div>
             </div>
-            <div class="match-chips-row">
+            <div class="match-chips-row compact">
               ${GENRE_FILTERS.map((g) => {
                 const isInc = includedGenres.has(g);
                 const isExc = excludedGenres.has(g);
                 const cls = isInc ? 'included' : isExc ? 'excluded' : '';
-                const prefix = isInc ? '✓ ' : isExc ? '✕ ' : '';
-                return `<button type="button" class="match-chip ${cls}" data-m-genre="${g}">${prefix}${g}</button>`;
+                const stateIcon = isInc ? icon('check', { size: 11 }) : isExc ? icon('x', { size: 11 }) : '';
+                return `<button type="button" class="match-chip compact ${cls}" data-m-genre="${g}">${stateIcon}<span>${g}</span></button>`;
               }).join('')}
             </div>
           </div>
@@ -868,10 +933,10 @@ export function createMatchController(showToast) {
             <div class="match-step-group" style="margin-bottom:0;">
               <div class="match-step-label"><span>${mt('step3')}</span></div>
               <div class="match-size-pills">
-                ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
+                ${DECK_PRESETS.map((sz) => `<button type="button" class="match-size-btn tabular-nums ${clampedDeck === sz ? 'active' : ''}" data-m-size="${sz}">${sz}</button>`).join('')}
                 <label class="match-size-custom-wrap ${isCustomSize ? 'active' : ''}">
                   <span>${mt('sizeCustom')}</span>
-                  <input type="number" id="match-size-input" class="match-size-custom-input" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
+                  <input type="number" id="match-size-input" class="match-size-custom-input tabular-nums" min="${MIN_DECK_SIZE}" max="${MAX_DECK_SIZE}" value="${clampedDeck}" />
                 </label>
               </div>
             </div>
@@ -883,10 +948,10 @@ export function createMatchController(showToast) {
           </div>
 
           <div class="match-setup-footer">
-            <span style="font-size:0.84rem;color:${avail < MIN_DECK_SIZE ? '#fca5a5' : 'var(--text-secondary)'};">
+            <span class="tabular-nums" style="font-size:0.84rem;color:${avail < MIN_DECK_SIZE ? '#fca5a5' : 'var(--text-secondary)'};">
               ${avail < MIN_DECK_SIZE ? mt('poolTooSmall') : mt('poolReady', avail, clampedDeck)}
             </span>
-            <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < MIN_DECK_SIZE ? 'disabled' : ''}>${mt('startBtn', effectiveCount)}</button>
+            <button type="button" class="btn btn-amber-solid btn-lg" data-m-start ${avail < MIN_DECK_SIZE ? 'disabled' : ''}><span>${mt('startBtn', effectiveCount)}</span>${icon('arrowRight', { size: 15 })}</button>
           </div>
         `
             : setupMode === 'roulette'
@@ -894,25 +959,25 @@ export function createMatchController(showToast) {
               : `
           <div class="match-custom-search-wrap">
             <form class="match-custom-search-bar" id="match-custom-search-form">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              ${icon('search', { size: 16 })}
               <input type="text" id="match-custom-search" class="match-custom-search-input" autocomplete="off" value="${escapeHtml(customQuery)}" placeholder="${mt('customSearchPh')}" />
               <button type="submit" class="btn btn-amber btn-sm" ${customSearching ? 'disabled' : ''}>${customSearching ? mt('customSearching') : mt('customSearchBtn')}</button>
             </form>
 
             <div class="match-custom-dropdown ${customDropdownOpen && (customOpts.length > 0 || customSearching) ? 'open' : ''}">
               ${customOpts.map((it) => {
-                const cover = getItemCover(it);
+                const cover = safeUrl(getItemCover(it));
                 const already = pickedIds.has(it.id);
                 return `
                   <button type="button" class="match-custom-opt" data-m-add-id="${escapeHtml(it.id)}" ${already ? 'disabled' : ''}>
                     <div class="match-custom-opt-left">
-                      <div class="match-custom-thumb">${cover ? `<img src="${cover}" alt="" />` : escapeHtml(it.title.slice(0, 2).toUpperCase())}</div>
+                      <div class="match-custom-thumb">${cover ? `<img src="${escapeHtml(cover)}" alt="" />` : escapeHtml(it.title.slice(0, 2).toUpperCase())}</div>
                       <div style="min-width:0;">
                         <div class="match-picked-title">${escapeHtml(it.title)}</div>
-                        <div class="match-picked-meta">${it.year || ''} · ${escapeHtml(it.format || 'TV')} · ⭐ ${Number(it.score || 8).toFixed(1)}</div>
+                        <div class="match-picked-meta tabular-nums">${it.year || ''} · ${escapeHtml(it.format || 'TV')} · <span class="inline-ico-text">${icon('star', { size: 11 })} ${Number(it.score || 8).toFixed(1)}</span></div>
                       </div>
                     </div>
-                    <span class="badge ${already ? 'badge-green' : 'badge-amber'}">${already ? mt('customAdded') : mt('customAdd')}</span>
+                    <span class="badge ${already ? 'badge-green' : 'badge-amber'}">${already ? `${icon('check', { size: 11 })} ${mt('customAdded')}` : mt('customAdd')}</span>
                   </button>
                 `;
               }).join('')}
@@ -921,23 +986,23 @@ export function createMatchController(showToast) {
           </div>
 
           <div class="match-step-label">
-            <span>${mt('customCount', customSelection.length)}</span>
-            ${customSelection.length ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-m-custom-clear>${mt('customClear')}</button>` : ''}
+            <span class="tabular-nums">${mt('customCount', customSelection.length)}</span>
+            ${customSelection.length ? `<button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-m-custom-clear>${mt('customClear')}</button>` : ''}
           </div>
 
           ${
             customSelection.length
               ? `<div class="match-picked-grid">
                   ${customSelection.map((it) => {
-                    const cover = getItemCover(it);
+                    const cover = safeUrl(getItemCover(it));
                     return `
                       <div class="match-picked-card">
-                        <div class="match-custom-thumb">${cover ? `<img src="${cover}" alt="" />` : escapeHtml(it.title.slice(0, 2).toUpperCase())}</div>
+                        <div class="match-custom-thumb">${cover ? `<img src="${escapeHtml(cover)}" alt="" />` : escapeHtml(it.title.slice(0, 2).toUpperCase())}</div>
                         <div class="match-picked-info">
                           <div class="match-picked-title">${escapeHtml(it.title)}</div>
-                          <div class="match-picked-meta">${it.year || ''} · ${escapeHtml(it.format || 'TV')}</div>
+                          <div class="match-picked-meta tabular-nums">${it.year || ''} · ${escapeHtml(it.format || 'TV')}</div>
                         </div>
-                        <button type="button" class="match-picked-rm" data-m-rm-id="${escapeHtml(it.id)}" aria-label="Remove">✕</button>
+                        <button type="button" class="match-picked-rm" data-m-rm-id="${escapeHtml(it.id)}" aria-label="Remove">${icon('x', { size: 13 })}</button>
                       </div>
                     `;
                   }).join('')}
@@ -952,7 +1017,7 @@ export function createMatchController(showToast) {
 
           <div class="match-setup-footer">
             <button type="button" class="btn btn-surface" data-m-custom-swipe ${customSelection.length < 2 ? 'disabled' : ''}>${mt('customSwipeFirst')}</button>
-            <button type="button" class="btn btn-amber-solid btn-lg" data-m-custom-send ${customSelection.length < 2 ? 'disabled' : ''}>${mt('customSendDirect', customSelection.length)}</button>
+            <button type="button" class="btn btn-amber-solid btn-lg" data-m-custom-send ${customSelection.length < 2 ? 'disabled' : ''}><span>${mt('customSendDirect', customSelection.length)}</span>${icon('arrowRight', { size: 15 })}</button>
           </div>
         `
         }
@@ -970,12 +1035,12 @@ export function createMatchController(showToast) {
     return `
       <div class="match-arena">
         <div style="width:100%;display:flex;justify-content:flex-start;margin-bottom:10px;">
-          <button type="button" class="btn btn-ghost btn-sm" style="padding:5px 10px;font-size:0.8rem;" data-m-reset>${mt('backSetup')}</button>
+          <button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-m-reset>${icon('arrowLeft', { size: 13 })}<span>${mt('backSetup')}</span></button>
         </div>
         <div class="match-progress-bar-wrap">
           <div class="match-progress-meta">
-            <span>${escapeHtml(who)} · <strong>${mt('swipeOf', Math.min(cursor + 1, deck.length), deck.length)}</strong></span>
-            <span>❤️ <strong>${mt('yesCount', yesTotal)}</strong></span>
+            <span>${escapeHtml(who)} · <strong class="tabular-nums">${mt('swipeOf', Math.min(cursor + 1, deck.length), deck.length)}</strong></span>
+            <span class="inline-ico-text tabular-nums">${icon('heart', { size: 13 })} <strong>${mt('yesCount', yesTotal)}</strong></span>
           </div>
           <div class="match-progress-track">
             <div class="match-progress-fill" style="width:${pct}%"></div>
@@ -988,11 +1053,12 @@ export function createMatchController(showToast) {
             .reverse()
             .map((item, revIdx) => {
               const depth = visible.length - 1 - revIdx;
-              const cover = getItemCover(item);
+              const cover = safeUrl(getItemCover(item));
               const pitch = getItemPitch(item);
+              const safeBg = cover ? `background-image:url('${encodeURI(cover).replace(/'/g, '%27')}')` : `background:${safeColor(item.color)}`;
               return `
                 <article class="swipe-card depth-${depth}" ${depth === 0 ? 'data-swipe-active="true"' : ''}>
-                  <div class="swipe-card-bg" style="${cover ? `background-image:url('${cover}')` : `background:${item.color || '#1e293b'}`}">
+                  <div class="swipe-card-bg" style="${safeBg}">
                     ${!cover ? `<div class="swipe-card-fallback">${escapeHtml(item.title.slice(0, 2).toUpperCase())}</div>` : ''}
                   </div>
                   <div class="swipe-card-scrim"></div>
@@ -1002,12 +1068,12 @@ export function createMatchController(showToast) {
                     <span class="swipe-stamp super">${mt('stampSuper')}</span>
                   ` : ''}
                   <div class="swipe-top-badges">
-                    <span class="swipe-pill">${escapeHtml(item.format || 'TV')} · ${item.year || ''}</span>
-                    <span class="swipe-pill score">⭐ ${Number(item.score || 8).toFixed(1)}</span>
+                    <span class="swipe-pill tabular-nums">${escapeHtml(item.format || 'TV')} · ${item.year || ''}</span>
+                    <span class="swipe-pill score inline-ico-text tabular-nums">${icon('star', { size: 12 })} ${Number(item.score || 8).toFixed(1)}</span>
                   </div>
                   <div class="swipe-card-body">
                     <h2 class="swipe-card-title">${escapeHtml(item.title)}</h2>
-                    <div class="swipe-card-meta">${escapeHtml(item.creator || '')}${item.length ? ` · ${item.length} ${item.format === 'Movie' ? 'min' : 'ép.'}` : ''}</div>
+                    <div class="swipe-card-meta tabular-nums">${escapeHtml(item.creator || '')}${item.length ? ` · ${item.length} ${item.format === 'Movie' ? 'min' : 'ép.'}` : ''}</div>
                     <div class="swipe-genres">
                       ${(item.genres || []).slice(0, 3).map((g) => `<span class="swipe-genre-tag">${escapeHtml(g)}</span>`).join('')}
                     </div>
@@ -1020,10 +1086,10 @@ export function createMatchController(showToast) {
         </div>
 
         <div class="swipe-controls">
-          <button type="button" class="swipe-btn undo" data-m-undo ${cursor === 0 ? 'disabled' : ''} title="Undo (Z)">↩️</button>
-          <button type="button" class="swipe-btn no" data-m-vote="no" title="Nope (←)">✕</button>
-          <button type="button" class="swipe-btn super" data-m-vote="super" title="Must Watch (↑)">⭐</button>
-          <button type="button" class="swipe-btn yes" data-m-vote="yes" title="Yes (→)">❤️</button>
+          <button type="button" class="swipe-btn undo" data-m-undo ${cursor === 0 ? 'disabled' : ''} title="Undo (Z)" aria-label="Undo">${icon('refresh', { size: 17 })}</button>
+          <button type="button" class="swipe-btn no" data-m-vote="no" title="Nope (←)" aria-label="Nope">${icon('x', { size: 22 })}</button>
+          <button type="button" class="swipe-btn super" data-m-vote="super" title="Must Watch (↑)" aria-label="Must Watch">${icon('star', { size: 20 })}</button>
+          <button type="button" class="swipe-btn yes" data-m-vote="yes" title="Yes (→)" aria-label="Yes">${icon('heart', { size: 22 })}</button>
         </div>
 
         <p class="swipe-kbd-hint">${mt('kbdHint')}</p>
@@ -1048,14 +1114,14 @@ export function createMatchController(showToast) {
         </div>
 
         <div class="match-share-actions">
-          <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">💬 ${mt('shareWa')}</a>
+          <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${icon('link', { size: 14 })}<span>${mt('shareWa')}</span></a>
           ${navigator.share ? `<button type="button" class="btn btn-surface btn-sm" data-m-native-share>${mt('shareNative')}</button>` : ''}
         </div>
 
         <div class="match-divider">${mt('orDivider')}</div>
 
         <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
-          <button type="button" class="btn btn-amber btn-lg" data-m-couch style="width:100%;">${mt('couchBtn')}</button>
+          <button type="button" class="btn btn-amber btn-lg" data-m-couch style="width:100%;">${icon('users', { size: 15 })}<span>${mt('couchBtn')}</span></button>
           <button type="button" class="btn btn-ghost btn-sm" data-m-reset>${mt('restartBtn')}</button>
         </div>
       </div>
@@ -1075,7 +1141,7 @@ export function createMatchController(showToast) {
         </div>
 
         <div style="margin-top:18px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-          <button type="button" class="btn btn-amber-solid btn-lg" data-m-start-p2>${mt('p2StartBtn')}</button>
+          <button type="button" class="btn btn-amber-solid btn-lg" data-m-start-p2><span>${mt('p2StartBtn')}</span>${icon('arrowRight', { size: 15 })}</button>
           <button type="button" class="btn btn-ghost btn-sm" data-m-reset>${mt('restartBtn')}</button>
         </div>
       </div>
@@ -1103,15 +1169,15 @@ export function createMatchController(showToast) {
       ${matches.length >= 2 ? `
         <div class="match-wheel-banner">
           <div>
-            <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--amber-300);font-weight:700;">
-              ${winnerObj ? mt('wheelWinnerBadge') : mt('wheelTitle')}
+            <div class="inline-ico-text" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--amber-300);font-weight:700;">
+              ${winnerObj ? `${icon('trophy', { size: 13 })} ${mt('wheelWinnerBadge')}` : mt('wheelTitle')}
             </div>
             <div style="font-family:var(--font-display);font-size:1.3rem;font-weight:800;margin-top:4px;">
               ${winnerObj ? escapeHtml(winnerObj.title) : `${matches.length} ${getLang() === 'fr' ? 'titres en lice' : 'titles tied'}`}
             </div>
           </div>
           <button type="button" class="btn btn-amber-solid" data-m-wheel ${wheelSpinning ? 'disabled' : ''}>
-            ${wheelSpinning ? mt('wheelSpinning') : mt('wheelBtn')}
+            ${icon('shuffle', { size: 15 })}<span>${wheelSpinning ? mt('wheelSpinning') : mt('wheelBtn')}</span>
           </button>
         </div>
       ` : ''}
@@ -1119,25 +1185,30 @@ export function createMatchController(showToast) {
       ${matches.length > 0 ? `
         <div class="match-results-grid">
           ${matches.map(({ item, superCount }) => {
-            const cover = getItemCover(item);
+            const cover = safeUrl(getItemCover(item));
             const isWin = wheelWinnerId === item.id;
             const isHi = wheelHighlightId === item.id;
+            const badgeHtml = isWin
+              ? `${icon('trophy', { size: 12 })} ${mt('wheelWinnerBadge')}`
+              : superCount > 0
+                ? `${icon('star', { size: 12 })} ${mt('superBadge')}`
+                : `${icon('check', { size: 12 })} ${mt('matchBadge')}`;
             return `
               <article class="match-result-card ${superCount > 0 ? 'super-match' : ''} ${isHi ? 'wheel-highlight' : ''} ${isWin ? 'wheel-winner' : ''}">
-                <div class="match-result-poster" style="background:${item.color || '#1e293b'}">
-                  ${cover ? `<img src="${cover}" alt="" loading="lazy" />` : escapeHtml(item.title.slice(0, 2).toUpperCase())}
+                <div class="match-result-poster" style="background:${safeColor(item.color)}">
+                  ${cover ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" />` : escapeHtml(item.title.slice(0, 2).toUpperCase())}
                 </div>
                 <div class="match-result-info">
                   <div>
-                    <span class="badge ${isWin ? 'badge-green' : superCount > 0 ? 'badge-amber' : ''}" style="margin-bottom:6px;">
-                      ${isWin ? mt('wheelWinnerBadge') : superCount > 0 ? mt('superBadge') : mt('matchBadge')}
+                    <span class="badge inline-ico-text ${isWin ? 'badge-green' : superCount > 0 ? 'badge-amber' : ''}" style="margin-bottom:6px;">
+                      ${badgeHtml}
                     </span>
                     <div class="match-result-title">${escapeHtml(item.title)}</div>
-                    <div class="match-result-meta">${item.year} · ${escapeHtml(item.format)} · ⭐ ${Number(item.score || 8).toFixed(1)}</div>
-                    <div class="match-result-meta" style="margin-top:4px;">${(item.genres || []).slice(0, 3).join(' · ')}</div>
+                    <div class="match-result-meta tabular-nums">${item.year} · ${escapeHtml(item.format)} · <span class="inline-ico-text">${icon('star', { size: 11 })} ${Number(item.score || 8).toFixed(1)}</span></div>
+                    <div class="match-result-meta" style="margin-top:4px;">${(item.genres || []).slice(0, 3).map((g) => escapeHtml(g)).join(' · ')}</div>
                   </div>
                   <div class="match-result-actions">
-                    <a href="${getWatchLink(item)}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${mt('watchSearch')}</a>
+                    <a href="${escapeHtml(getWatchLink(item))}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${mt('watchSearch')}</a>
                   </div>
                 </div>
               </article>
@@ -1149,20 +1220,20 @@ export function createMatchController(showToast) {
           <h3 style="text-align:center;font-family:var(--font-display);font-size:1.2rem;margin-bottom:16px;">${mt('almostTitle')}</h3>
           <div class="match-results-grid">
             ${[...p1Favs.map((i) => ({ item: i, by: hName })), ...p2Favs.map((i) => ({ item: i, by: gName }))].map(({ item, by }) => {
-              const cover = getItemCover(item);
+              const cover = safeUrl(getItemCover(item));
               return `
                 <article class="match-result-card">
-                  <div class="match-result-poster" style="background:${item.color || '#1e293b'}">
-                    ${cover ? `<img src="${cover}" alt="" loading="lazy" />` : escapeHtml(item.title.slice(0, 2).toUpperCase())}
+                  <div class="match-result-poster" style="background:${safeColor(item.color)}">
+                    ${cover ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" />` : escapeHtml(item.title.slice(0, 2).toUpperCase())}
                   </div>
                   <div class="match-result-info">
                     <div>
-                      <span class="badge badge-amber" style="margin-bottom:6px;">⭐ ${escapeHtml(by)}</span>
+                      <span class="badge badge-amber inline-ico-text" style="margin-bottom:6px;">${icon('star', { size: 11 })} ${escapeHtml(by)}</span>
                       <div class="match-result-title">${escapeHtml(item.title)}</div>
-                      <div class="match-result-meta">${item.year} · ⭐ ${Number(item.score || 8).toFixed(1)}</div>
+                      <div class="match-result-meta tabular-nums">${item.year} · <span class="inline-ico-text">${icon('star', { size: 11 })} ${Number(item.score || 8).toFixed(1)}</span></div>
                     </div>
                     <div class="match-result-actions">
-                      <a href="${getWatchLink(item)}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${mt('watchSearch')}</a>
+                      <a href="${escapeHtml(getWatchLink(item))}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${mt('watchSearch')}</a>
                     </div>
                   </div>
                 </article>
@@ -1183,7 +1254,7 @@ export function createMatchController(showToast) {
 
     let bodyHtml = '';
     if (phase === 'loading') {
-      bodyHtml = `<div class="match-center-card"><p style="color:var(--amber-300);font-weight:700;">⏳ ${mt('loadingDeck')}</p></div>`;
+      bodyHtml = `<div class="match-center-card"><p class="inline-ico-text" style="justify-content:center;color:var(--amber-300);font-weight:700;">${icon('clock', { size: 15 })} ${mt('loadingDeck')}</p></div>`;
     } else if (phase === 'error') {
       bodyHtml = `<div class="match-center-card"><p style="color:#fca5a5;">${mt('errBadLink')}</p><button type="button" class="btn btn-amber-solid" style="margin-top:18px;" data-m-reset>${mt('restartBtn')}</button></div>`;
     } else if (phase === 'setup') {
@@ -1209,7 +1280,6 @@ export function createMatchController(showToast) {
               <h1>${mt('title')}</h1>
               <p>${mt('sub')}</p>
             </div>
-            <button type="button" class="btn btn-surface btn-sm" data-route="home">${mt('backHome')}</button>
           </div>
           ${bodyHtml}
         </div>
@@ -1455,10 +1525,10 @@ export function createMatchController(showToast) {
         const gName = guestName || mt('guestDefault');
         const win = wheelWinnerId ? matches.find((m) => m.item.id === wheelWinnerId)?.item : null;
         const lines = [
-          `🍿 Kuvio Match Soirée (${hName} × ${gName})`,
-          win ? `🏆 ${win.title}` : '',
+          `Kuvio Match Soiree (${hName} x ${gName})`,
+          win ? `Pick: ${win.title}` : '',
           matches.length
-            ? matches.slice(0, 6).map((m) => `${m.superCount > 0 ? '⭐' : '💚'} ${m.item.title} (${m.item.year})`).join('\n')
+            ? matches.slice(0, 6).map((m) => `${m.superCount > 0 ? '[SUPER] ' : ''}${m.item.title} (${m.item.year})`).join('\n')
             : mt('resTitleNone'),
           'https://yanimakai.github.io/kuvio/#/match'
         ].filter(Boolean);
@@ -1486,6 +1556,32 @@ export function createMatchController(showToast) {
   onExtensionStatusChange(() => {
     if (root?.classList.contains('active') && phase === 'setup' && setupMode === 'roulette') {
       roulette.rerender();
+    }
+  });
+
+  window.addEventListener('kuvio:route-leave', () => {
+    if (wheelTimer !== null) {
+      clearTimeout(wheelTimer);
+      wheelTimer = null;
+      wheelSpinning = false;
+    }
+    if (swipeTimer !== null) {
+      clearTimeout(swipeTimer);
+      swipeTimer = null;
+      isAnimatingSwipe = false;
+    }
+    roulette.cancelSpin();
+  });
+
+  window.addEventListener('kuvio:open-submode', (e) => {
+    if (e.detail?.route !== 'match') return;
+    const mode = e.detail?.mode;
+    if (mode === 'auto' || mode === 'custom' || mode === 'roulette') {
+      setupMode = mode;
+      phase = 'setup';
+      customDropdownOpen = false;
+      roulette.cancelSpin();
+      if (root?.classList.contains('active')) render();
     }
   });
 

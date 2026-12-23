@@ -1,4 +1,4 @@
-/* Kuvio Studio Web — Match Soirée (Phase 3A) */
+/* Kuvio Studio Web · Match Soirée (Phase 3A) */
 
 .match-page {
   padding: 40px 0 96px;
@@ -19,13 +19,33 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-top: 10px;
+  text-wrap: balance;
 }
 
 .match-header p {
   color: var(--text-secondary);
-  font-size: 0.96rem;
-  max-width: 640px;
+  font-size: 0.95rem;
+  max-width: 600px;
   margin-top: 6px;
+}
+
+.inline-ico-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.match-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  font-size: 0.74rem;
 }
 
 /* Setup Card */
@@ -83,10 +103,24 @@
   box-shadow: 0 10px 28px rgba(245, 184, 65, 0.1);
 }
 
-.match-pack-emoji {
-  font-size: 1.5rem;
-  display: block;
-  margin-bottom: 8px;
+.match-pack-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.match-pack-card.active .match-pack-icon {
+  background: rgba(245, 184, 65, 0.16);
+  border-color: var(--amber-border);
+  color: var(--amber-300);
 }
 
 .match-pack-title {
@@ -108,7 +142,14 @@
   gap: 8px;
 }
 
+.match-chips-row.compact {
+  gap: 6px;
+}
+
 .match-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 7px 13px;
   border-radius: var(--radius-pill);
   background: var(--bg-surface);
@@ -117,6 +158,12 @@
   font-size: 0.82rem;
   font-weight: 600;
   transition: all 0.18s var(--ease-studio);
+}
+
+.match-chip.compact {
+  padding: 5px 10px;
+  font-size: 0.77rem;
+  gap: 4px;
 }
 
 .match-chip:hover {
@@ -821,12 +868,17 @@
 }
 
 .match-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-secondary);
   text-align: center;
+  border: 1px solid transparent;
   transition: all 0.18s var(--ease-studio);
 }
 
@@ -1202,14 +1254,65 @@
   object-fit: cover;
 }
 
+.match-pack-card:focus-visible,
+.match-mode-tab:focus-visible,
+.match-chip:focus-visible,
+.match-size-btn:focus-visible,
+.match-logic-btn:focus-visible,
+.swipe-btn:focus-visible,
+.match-input:focus-visible,
+.match-custom-opt:focus-visible,
+.match-picked-rm:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
+.rl-winner-title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+
+.rl-winner-meta {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rl-winner-pitch {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.rl-winner-actions {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rl-winner-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 @media (max-width: 720px) {
   .rl-winner-card {
     grid-template-columns: 1fr;
     justify-items: center;
     text-align: center;
   }
+  .rl-winner-actions {
+    justify-content: center;
+  }
   .match-setup-shell {
-    padding: 22px 18px;
+    padding: 20px 16px;
   }
 
   .match-mode-switch {
@@ -1224,7 +1327,66 @@
     grid-template-columns: 1fr;
   }
 
+  .match-step-label {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
   .swipe-stack {
-    height: 485px;
+    height: 465px;
+  }
+}
+
+@media (max-width: 420px) {
+  .match-page {
+    padding: 26px 0 72px;
+  }
+
+  .match-setup-shell {
+    padding: 16px 14px;
+    border-radius: var(--radius-lg);
+  }
+
+  .match-size-pills {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .match-size-custom-wrap {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+
+  .match-setup-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .match-setup-footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .match-link-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .match-link-text {
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-card,
+  .match-pack-card,
+  .match-chip,
+  .match-progress-fill,
+  .rl-card,
+  .rl-winner-card {
+    transition: none !important;
+    animation: none !important;
   }
 }

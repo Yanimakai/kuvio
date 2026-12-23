@@ -1,13 +1,39 @@
-// Kuvio Studio Web — Creative Studio (Phase 5A Polished)
+// Kuvio Studio Web · Creative Studio
 // 1) Ad-Free HD Tier List Maker (Smoked Glass Studio DA, Full AniList Import, Editable Thresholds, Custom Top N Popular/Score)
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
-// 3) 1v1 Elimination Tournament Bracket (8 or 16 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
+// 3) 1v1 Elimination Tournament Bracket (8, 16 or 32 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=21';
-import { getMasterPool } from '../../data/pool-engine.js?v=21';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
-import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=21';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=22';
+import { getMasterPool } from '../../data/pool-engine.js?v=22';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { icon } from '../icons.js?v=22';
+import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=22';
+
+function safeUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw, window.location.origin);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeColor(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#1e293b';
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 9000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Refined Obsidian & Smoked Glass Studio Tier Palette (Default S through E)
 const DEFAULT_TIER_CONFIGS = [
@@ -38,14 +64,14 @@ function tierStyleVars(accent) {
 }
 
 const TOURNEY_THEMES = [
-  { id: 'best', icon: '🏆', fr: 'Meilleur tout court', en: 'Best Overall' },
-  { id: 'ost', icon: '🎵', fr: 'Meilleures OST', en: 'Best OST' },
-  { id: 'opening', icon: '🎬', fr: 'Meilleur Opening', en: 'Best Opening' },
-  { id: 'chars', icon: '👤', fr: 'Meilleurs personnages', en: 'Best Characters' },
-  { id: 'protag', icon: '⚔️', fr: 'Meilleur protagoniste', en: 'Best Protagonist' },
-  { id: 'antag', icon: '😈', fr: 'Meilleur antagoniste', en: 'Best Antagonist' },
-  { id: 'anim', icon: '🎨', fr: 'Meilleure animation', en: 'Best Animation' },
-  { id: 'story', icon: '📖', fr: 'Meilleur scénario', en: 'Best Story' }
+  { id: 'best', iconName: 'trophy', fr: 'Meilleur tout court', en: 'Best Overall' },
+  { id: 'ost', iconName: 'music', fr: 'Meilleures OST', en: 'Best OST' },
+  { id: 'opening', iconName: 'film', fr: 'Meilleur Opening', en: 'Best Opening' },
+  { id: 'chars', iconName: 'users', fr: 'Meilleurs personnages', en: 'Best Characters' },
+  { id: 'protag', iconName: 'swords', fr: 'Meilleur protagoniste', en: 'Best Protagonist' },
+  { id: 'antag', iconName: 'flame', fr: 'Meilleur antagoniste', en: 'Best Antagonist' },
+  { id: 'anim', iconName: 'palette', fr: 'Meilleure animation', en: 'Best Animation' },
+  { id: 'story', iconName: 'book', fr: 'Meilleur scénario', en: 'Best Story' }
 ];
 
 const TOURNEY_GENRES = [
@@ -58,41 +84,41 @@ const STUDIO_STRINGS = {
   fr: {
     kicker: 'Studio Créatif · 0 Pub · Export PNG HD',
     title: 'Studio Créatif',
-    sub: 'Crée des Tier Lists HD propres sans publicité, des grilles 3×3 / 4×4 pour Reddit & Discord, ou lance un Tournoi 1v1 sur tes œuvres préférées.',
-    tabTier: '🏆 Tier List HD',
-    tabGrid: '🖼️ Grille 3×3 & 4×4',
-    tabTourney: '⚔️ Tournoi 1v1',
+    sub: 'Crée des Tier Lists HD, des grilles 3×3 / 4×4 et des tournois 1v1 sans pub.',
+    tabTier: 'Tier List',
+    tabGrid: '3×3 & 4×4',
+    tabTourney: 'Tournoi 1v1',
     searchPh: 'Ajouter un animé, manga ou série...',
-    searchBtn: 'Chercher',
-    searching: 'Recherche...',
+    searchBtn: 'Ajouter',
+    searching: '...',
     titlePh: 'Titre de ta création...',
-    alPh: 'Pseudo AniList (ex. Alex...)',
-    alImportBtn: 'Importer tout',
+    alPh: 'Pseudo AniList...',
+    alImportBtn: 'Importer',
     alLoading: 'Import...',
-    alModeAuto: 'Auto-classer',
-    alModeDock: 'Tout en bas',
-    alImportedToast: (name, n) => `${name} : ${n} œuvres importées !`,
+    alModeAuto: 'Auto',
+    alModeDock: 'Réserve',
+    alImportedToast: (name, n) => `${name} : ${n} œuvres importées.`,
     topAnime: 'Top Animés',
     topManga: 'Top Mangas',
-    sortPop: 'Plus populaires',
+    sortPop: 'Populaires',
     sortScore: 'Mieux notés',
-    loadTopBtn: 'Charger le Top',
-    loadingTop: 'Chargement...',
-    topLoadedToast: (n) => `${n} œuvres ajoutées dans la réserve !`,
+    loadTopBtn: 'Charger',
+    loadingTop: '...',
+    topLoadedToast: (n) => `${n} œuvres ajoutées dans la réserve.`,
     rulesBtn: 'Tiers & Règles',
     rulesApply: 'Ré-appliquer les notes',
     rulesAddTier: '+ Ajouter un tiers',
     rulesLabel: 'Personnalise tes tiers et leurs seuils de notes (sur 10)',
-    sendAllDock: '↓ Tout en bas',
+    sendAllDock: 'Réserve',
     exportPng: 'Télécharger PNG HD',
-    pngDone: 'Image PNG HD téléchargée !',
+    pngDone: 'Image PNG HD téléchargée.',
     clearBtn: 'Vider',
     dockTitle: 'Réserve à classer (glisse une affiche ou clique dessus puis sur un rang)',
-    dockEmpty: 'Ajoute des œuvres via la recherche, charge un Top N (ex. 40, 46...) ou importe ton pseudo AniList !',
+    dockEmpty: 'Ajoute des œuvres via la recherche, charge un Top N ou importe ton pseudo AniList.',
     grid3: 'Grille 3×3 (9)',
     grid4: 'Grille 4×4 (16)',
     showTitles: 'Titres sur les cases',
-    gridSlotHint: (idx) => `Case #${idx + 1} sélectionnée : cherche une œuvre ci-dessus pour la placer !`,
+    gridSlotHint: (idx) => `Case #${idx + 1} sélectionnée : cherche une œuvre ci-dessus pour la placer.`,
     gridClickHint: 'Clique sur une case de la grille pour choisir quelle œuvre y placer, ou pré-remplis depuis ton AniList.',
     tSetupTitle: 'Configure ton Tournoi 1v1',
     tThemeLabel: '1. Thème du tournoi',
@@ -110,7 +136,7 @@ const STUDIO_STRINGS = {
     tSrcManga: 'Mangas & Manhwas',
     tSrcScreen: 'Films & Séries',
     tSrcAnilist: 'Ma liste AniList',
-    tSrcCustom: '✨ Choisir moi-même',
+    tSrcCustom: 'Choisir moi-même',
     tCustomSearchPh: 'Cherche un animé, manga ou série à ajouter au tournoi...',
     tCustomCount: (cur, max) => `${cur} / ${max} participants choisis`,
     tCustomFill: 'Compléter avec les plus populaires',
@@ -120,57 +146,56 @@ const STUDIO_STRINGS = {
     tRound16: 'Huitièmes de finale',
     tRound8: 'Quarts de finale',
     tRound4: 'Demi-finales',
-    tRound2: '🏆 GRANDE FINALE',
+    tRound2: 'GRANDE FINALE',
     tMatchOf: (a, b) => `Match ${a} / ${b}`,
-    tPickHint: 'Clique sur l\'œuvre que tu préfères pour la qualifier au tour suivant !',
+    tPickHint: 'Clique sur l\'œuvre que tu préfères pour la qualifier au tour suivant.',
     tChampKicker: 'Champion Officiel',
-    tFinalist: '🥈 Finaliste :',
-    tSemis: '🥉 Demi-finalistes :',
+    tFinalist: 'Finaliste :',
+    tSemis: 'Demi-finalistes :',
     tCopyPodium: 'Copier mon Podium',
-    tCopied: 'Podium copié !',
+    tCopied: 'Podium copié.',
     tReplay: 'Nouveau tournoi',
     tErrUser: 'Compte AniList introuvable ou pas assez d\'œuvres.',
-    tErrCustom: (n) => `Ajoute exactement ${n} participants (ou clique sur « Compléter »).`,
-    backHome: '← Accueil'
+    tErrCustom: (n) => `Ajoute exactement ${n} participants (ou clique sur « Compléter »).`
   },
   en: {
     kicker: 'Creative Studio · Zero Ads · HD PNG Export',
     title: 'Creative Studio',
-    sub: 'Build crisp ad-free HD Tier Lists, 3×3 / 4×4 collage grids for Reddit & Discord, or run a 1v1 elimination tournament from your own favorites.',
-    tabTier: '🏆 HD Tier List',
-    tabGrid: '🖼️ 3×3 & 4×4 Grid',
-    tabTourney: '⚔️ 1v1 Tournament',
-    searchPh: 'Add any anime, manga or TV show...',
-    searchBtn: 'Search',
-    searching: 'Searching...',
+    sub: 'Build ad-free HD Tier Lists, 3×3 / 4×4 grids and 1v1 brackets.',
+    tabTier: 'Tier List',
+    tabGrid: '3×3 & 4×4',
+    tabTourney: '1v1 Tournament',
+    searchPh: 'Add anime, manga or TV show...',
+    searchBtn: 'Add',
+    searching: '...',
     titlePh: 'Title of your creation...',
-    alPh: 'AniList username (e.g. Alex...)',
-    alImportBtn: 'Import All',
+    alPh: 'AniList username...',
+    alImportBtn: 'Import',
     alLoading: 'Loading...',
-    alModeAuto: 'Auto-Rank',
-    alModeDock: 'Send to Pool',
-    alImportedToast: (name, n) => `${name}: imported all ${n} works!`,
+    alModeAuto: 'Auto',
+    alModeDock: 'Pool',
+    alImportedToast: (name, n) => `${name}: imported ${n} works.`,
     topAnime: 'Top Anime',
     topManga: 'Top Manga',
-    sortPop: 'Most Popular',
-    sortScore: 'Highest Rated',
-    loadTopBtn: 'Load Top',
-    loadingTop: 'Loading...',
-    topLoadedToast: (n) => `${n} works added to your unranked pool!`,
+    sortPop: 'Popular',
+    sortScore: 'Top Rated',
+    loadTopBtn: 'Load',
+    loadingTop: '...',
+    topLoadedToast: (n) => `${n} works added to your pool.`,
     rulesBtn: 'Tiers & Rules',
     rulesApply: 'Re-Apply Rules',
     rulesAddTier: '+ Add Tier',
     rulesLabel: 'Customize your tiers and auto-rank thresholds (out of 10)',
-    sendAllDock: '↓ Move All to Pool',
+    sendAllDock: 'Pool',
     exportPng: 'Download HD PNG',
-    pngDone: 'HD PNG downloaded!',
+    pngDone: 'HD PNG downloaded.',
     clearBtn: 'Clear',
     dockTitle: 'Unranked Pool (drag any poster or click one then click a tier row)',
-    dockEmpty: 'Add works via search, load a custom Top N (e.g. 40, 46...) or import your AniList username!',
+    dockEmpty: 'Add works via search, load a Top N preset or import your AniList username.',
     grid3: '3×3 Grid (9)',
     grid4: '4×4 Grid (16)',
     showTitles: 'Show titles on tiles',
-    gridSlotHint: (idx) => `Slot #${idx + 1} selected: search any work above to place it here!`,
+    gridSlotHint: (idx) => `Slot #${idx + 1} selected: search any work above to place it here.`,
     gridClickHint: 'Click any tile on the grid to pick a work for that slot, or auto-fill from your AniList.',
     tSetupTitle: 'Configure Your 1v1 Tournament',
     tThemeLabel: '1. Tournament Theme',
@@ -188,7 +213,7 @@ const STUDIO_STRINGS = {
     tSrcManga: 'Manga & Manhwa',
     tSrcScreen: 'Movies & TV',
     tSrcAnilist: 'My AniList Library',
-    tSrcCustom: '✨ Pick My Own',
+    tSrcCustom: 'Pick My Own',
     tCustomSearchPh: 'Search any anime, manga or series to add...',
     tCustomCount: (cur, max) => `${cur} / ${max} entries selected`,
     tCustomFill: 'Auto-fill remaining with popular',
@@ -198,18 +223,17 @@ const STUDIO_STRINGS = {
     tRound16: 'Round of 16',
     tRound8: 'Quarter-Finals',
     tRound4: 'Semi-Finals',
-    tRound2: '🏆 GRAND FINAL',
+    tRound2: 'GRAND FINAL',
     tMatchOf: (a, b) => `Match ${a} / ${b}`,
-    tPickHint: 'Click the work you prefer to send it to the next round!',
+    tPickHint: 'Click the work you prefer to send it to the next round.',
     tChampKicker: 'Official Champion',
-    tFinalist: '🥈 Runner-Up:',
-    tSemis: '🥉 Semi-Finalists:',
+    tFinalist: 'Runner-Up:',
+    tSemis: 'Semi-Finalists:',
     tCopyPodium: 'Copy Podium',
-    tCopied: 'Podium copied!',
+    tCopied: 'Podium copied.',
     tReplay: 'New Tournament',
     tErrUser: 'AniList account not found or not enough works.',
-    tErrCustom: (n) => `Pick exactly ${n} entries (or click "Auto-fill remaining").`,
-    backHome: '← Home'
+    tErrCustom: (n) => `Pick exactly ${n} entries (or click "Auto-fill remaining").`
   }
 };
 
@@ -246,7 +270,7 @@ async function fetchTopAniList(mediaType, sortMode, count, genreIn = [], genreNo
     const variables = { page: p, perPage, type: mediaType, sort: [sortMode] };
     if (genreIn.length) variables.gIn = genreIn;
     if (genreNotIn.length) variables.gNot = genreNotIn;
-    const res = await fetch('https://graphql.anilist.co', {
+    const res = await fetchWithTimeout('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables })
@@ -275,7 +299,7 @@ async function searchStudioMedia(term) {
   const results = [];
   const seen = new Set();
   const [alRes, tvRes] = await Promise.allSettled([
-    fetch('https://graphql.anilist.co', {
+    fetchWithTimeout('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
@@ -283,7 +307,7 @@ async function searchStudioMedia(term) {
         variables: { s: term }
       })
     }).then((r) => (r.ok ? r.json() : null)),
-    fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`)
+    fetchWithTimeout(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`)
       .then((r) => (r.ok ? r.json() : []))
   ]);
 
@@ -609,7 +633,7 @@ export function createStudioController(showToast) {
     if (tCustomTheme.trim()) return tCustomTheme.trim();
     const lang = getLang();
     const found = TOURNEY_THEMES.find((t) => t.id === tThemeId) || TOURNEY_THEMES[0];
-    return `${found.icon} ${found[lang] || found.en}`;
+    return found[lang] || found.en;
   }
 
   function applyScoreRules(allItems) {
@@ -946,23 +970,24 @@ export function createStudioController(showToast) {
     return `
       <div class="studio-search-box">
         <form class="studio-search-form" id="studio-search-form">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          ${icon('search', { size: 15, cls: 'studio-search-ico' })}
           <input type="text" id="studio-search-input" autocomplete="off" value="${esc(searchQ)}" placeholder="${esc(placeholder)}" />
           <button type="submit" class="btn btn-amber btn-sm" ${searching ? 'disabled' : ''}>${searching ? st('searching') : st('searchBtn')}</button>
         </form>
         <div class="studio-dropdown ${searchOpen && (searchResults.length || searching) ? 'open' : ''}">
           ${searchResults.map((it) => {
             const already = pickedIdSet && pickedIdSet.has(it.id);
+            const cover = safeUrl(it.coverUrl);
             return `
               <button type="button" class="studio-opt" data-st-add="${esc(it.id)}" ${already ? 'disabled' : ''}>
                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                  <div class="studio-opt-thumb">${it.coverUrl ? `<img src="${it.coverUrl}" alt="" />` : ''}</div>
+                  <div class="studio-opt-thumb">${cover ? `<img src="${esc(cover)}" alt="" />` : ''}</div>
                   <div style="min-width:0;">
                     <div style="font-weight:700;font-size:0.86rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.title)}</div>
-                    <div style="font-size:0.74rem;color:var(--text-muted);">${esc(it.format)} ${it.year ? `· ${it.year}` : ''}</div>
+                    <div style="font-size:0.74rem;color:var(--text-muted);">${esc(it.format)} ${it.year ? `· ${esc(it.year)}` : ''}</div>
                   </div>
                 </div>
-                ${already ? '<span class="badge badge-green">✓</span>' : '<span class="badge badge-amber">+</span>'}
+                ${already ? `<span class="badge badge-green">${icon('check', { size: 12 })}</span>` : '<span class="badge badge-amber">+</span>'}
               </button>
             `;
           }).join('')}
@@ -972,24 +997,46 @@ export function createStudioController(showToast) {
   }
 
   function renderTierTab() {
-    const renderPoster = (it) => `
+    const renderPoster = (it) => {
+      const cover = safeUrl(it.coverUrl);
+      return `
       <div class="tier-poster ${selectedItemId === it.id ? 'selected' : ''}" draggable="true" data-tier-item="${esc(it.id)}" title="${esc(it.title)}">
-        ${it.coverUrl ? `<img src="${it.coverUrl}" alt="" loading="lazy" />` : `<div style="width:100%;height:100%;background:${it.color};"></div>`}
-        ${it.userScore > 0 ? `<span class="tier-poster-score">${it.userScore}</span>` : ''}
+        ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" />` : `<div style="width:100%;height:100%;background:${safeColor(it.color)};"></div>`}
+        ${it.userScore > 0 ? `<span class="tier-poster-score">${esc(it.userScore)}</span>` : ''}
         <div class="tier-poster-title">${esc(it.title)}</div>
-        <button type="button" class="tier-poster-rm" data-tier-rm="${esc(it.id)}" aria-label="Remove">✕</button>
+        <button type="button" class="tier-poster-rm" data-tier-rm="${esc(it.id)}" aria-label="Remove">${icon('x', { size: 11 })}</button>
       </div>
     `;
+    };
 
     const hasAnyRanked = Object.values(tiers).some((a) => a.length > 0);
     const totalCount = dock.length + Object.values(tiers).reduce((s, a) => s + a.length, 0);
 
     return `
-      <!-- Row 1: Live Search + Full AniList Import -->
-      <div class="studio-toolbar">
+      <!-- Row 1: Title + Search/Add + Primary Download HD PNG -->
+      <div class="studio-toolbar studio-toolbar-primary">
+        <input type="text" id="studio-tier-title" class="studio-input studio-title-input" value="${esc(tierTitle)}" placeholder="${st('titlePh')}" />
         ${renderSearchDropdownHtml()}
+        <button type="button" class="btn btn-amber-solid btn-sm studio-export-btn" data-st-tier-export>${icon('download', { size: 14 })} ${st('exportPng')}</button>
+      </div>
+
+      <!-- Row 2: Presets / AniList Import / Tiers & Rules / Pool / Clear -->
+      <div class="studio-toolbar studio-toolbar-secondary">
+        <div class="studio-tool-group">
+          <select id="studio-top-type" class="studio-select">
+            <option value="ANIME" ${topType === 'ANIME' ? 'selected' : ''}>${st('topAnime')}</option>
+            <option value="MANGA" ${topType === 'MANGA' ? 'selected' : ''}>${st('topManga')}</option>
+          </select>
+          <select id="studio-top-sort" class="studio-select">
+            <option value="POPULARITY_DESC" ${topSort === 'POPULARITY_DESC' ? 'selected' : ''}>${st('sortPop')}</option>
+            <option value="SCORE_DESC" ${topSort === 'SCORE_DESC' ? 'selected' : ''}>${st('sortScore')}</option>
+          </select>
+          <input type="number" id="studio-top-count" class="studio-num-input" min="4" max="100" value="${topCount}" title="4 - 100" />
+          <button type="button" class="btn btn-surface btn-sm" data-st-load-top ${topLoading ? 'disabled' : ''}>${topLoading ? st('loadingTop') : st('loadTopBtn')}</button>
+        </div>
+
         <form class="studio-tool-group" id="studio-al-form">
-          <input type="text" id="studio-al-input" class="studio-input" style="width:165px;" value="${esc(alUser)}" placeholder="${st('alPh')}" />
+          <input type="text" id="studio-al-input" class="studio-input studio-al-input" value="${esc(alUser)}" placeholder="${st('alPh')}" />
           <div class="daily-run-toggle">
             <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-st-altype="ANIME">Anime</button>
             <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-st-altype="MANGA">Manga</button>
@@ -1004,29 +1051,11 @@ export function createStudioController(showToast) {
             <span>Kuvio</span>
           </button>
         </form>
-      </div>
-
-      <!-- Row 2: Custom Top N Loader (Popular / Score) + Rules + Export -->
-      <div class="studio-toolbar studio-toolbar-split">
-        <div class="studio-tool-group studio-tool-left">
-          <input type="text" id="studio-tier-title" class="studio-input studio-title-input" value="${esc(tierTitle)}" placeholder="${st('titlePh')}" />
-          <select id="studio-top-type" class="studio-select">
-            <option value="ANIME" ${topType === 'ANIME' ? 'selected' : ''}>${st('topAnime')}</option>
-            <option value="MANGA" ${topType === 'MANGA' ? 'selected' : ''}>${st('topManga')}</option>
-          </select>
-          <select id="studio-top-sort" class="studio-select">
-            <option value="POPULARITY_DESC" ${topSort === 'POPULARITY_DESC' ? 'selected' : ''}>${st('sortPop')}</option>
-            <option value="SCORE_DESC" ${topSort === 'SCORE_DESC' ? 'selected' : ''}>${st('sortScore')}</option>
-          </select>
-          <input type="number" id="studio-top-count" class="studio-num-input" min="4" max="100" value="${topCount}" title="4 - 100" />
-          <button type="button" class="btn btn-surface btn-sm" data-st-load-top ${topLoading ? 'disabled' : ''}>${topLoading ? st('loadingTop') : st('loadTopBtn')}</button>
-        </div>
 
         <div class="studio-tool-group studio-tool-right">
-          <button type="button" class="btn ${showRulesBar ? 'btn-amber' : 'btn-surface'} btn-sm" data-st-toggle-rules>⚙️ ${st('rulesBtn')}</button>
+          <button type="button" class="btn ${showRulesBar ? 'btn-amber' : 'btn-surface'} btn-sm" data-st-toggle-rules>${icon('sliders', { size: 14 })} ${st('rulesBtn')}</button>
           ${hasAnyRanked ? `<button type="button" class="btn btn-ghost btn-sm" data-st-send-dock>${st('sendAllDock')}</button>` : ''}
           ${totalCount > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-st-tier-clear>${st('clearBtn')}</button>` : ''}
-          <button type="button" class="btn btn-amber-solid btn-sm" data-st-tier-export>${st('exportPng')}</button>
         </div>
       </div>
 
@@ -1043,17 +1072,18 @@ export function createStudioController(showToast) {
             ${tierConfigs.map((cfg, idx) => {
               const isLast = idx === tierConfigs.length - 1;
               const prevMin = idx > 0 ? tierConfigs[idx - 1].minScore : 1;
+              const accent = safeColor(cfg.accent);
               return `
-                <div class="studio-rule-card" style="--rule-accent:${cfg.accent};">
-                  <input type="color" class="studio-rule-color" data-tier-cfg-color="${cfg.id}" value="${cfg.accent}" title="Color" />
-                  <input type="text" class="studio-rule-name" maxlength="10" data-tier-cfg-name="${cfg.id}" value="${esc(cfg.label)}" />
+                <div class="studio-rule-card" style="--rule-accent:${accent};">
+                  <input type="color" class="studio-rule-color" data-tier-cfg-color="${esc(cfg.id)}" value="${accent}" title="Color" />
+                  <input type="text" class="studio-rule-name" maxlength="10" data-tier-cfg-name="${esc(cfg.id)}" value="${esc(cfg.label)}" />
                   ${
                     isLast
                       ? `<span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-muted);">&lt; ${prevMin}</span>`
                       : `<span style="font-size:0.78rem;color:var(--text-muted);">≥</span>
-                         <input type="number" class="studio-rule-score" step="0.5" min="0.5" max="10" data-tier-cfg-min="${cfg.id}" value="${cfg.minScore}" />`
+                         <input type="number" class="studio-rule-score" step="0.5" min="0.5" max="10" data-tier-cfg-min="${esc(cfg.id)}" value="${esc(cfg.minScore)}" />`
                   }
-                  <button type="button" class="studio-rule-del" data-st-del-tier="${cfg.id}" ${tierConfigs.length <= 2 ? 'disabled' : ''} aria-label="Delete tier">✕</button>
+                  <button type="button" class="studio-rule-del" data-st-del-tier="${esc(cfg.id)}" ${tierConfigs.length <= 2 ? 'disabled' : ''} aria-label="Delete tier">${icon('x', { size: 11 })}</button>
                 </div>
               `;
             }).join('')}
@@ -1118,11 +1148,11 @@ export function createStudioController(showToast) {
             <button type="button" class="daily-run-btn ${gridSize === 4 ? 'active' : ''}" data-st-gsize="4">${st('grid4')}</button>
           </div>
           <input type="text" id="studio-grid-title" class="studio-input" style="width:200px;" value="${esc(gridTitle)}" placeholder="${st('titlePh')}" />
-          <button type="button" class="btn btn-ghost btn-sm" data-st-gtitles>${gridShowTitles ? '✓' : '✕'} ${st('showTitles')}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-st-gtitles>${gridShowTitles ? icon('check', { size: 13 }) : icon('x', { size: 13 })} ${st('showTitles')}</button>
         </div>
         <div class="studio-tool-group">
           <button type="button" class="btn btn-ghost btn-sm" data-st-grid-clear>${st('clearBtn')}</button>
-          <button type="button" class="btn btn-amber-solid btn-sm" data-st-grid-export>${st('exportPng')}</button>
+          <button type="button" class="btn btn-amber-solid btn-sm" data-st-grid-export>${icon('download', { size: 14 })} ${st('exportPng')}</button>
         </div>
       </div>
 
@@ -1134,13 +1164,14 @@ export function createStudioController(showToast) {
         <div class="collage-grid size-${gridSize}">
           ${Array.from({ length: total }, (_, idx) => {
             const it = gridCells[idx];
+            const cover = it ? safeUrl(it.coverUrl) : '';
             return `
               <div class="collage-cell ${it ? 'filled' : ''} ${activeGridSlot === idx ? 'active-slot' : ''}" data-st-gslot="${idx}">
                 ${
                   it
-                    ? `${it.coverUrl ? `<img src="${it.coverUrl}" alt="" />` : `<div style="width:100%;height:100%;background:${it.color};"></div>`}
+                    ? `${cover ? `<img src="${esc(cover)}" alt="" />` : `<div style="width:100%;height:100%;background:${safeColor(it.color)};"></div>`}
                        ${gridShowTitles ? `<div class="collage-cell-caption">${esc(it.title)}</div>` : ''}
-                       <button type="button" class="tier-poster-rm" style="opacity:1;" data-st-grm="${idx}" aria-label="Clear">✕</button>`
+                       <button type="button" class="tier-poster-rm" style="opacity:1;" data-st-grm="${idx}" aria-label="Clear">${icon('x', { size: 11 })}</button>`
                     : `<span class="collage-cell-plus">+</span><span class="collage-cell-num">#${idx + 1}</span>`
                 }
               </div>
@@ -1165,7 +1196,7 @@ export function createStudioController(showToast) {
             <div class="match-chips-row" style="margin-bottom:10px;">
               ${TOURNEY_THEMES.map((th) => `
                 <button type="button" class="match-chip ${!tCustomTheme.trim() && tThemeId === th.id ? 'active' : ''}" data-t-theme="${th.id}">
-                  ${th.icon} ${th[lang] || th.en}
+                  ${icon(th.iconName, { size: 14 })} ${th[lang] || th.en}
                 </button>
               `).join('')}
             </div>
@@ -1186,11 +1217,11 @@ export function createStudioController(showToast) {
           <div class="match-step-group">
             <div class="match-step-label"><span>${st('tSrcLabel')}</span></div>
             <div class="match-chips-row">
-              <button type="button" class="match-chip ${tSource === 'anime' ? 'active' : ''}" data-t-src="anime">⛩️ ${st('tSrcAnime')}</button>
-              <button type="button" class="match-chip ${tSource === 'manga' ? 'active' : ''}" data-t-src="manga">📖 ${st('tSrcManga')}</button>
-              <button type="button" class="match-chip ${tSource === 'screen' ? 'active' : ''}" data-t-src="screen">🎬 ${st('tSrcScreen')}</button>
-              <button type="button" class="match-chip ${tSource === 'anilist' ? 'active' : ''}" data-t-src="anilist">🎯 ${st('tSrcAnilist')}</button>
-              <button type="button" class="match-chip ${tSource === 'custom' ? 'active' : ''}" data-t-src="custom">${st('tSrcCustom')}</button>
+              <button type="button" class="match-chip ${tSource === 'anime' ? 'active' : ''}" data-t-src="anime">${icon('compass', { size: 14 })} ${st('tSrcAnime')}</button>
+              <button type="button" class="match-chip ${tSource === 'manga' ? 'active' : ''}" data-t-src="manga">${icon('book', { size: 14 })} ${st('tSrcManga')}</button>
+              <button type="button" class="match-chip ${tSource === 'screen' ? 'active' : ''}" data-t-src="screen">${icon('film', { size: 14 })} ${st('tSrcScreen')}</button>
+              <button type="button" class="match-chip ${tSource === 'anilist' ? 'active' : ''}" data-t-src="anilist">${icon('target', { size: 14 })} ${st('tSrcAnilist')}</button>
+              <button type="button" class="match-chip ${tSource === 'custom' ? 'active' : ''}" data-t-src="custom">${icon('sparkle', { size: 14 })} ${st('tSrcCustom')}</button>
             </div>
           </div>
 
@@ -1211,7 +1242,7 @@ export function createStudioController(showToast) {
                   const isInc = tIncludedGenres.has(g);
                   const isExc = tExcludedGenres.has(g);
                   const cls = isInc ? 'included' : isExc ? 'excluded' : '';
-                  const prefix = isInc ? '✓ ' : isExc ? '✕ ' : '';
+                  const prefix = isInc ? `${icon('check', { size: 12 })} ` : isExc ? `${icon('x', { size: 12 })} ` : '';
                   return `<button type="button" class="match-chip ${cls}" data-t-genre="${g}">${prefix}${g}</button>`;
                 }).join('')}
               </div>
@@ -1245,7 +1276,7 @@ export function createStudioController(showToast) {
                         <div class="match-picked-title">${esc(it.title)}</div>
                         <div class="match-picked-meta">${esc(it.format || '')} ${it.year ? `· ${it.year}` : ''}</div>
                       </div>
-                      <button type="button" class="match-picked-rm" data-t-custom-rm="${esc(it.id)}" aria-label="Remove">✕</button>
+                      <button type="button" class="match-picked-rm" data-t-custom-rm="${esc(it.id)}" aria-label="Remove">${icon('x', { size: 13 })}</button>
                     </div>
                   `).join('')}
                 </div>
@@ -1266,18 +1297,19 @@ export function createStudioController(showToast) {
 
     if (tBracket.champion) {
       const ch = tBracket.champion;
+      const chCover = safeUrl(ch.coverUrl);
       return `
         <div class="tourney-podium">
           <span class="kicker"><span class="kicker-dot"></span>${st('tChampKicker')} · ${esc(tBracket.themeLabel)}</span>
-          <div class="tourney-champ-poster" style="background:${ch.color}">
-            ${ch.coverUrl ? `<img src="${ch.coverUrl}" alt="" />` : ''}
+          <div class="tourney-champ-poster" style="background:${safeColor(ch.color)}">
+            ${chCover ? `<img src="${esc(chCover)}" alt="" />` : ''}
           </div>
-          <h2 style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:var(--amber-300);">🏆 ${esc(ch.title)}</h2>
-          ${tBracket.runnerUp ? `<p style="margin-top:10px;color:var(--text-primary);font-size:0.96rem;"><strong>${st('tFinalist')}</strong> ${esc(tBracket.runnerUp.title)}</p>` : ''}
-          ${tBracket.semis.length ? `<p style="margin-top:6px;color:var(--text-secondary);font-size:0.88rem;"><strong>${st('tSemis')}</strong> ${tBracket.semis.map((x) => esc(x.title)).join(' · ')}</p>` : ''}
+          <h2 class="tourney-champ-title">${icon('trophy', { size: 26 })} <span>${esc(ch.title)}</span></h2>
+          ${tBracket.runnerUp ? `<p class="tourney-podium-row">${icon('medal', { size: 15 })} <strong>${st('tFinalist')}</strong> ${esc(tBracket.runnerUp.title)}</p>` : ''}
+          ${tBracket.semis.length ? `<p class="tourney-podium-row" style="color:var(--text-secondary);font-size:0.88rem;">${icon('award', { size: 15 })} <strong>${st('tSemis')}</strong> ${tBracket.semis.map((x) => esc(x.title)).join(' · ')}</p>` : ''}
           <div style="margin-top:24px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-            <button type="button" class="btn btn-amber-solid" data-t-copy>${st('tCopyPodium')}</button>
-            <button type="button" class="btn btn-surface" data-t-reset>${st('tReplay')}</button>
+            <button type="button" class="btn btn-amber-solid" data-t-copy>${icon('copy', { size: 14 })} ${st('tCopyPodium')}</button>
+            <button type="button" class="btn btn-surface" data-t-reset>${icon('refresh', { size: 14 })} ${st('tReplay')}</button>
           </div>
         </div>
       `;
@@ -1285,8 +1317,10 @@ export function createStudioController(showToast) {
 
     const left = tBracket.roundItems[tBracket.matchIdx * 2];
     const right = tBracket.roundItems[tBracket.matchIdx * 2 + 1];
+    const leftCover = safeUrl(left?.coverUrl);
+    const rightCover = safeUrl(right?.coverUrl);
     const rLen = tBracket.roundItems.length;
-    const roundName = rLen === 32 ? st('tRound32') : rLen === 16 ? st('tRound16') : rLen === 8 ? st('tRound8') : rLen === 4 ? st('tRound4') : st('tRound2');
+    const roundName = rLen === 32 ? st('tRound32') : rLen === 16 ? st('tRound16') : rLen === 8 ? st('tRound8') : rLen === 4 ? st('tRound4') : `${icon('trophy', { size: 13 })} ${st('tRound2')}`;
 
     return `
       <div class="tourney-arena">
@@ -1303,22 +1337,22 @@ export function createStudioController(showToast) {
 
         <div class="tourney-duel-grid">
           <button type="button" class="tourney-card" data-t-pick="0">
-            <div class="tourney-card-bg" style="${left.coverUrl ? `background-image:url('${left.coverUrl}')` : `background:${left.color}`}"></div>
+            <div class="tourney-card-bg" style="${leftCover ? `background-image:url('${esc(leftCover)}')` : `background:${safeColor(left?.color)}`}"></div>
             <div class="tourney-card-scrim"></div>
             <div class="tourney-card-body">
               <div class="tourney-card-title">${esc(left.title)}</div>
-              ${left.year ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--amber-300);font-family:var(--font-mono);">${left.year}</div>` : ''}
+              ${left.year ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--amber-300);font-family:var(--font-mono);">${esc(left.year)}</div>` : ''}
             </div>
           </button>
 
           <div class="tourney-vs-badge">VS</div>
 
           <button type="button" class="tourney-card" data-t-pick="1">
-            <div class="tourney-card-bg" style="${right.coverUrl ? `background-image:url('${right.coverUrl}')` : `background:${right.color}`}"></div>
+            <div class="tourney-card-bg" style="${rightCover ? `background-image:url('${esc(rightCover)}')` : `background:${safeColor(right?.color)}`}"></div>
             <div class="tourney-card-scrim"></div>
             <div class="tourney-card-body">
               <div class="tourney-card-title">${esc(right.title)}</div>
-              ${right.year ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--amber-300);font-family:var(--font-mono);">${right.year}</div>` : ''}
+              ${right.year ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--amber-300);font-family:var(--font-mono);">${esc(right.year)}</div>` : ''}
             </div>
           </button>
         </div>
@@ -1341,13 +1375,12 @@ export function createStudioController(showToast) {
               <h1>${st('title')}</h1>
               <p>${st('sub')}</p>
             </div>
-            <button type="button" class="btn btn-surface btn-sm" data-route="home">${st('backHome')}</button>
           </div>
 
           <div class="studio-tabs" role="tablist">
-            <button type="button" class="studio-tab-btn ${activeTab === 'tier' ? 'active' : ''}" data-st-tab="tier">${st('tabTier')}</button>
-            <button type="button" class="studio-tab-btn ${activeTab === 'grid' ? 'active' : ''}" data-st-tab="grid">${st('tabGrid')}</button>
-            <button type="button" class="studio-tab-btn ${activeTab === 'tourney' ? 'active' : ''}" data-st-tab="tourney">${st('tabTourney')}</button>
+            <button type="button" class="studio-tab-btn ${activeTab === 'tier' ? 'active' : ''}" data-st-tab="tier">${icon('trophy', { size: 15 })} ${st('tabTier')}</button>
+            <button type="button" class="studio-tab-btn ${activeTab === 'grid' ? 'active' : ''}" data-st-tab="grid">${icon('grid', { size: 15 })} ${st('tabGrid')}</button>
+            <button type="button" class="studio-tab-btn ${activeTab === 'tourney' ? 'active' : ''}" data-st-tab="tourney">${icon('swords', { size: 15 })} ${st('tabTourney')}</button>
           </div>
 
           ${activeTab === 'tier' ? renderTierTab() : activeTab === 'grid' ? renderGridTab() : renderTourneyTab()}
@@ -1638,16 +1671,32 @@ export function createStudioController(showToast) {
 
       if (e.target.closest('[data-t-copy]') && tBracket?.champion) {
         const lines = [
-          `🏆 Kuvio Tournament · ${tBracket.themeLabel}`,
-          `🥇 ${tBracket.champion.title}`,
-          tBracket.runnerUp ? `🥈 ${tBracket.runnerUp.title}` : '',
-          tBracket.semis.length ? `🥉 ${tBracket.semis.map((x) => x.title).join(' · ')}` : '',
+          `Kuvio Tournament · ${tBracket.themeLabel}`,
+          `#1 ${tBracket.champion.title}`,
+          tBracket.runnerUp ? `#2 ${tBracket.runnerUp.title}` : '',
+          tBracket.semis.length ? `#3 ${tBracket.semis.map((x) => x.title).join(' · ')}` : '',
           'https://yanimakai.github.io/kuvio/#/studio'
         ].filter(Boolean);
         navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast(st('tCopied'))).catch(() => showToast(st('tCopied')));
       }
     });
   }
+
+  window.addEventListener('kuvio:open-submode', (e) => {
+    const { route, mode } = e.detail || {};
+    if (route !== 'studio') return;
+    const map = { tierlist: 'tier', tier: 'tier', grid: 'grid', tournament: 'tourney', tourney: 'tourney' };
+    const next = map[mode];
+    if (!next) return;
+    activeTab = next;
+    searchOpen = false;
+    searchQ = '';
+    if (activeTab === 'tier' && !dock.length && !Object.values(tiers).some((a) => a.length)) {
+      loadTopStarter();
+    } else {
+      render();
+    }
+  });
 
   onExtensionStatusChange(() => {
     if (root?.classList.contains('active')) render();

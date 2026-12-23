@@ -10,25 +10,48 @@
 
   <!-- Open Graph / Social Preview -->
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://yanimakai.github.io/kuvio/" />
+  <meta property="og:site_name" content="Kuvio" />
   <meta property="og:title" content="Kuvio · Manga, Webtoon, Anime, Movies &amp; Series Tracker" />
   <meta property="og:description" content="Auto-track your chapters, episodes, movies and books locally with zero ads, plus Kuvio Daily, Movie Night Match, Anime-to-Manga Bridge and HD Tier Lists." />
-  <meta property="og:image" content="./assets/og-preview.png" />
+  <meta property="og:image" content="https://yanimakai.github.io/kuvio/assets/og-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Kuvio · Manga, Webtoon, Anime, Movies &amp; Series Tracker" />
+  <meta name="twitter:description" content="Auto-track your chapters, episodes, movies and books locally with zero ads, plus free daily games and tools." />
+  <meta name="twitter:image" content="https://yanimakai.github.io/kuvio/assets/og-preview.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Kuvio",
+    "applicationCategory": "BrowserApplication",
+    "operatingSystem": "Chrome, Edge, Brave, Opera, Vivaldi, Arc, Firefox, Android",
+    "softwareVersion": "1.0.0",
+    "url": "https://yanimakai.github.io/kuvio/",
+    "description": "Free browser extension to auto-track manga, webtoons, anime, movies, TV series, books and YouTube playlists locally with zero ads, plus free daily games and studio tools.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
 
   <link rel="icon" type="image/png" href="./assets/icon128.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=21" />
-  <link rel="stylesheet" href="./css/base.css?v=21" />
-  <link rel="stylesheet" href="./css/home.css?v=21" />
-  <link rel="stylesheet" href="./css/daily.css?v=21" />
-  <link rel="stylesheet" href="./css/match.css?v=21" />
-  <link rel="stylesheet" href="./css/bridge.css?v=21" />
-  <link rel="stylesheet" href="./css/affinity.css?v=21" />
-  <link rel="stylesheet" href="./css/studio.css?v=21" />
-  <link rel="stylesheet" href="./css/tools.css?v=21" />
+  <link rel="stylesheet" href="./css/tokens.css?v=22" />
+  <link rel="stylesheet" href="./css/base.css?v=22" />
+  <link rel="stylesheet" href="./css/home.css?v=22" />
+  <link rel="stylesheet" href="./css/daily.css?v=22" />
+  <link rel="stylesheet" href="./css/match.css?v=22" />
+  <link rel="stylesheet" href="./css/bridge.css?v=22" />
+  <link rel="stylesheet" href="./css/affinity.css?v=22" />
+  <link rel="stylesheet" href="./css/studio.css?v=22" />
+  <link rel="stylesheet" href="./css/tools.css?v=22" />
 </head>
 <body>
   <div class="studio-backdrop" aria-hidden="true"></div>
@@ -43,6 +66,7 @@
         </a>
 
         <nav class="nav-links" aria-label="Main navigation">
+          <span class="nav-pill-indicator" id="nav-pill-indicator" aria-hidden="true"></span>
           <a href="#/" class="nav-link active" data-route="home" data-nav-route="home" data-i18n="navHome">Accueil</a>
           <a href="#/daily" class="nav-link" data-route="daily" data-nav-route="daily">
             <span class="nav-dot-live" aria-hidden="true"></span>
@@ -55,18 +79,23 @@
         </nav>
 
         <div class="nav-actions">
+          <button type="button" class="nav-cmd-btn" id="cmd-palette-btn" aria-label="Open command palette" aria-haspopup="dialog" aria-controls="cmdk-backdrop">
+            <svg class="kuvio-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="nav-cmd-kbd" id="cmd-palette-kbd">Ctrl K</span>
+          </button>
+
           <div class="lang-switch" role="group" aria-label="Language">
             <button type="button" class="lang-btn active" data-lang-btn="fr">FR</button>
             <button type="button" class="lang-btn" data-lang-btn="en">EN</button>
           </div>
 
           <button type="button" class="btn btn-amber btn-sm btn-nav-install" data-install-trigger="primary">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <svg class="kuvio-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span data-i18n="navInstall">Installer Kuvio</span>
           </button>
 
-          <button type="button" class="nav-mobile-toggle" id="mobile-menu-btn" aria-label="Menu">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <button type="button" class="nav-mobile-toggle" id="mobile-menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="mobile-drawer">
+            <svg class="kuvio-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
         </div>
       </div>
@@ -101,8 +130,8 @@
                 <span class="amber-line" data-i18n="heroTitle2">Suivi automatiquement.</span>
               </h1>
 
-              <p class="hero-lead" data-i18n="heroLead">
-                Kuvio mémorise tes chapitres de manga et webtoon, tes épisodes d'animé et séries, tes films, livres et playlists YouTube en arrière-plan. Reprise exacte au scroll ou à la seconde, Mode Cinéma, agenda des sorties et jeux quotidiens gratuits.
+              <p class="hero-lead" data-copy-fr="Suivi automatique de tes mangas, webtoons, animés, films, séries et livres en local. Reprise exacte, agenda et jeux quotidiens gratuits." data-copy-en="Auto-track your manga, webtoons, anime, movies, series and books locally. Exact resume, airing calendar and free daily games.">
+                Suivi automatique de tes mangas, webtoons, animés, films, séries et livres en local. Reprise exacte, agenda et jeux quotidiens gratuits.
               </p>
 
               <div class="hero-cta-row">
@@ -193,92 +222,55 @@
 
             <div class="bento-grid">
               <!-- Card 1: Kuvio Daily -->
-              <button type="button" class="bento-card span-6 featured reveal" data-route="daily">
+              <button type="button" class="bento-card featured reveal" data-route="daily">
                 <div>
-                  <div class="bento-top">
-                    <span class="bento-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                    </span>
-                    <span class="badge badge-green" data-i18n="cardDailyBadge">Disponible · Jouer maintenant</span>
-                  </div>
+                  <span class="bento-icon" aria-hidden="true">
+                    <svg class="kuvio-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  </span>
                   <h3 data-i18n="cardDailyTitle">Kuvio Daily</h3>
-                  <p data-i18n="cardDailyDesc">6 mini-jeux quotidiens : Perso du Jour (50+ univers), Blind Test OP/OST audio, Timeline, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD.</p>
+                  <p data-copy-fr="6 mini-jeux quotidiens : perso, blind test audio, timeline, notes et covers HD." data-copy-en="6 daily mini-games: character, audio blind test, timeline, scores and HD covers.">6 mini-jeux quotidiens : perso, blind test audio, timeline, notes et covers HD.</p>
                 </div>
-                <div>
-                  <div class="bento-tags" style="margin-bottom:14px;">
-                    <span class="badge" data-i18n="tagChar">Perso du Jour</span>
-                    <span class="badge badge-amber">Blind Test OP/OST</span>
-                    <span class="badge">Timeline</span>
-                    <span class="badge">Higher/Lower</span>
-                    <span class="badge">NoteGuessr</span>
-                    <span class="badge" data-i18n="tagCover">Cover Tuiles</span>
-                  </div>
-                  <div class="bento-foot">
-                    <span data-i18n="cardDailyCta">Lancer le défi du jour →</span>
-                  </div>
+                <div class="bento-foot">
+                  <span data-i18n="cardDailyCta">Lancer le défi du jour →</span>
                 </div>
               </button>
 
               <!-- Card 2: Match Soirée -->
-              <button type="button" class="bento-card span-6 featured reveal" data-route="match">
+              <button type="button" class="bento-card featured reveal" data-route="match">
                 <div>
-                  <div class="bento-top">
-                    <span class="bento-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                    </span>
-                    <span class="badge badge-green" data-i18n="cardMatchBadge">Disponible · À deux par lien</span>
-                  </div>
+                  <span class="bento-icon" aria-hidden="true">
+                    <svg class="kuvio-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                  </span>
                   <h3 data-i18n="cardMatchTitle">Match Soirée &amp; Tirage</h3>
-                  <p data-i18n="cardMatchDesc">Swipe 16 affiches HD à deux par lien WhatsApp, crée ta sélection ou lance un Tirage Solo sur ta liste AniList pour choisir quoi regarder en 5 secondes.</p>
+                  <p data-copy-fr="Swipe à deux par lien ou tire au sort ta prochaine soirée depuis ta liste." data-copy-en="Swipe together via link or spin a solo pick from your watchlist.">Swipe à deux par lien ou tire au sort ta prochaine soirée depuis ta liste.</p>
                 </div>
-                <div>
-                  <div class="bento-tags" style="margin-bottom:14px;">
-                    <span class="badge" data-i18n="tagSwipe">Swipe HD</span>
-                    <span class="badge badge-amber" data-i18n="tagRoulette">Tirage Solo</span>
-                    <span class="badge" data-i18n="tagCouch">Mode Canapé</span>
-                    <span class="badge" data-i18n="tagWheel">Roue du destin</span>
-                  </div>
-                  <div class="bento-foot">
-                    <span data-i18n="cardMatchCta">Lancer un Match Soirée →</span>
-                  </div>
+                <div class="bento-foot">
+                  <span data-i18n="cardMatchCta">Lancer un Match Soirée →</span>
                 </div>
               </button>
 
               <!-- Card 3: Affinity & DNA -->
-              <button type="button" class="bento-card span-6 reveal" data-route="affinity">
+              <button type="button" class="bento-card reveal" data-route="affinity">
                 <div>
-                  <div class="bento-top">
-                    <span class="bento-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    </span>
-                    <span class="badge badge-green" data-i18n="cardAffinityBadge">Disponible · Social &amp; DNA</span>
-                  </div>
+                  <span class="bento-icon" aria-hidden="true">
+                    <svg class="kuvio-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </span>
                   <h3 data-i18n="cardAffinityTitle">Duel d'Affinité &amp; Profil DNA</h3>
-                  <p data-i18n="cardAffinityDesc">Compare 2 pseudos AniList ou imports MAL/IMDb/Kuvio : score d'affinité, plus gros clashs (10/10 vs 3/10), Genre &amp; Studio #1, indice Underground et extrêmes.</p>
+                  <p data-copy-fr="Compare deux profils AniList ou génère ton ADN de goûts en un clic." data-copy-en="Compare two AniList profiles or generate your Taste DNA in one click.">Compare deux profils AniList ou génère ton ADN de goûts en un clic.</p>
                 </div>
-                <div>
-                  <div class="bento-tags" style="margin-bottom:14px;">
-                    <span class="badge">Duel %</span>
-                    <span class="badge">Taste DNA</span>
-                    <span class="badge" data-i18n="tagExtremes">Studio #1 &amp; Extrêmes</span>
-                  </div>
-                  <div class="bento-foot">
-                    <span data-i18n="cardAffinityCta">Lancer un duel ou mon DNA →</span>
-                  </div>
+                <div class="bento-foot">
+                  <span data-i18n="cardAffinityCta">Lancer un duel ou mon DNA →</span>
                 </div>
               </button>
 
               <!-- Card 4: Studio (Tier List, 3x3, Tournament) -->
-              <button type="button" class="bento-card span-6 reveal" data-route="studio">
+              <button type="button" class="bento-card reveal" data-route="studio">
                 <div>
-                  <div class="bento-top">
-                    <span class="bento-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                    </span>
-                    <span class="badge badge-green" data-i18n="cardStudioBadge">Disponible · Création HD</span>
-                  </div>
+                  <span class="bento-icon" aria-hidden="true">
+                    <svg class="kuvio-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                  </span>
                   <h3 data-i18n="cardStudioTitle">Tier List, 3×3 &amp; Tournoi</h3>
-                  <p data-i18n="cardStudioDesc">Crée des Tier Lists HD sans pub avec recherche auto d'affiches, des collages 3×3 / 4×4 pour Reddit &amp; Discord, et des tournois 1v1 générés depuis ta propre liste.</p>
+                  <p data-copy-fr="Crée et exporte des Tier Lists HD, grilles 3×3 et tournois 1v1 sans pub." data-copy-en="Build and export HD Tier Lists, 3×3 grids and 1v1 brackets ad-free.">Crée et exporte des Tier Lists HD, grilles 3×3 et tournois 1v1 sans pub.</p>
                 </div>
                 <div class="bento-foot">
                   <span data-i18n="cardStudioCta">Ouvrir le studio →</span>
@@ -286,26 +278,18 @@
               </button>
 
               <!-- Card 5: Toolbox (Calendar, Binge Calc, Continue Bridge) -->
-              <button type="button" class="bento-card span-6 reveal" data-route="tools" style="grid-column: span 12;">
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;">
-                  <div style="max-width:680px;">
-                    <div class="bento-top" style="justify-content:flex-start;">
-                      <span class="bento-icon" aria-hidden="true">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                      </span>
-                      <span class="badge badge-green" data-i18n="cardToolsBadge">Disponible · Quotidien</span>
-                    </div>
+              <button type="button" class="bento-card span-12 reveal" data-route="tools">
+                <div class="bento-main">
+                  <span class="bento-icon" aria-hidden="true">
+                    <svg class="kuvio-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  </span>
+                  <div>
                     <h3 data-i18n="cardToolsTitle">Boîte à Outils</h3>
-                    <p data-i18n="cardToolsDesc">Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge et pont « Où reprendre ? » pour trouver le chapitre manga exact après un animé.</p>
+                    <p data-copy-fr="Calendrier des sorties, calculateur de binge et pont exact animé vers manga." data-copy-en="Airing calendar, binge calculator and exact anime-to-manga chapter bridge.">Calendrier des sorties, calculateur de binge et pont exact animé vers manga.</p>
                   </div>
-                  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;">
-                    <div class="bento-tags">
-                      <span class="badge" data-i18n="tagCal">Calendrier</span>
-                      <span class="badge">Binge Calc</span>
-                      <span class="badge" data-i18n="tagBridge">Où reprendre ?</span>
-                    </div>
-                    <span style="color:var(--amber-300);font-weight:600;font-size:0.86rem;" data-i18n="cardToolsCta">Ouvrir les outils →</span>
-                  </div>
+                </div>
+                <div class="bento-foot">
+                  <span data-i18n="cardToolsCta">Ouvrir les outils →</span>
                 </div>
               </button>
             </div>
@@ -354,7 +338,7 @@
               </div>
 
               <div class="showcase-stage">
-                <img id="showcase-img" class="showcase-img" src="./assets/01-auto-tracking.png" alt="Kuvio Extension Studio Preview" loading="lazy" />
+                <img id="showcase-img" class="showcase-img" src="./assets/01-auto-tracking.png" alt="Kuvio Extension Studio Preview" width="1280" height="800" loading="lazy" />
               </div>
             </div>
           </div>
@@ -573,7 +557,9 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3 id="review-modal-title" data-i18n="modalReviewTitle">Validation sur les stores en cours</h3>
-        <button type="button" class="modal-close" data-modal-close aria-label="Close">✕</button>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close">
+          <svg class="kuvio-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <p class="modal-body" data-i18n="modalReviewBody">
         Kuvio v1.0.0 vient tout juste d'être soumis sur le Chrome Web Store et Firefox Add-ons (Desktop + Android). Les boutons de téléchargement direct seront activés automatiquement dès validation (24h à quelques jours). En attendant, tu peux consulter le projet et suivre la sortie sur GitHub !
@@ -587,6 +573,6 @@
 
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=21"></script>
+  <script type="module" src="./js/app.js?v=22"></script>
 </body>
 </html>

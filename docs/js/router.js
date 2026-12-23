@@ -1,9 +1,30 @@
-// Kuvio Studio Web — Hash SPA Router (wired for Phases 1–5)
-import { getLang, STAGE_MODULES, t } from './i18n.js?v=21';
+// Kuvio Studio Web - Hash SPA Router (with View Transitions & route lifecycle events)
+import { getLang, STAGE_MODULES, t } from './i18n.js?v=22';
 
 const VALID_ROUTES = ['home', 'daily', 'match', 'bridge', 'affinity', 'studio', 'tools'];
 const DEDICATED_VIEWS = ['home', 'daily', 'match', 'affinity', 'studio', 'tools'];
+const ROUTE_TITLES = {
+  home: {
+    fr: 'Kuvio · Manga, Webtoon, Anime, Films & Series + Web Hub',
+    en: 'Kuvio · Manga, Webtoon, Anime, Movies & Series Tracker + Web Hub'
+  },
+  daily: { fr: 'Kuvio Daily · Jeux quotidiens', en: 'Kuvio Daily · Daily Games' },
+  match: { fr: 'Match Soiree & Tirage · Kuvio', en: 'Movie Night Match & Pick · Kuvio' },
+  affinity: { fr: "Duel d'Affinite & Taste DNA · Kuvio", en: 'Affinity Duel & Taste DNA · Kuvio' },
+  studio: { fr: 'Studio Tier List, 3x3 & Tournoi · Kuvio', en: 'Tier List, 3x3 & Tournament Studio · Kuvio' },
+  tools: { fr: 'Boite a Outils · Kuvio', en: 'Toolbox · Kuvio' },
+  bridge: { fr: 'Ou reprendre ? · Kuvio', en: 'Where to Continue? · Kuvio' }
+};
 const routeHooks = new Map();
+let activeRoute = null;
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export function registerRouteHook(route, handler) {
   routeHooks.set(route, handler);
@@ -31,6 +52,12 @@ export function navigateTo(route) {
   }
 }
 
+export function updateDocumentTitle(route = parseRoute()) {
+  const lang = getLang();
+  const entry = ROUTE_TITLES[route] || ROUTE_TITLES.home;
+  document.title = entry[lang] || entry.en;
+}
+
 export function renderStageView(route) {
   const container = document.getElementById('route-module-stage');
   const mod = STAGE_MODULES[route];
@@ -42,18 +69,14 @@ export function renderStageView(route) {
     <section class="module-stage">
       <div class="container">
         <div class="module-stage-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-            <span class="kicker"><span class="kicker-dot"></span>${mod.phase} · ${t('stageSoonBadge')}</span>
-            <button type="button" class="btn btn-surface btn-sm" data-route="home">${t('stageBackHome')}</button>
-          </div>
-          <h1 class="section-title" style="margin-top:20px;">${copy.title}</h1>
-          <p class="section-sub">${copy.sub}</p>
+          <span class="kicker"><span class="kicker-dot"></span>${esc(mod.phase)} · ${esc(t('stageSoonBadge'))}</span>
+          <h1 class="section-title" style="margin-top:20px;">${esc(copy.title)}</h1>
+          <p class="section-sub">${esc(copy.sub)}</p>
           <ul class="module-stage-list">
             ${copy.items.map((item) => `<li><span class="module-stage-bullet"></span><span>${item}</span></li>`).join('')}
           </ul>
           <div class="module-stage-actions">
-            <button type="button" class="btn btn-amber" data-install-trigger="chrome">${t('stageNotifyCta')}</button>
-            <button type="button" class="btn btn-surface" data-route="home">${t('stageBackHome')}</button>
+            <button type="button" class="btn btn-amber" data-install-trigger="chrome">${esc(t('stageNotifyCta'))}</button>
           </div>
         </div>
       </div>
@@ -62,25 +85,54 @@ export function renderStageView(route) {
 }
 
 export function renderRoute(route = parseRoute()) {
-  const stageEl = document.getElementById('route-module-stage');
-  DEDICATED_VIEWS.forEach((v) => document.getElementById(`route-${v}`)?.classList.remove('active'));
-  stageEl?.classList.remove('active');
-
+  const prevRoute = activeRoute;
   // Legacy #/bridge links seamlessly open Tools -> Bridge tab while preserving ?q= & ?s= params
   const visualRoute = route === 'bridge' ? 'tools' : route;
-  const dedicatedEl = DEDICATED_VIEWS.includes(visualRoute) ? document.getElementById(`route-${visualRoute}`) : null;
-  if (dedicatedEl) {
-    dedicatedEl.classList.add('active');
-    const hook = routeHooks.get(route) || routeHooks.get(visualRoute);
-    if (hook) hook();
-  } else {
-    renderStageView(route);
-    stageEl?.classList.add('active');
+
+  if (prevRoute && prevRoute !== route) {
+    window.dispatchEvent(new CustomEvent('kuvio:route-leave', {
+      detail: { from: prevRoute, to: route }
+    }));
+    window.dispatchEvent(new CustomEvent('kuvio:stop-audio'));
   }
 
-  document.querySelectorAll('[data-nav-route]').forEach((el) => {
-    el.classList.toggle('active', el.getAttribute('data-nav-route') === visualRoute);
-  });
+  activeRoute = route;
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const swapDom = () => {
+    const stageEl = document.getElementById('route-module-stage');
+    DEDICATED_VIEWS.forEach((v) => document.getElementById(`route-${v}`)?.classList.remove('active'));
+    stageEl?.classList.remove('active');
+
+    const dedicatedEl = DEDICATED_VIEWS.includes(visualRoute) ? document.getElementById(`route-${visualRoute}`) : null;
+    if (dedicatedEl) {
+      dedicatedEl.classList.add('active');
+      const hook = routeHooks.get(route) || routeHooks.get(visualRoute);
+      if (hook) hook();
+    } else {
+      renderStageView(route);
+      stageEl?.classList.add('active');
+    }
+
+    document.querySelectorAll('[data-nav-route]').forEach((el) => {
+      el.classList.toggle('active', el.getAttribute('data-nav-route') === visualRoute);
+    });
+
+    updateDocumentTitle(route);
+    window.dispatchEvent(new CustomEvent('kuvio:route-change', {
+      detail: { route: visualRoute, rawRoute: route }
+    }));
+  };
+
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prevRoute && prevRoute !== route && !prefersReduced && typeof document.startViewTransition === 'function') {
+    try {
+      document.startViewTransition(swapDom);
+    } catch {
+      swapDom();
+    }
+  } else {
+    swapDom();
+  }
+
+  window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
 }

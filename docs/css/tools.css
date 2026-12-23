@@ -1,4 +1,4 @@
-/* Kuvio Studio Web — Daily Toolbox & Web Radio (Phase 5B) */
+/* Kuvio Studio Web · Daily Toolbox */
 
 .tools-page {
   padding: 40px 0 96px;
@@ -19,6 +19,51 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-top: 10px;
+  text-wrap: balance;
+}
+
+.tools-inline-status,
+.cal-tz-label,
+.cal-score-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-tz-label {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.cal-time-meta {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-countdown-meta {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: #6ee7b7;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.binge-sub-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tools-page :focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
 }
 
 .tools-header p {
@@ -109,11 +154,12 @@
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
 }
 
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 14px;
 }
 
@@ -303,6 +349,7 @@
   font-weight: 800;
   color: var(--amber-300);
   margin-top: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Watch Order Guides */
@@ -383,8 +430,30 @@
 }
 
 @media (max-width: 720px) {
+  .binge-shell {
+    padding: 20px 16px;
+  }
+
+  .cal-search-input {
+    width: 100%;
+  }
+
   .binge-inputs-grid,
   .binge-result-banner {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-day-btn,
+  .cal-card,
+  .radio-play-btn,
+  .radio-mood-card,
+  .wo-step {
+    transition: none;
+    animation: none;
+  }
+  .radio-eq.playing span {
+    animation: none;
   }
 }

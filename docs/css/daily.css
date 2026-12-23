@@ -1,7 +1,7 @@
-/* Kuvio Daily — Studio Styles for Classic (Loldle), Cover Reveal & Higher or Lower */
+/* Kuvio Daily: Studio Styles for Classic, Blind Test, Timeline, NoteGuessr, Cover & Higher or Lower */
 
 .daily-page {
-  padding: 40px 0 88px;
+  padding: 28px 0 84px;
 }
 
 .daily-header {
@@ -9,63 +9,82 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 26px;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
 .daily-title-block h1 {
   font-family: var(--font-display);
-  font-size: clamp(1.8rem, 3.4vw, 2.55rem);
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.12;
-  margin-top: 10px;
+  text-wrap: balance;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.daily-day-tag {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--amber-300);
+  font-variant-numeric: tabular-nums;
 }
 
 .daily-title-block p {
-  margin-top: 8px;
+  margin-top: 6px;
   color: var(--text-secondary);
-  font-size: 0.96rem;
-  max-width: 560px;
+  font-size: 0.94rem;
+  max-width: 600px;
+  line-height: 1.45;
+}
+
+.daily-inline-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: -1px;
 }
 
 .daily-stats-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .daily-stat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
+  gap: 6px;
+  padding: 7px 12px;
   border-radius: var(--radius-md);
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .daily-stat-pill strong {
   font-family: var(--font-display);
   color: var(--amber-300);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Mode & Pack Controls Bar */
+/* Mode & Compact Utility Controls Bar */
 .daily-controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  flex-direction: column;
+  gap: 12px;
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .daily-mode-tabs {
@@ -74,18 +93,37 @@
   gap: 6px;
 }
 
+.daily-utility-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.daily-utility-left,
+.daily-utility-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .daily-mode-btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 15px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: var(--text-secondary);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  transition: all 0.18s ease;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
 }
 
 .daily-mode-btn:hover {
@@ -93,11 +131,25 @@
   border-color: var(--border-strong);
 }
 
+.daily-mode-btn:focus-visible,
+.daily-pack-btn:focus-visible,
+.daily-run-btn:focus-visible,
+.clue-card:focus-visible,
+.timeline-slot-btn:focus-visible,
+.hl-choice-btn:focus-visible,
+.bt-play-btn:focus-visible,
+.tracker-tab-btn:focus-visible,
+.daily-option:focus-visible,
+.universe-select:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
 .daily-mode-btn.active {
   color: var(--amber-300);
   background: var(--amber-soft);
   border-color: var(--amber-border-strong);
-  box-shadow: 0 0 20px rgba(245, 184, 65, 0.12);
+  box-shadow: 0 0 18px rgba(245, 184, 65, 0.12);
 }
 
 .daily-pack-row {
@@ -108,14 +160,18 @@
 }
 
 .daily-pack-btn {
-  padding: 7px 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
   border-radius: var(--radius-pill);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  transition: all 0.16s ease;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+  font-variant-numeric: tabular-nums;
 }
 
 .daily-pack-btn:hover {
@@ -148,12 +204,17 @@
 }
 
 .daily-run-btn {
-  padding: 6px 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
   border-radius: var(--radius-pill);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--text-muted);
-  transition: all 0.16s ease;
+  transition: color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .daily-run-btn.active {
@@ -173,8 +234,11 @@
 .daily-search-box {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px 6px 16px;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px 6px 14px;
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
@@ -188,13 +252,31 @@
 }
 
 .daily-search-input {
-  flex: 1;
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 100%;
   background: transparent;
   border: none;
   outline: none;
   font-size: 0.98rem;
   color: var(--text-primary);
   padding: 8px 0;
+}
+
+@media (max-width: 560px) {
+  .daily-search-box {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+  .daily-search-box .daily-search-input {
+    flex: 1 1 140px;
+    font-size: 0.92rem;
+  }
+  .daily-search-box .daily-giveup-btn,
+  .daily-search-box button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .daily-search-input::placeholder {
@@ -662,8 +744,27 @@
 
 .timeline-hearts {
   display: inline-flex;
-  gap: 5px;
-  font-size: 1.15rem;
+  align-items: center;
+  gap: 6px;
+}
+
+.tl-heart {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.tl-heart.alive {
+  color: #f87171;
+}
+
+.tl-heart.alive svg {
+  fill: rgba(248, 113, 113, 0.28);
+}
+
+.tl-heart.lost {
+  color: var(--text-muted);
+  opacity: 0.35;
 }
 
 .timeline-active-card {
@@ -934,10 +1035,12 @@
   }
 }
 
-/* Classic Loldle Grid */
+/* Classic Loldle Grid (horizontal scroll with sticky first column on mobile) */
 .loldle-scroll {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 8px;
+  max-width: 100%;
 }
 
 .loldle-grid {
@@ -945,6 +1048,27 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.loldle-head span:first-child {
+  text-align: left;
+  padding-left: 8px;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--bg-obsidian, #0b0c10);
+}
+
+.loldle-cell.work-cell {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  background: var(--bg-elevated);
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 6px 0 12px -4px rgba(0, 0, 0, 0.45);
 }
 
 .loldle-head,
@@ -992,6 +1116,10 @@
 .loldle-head span:first-child {
   text-align: left;
   padding-left: 8px;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--bg-obsidian, #0b0c10);
 }
 
 .loldle-cell {
@@ -1017,6 +1145,10 @@
   text-align: left;
   gap: 10px;
   background: var(--bg-elevated);
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 6px 0 12px -4px rgba(0, 0, 0, 0.45);
 }
 
 .loldle-work-thumb {
@@ -1685,6 +1817,12 @@
   flex-shrink: 0;
 }
 
+.bt-slot-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .bt-slot.empty {
   opacity: 0.55;
 }
@@ -1757,5 +1895,84 @@
 
   .daily-victory-actions {
     justify-content: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .daily-page {
+    padding: 20px 0 72px;
+  }
+
+  .daily-controls {
+    padding: 12px;
+  }
+
+  .daily-mode-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .daily-mode-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .daily-mode-btn {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+
+  .daily-utility-row,
+  .daily-utility-left,
+  .daily-utility-right {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .cover-frame {
+    width: 224px;
+    height: 318px;
+  }
+
+  .timeline-active-card {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .bt-player-core {
+    gap: 14px;
+  }
+
+  .bt-play-btn {
+    width: 58px;
+    height: 58px;
+  }
+
+  .blind-stage {
+    padding: 22px 16px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loldle-row.is-new .loldle-cell,
+  .bt-eq.playing span,
+  .daily-victory {
+    animation: none !important;
+  }
+
+  .daily-mode-btn,
+  .daily-pack-btn,
+  .daily-run-btn,
+  .cover-frame img,
+  .cover-tile,
+  .bt-prog-unlocked,
+  .bt-prog-fill,
+  .bt-play-btn,
+  .hl-vs-badge,
+  .hl-card-bg {
+    transition: none !important;
   }
 }

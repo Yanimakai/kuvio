@@ -1,4 +1,4 @@
-/* Kuvio Studio Web — Where to Continue? Bridge (Phase 3B) */
+/* Kuvio Studio Web · Where to Continue? Bridge */
 
 .bridge-page {
   padding: 40px 0 96px;
@@ -19,6 +19,23 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-top: 10px;
+  text-wrap: balance;
+}
+
+.bridge-search-ico {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.bridge-inline-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bridge-page :focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
 }
 
 .bridge-header p {
@@ -277,6 +294,9 @@
 }
 
 .bridge-answer-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -295,6 +315,7 @@
   font-weight: 800;
   color: #ffffff;
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .bridge-answer-sub {
@@ -312,6 +333,15 @@
   font-size: 0.86rem;
   color: var(--text-secondary);
   line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.bridge-note-banner .kuvio-ico {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--amber-300);
 }
 
 .bridge-sequel-strip {
@@ -359,7 +389,7 @@
 
 .bridge-dir-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
   gap: 10px;
 }
 
@@ -407,5 +437,20 @@
   .bridge-season-tabs,
   .bridge-actions-row {
     justify-content: center;
+  }
+
+  .bridge-search-bar {
+    gap: 8px;
+    padding: 8px 10px 8px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bridge-search-bar,
+  .bridge-opt,
+  .bridge-pop-chip,
+  .bridge-season-btn,
+  .bridge-dir-item {
+    transition: none;
   }
 }

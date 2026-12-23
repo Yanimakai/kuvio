@@ -1,4 +1,4 @@
-// Kuvio Studio Web — Bilingual FR / EN Dictionary
+// Kuvio Studio Web · Bilingual FR / EN Dictionary
 export const STRINGS = {
   fr: {
     navHome: 'Accueil',
@@ -13,7 +13,7 @@ export const STRINGS = {
     heroKicker: 'Extension 100 % gratuite · Chrome, Firefox, Edge & Android',
     heroTitle1: 'Tout ce que tu lis & regardes.',
     heroTitle2: 'Suivi automatiquement.',
-    heroLead: 'Kuvio mémorise tes chapitres de manga et webtoon, tes épisodes d\'animé et séries, tes films, livres et playlists YouTube en arrière-plan. Reprise exacte au scroll ou à la seconde, Mode Cinéma, agenda des sorties et jeux quotidiens gratuits.',
+    heroLead: 'Kuvio suit tes chapitres, épisodes, films, livres et playlists YouTube en arrière-plan. Reprise exacte, agenda des sorties et jeux quotidiens gratuits.',
     heroCtaChrome: 'Installer sur Chrome / Edge',
     heroCtaFirefox: 'Installer sur Firefox / Android',
     heroPlayDaily: 'Jouer à Kuvio Daily (gratuit) →',
@@ -51,36 +51,36 @@ export const STRINGS = {
     hubKicker: 'Kuvio Web Hub · Sans installation',
     hubTitle1: 'Des jeux & outils gratuits,',
     hubTitle2: 'utiles même sans l\'extension.',
-    hubSub: 'Joue au défi quotidien, décide quoi regarder en 30 secondes avec tes amis, retrouve le chapitre exact après un animé ou compare vos goûts. Zéro pub, zéro inscription.',
+    hubSub: 'Jeux quotidiens, décisions à deux, pont Animé vers Manga et Studio créatif. Zéro pub, zéro compte.',
 
-    cardDailyBadge: 'Disponible · Jouer maintenant',
+    cardDailyBadge: 'Quotidien',
     cardDailyTitle: 'Kuvio Daily',
-    cardDailyDesc: '6 mini-jeux quotidiens : Perso du Jour (50+ univers), Blind Test OP/OST audio, Timeline, Higher or Lower, NoteGuessr et Cover 12 Tuiles HD.',
-    cardDailyCta: 'Lancer le défi du jour →',
+    cardDailyDesc: '6 mini-jeux du jour : Perso, Blind Test audio, Timeline, Higher/Lower, NoteGuessr et Cover 12 tuiles.',
+    cardDailyCta: 'Jouer →',
 
-    cardMatchBadge: 'Disponible · À deux par lien',
-    cardMatchTitle: 'Match Soirée & Tirage',
-    cardMatchDesc: 'Swipe 16 affiches HD à deux par lien WhatsApp, crée ta sélection ou lance un Tirage Solo sur ta liste AniList pour choisir quoi regarder en 5 secondes.',
-    cardMatchCta: 'Lancer un Match Soirée →',
+    cardMatchBadge: 'À deux',
+    cardMatchTitle: 'Match Soirée',
+    cardMatchDesc: 'Swipe 16 affiches HD par lien avec un ami ou lance un Tirage Solo sur ta liste AniList.',
+    cardMatchCta: 'Lancer un Match →',
 
-    cardBridgeBadge: 'Disponible · 88+ vérifiés',
+    cardBridgeBadge: '88+ vérifiés',
     cardBridgeTitle: 'Où reprendre ?',
-    cardBridgeDesc: 'Tu viens de finir une saison d\'animé ? Trouve instantanément le chapitre manga exact, le tome physique et le volume Light Novel pour continuer l\'histoire.',
+    cardBridgeDesc: 'Retrouve le chapitre manga exact, le tome et le Light Novel après la fin d\'une saison d\'animé.',
     cardBridgeCta: 'Chercher un animé →',
 
-    cardAffinityBadge: 'Disponible · Social & DNA',
-    cardAffinityTitle: 'Duel d\'Affinité & Profil DNA',
-    cardAffinityDesc: 'Compare 2 pseudos AniList ou imports MAL/IMDb/Kuvio : score d\'affinité, plus gros clashs (10/10 vs 3/10), Genre & Studio #1, indice Underground et extrêmes.',
-    cardAffinityCta: 'Lancer un duel ou mon DNA →',
+    cardAffinityBadge: 'Social & DNA',
+    cardAffinityTitle: 'Affinité & DNA',
+    cardAffinityDesc: 'Compare 2 listes pour voir vos accords, plus gros clashs, Studio #1 et indice Underground.',
+    cardAffinityCta: 'Voir mon DNA →',
 
-    cardStudioBadge: 'Disponible · Création HD',
-    cardStudioTitle: 'Tier List, 3×3 & Tournoi',
-    cardStudioDesc: 'Crée des Tier Lists HD sans pub avec recherche auto d\'affiches, des collages 3×3 / 4×4 pour Reddit & Discord, et des tournois 1v1 générés depuis ta propre liste.',
+    cardStudioBadge: 'Création HD',
+    cardStudioTitle: 'Studio Créatif',
+    cardStudioDesc: 'Tier Lists HD sans pub, grilles 3×3 / 4×4 et tournois 1v1 générés depuis tes favoris.',
     cardStudioCta: 'Ouvrir le studio →',
 
-    cardToolsBadge: 'Disponible · Quotidien',
+    cardToolsBadge: 'Quotidien',
     cardToolsTitle: 'Boîte à Outils',
-    cardToolsDesc: 'Calendrier de la saison dans ton fuseau horaire, Calculateur de Binge et pont « Où reprendre ? » pour trouver le chapitre manga exact après un animé.',
+    cardToolsDesc: 'Calendrier de la saison en heure locale, Calculateur Binge et pont « Où reprendre ? ».',
     cardToolsCta: 'Ouvrir les outils →',
     tagChar: 'Perso du Jour',
     tagCover: 'Cover Tuiles',
@@ -145,7 +145,7 @@ export const STRINGS = {
     footerCopy: '© 2026 Yanimakai · All Rights Reserved',
 
     modalReviewTitle: 'Validation sur les stores en cours',
-    modalReviewBody: 'Kuvio v1.0.0 vient tout juste d\'être soumis sur le Chrome Web Store et Firefox Add-ons (Desktop + Android). Les boutons de téléchargement direct seront activés automatiquement dès validation (24h à quelques jours). En attendant, tu peux consulter le projet et suivre la sortie sur GitHub !',
+    modalReviewBody: 'Kuvio v1.0.0 est en cours de validation sur le Chrome Web Store et Firefox Add-ons. Les boutons directs seront actifs dès validation. En attendant, retrouve le projet sur GitHub.',
     modalReviewGithub: 'Ouvrir sur GitHub',
     modalReviewClose: 'Fermer',
 
@@ -167,7 +167,7 @@ export const STRINGS = {
     heroKicker: '100% Free Extension · Chrome, Firefox, Edge & Android',
     heroTitle1: 'Everything you read & watch.',
     heroTitle2: 'Tracked automatically.',
-    heroLead: 'Kuvio quietly tracks your manga and webtoon chapters, anime and TV episodes, movies, books and YouTube playlists. Exact scroll and timestamp resume, Cinema Mode, personal release calendar and free daily web games.',
+    heroLead: 'Kuvio quietly tracks your manga chapters, anime and TV episodes, movies, books and YouTube playlists. Exact resume, release calendar and free daily web games.',
     heroCtaChrome: 'Install for Chrome / Edge',
     heroCtaFirefox: 'Install for Firefox / Android',
     heroPlayDaily: 'Play Kuvio Daily (free) →',
@@ -205,36 +205,36 @@ export const STRINGS = {
     hubKicker: 'Kuvio Web Hub · No install required',
     hubTitle1: 'Free games & tools,',
     hubTitle2: 'built to use right in the browser.',
-    hubSub: 'Play the daily guessing game, settle movie night with a friend in 30 seconds, find the exact manga chapter after any anime season or compare tastes. Zero ads, zero sign-up.',
+    hubSub: 'Daily games, two-player picks, Anime-to-Manga bridge and Creative Studio. Zero ads, no sign-up.',
 
-    cardDailyBadge: 'Live · Play now',
+    cardDailyBadge: 'Daily',
     cardDailyTitle: 'Kuvio Daily',
-    cardDailyDesc: '6 daily mini-games: Character of the Day (50+ universes), Audio OP/OST Blind Test, Timeline, Higher or Lower, NoteGuessr and 12-Tile HD Cover Reveal.',
-    cardDailyCta: 'Play today\'s challenge →',
+    cardDailyDesc: '6 daily mini-games: Character, Audio Blind Test, Timeline, Higher/Lower, NoteGuessr and 12-Tile Cover.',
+    cardDailyCta: 'Play →',
 
-    cardMatchBadge: 'Live · 2-Player Link',
-    cardMatchTitle: 'Movie Night Match & Solo Pick',
-    cardMatchDesc: 'Swipe 16 HD posters with a friend via WhatsApp link, curate a custom list, or run a Solo Pick on your AniList list in 5 seconds.',
-    cardMatchCta: 'Start Movie Match →',
+    cardMatchBadge: '2-Player',
+    cardMatchTitle: 'Movie Match',
+    cardMatchDesc: 'Swipe 16 HD posters via link with a friend, or run a Solo Pick from your AniList library.',
+    cardMatchCta: 'Start Match →',
 
-    cardBridgeBadge: 'Live · 88+ Verified',
+    cardBridgeBadge: '88+ verified',
     cardBridgeTitle: 'Where to Continue?',
-    cardBridgeDesc: 'Just finished an anime season? Look up the exact manga chapter, tankobon volume, light novel volume and next season status with a clean shareable link.',
-    cardBridgeCta: 'Look up an anime →',
+    cardBridgeDesc: 'Find the exact manga chapter, volume and light novel right after any anime season.',
+    cardBridgeCta: 'Look up anime →',
 
-    cardAffinityBadge: 'Live · Social & DNA',
-    cardAffinityTitle: 'Friend Affinity & Taste DNA',
-    cardAffinityDesc: 'Compare 2 AniList usernames or MAL/IMDb/Kuvio imports for affinity %, biggest clashes (10/10 vs 3/10), #1 Genre & Studio, Underground index and highs/lows.',
-    cardAffinityCta: 'Start a duel or check DNA →',
+    cardAffinityBadge: 'Social & DNA',
+    cardAffinityTitle: 'Affinity & DNA',
+    cardAffinityDesc: 'Compare 2 lists for affinity %, biggest clashes, #1 Studio and Underground index.',
+    cardAffinityCta: 'Check my DNA →',
 
-    cardStudioBadge: 'Live · HD Creation',
-    cardStudioTitle: 'Tier List, 3×3 & Tournament',
-    cardStudioDesc: 'Build ad-free HD Tier Lists with instant cover lookup, crisp 3×3 / 4×4 grids for Reddit and Discord, and 8/16/32-entry elimination brackets from your own library.',
+    cardStudioBadge: 'HD Studio',
+    cardStudioTitle: 'Creative Studio',
+    cardStudioDesc: 'Ad-free HD Tier Lists, 3×3 / 4×4 grids and 1v1 brackets built from your favorites.',
     cardStudioCta: 'Open studio →',
 
-    cardToolsBadge: 'Live · Everyday',
+    cardToolsBadge: 'Everyday',
     cardToolsTitle: 'Daily Toolbox',
-    cardToolsDesc: 'Seasonal release calendar in your local timezone, Binge Calculator and spoiler-free Where to Continue bridge after any anime season.',
+    cardToolsDesc: 'Local-timezone airing calendar, Binge Calculator and Where to Continue bridge.',
     cardToolsCta: 'Open tools →',
     tagChar: 'Daily Character',
     tagCover: 'Tile Cover',
@@ -299,7 +299,7 @@ export const STRINGS = {
     footerCopy: '© 2026 Yanimakai · All Rights Reserved',
 
     modalReviewTitle: 'Store review in progress',
-    modalReviewBody: 'Kuvio v1.0.0 was just submitted to the Chrome Web Store and Firefox Add-ons (Desktop + Android). Direct install buttons will go live as soon as review finishes (usually 24h to a few days). Meanwhile, you can inspect the project on GitHub!',
+    modalReviewBody: 'Kuvio v1.0.0 is currently in review on the Chrome Web Store and Firefox Add-ons. Direct install buttons will go live once approved. Meanwhile, check out the project on GitHub.',
     modalReviewGithub: 'View on GitHub',
     modalReviewClose: 'Close',
 
@@ -405,8 +405,8 @@ export const STAGE_MODULES = {
   studio: {
     phase: 'Phase 5',
     fr: {
-      title: 'Kuvio Studio (Tier List, 3×3 & Tournoi)',
-      sub: 'Trois outils créatifs HD sans pub et sans watermark agressif pour partager tes favoris.',
+      title: 'Studio Créatif',
+      sub: 'Tier Lists HD, grilles 3×3 / 4×4 et tournois 1v1 sans pub.',
       items: [
         '<strong>Tier List Studio HD</strong> : recherche auto d\'affiches HD + pré-remplissage auto depuis AniList / MAL / IMDb / Kuvio.',
         '<strong>Collage 3×3 / 4×4</strong> : grille carrée ultra nette de tes 9 ou 16 œuvres préférées, prête pour Reddit, Discord et X.',
@@ -414,8 +414,8 @@ export const STAGE_MODULES = {
       ]
     },
     en: {
-      title: 'Kuvio Studio (Tier List, 3×3 & Tournament)',
-      sub: 'Three ad-free HD creation tools to rank, showcase and debate your favorite works.',
+      title: 'Creative Studio',
+      sub: 'Ad-free HD Tier Lists, 3×3 / 4×4 grids and 1v1 brackets.',
       items: [
         '<strong>HD Tier List Studio</strong>: instant official cover search + automatic import from AniList / MAL / IMDb / Kuvio.',
         '<strong>3×3 / 4×4 Grid Maker</strong>: crisp square collages of your top 9 or 16 works for Reddit, Discord and X.',

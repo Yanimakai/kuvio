@@ -1,4 +1,4 @@
-/* Kuvio Studio Web — Creative Studio: Tier List HD, 3x3/4x4 Grid & 1v1 Tournament (Phase 5A Polished) */
+/* Kuvio Studio Web · Creative Studio: Tier List HD, 3x3/4x4 Grid & 1v1 Tournament */
 
 .studio-page {
   padding: 40px 0 96px;
@@ -19,6 +19,17 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-top: 10px;
+  text-wrap: balance;
+}
+
+.studio-page :focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
+.studio-search-ico {
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .studio-header p {
@@ -40,6 +51,9 @@
 }
 
 .studio-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 10px 18px;
   border-radius: var(--radius-md);
   font-size: 0.9rem;
@@ -79,23 +93,60 @@
   gap: 8px;
 }
 
-.studio-toolbar-split {
-  padding: 12px 16px;
+.studio-toolbar-primary {
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.studio-toolbar-secondary {
+  padding: 11px 16px;
   gap: 10px 14px;
 }
 
-.studio-toolbar-split .studio-tool-left {
-  flex: 1 1 480px;
+.studio-toolbar-primary .studio-title-input {
+  flex: 1 1 200px;
+  min-width: 180px;
+  max-width: 280px;
 }
 
-.studio-toolbar-split .studio-tool-right {
+.studio-toolbar-primary .studio-search-box {
+  flex: 1.5 1 260px;
+  max-width: none;
+}
+
+.studio-export-btn {
+  flex-shrink: 0;
+}
+
+.studio-al-input {
+  width: 150px;
+}
+
+.studio-toolbar-secondary .studio-tool-right {
   margin-left: auto;
 }
 
-.studio-title-input {
-  flex: 1 1 220px;
-  min-width: 200px;
-  max-width: 340px;
+.tourney-champ-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--amber-300);
+  text-wrap: balance;
+}
+
+.tourney-podium-row {
+  margin-top: 8px;
+  color: var(--text-primary);
+  font-size: 0.96rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
 }
 
 .studio-input {
@@ -329,7 +380,7 @@
   object-fit: cover;
 }
 
-/* Tier List Board — Refined Obsidian & Smoked Glass Studio DA */
+/* Tier List Board · Refined Obsidian & Smoked Glass Studio DA */
 .tier-board {
   display: flex;
   flex-direction: column;
@@ -394,6 +445,7 @@
   font-family: var(--font-mono);
   font-size: 0.66rem;
   color: rgba(255, 255, 255, 0.35);
+  font-variant-numeric: tabular-nums;
 }
 
 .tier-items-zone {
@@ -734,6 +786,18 @@
 }
 
 @media (max-width: 760px) {
+  .studio-toolbar-primary .studio-title-input,
+  .studio-toolbar-primary .studio-search-box,
+  .studio-al-input {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .studio-toolbar-secondary .studio-tool-right {
+    margin-left: 0;
+  }
+
   .tier-row {
     grid-template-columns: 74px minmax(0, 1fr);
   }
@@ -752,5 +816,19 @@
 
   .tourney-card {
     min-height: 290px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-tab-btn,
+  .studio-input,
+  .studio-rule-del,
+  .studio-opt,
+  .tier-row,
+  .tier-poster,
+  .tier-poster-rm,
+  .collage-cell,
+  .tourney-card {
+    transition: none;
   }
 }

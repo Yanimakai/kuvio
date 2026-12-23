@@ -2,10 +2,11 @@
 // Picks 1 anime/manga from your AniList (PLANNING, CURRENT, PAUSED, COMPLETED or ALL),
 // Kuvio extension, or Kuvio catalog using a horizontal reel with length, genre (AND/OR) & veto.
 
-import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=21';
-import { getMasterPool } from '../../data/pool-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
-import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=21';
+import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=22';
+import { getMasterPool } from '../../data/pool-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { icon } from '../../js/icons.js?v=22';
+import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=22';
 
 const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',
@@ -29,28 +30,29 @@ const COPY = {
     lenLabel: 'Format / Durée max',
     lenAll: 'Tous',
     lenMovie: 'Film',
-    lenShort: 'Court (≤ 13)',
-    lenMed: 'Moyen (≤ 26)',
+    lenShort: 'Court (<= 13)',
+    lenMed: 'Moyen (<= 26)',
     lenLong: 'Long (27+)',
     genreLabel: 'Genres (optionnel)',
     logicOr: 'OU',
     logicAnd: 'ET',
     reset: 'Réinitialiser',
     avail: (n, src) => `${n} titre${n > 1 ? 's' : ''} éligible${n > 1 ? 's' : ''} (${src})`,
-    empty: 'Aucun titre ne correspond à ces filtres. Élargis la durée ou change le filtre OU/ET.',
-    spin: '🎯 Lancer le tirage',
+    empty: 'Aucun titre ne correspond à ces filtres. Élargis la durée ou change OU/ET.',
+    spin: 'Lancer le tirage',
     spinning: 'Tirage en cours...',
     winnerKicker: 'TON CHOIX DE CE SOIR',
-    watch: 'Où regarder ↗',
+    watch: 'Où regarder',
     spinAgain: 'Relancer',
-    veto: 'Pas ce soir (exclure)',
+    veto: 'Pas ce soir',
     vetoReset: (n) => `Rétablir ${n} exclu${n > 1 ? 's' : ''}`,
     errUser: 'Compte AniList introuvable ou profil privé.',
     errEmptyList: 'Aucune œuvre trouvée sur ce compte AniList.',
-    errExt: 'Extension Kuvio non détectée. Recharge l\'extension ou utilise AniList / le Catalogue.',
+    errExt: 'Extension Kuvio non détectée. Utilise AniList ou le Catalogue.',
     errExtEmpty: 'Aucun favori trouvé dans l\'extension Kuvio.',
-    fallbackToast: (lbl) => `Liste « À voir » vide : affichage de « ${lbl} ».`,
+    fallbackToast: (lbl) => `Liste À voir vide : affichage de ${lbl}.`,
     loadedToast: (n, lbl) => `${n} titres chargés (${lbl}).`,
+    pickedToast: (title) => `Choix : ${title}`,
     eps: (n) => `${n} ép.`,
     chs: (n) => `${n} ch.`,
     catalogLabel: 'Catalogue Kuvio'
@@ -70,8 +72,8 @@ const COPY = {
     lenLabel: 'Format / Max Length',
     lenAll: 'Any',
     lenMovie: 'Movie',
-    lenShort: 'Short (≤ 13)',
-    lenMed: 'Medium (≤ 26)',
+    lenShort: 'Short (<= 13)',
+    lenMed: 'Medium (<= 26)',
     lenLong: 'Long (27+)',
     genreLabel: 'Genres (optional)',
     logicOr: 'OR',
@@ -79,19 +81,20 @@ const COPY = {
     reset: 'Reset',
     avail: (n, src) => `${n} eligible title${n > 1 ? 's' : ''} (${src})`,
     empty: 'No titles match these filters. Widen the length or switch OR/AND.',
-    spin: '🎯 Spin & Pick',
+    spin: 'Spin & Pick',
     spinning: 'Spinning...',
     winnerKicker: 'TONIGHT\'S SOLO PICK',
-    watch: 'Where to Watch ↗',
+    watch: 'Where to Watch',
     spinAgain: 'Spin Again',
-    veto: 'Not Tonight (Exclude)',
+    veto: 'Not Tonight',
     vetoReset: (n) => `Restore ${n} excluded`,
     errUser: 'AniList account not found or profile is private.',
     errEmptyList: 'No entries found on this AniList account.',
-    errExt: 'Kuvio extension not detected. Reload the extension or use AniList / Catalog.',
+    errExt: 'Kuvio extension not detected. Use AniList or Catalog.',
     errExtEmpty: 'No bookmarks found inside Kuvio extension.',
-    fallbackToast: (lbl) => `Planning list is empty: showing "${lbl}" instead.`,
+    fallbackToast: (lbl) => `Planning list is empty: showing ${lbl} instead.`,
     loadedToast: (n, lbl) => `Loaded ${n} titles (${lbl}).`,
+    pickedToast: (title) => `Pick: ${title}`,
     eps: (n) => `${n} ep`,
     chs: (n) => `${n} ch`,
     catalogLabel: 'Kuvio Catalog'
@@ -109,7 +112,30 @@ function esc(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(raw) {
+  try {
+    const u = new URL(String(raw || '').trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeColor(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#1e293b';
+}
+
+function prefersReducedMotion() {
+  try {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {
+    return false;
+  }
 }
 
 export function createRouletteController(showToast) {
@@ -134,6 +160,22 @@ export function createRouletteController(showToast) {
   let reelItems = [];
   let spinTimer = null;
   let spinRaf = null;
+
+  function cancelSpin() {
+    if (spinRaf !== null) {
+      cancelAnimationFrame(spinRaf);
+      spinRaf = null;
+    }
+    if (spinTimer !== null) {
+      clearTimeout(spinTimer);
+      spinTimer = null;
+    }
+    if (spinning) {
+      spinning = false;
+    }
+  }
+
+  window.addEventListener('kuvio:route-leave', cancelSpin);
 
   function getBasePool() {
     if (source === 'anilist') {
@@ -265,30 +307,47 @@ export function createRouletteController(showToast) {
     }
 
     const picked = pool[Math.floor(Math.random() * pool.length)];
+
+    // Respect prefers-reduced-motion: skip reel spin straight to result fade
+    if (prefersReducedMotion()) {
+      cancelSpin();
+      winner = picked;
+      render();
+      showToast(rt('pickedToast', picked.title));
+      return;
+    }
+
     const TOTAL_SLOTS = 54;
     const WIN_INDEX = 42;
-    reelItems = Array.from({ length: TOTAL_SLOTS }, (_, idx) => {
-      if (idx === WIN_INDEX) return picked;
+    reelItems = [];
+    for (let idx = 0; idx < TOTAL_SLOTS; idx++) {
+      if (idx === WIN_INDEX) {
+        reelItems.push(picked);
+        continue;
+      }
       let candidate = pool[Math.floor(Math.random() * pool.length)];
-      if (pool.length > 1 && idx > 0 && candidate.id === reelItems?.[idx - 1]?.id) {
+      if (pool.length > 1 && idx > 0 && candidate.id === reelItems[idx - 1]?.id) {
         candidate = pool[(pool.indexOf(candidate) + 1) % pool.length];
       }
-      return candidate;
-    });
+      reelItems.push(candidate);
+    }
 
     spinning = true;
     winner = null;
     render();
 
-    if (spinRaf) cancelAnimationFrame(spinRaf);
-    clearTimeout(spinTimer);
+    if (spinRaf !== null) cancelAnimationFrame(spinRaf);
+    if (spinTimer !== null) clearTimeout(spinTimer);
 
-    requestAnimationFrame(() => {
+    spinRaf = requestAnimationFrame(() => {
       const viewport = hostEl?.querySelector('.rl-viewport');
       const strip = hostEl?.querySelector('.rl-strip');
       const ticker = hostEl?.querySelector('.rl-ticker-title');
       const needle = hostEl?.querySelector('.rl-needle');
-      if (!viewport || !strip) return;
+      if (!viewport || !strip || !spinning) {
+        cancelSpin();
+        return;
+      }
 
       const cards = Array.from(strip.querySelectorAll('.rl-card'));
       const cardW = 126;
@@ -298,15 +357,17 @@ export function createRouletteController(showToast) {
       const jitter = Math.round((Math.random() - 0.5) * 34);
       const targetX = Math.max(0, WIN_INDEX * step + cardW / 2 - halfView + jitter);
 
-      const duration = 3700;
+      const duration = 3400;
       const startTime = performance.now();
       let lastIdx = -1;
 
       const frame = (now) => {
-        if (!spinning || !strip.isConnected) return;
+        if (!spinning || !strip.isConnected) {
+          cancelSpin();
+          return;
+        }
         const elapsed = now - startTime;
         const p = Math.min(1, elapsed / duration);
-        // Smooth quartic ease-out: fast blur-speed start, dramatic slow-down at the end
         const eased = 1 - Math.pow(1 - p, 4);
         const curX = targetX * eased;
         strip.style.transform = `translate3d(${-curX.toFixed(1)}px, 0, 0)`;
@@ -332,13 +393,14 @@ export function createRouletteController(showToast) {
             cards.forEach((c) => c.classList.remove('passing'));
             cards[WIN_INDEX].classList.add('landed');
           }
-          if (ticker) ticker.textContent = `🏆 ${picked.title}`;
+          if (ticker) ticker.textContent = picked.title;
           spinTimer = setTimeout(() => {
+            spinTimer = null;
             spinning = false;
             winner = picked;
             render();
-            showToast(`🏆 ${picked.title}`);
-          }, 520);
+            showToast(rt('pickedToast', picked.title));
+          }, 480);
         }
       };
 
@@ -347,8 +409,9 @@ export function createRouletteController(showToast) {
   }
 
   function watchUrl(item) {
-    if (item.siteUrl) return item.siteUrl;
-    const q = encodeURIComponent(item.title);
+    const direct = safeUrl(item.siteUrl);
+    if (direct) return direct;
+    const q = encodeURIComponent(item.title || '');
     return `https://www.crunchyroll.com/search?q=${q}`;
   }
 
@@ -367,20 +430,22 @@ export function createRouletteController(showToast) {
       ['ALL', rt('stAll'), alCounts.ALL]
     ].filter(([, , c]) => c > 0) : [];
 
+    const wCover = winner ? safeUrl(winner.coverUrl) : '';
+
     hostEl.innerHTML = `
       <div class="rl-wrap">
         <div class="rl-source-row">
           <button type="button" class="match-chip ${source === 'catalog' ? 'active' : ''}" data-rl-src="catalog">${rt('srcCatalog')}</button>
           <button type="button" class="match-chip ${source === 'anilist' ? 'active' : ''}" data-rl-src="anilist">${rt('srcAnilist')}</button>
-          <button type="button" class="btn-ext-sync ${source === 'ext' ? 'active' : ''} ${isExtensionConnected() ? 'connected' : ''}" style="${source === 'ext' ? 'background:rgba(245,184,65,0.16);border-color:var(--amber-border);color:var(--amber-300);' : ''}" data-rl-ext ${alLoading ? 'disabled' : ''}>
+          <button type="button" class="btn-ext-sync ${source === 'ext' ? 'active' : ''} ${isExtensionConnected() ? 'connected' : ''}" data-rl-ext ${alLoading ? 'disabled' : ''}>
             <span class="ext-sync-dot" aria-hidden="true"></span>
             <span>${rt('srcExt')}</span>
           </button>
         </div>
 
         ${source === 'anilist' ? `
-          <form class="aff-form-row" id="rl-al-form" style="margin-bottom:${statusOptions.length ? '10px' : '18px'};max-width:520px;">
-            <input type="text" id="rl-al-input" class="match-input" style="flex:1;min-width:160px;" value="${esc(alUser)}" placeholder="${rt('alPh')}" autocomplete="off" />
+          <form class="aff-form-row" id="rl-al-form" style="margin-bottom:${statusOptions.length ? '10px' : '16px'};max-width:520px;">
+            <input type="text" id="rl-al-input" class="match-input" style="flex:1;min-width:150px;" value="${esc(alUser)}" placeholder="${rt('alPh')}" autocomplete="off" maxlength="40" />
             <div class="daily-run-toggle">
               <button type="button" class="daily-run-btn ${alType === 'ANIME' ? 'active' : ''}" data-rl-altype="ANIME">Anime</button>
               <button type="button" class="daily-run-btn ${alType === 'MANGA' ? 'active' : ''}" data-rl-altype="MANGA">Manga</button>
@@ -388,30 +453,30 @@ export function createRouletteController(showToast) {
             <button type="submit" class="btn btn-amber-solid btn-sm" ${alLoading ? 'disabled' : ''}>${alLoading ? rt('loading') : rt('alLoad')}</button>
           </form>
           ${statusOptions.length ? `
-            <div class="match-chips-row" style="margin-bottom:18px;">
+            <div class="match-chips-row compact" style="margin-bottom:16px;">
               ${statusOptions.map(([k, lbl, c]) => `
-                <button type="button" class="match-chip ${alStatus === k ? 'active' : ''}" style="font-size:0.76rem;padding:5px 11px;" data-rl-status="${k}">${lbl} (${c})</button>
+                <button type="button" class="match-chip compact ${alStatus === k ? 'active' : ''}" data-rl-status="${k}">${lbl} <span class="tabular-nums">(${c})</span></button>
               `).join('')}
             </div>
           ` : ''}
         ` : ''}
 
         ${!isManga ? `
-          <div class="match-step-group" style="margin-bottom:18px;">
+          <div class="match-step-group" style="margin-bottom:16px;">
             <div class="match-step-label"><span>${rt('lenLabel')}</span></div>
-            <div class="match-chips-row">
+            <div class="match-chips-row compact">
               ${[
                 ['all', rt('lenAll')],
                 ['movie', rt('lenMovie')],
                 ['short', rt('lenShort')],
                 ['med', rt('lenMed')],
                 ['long', rt('lenLong')]
-              ].map(([k, lbl]) => `<button type="button" class="match-chip ${lenFilter === k ? 'active' : ''}" data-rl-len="${k}">${lbl}</button>`).join('')}
+              ].map(([k, lbl]) => `<button type="button" class="match-chip compact ${lenFilter === k ? 'active' : ''}" data-rl-len="${k}">${lbl}</button>`).join('')}
             </div>
           </div>
         ` : ''}
 
-        <div class="match-step-group" style="margin-bottom:20px;">
+        <div class="match-step-group" style="margin-bottom:18px;">
           <div class="match-step-label">
             <span>${rt('genreLabel')}</span>
             <div class="match-logic-row">
@@ -419,14 +484,15 @@ export function createRouletteController(showToast) {
                 <button type="button" class="match-logic-btn ${genreMode === 'or' ? 'active' : ''}" data-rl-logic="or">${rt('logicOr')}</button>
                 <button type="button" class="match-logic-btn ${genreMode === 'and' ? 'active' : ''}" data-rl-logic="and">${rt('logicAnd')}</button>
               </div>
-              ${hasGenres ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:0.74rem;" data-rl-genre="RESET">${rt('reset')}</button>` : ''}
+              ${hasGenres ? `<button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-rl-genre="RESET">${rt('reset')}</button>` : ''}
             </div>
           </div>
-          <div class="match-chips-row">
+          <div class="match-chips-row compact">
             ${GENRES.map((g) => {
               const inc = includedGenres.has(g);
               const exc = excludedGenres.has(g);
-              return `<button type="button" class="match-chip ${inc ? 'included' : exc ? 'excluded' : ''}" data-rl-genre="${g}">${inc ? '✓ ' : exc ? '✕ ' : ''}${g}</button>`;
+              const stateIcon = inc ? icon('check', { size: 11 }) : exc ? icon('x', { size: 11 }) : '';
+              return `<button type="button" class="match-chip compact ${inc ? 'included' : exc ? 'excluded' : ''}" data-rl-genre="${g}">${stateIcon}<span>${g}</span></button>`;
             }).join('')}
           </div>
         </div>
@@ -435,12 +501,15 @@ export function createRouletteController(showToast) {
           <div class="rl-viewport">
             <div class="rl-needle" aria-hidden="true"></div>
             <div class="rl-strip">
-              ${reelItems.map((it) => `
-                <div class="rl-card" style="background:${it.color || '#1e293b'}">
-                  ${it.coverUrl ? `<img src="${it.coverUrl}" alt="" />` : `<span>${esc(it.title.slice(0, 2).toUpperCase())}</span>`}
-                  <div class="rl-card-cap">${esc(it.title)}</div>
-                </div>
-              `).join('')}
+              ${reelItems.map((it) => {
+                const cv = safeUrl(it.coverUrl);
+                return `
+                  <div class="rl-card" style="background:${safeColor(it.color)}">
+                    ${cv ? `<img src="${esc(cv)}" alt="" />` : `<span>${esc(String(it.title || '').slice(0, 2).toUpperCase())}</span>`}
+                    <div class="rl-card-cap">${esc(it.title)}</div>
+                  </div>
+                `;
+              }).join('')}
             </div>
           </div>
           <div class="rl-ticker">
@@ -451,21 +520,22 @@ export function createRouletteController(showToast) {
 
         ${winner && !spinning ? `
           <div class="rl-winner-card">
-            <div class="rl-winner-poster" style="background:${winner.color || '#1e293b'}">
-              ${winner.coverUrl ? `<img src="${winner.coverUrl}" alt="${esc(winner.title)}" />` : esc(winner.title.slice(0, 2).toUpperCase())}
+            <div class="rl-winner-poster" style="background:${safeColor(winner.color)}">
+              ${wCover ? `<img src="${esc(wCover)}" alt="${esc(winner.title)}" />` : esc(String(winner.title || '').slice(0, 2).toUpperCase())}
             </div>
             <div style="min-width:0;">
               <span class="kicker" style="margin-bottom:8px;"><span class="kicker-dot"></span>${rt('winnerKicker')}</span>
-              <h3 style="font-family:var(--font-display);font-size:1.55rem;font-weight:800;line-height:1.18;">${esc(winner.title)}</h3>
-              <div style="margin-top:6px;font-size:0.84rem;color:var(--text-secondary);">
-                ${[winner.year, winner.format, winner.length ? (isManga ? rt('chs', winner.length) : rt('eps', winner.length)) : '', winner.score ? `⭐ ${winner.score}` : ''].filter(Boolean).join(' · ')}
+              <h3 class="rl-winner-title">${esc(winner.title)}</h3>
+              <div class="rl-winner-meta">
+                ${[winner.year, winner.format, winner.length ? (isManga ? rt('chs', winner.length) : rt('eps', winner.length)) : ''].filter(Boolean).map((x) => esc(x)).join(' · ')}
+                ${winner.score ? ` · <span class="inline-ico-text">${icon('star', { size: 12 })} ${Number(winner.score).toFixed(1)}</span>` : ''}
               </div>
               ${winner.genres?.length ? `<div class="swipe-genres" style="margin-top:10px;">${winner.genres.slice(0, 4).map((g) => `<span class="swipe-genre-tag">${esc(g)}</span>`).join('')}</div>` : ''}
-              ${winner.pitch ? `<p style="margin-top:10px;font-size:0.85rem;color:var(--text-secondary);line-height:1.5;">${esc(winner.pitch)}</p>` : ''}
-              <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;">
-                <a href="${watchUrl(winner)}" target="_blank" rel="noopener noreferrer" class="btn btn-amber-solid btn-sm">${rt('watch')}</a>
-                <button type="button" class="btn btn-surface btn-sm" data-rl-spin>↻ ${rt('spinAgain')}</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-rl-veto>✕ ${rt('veto')}</button>
+              ${winner.pitch ? `<p class="rl-winner-pitch">${esc(winner.pitch)}</p>` : ''}
+              <div class="rl-winner-actions">
+                <a href="${esc(watchUrl(winner))}" target="_blank" rel="noopener noreferrer" class="btn btn-amber-solid btn-sm">${rt('watch')}</a>
+                <button type="button" class="btn btn-surface btn-sm" data-rl-spin>${icon('refresh', { size: 13 })}<span>${rt('spinAgain')}</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" data-rl-veto>${icon('x', { size: 13 })}<span>${rt('veto')}</span></button>
               </div>
             </div>
           </div>
@@ -473,13 +543,13 @@ export function createRouletteController(showToast) {
 
         <div class="match-setup-footer">
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-            <span style="font-size:0.84rem;color:${pool.length ? 'var(--text-secondary)' : '#fca5a5'};">
+            <span class="tabular-nums" style="font-size:0.84rem;color:${pool.length ? 'var(--text-secondary)' : '#fca5a5'};">
               ${pool.length ? rt('avail', pool.length, srcLbl) : rt('empty')}
             </span>
-            ${vetoIds.size ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:0.74rem;padding:3px 9px;" data-rl-veto-reset>${rt('vetoReset', vetoIds.size)}</button>` : ''}
+            ${vetoIds.size ? `<button type="button" class="btn btn-ghost btn-sm match-mini-btn" data-rl-veto-reset>${rt('vetoReset', vetoIds.size)}</button>` : ''}
           </div>
           <button type="button" class="btn btn-amber-solid btn-lg" data-rl-spin ${spinning || !pool.length ? 'disabled' : ''}>
-            ${spinning ? rt('spinning') : rt('spin')}
+            ${icon('target', { size: 15 })}<span>${spinning ? rt('spinning') : rt('spin')}</span>
           </button>
         </div>
       </div>
@@ -538,6 +608,7 @@ export function createRouletteController(showToast) {
       }
       render();
     },
+    cancelSpin,
     rerender() {
       if (hostEl && hostEl.isConnected) render();
     }

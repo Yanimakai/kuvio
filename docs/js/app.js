@@ -1,14 +1,15 @@
-// Kuvio Studio Web — Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=21';
-import { initLang, setLang, applyTranslations } from './i18n.js?v=21';
-import { initDemoWidget } from './demo-widget.js?v=21';
-import { parseRoute, navigateTo, renderRoute, registerRouteHook } from './router.js?v=21';
-import { createDailyController } from './modules/daily.js?v=21';
-import { createMatchController } from './modules/match.js?v=21';
-import { createAffinityController } from './modules/affinity.js?v=21';
-import { createStudioController } from './modules/studio.js?v=21';
-import { createToolsController } from './modules/tools.js?v=21';
-import { initExtensionBridge } from './ext-bridge.js?v=21';
+// Kuvio Studio Web - Main Application Bootstrap
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=22';
+import { initLang, getLang, setLang, applyTranslations } from './i18n.js?v=22';
+import { initDemoWidget } from './demo-widget.js?v=22';
+import { parseRoute, navigateTo, renderRoute, registerRouteHook, updateDocumentTitle } from './router.js?v=22';
+import { createDailyController } from './modules/daily.js?v=22';
+import { createMatchController } from './modules/match.js?v=22';
+import { createAffinityController } from './modules/affinity.js?v=22';
+import { createStudioController } from './modules/studio.js?v=22';
+import { createToolsController } from './modules/tools.js?v=22';
+import { initExtensionBridge } from './ext-bridge.js?v=22';
+import { initCommandPalette } from './command-palette.js?v=22';
 
 const SHOWCASE_IMAGES = [
   './assets/01-auto-tracking.png',
@@ -18,13 +19,22 @@ const SHOWCASE_IMAGES = [
   './assets/05-sync-privacy.png'
 ];
 
+function applyCustomCopy() {
+  const lang = getLang();
+  const attr = lang === 'fr' ? 'data-copy-fr' : 'data-copy-en';
+  document.querySelectorAll(`[${attr}]`).forEach((el) => {
+    const val = el.getAttribute(attr);
+    if (val) el.textContent = val;
+  });
+}
+
 function showToast(message) {
   const host = document.getElementById('toast-host');
   if (!host) return;
   const el = document.createElement('div');
   el.className = 'toast';
   el.innerHTML = `<span class="toast-dot"></span><span></span>`;
-  el.querySelector('span:last-child').textContent = message;
+  el.querySelector('span:last-child').textContent = String(message ?? '');
   host.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
@@ -49,10 +59,15 @@ function handleInstallClick(targetFamily) {
   const family = targetFamily === 'primary' ? browser.family : targetFamily;
   const url = family === 'firefox' ? KUVIO_CONFIG.links.firefoxStore : KUVIO_CONFIG.links.chromeStore;
   if (url) {
-    window.open(url, '_blank', 'noopener,noreferrer');
-  } else {
-    openReviewModal();
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        window.open(parsed.href, '_blank', 'noopener,noreferrer');
+        return;
+      }
+    } catch {}
   }
+  openReviewModal();
 }
 
 function initShowcase() {
@@ -93,8 +108,38 @@ function initNavbarScrollDepth() {
   update();
 }
 
+function initNavPillIndicator() {
+  const nav = document.querySelector('.nav-links');
+  const pill = document.getElementById('nav-pill-indicator');
+  if (!nav || !pill) return () => {};
+
+  const update = () => {
+    const active = nav.querySelector('.nav-link.active');
+    if (!active || nav.offsetParent === null) {
+      pill.style.opacity = '0';
+      nav.classList.remove('has-pill');
+      return;
+    }
+    const navRect = nav.getBoundingClientRect();
+    const linkRect = active.getBoundingClientRect();
+    pill.style.width = `${linkRect.width}px`;
+    pill.style.transform = `translate3d(${linkRect.left - navRect.left}px, 0, 0)`;
+    pill.style.opacity = '1';
+    nav.classList.add('has-pill');
+  };
+
+  window.addEventListener('resize', update, { passive: true });
+  window.addEventListener('kuvio:route-change', () => requestAnimationFrame(update));
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => requestAnimationFrame(update)).catch(() => {});
+  }
+  requestAnimationFrame(update);
+  return update;
+}
+
 function initSpotlightCards() {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
   const selector = '.bento-card, .pillar-card, .dna-kpi, .match-pack-card, .hottake-card, .clash-card, .blind-stage, .replay-stage';
   let rafId = null;
   let lastEvt = null;
@@ -145,6 +190,7 @@ function initScrollReveal() {
 function bootstrap() {
   initLang();
   applyTranslations();
+  applyCustomCopy();
 
   const rerenderDemo = initDemoWidget(showToast);
   const dailyController = createDailyController(showToast);
@@ -163,38 +209,49 @@ function bootstrap() {
   initFaq();
   initScrollReveal();
   initNavbarScrollDepth();
+  const updateNavPill = initNavPillIndicator();
   initSpotlightCards();
   initExtensionBridge();
+  const cmdPalette = initCommandPalette({ navigateTo, getLang });
+
+  // Mobile drawer toggle
+  const mobileBtn = document.getElementById('mobile-menu-btn');
+  const mobileDrawer = document.getElementById('mobile-drawer');
+  const setDrawerOpen = (open) => {
+    if (!mobileDrawer || !mobileBtn) return;
+    mobileDrawer.classList.toggle('open', open);
+    mobileBtn.setAttribute('aria-expanded', String(open));
+  };
+  if (mobileBtn && mobileDrawer) {
+    mobileBtn.addEventListener('click', () => {
+      setDrawerOpen(!mobileDrawer.classList.contains('open'));
+    });
+  }
 
   // Language switcher
   document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
       setLang(btn.getAttribute('data-lang-btn'));
       applyTranslations();
+      applyCustomCopy();
+      updateDocumentTitle(parseRoute());
+      cmdPalette.updateCopy();
       rerenderDemo();
       dailyController.rerender();
       matchController.rerender();
       affinityController.rerender();
       studioController.rerender();
       toolsController.rerender();
+      requestAnimationFrame(updateNavPill);
     });
   });
-
-  // Mobile drawer toggle
-  const mobileBtn = document.getElementById('mobile-menu-btn');
-  const mobileDrawer = document.getElementById('mobile-drawer');
-  if (mobileBtn && mobileDrawer) {
-    mobileBtn.addEventListener('click', () => {
-      mobileDrawer.classList.toggle('open');
-    });
-  }
 
   // Global delegated click handlers for routing, section scrolling & install triggers
   document.addEventListener('click', (e) => {
     const scrollEl = e.target.closest('[data-scroll-to]');
     if (scrollEl) {
       e.preventDefault();
-      mobileDrawer?.classList.remove('open');
+      setDrawerOpen(false);
       const targetId = scrollEl.getAttribute('data-scroll-to');
       const doScroll = () => {
         const el = document.getElementById(targetId);
@@ -212,7 +269,7 @@ function bootstrap() {
     const routeEl = e.target.closest('[data-route]');
     if (routeEl) {
       e.preventDefault();
-      mobileDrawer?.classList.remove('open');
+      setDrawerOpen(false);
       navigateTo(routeEl.getAttribute('data-route'));
       return;
     }
@@ -232,12 +289,11 @@ function bootstrap() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeReviewModal();
-      mobileDrawer?.classList.remove('open');
+      setDrawerOpen(false);
     }
   });
 
   window.addEventListener('hashchange', () => {
-    if (parseRoute() !== 'daily') window.dispatchEvent(new CustomEvent('kuvio:stop-audio'));
     renderRoute(parseRoute());
   });
   renderRoute(parseRoute());

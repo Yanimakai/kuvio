@@ -33,6 +33,15 @@ export function initExtensionBridge() {
 
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data || typeof event.data !== 'object') return;
+    if (
+      event.origin &&
+      event.origin !== 'null' &&
+      window.location.origin &&
+      window.location.origin !== 'null' &&
+      event.origin !== window.location.origin
+    ) {
+      return;
+    }
     const msg = event.data;
 
     if (msg.type === 'KUVIO_EXT_READY' || msg.type === 'KUVIO_EXT_PONG') {

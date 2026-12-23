@@ -1,4 +1,4 @@
-// Kuvio Studio Web — Centralized Store & External Links Config
+// Kuvio Studio Web - Centralized Store & External Links Config
 // Update chromeStore and firefoxStore as soon as store reviews are approved.
 export const KUVIO_CONFIG = {
   version: '1.0.0',

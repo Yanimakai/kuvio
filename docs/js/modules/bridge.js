@@ -1,21 +1,42 @@
-// Kuvio Studio Web — Where to Continue? (Anime -> Manga / Manhwa / Light Novel Bridge, Phase 3B)
-// Combines 75+ verified spoiler-free season bridges + live AniList GraphQL adaptation lookup for ANY anime.
+// Kuvio Studio Web · Where to Continue? (Anime -> Manga / Manhwa / Light Novel Bridge)
+// Combines 88+ verified spoiler-free season bridges + live AniList GraphQL adaptation lookup for ANY anime.
 
-import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=21';
-import { getLang } from '../i18n.js?v=21';
-import { getHashParams } from '../router.js?v=21';
+import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { getHashParams } from '../router.js?v=22';
+import { icon } from '../icons.js?v=22';
 
 const ANILIST_DETAIL_CACHE = new Map();
 
+function safeUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw, window.location.origin);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 9000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const BRIDGE_STRINGS = {
   fr: {
-    kicker: 'Pont Animé → Manga / LN · 100 % Sans Spoiler',
+    kicker: 'Pont Animé → Manga / LN · Sans spoiler',
     title: 'Où reprendre après l\'animé ?',
-    sub: 'Tu viens de finir une saison d\'animé ? Retrouve immédiatement le chapitre exact, le tome physique, le volume Light Novel et le statut de la prochaine saison.',
-    searchPh: 'Cherche un animé (ex. Vinland Saga, Jujutsu Kaisen, Frieren, Re:ZERO...)',
-    searchLiveBtn: 'Chercher sur AniList',
-    searchingLive: 'Recherche AniList...',
-    verifiedBadge: '✓ Vérifié',
+    sub: 'Trouve le chapitre manga exact, le tome et le statut de la suite après une saison.',
+    searchPh: 'Cherche un animé (ex. Vinland Saga, Jujutsu Kaisen, Frieren...)',
+    searchLiveBtn: 'Chercher',
+    searchingLive: 'Recherche...',
+    verifiedBadge: 'Vérifié',
     liveBadge: 'AniList Live',
     seasonBtn: (n) => `Fin Saison ${n}`,
     mangaKicker: 'Reprendre en Manga / Manhwa',
@@ -29,28 +50,27 @@ const BRIDGE_STRINGS = {
     sourceOriginal: 'Animé original (pas de manga ni de Light Novel à reprendre).',
     sourceMangaProgress: (title, ch, vol, status) =>
       `${title}${ch ? ` · ${ch} chapitres` : ''}${vol ? ` · ${vol} tomes` : ''}${status ? ` (${status})` : ''}`,
-    liveUnverifiedHint: 'Cet animé n\'a pas encore son chapitre exact répertorié dans notre base vérifiée, mais voici son adaptation officielle et le statut de la suite en direct depuis AniList.',
-    copyLink: 'Copier le lien direct',
-    copiedLink: 'Lien direct copié !',
+    liveUnverifiedHint: 'Cet animé n\'a pas encore son chapitre exact dans notre base vérifiée : voici sa source officielle et la suite en direct depuis AniList.',
+    copyLink: 'Copier le lien',
+    copiedLink: 'Lien direct copié.',
     copyText: 'Copier la réponse',
-    copiedText: 'Réponse formatée copiée !',
-    openAnilist: 'Voir sur AniList ↗',
-    dirTitle: (n) => `Base vérifiée (${n} animés populaires)`,
+    copiedText: 'Réponse formatée copiée.',
+    openAnilist: 'Voir sur AniList',
+    dirTitle: (n) => `Base vérifiée (${n} animés)`,
     seasonsCount: (n) => `${n} saison${n > 1 ? 's' : ''} vérifiée${n > 1 ? 's' : ''}`,
     noLiveRes: 'Aucun animé trouvé sur AniList pour cette recherche.',
-    backHome: '← Accueil',
-    extBanner: '<strong>Astuce :</strong> L\'extension gratuite Kuvio détecte automatiquement tes épisodes et affiche ce bouton « Suite → » directement sur chaque animé terminé !',
+    extBanner: '<strong>Astuce :</strong> L\'extension Kuvio affiche ce bouton « Suite → » directement sur chaque animé terminé.',
     extBtn: 'Installer Kuvio',
     statusMap: { FINISHED: 'Terminé', RELEASING: 'En cours', NOT_YET_RELEASED: 'Annoncé', HIATUS: 'En pause', CANCELLED: 'Annulé' }
   },
   en: {
-    kicker: 'Anime → Manga / LN Bridge · 100% Spoiler-Free',
-    title: 'Where to Continue After the Anime?',
-    sub: 'Just finished an anime season? Instantly find the exact manga chapter, tankobon volume, light novel volume and next season status without risking spoilers.',
-    searchPh: 'Search any anime (e.g. Vinland Saga, Jujutsu Kaisen, Frieren, Re:ZERO...)',
-    searchLiveBtn: 'Search AniList',
-    searchingLive: 'Searching AniList...',
-    verifiedBadge: '✓ Verified',
+    kicker: 'Anime → Manga / LN Bridge · Spoiler-Free',
+    title: 'Where to Continue?',
+    sub: 'Find the exact manga chapter, volume and sequel status right after any anime season.',
+    searchPh: 'Search any anime (e.g. Vinland Saga, Jujutsu Kaisen, Frieren...)',
+    searchLiveBtn: 'Search',
+    searchingLive: 'Searching...',
+    verifiedBadge: 'Verified',
     liveBadge: 'AniList Live',
     seasonBtn: (n) => `After Season ${n}`,
     mangaKicker: 'Continue in Manga / Manhwa',
@@ -64,17 +84,16 @@ const BRIDGE_STRINGS = {
     sourceOriginal: 'Anime-original work (no manga or light novel continuation).',
     sourceMangaProgress: (title, ch, vol, status) =>
       `${title}${ch ? ` · ${ch} chapters` : ''}${vol ? ` · ${vol} volumes` : ''}${status ? ` (${status})` : ''}`,
-    liveUnverifiedHint: 'This title does not have an exact chapter mapped in our curated database yet, so here is its official source adaptation and live sequel info straight from AniList.',
-    copyLink: 'Copy Share Link',
-    copiedLink: 'Direct bridge link copied!',
-    copyText: 'Copy Answer',
-    copiedText: 'Formatted answer copied!',
-    openAnilist: 'View on AniList ↗',
-    dirTitle: (n) => `Verified Database (${n} Popular Anime)`,
+    liveUnverifiedHint: 'No exact chapter mapped yet in our verified database: here is its official source and live sequel info from AniList.',
+    copyLink: 'Copy link',
+    copiedLink: 'Direct bridge link copied.',
+    copyText: 'Copy answer',
+    copiedText: 'Formatted answer copied.',
+    openAnilist: 'View on AniList',
+    dirTitle: (n) => `Verified Database (${n} anime)`,
     seasonsCount: (n) => `${n} verified season${n > 1 ? 's' : ''}`,
     noLiveRes: 'No anime found on AniList for that query.',
-    backHome: '← Home',
-    extBanner: '<strong>Pro tip:</strong> The free Kuvio browser extension auto-tracks your episodes and shows this exact "Continue →" bridge directly on every finished anime!',
+    extBanner: '<strong>Pro tip:</strong> The free Kuvio extension shows this "Continue →" bridge directly on every finished anime.',
     extBtn: 'Install Kuvio',
     statusMap: { FINISHED: 'Finished', RELEASING: 'Ongoing', NOT_YET_RELEASED: 'Announced', HIATUS: 'On Hiatus', CANCELLED: 'Cancelled' }
   }
@@ -127,7 +146,7 @@ async function fetchAniListMediaDetail(anilistId) {
         }
       }
     }`;
-    const res = await fetch('https://graphql.anilist.co', {
+    const res = await fetchWithTimeout('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables: { id: Number(anilistId) } })
@@ -150,14 +169,14 @@ async function fetchAniListMediaDetail(anilistId) {
       seen.add(nextEdge.node.id);
       if (nextEdge.node.status === 'NOT_YET_RELEASED') break;
       try {
-        const subRes = await fetch('https://graphql.anilist.co', {
+        const subRes = await fetchWithTimeout('https://graphql.anilist.co', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({
             query: `query ($id: Int) { Media(id: $id, type: ANIME) { relations { edges { relationType node { id type format status seasonYear siteUrl title { english romaji } } } } } }`,
             variables: { id: nextEdge.node.id }
           })
-        });
+        }, 6000);
         if (!subRes.ok) break;
         const subJson = await subRes.json();
         cur = subJson?.data?.Media;
@@ -187,7 +206,7 @@ async function searchAniListAnime(term) {
       }
     }
   }`;
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { s: term } })
@@ -316,16 +335,19 @@ export function createBridgeController(showToast, options = {}) {
 
     let nextSequel = null;
     if (chain.length) {
-      const byExplicit = chain.find((n) => {
+      const curId = det?.id || null;
+      const filteredChain = chain.filter((n) => n && n.id !== curId);
+      const byExplicit = filteredChain.find((n) => {
         const sNum = parseSeasonFromTitle(n);
         return sNum !== null && sNum === currentSeasonNum + 1;
       });
       if (byExplicit) {
         nextSequel = byExplicit;
       } else {
-        const candidate = chain[currentSeasonNum - 1] || null;
+        const candidate = filteredChain[currentSeasonNum - 1] || null;
         if (candidate) {
           const sNum = parseSeasonFromTitle(candidate);
+          // Never suggest the current season (or an earlier season) as its own sequel
           if (sNum === null || sNum > currentSeasonNum) nextSequel = candidate;
         }
       }
@@ -345,7 +367,7 @@ export function createBridgeController(showToast, options = {}) {
       parts.push(`Light Novel: ${bt('lnVolLbl', data.ln.volume, data.ln.chapter)}`);
     }
     const shareLink = `${window.location.origin}${window.location.pathname}#/bridge?q=${encodeURIComponent(selectedCurated.slug)}&s=${selectedSeason}`;
-    return `📖 ${selectedCurated.title} (${bt('seasonBtn', selectedSeason)}) → ${parts.join(' | ')}\n${shareLink}`;
+    return `${selectedCurated.title} (${bt('seasonBtn', selectedSeason)}) -> ${parts.join(' | ')}\n${shareLink}`;
   }
 
   function renderResultCard() {
@@ -355,7 +377,8 @@ export function createBridgeController(showToast, options = {}) {
     if (selectedCurated) {
       const seasonKeys = Object.keys(selectedCurated.seasons).map(Number).sort((a, b) => a - b);
       const data = selectedCurated.seasons[selectedSeason] || selectedCurated.seasons[seasonKeys[0]];
-      const cover = liveDetail?.coverImage?.extraLarge || liveDetail?.coverImage?.large || '';
+      const cover = safeUrl(liveDetail?.coverImage?.extraLarge || liveDetail?.coverImage?.large || '');
+      const detailUrl = safeUrl(liveDetail?.siteUrl || '');
       const { nextSequel: latestSequel, sourceNode } = extractRelationsInfo(liveDetail, selectedSeason);
       const noteText = selectedCurated.note?.[lang] || selectedCurated.note?.en || '';
 
@@ -363,12 +386,12 @@ export function createBridgeController(showToast, options = {}) {
         <article class="bridge-card">
           <div class="bridge-top-grid">
             <div class="bridge-poster">
-              ${cover ? `<img src="${cover}" alt="${esc(selectedCurated.title)}" />` : esc(selectedCurated.title.slice(0, 2).toUpperCase())}
+              ${cover ? `<img src="${esc(cover)}" alt="${esc(selectedCurated.title)}" />` : esc(selectedCurated.title.slice(0, 2).toUpperCase())}
             </div>
             <div>
               <div class="bridge-title-row">
                 <h2>${esc(selectedCurated.title)}</h2>
-                <span class="badge badge-green">${bt('verifiedBadge')}</span>
+                <span class="badge badge-green">${icon('check', { size: 12 })} ${bt('verifiedBadge')}</span>
                 <span class="badge">${esc(selectedCurated.sourceType)}</span>
               </div>
 
@@ -384,7 +407,7 @@ export function createBridgeController(showToast, options = {}) {
               <div class="bridge-answer-grid">
                 ${data?.manga ? `
                   <div class="bridge-answer-box">
-                    <div class="bridge-answer-kicker">📖 ${bt('mangaKicker')}</div>
+                    <div class="bridge-answer-kicker">${icon('book', { size: 13 })} ${bt('mangaKicker')}</div>
                     <div class="bridge-answer-big">${bt('chapterLbl', data.manga.chapter)}</div>
                     <div class="bridge-answer-sub">
                       ${data.manga.volume ? `<strong>${bt('volumeLbl', data.manga.volume)}</strong>` : ''}
@@ -396,18 +419,18 @@ export function createBridgeController(showToast, options = {}) {
 
                 ${data?.ln ? `
                   <div class="bridge-answer-box ln">
-                    <div class="bridge-answer-kicker">📚 ${bt('lnKicker')}</div>
+                    <div class="bridge-answer-kicker">${icon('layers', { size: 13 })} ${bt('lnKicker')}</div>
                     <div class="bridge-answer-big">${bt('lnVolLbl', data.ln.volume, data.ln.chapter)}</div>
                     ${data.ln.arc ? `<div class="bridge-answer-sub">${bt('arcLbl', esc(data.ln.arc))}</div>` : ''}
                   </div>
                 ` : ''}
               </div>
 
-              ${noteText ? `<div class="bridge-note-banner">💡 ${esc(noteText)}</div>` : ''}
+              ${noteText ? `<div class="bridge-note-banner">${icon('sparkle', { size: 14 })} <span>${esc(noteText)}</span></div>` : ''}
 
               ${latestSequel ? `
                 <div class="bridge-sequel-strip">
-                  <span>🎬 <strong>${bt('sequelTitle')}</strong> ${esc(latestSequel.title?.english || latestSequel.title?.romaji)} ${latestSequel.seasonYear ? `(${latestSequel.seasonYear})` : ''}</span>
+                  <span class="bridge-inline-row">${icon('tv', { size: 14 })} <span><strong>${bt('sequelTitle')}</strong> ${esc(latestSequel.title?.english || latestSequel.title?.romaji)} ${latestSequel.seasonYear ? `(${esc(latestSequel.seasonYear)})` : ''}</span></span>
                   <span class="badge badge-green">${esc(statusMap[latestSequel.status] || latestSequel.status || '')}</span>
                 </div>
               ` : ''}
@@ -422,9 +445,9 @@ export function createBridgeController(showToast, options = {}) {
           </div>
 
           <div class="bridge-actions-row">
-            <button type="button" class="btn btn-amber-solid btn-sm" data-b-copy-link>🔗 ${bt('copyLink')}</button>
-            <button type="button" class="btn btn-surface btn-sm" data-b-copy-text>📋 ${bt('copyText')}</button>
-            ${liveDetail?.siteUrl ? `<a href="${liveDetail.siteUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">${bt('openAnilist')}</a>` : ''}
+            <button type="button" class="btn btn-amber-solid btn-sm" data-b-copy-link>${icon('link', { size: 14 })} ${bt('copyLink')}</button>
+            <button type="button" class="btn btn-surface btn-sm" data-b-copy-text>${icon('copy', { size: 14 })} ${bt('copyText')}</button>
+            ${detailUrl ? `<a href="${esc(detailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">${bt('openAnilist')}</a>` : ''}
           </div>
         </article>
       `;
@@ -433,15 +456,17 @@ export function createBridgeController(showToast, options = {}) {
     if (selectedLiveMedia) {
       const m = liveDetail || selectedLiveMedia;
       const title = m.title?.english || m.title?.romaji || 'Anime';
-      const cover = m.coverImage?.extraLarge || m.coverImage?.large || '';
+      const cover = safeUrl(m.coverImage?.extraLarge || m.coverImage?.large || '');
+      const mUrl = safeUrl(m.siteUrl || '');
       const { nextSequel: latestSequel, sourceNode } = extractRelationsInfo(liveDetail, 1);
+      const srcUrl = safeUrl(sourceNode?.siteUrl || '');
       const isOriginal = m.source === 'ORIGINAL';
 
       return `
         <article class="bridge-card">
           <div class="bridge-top-grid">
             <div class="bridge-poster">
-              ${cover ? `<img src="${cover}" alt="${esc(title)}" />` : esc(title.slice(0, 2).toUpperCase())}
+              ${cover ? `<img src="${esc(cover)}" alt="${esc(title)}" />` : esc(title.slice(0, 2).toUpperCase())}
             </div>
             <div>
               <div class="bridge-title-row">
@@ -451,17 +476,17 @@ export function createBridgeController(showToast, options = {}) {
               </div>
 
               ${isOriginal ? `
-                <div class="bridge-note-banner" style="margin-top:16px;">🎬 ${bt('sourceOriginal')}</div>
+                <div class="bridge-note-banner" style="margin-top:16px;">${icon('film', { size: 14 })} <span>${bt('sourceOriginal')}</span></div>
               ` : `
-                <div class="bridge-note-banner" style="margin-top:16px;">ℹ️ ${bt('liveUnverifiedHint')}</div>
+                <div class="bridge-note-banner" style="margin-top:16px;">${icon('compass', { size: 14 })} <span>${bt('liveUnverifiedHint')}</span></div>
                 ${sourceNode ? `
                   <div class="bridge-answer-grid">
                     <div class="bridge-answer-box">
-                      <div class="bridge-answer-kicker">📖 ${bt('sourceTitle')} ${esc(sourceNode.format || 'MANGA')}</div>
+                      <div class="bridge-answer-kicker">${icon('book', { size: 13 })} ${bt('sourceTitle')} ${esc(sourceNode.format || 'MANGA')}</div>
                       <div class="bridge-answer-big" style="font-size:1.35rem;">${esc(sourceNode.title?.english || sourceNode.title?.romaji)}</div>
                       <div class="bridge-answer-sub">
-                        ${sourceNode.chapters ? `${sourceNode.chapters} ch.` : ''}
-                        ${sourceNode.volumes ? ` · ${sourceNode.volumes} vol.` : ''}
+                        ${sourceNode.chapters ? `${esc(sourceNode.chapters)} ch.` : ''}
+                        ${sourceNode.volumes ? ` · ${esc(sourceNode.volumes)} vol.` : ''}
                         ${sourceNode.status ? ` · ${esc(statusMap[sourceNode.status] || sourceNode.status)}` : ''}
                       </div>
                     </div>
@@ -471,7 +496,7 @@ export function createBridgeController(showToast, options = {}) {
 
               ${latestSequel ? `
                 <div class="bridge-sequel-strip">
-                  <span>🎬 <strong>${bt('sequelTitle')}</strong> ${esc(latestSequel.title?.english || latestSequel.title?.romaji)} ${latestSequel.seasonYear ? `(${latestSequel.seasonYear})` : ''}</span>
+                  <span class="bridge-inline-row">${icon('tv', { size: 14 })} <span><strong>${bt('sequelTitle')}</strong> ${esc(latestSequel.title?.english || latestSequel.title?.romaji)} ${latestSequel.seasonYear ? `(${esc(latestSequel.seasonYear)})` : ''}</span></span>
                   <span class="badge badge-green">${esc(statusMap[latestSequel.status] || latestSequel.status || '')}</span>
                 </div>
               ` : ''}
@@ -479,8 +504,8 @@ export function createBridgeController(showToast, options = {}) {
           </div>
 
           <div class="bridge-actions-row">
-            ${sourceNode?.siteUrl ? `<a href="${sourceNode.siteUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-amber-solid btn-sm">${bt('openAnilist')} (Manga/LN)</a>` : ''}
-            ${m.siteUrl ? `<a href="${m.siteUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${bt('openAnilist')}</a>` : ''}
+            ${srcUrl ? `<a href="${esc(srcUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-amber-solid btn-sm">${bt('openAnilist')} (Manga/LN)</a>` : ''}
+            ${mUrl ? `<a href="${esc(mUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-surface btn-sm">${bt('openAnilist')}</a>` : ''}
           </div>
         </article>
       `;
@@ -507,13 +532,12 @@ export function createBridgeController(showToast, options = {}) {
             <h1>${bt('title')}</h1>
             <p>${bt('sub')}</p>
           </div>
-          <button type="button" class="btn btn-surface btn-sm" data-route="home">${bt('backHome')}</button>
         </div>
       ` : ''}
 
           <div class="bridge-search-shell">
             <form class="bridge-search-bar" id="bridge-search-form">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              ${icon('search', { size: 18, cls: 'bridge-search-ico' })}
               <input type="text" id="bridge-search-input" class="bridge-search-input" autocomplete="off" value="${esc(searchInput)}" placeholder="${bt('searchPh')}" />
               <button type="submit" class="btn btn-amber-solid btn-sm" ${liveSearching ? 'disabled' : ''}>${liveSearching ? bt('searchingLive') : bt('searchLiveBtn')}</button>
             </form>
@@ -534,14 +558,14 @@ export function createBridgeController(showToast, options = {}) {
 
               ${liveResults.map((m) => {
                 const title = m.title?.english || m.title?.romaji || 'Anime';
-                const cover = m.coverImage?.large || '';
+                const cover = safeUrl(m.coverImage?.large || '');
                 return `
-                  <button type="button" class="bridge-opt" data-b-pick-live="${m.id}">
+                  <button type="button" class="bridge-opt" data-b-pick-live="${esc(m.id)}">
                     <div class="bridge-opt-left">
-                      <div class="bridge-opt-thumb">${cover ? `<img src="${cover}" alt="" />` : esc(title.slice(0, 2).toUpperCase())}</div>
+                      <div class="bridge-opt-thumb">${cover ? `<img src="${esc(cover)}" alt="" />` : esc(title.slice(0, 2).toUpperCase())}</div>
                       <div>
                         <div class="bridge-opt-title">${esc(title)}</div>
-                        <div class="bridge-opt-sub">${m.seasonYear || ''} · ${esc(m.source || 'ANIME')}</div>
+                        <div class="bridge-opt-sub">${esc(m.seasonYear || '')} · ${esc(m.source || 'ANIME')}</div>
                       </div>
                     </div>
                     <span class="badge badge-amber">${bt('liveBadge')}</span>

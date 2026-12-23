@@ -399,19 +399,28 @@ export function isSameAnimeAnswer(track, guessAnime) {
 
 const COVER_PENALTY_RE = /\b(karaoke|instrumental|8[\s-]?bit|lullaby|music box|piano cover|piano version|tribute|originally performed|in the style of|ringtone|nightcore|sped up|slowed|lo[\s-]?fi|acoustic cover|guitar cover|violin cover|remix)\b/i;
 
+function safeHttpUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export async function resolveTrackPreview(track) {
   if (!track) return null;
   if (memCache.has(track.id)) return memCache.get(track.id);
 
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7500);
   try {
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(track.q || `${track.song} ${track.artist}`)}&media=music&entity=song&limit=6`;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 7500);
     const res = await fetch(url, { signal: ctrl.signal });
-    clearTimeout(timer);
     if (!res.ok) return null;
     const json = await res.json();
-    const results = (json?.results || []).filter((r) => r && r.previewUrl);
+    const results = (json?.results || []).filter((r) => r && safeHttpUrl(r.previewUrl));
     if (!results.length) {
       persistPreview(track.id, null);
       return null;
@@ -442,17 +451,19 @@ export async function resolveTrackPreview(track) {
       }
     }
 
-    const artwork = String(best.artworkUrl100 || '').replace('100x100bb', '600x600bb');
+    const artwork = safeHttpUrl(String(best.artworkUrl100 || '').replace('100x100bb', '600x600bb'));
     const resolved = {
-      previewUrl: best.previewUrl,
+      previewUrl: safeHttpUrl(best.previewUrl),
       artwork,
       trackName: best.trackName || track.song,
       artistName: best.artistName || track.artist,
-      trackViewUrl: best.trackViewUrl || ''
+      trackViewUrl: safeHttpUrl(best.trackViewUrl || '')
     };
     persistPreview(track.id, resolved);
     return resolved;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

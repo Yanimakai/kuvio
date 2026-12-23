@@ -1,9 +1,20 @@
-// Kuvio Studio Web — Affinity Duel & Taste DNA Engine (Phase 4)
+// Kuvio Studio Web · Affinity Duel & Taste DNA Engine (Phase 4)
 // Supports AniList username (Anime/Manga), MAL XML, IMDb CSV & Kuvio JSON backups.
 // Computes exact Friend Compatibility %, Biggest Clashes, Perfect Agreements, Cross-Recs,
 // Mainstream vs Underground index, Viewer Archetype & Top 3 Hot Takes.
 
 const ANILIST_PROFILE_CACHE = new Map();
+const FETCH_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export function normalizeWorkTitle(title) {
   return String(title || '')
@@ -82,7 +93,7 @@ export async function fetchAniListProfile(username, mediaType = 'ANIME') {
     }
   }`;
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { userName: cleanUser, type: mediaType } })
@@ -201,7 +212,7 @@ export async function parseMalXmlProfile(xmlText, fallbackName = 'MAL User') {
           }
         }
       }`;
-      const res = await fetch('https://graphql.anilist.co', {
+      const res = await fetchWithTimeout('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ query, variables: { ids: chunk, type: isManga ? 'MANGA' : 'ANIME' } })
@@ -673,7 +684,7 @@ export async function fetchAniListPlanning(username, mediaType = 'ANIME') {
     }
   }`;
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { userName: cleanUser, type: mediaType } })

@@ -1,13 +1,24 @@
-// Kuvio Daily — Massive Dynamic Pool Engine (750+ Anime, 500+ Manga/Manhwa, 540+ TV & Movies)
+// Kuvio Daily · Massive Dynamic Pool Engine (750+ Anime, 500+ Manga/Manhwa, 540+ TV & Movies)
 // + Deterministic Daily 70-Work Shuffler + Smart DNA Tags & Redacted Synopsis Engine
 // + Multi-Tracker Personal Library Importers (AniList, Trakt, MAL XML, IMDb CSV, Kuvio JSON)
-import { DAILY_CATALOG } from './daily-catalog.js?v=21';
+import { DAILY_CATALOG } from './daily-catalog.js?v=22';
 
 const TRAKT_CLIENT_ID = 'Za8A-9mIGjK3P-qAAhim4LxBQ73CZQqyu91TzBx5I1Q';
 const POOL_CACHE_PREFIX = 'kuvio_master_pool_v3_';
 const POOL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PERSONAL_META_KEY = 'kuvio_personal_meta_v2';
 const PERSONAL_ITEMS_KEY = 'kuvio_personal_items_v2';
+const FETCH_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 // Automatically redact title words & proper nouns from an official synopsis -> crisp "████" clue!
 export function redactSynopsis(rawHtml, title = '', aliases = []) {
@@ -305,7 +316,7 @@ async function fetchAniListPage(page, mediaType) {
       }
     }
   `;
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { page, type: mediaType } })
@@ -351,8 +362,8 @@ export async function ensureMasterPool(packKey, onProgress) {
       if (st.full) saveCachedPool(packKey);
     } else if (packKey === 'screen') {
       const pages = await Promise.allSettled([
-        fetch('https://api.tvmaze.com/shows?page=0').then((r) => (r.ok ? r.json() : [])),
-        fetch('https://api.tvmaze.com/shows?page=1').then((r) => (r.ok ? r.json() : []))
+        fetchWithTimeout('https://api.tvmaze.com/shows?page=0').then((r) => (r.ok ? r.json() : [])),
+        fetchWithTimeout('https://api.tvmaze.com/shows?page=1').then((r) => (r.ok ? r.json() : []))
       ]);
       const mapped = [];
       pages.forEach((res) => {
@@ -461,7 +472,7 @@ export async function importFromAniList(username, mediaType = 'ANIME') {
     }
   `;
 
-  const res = await fetch('https://graphql.anilist.co', {
+  const res = await fetchWithTimeout('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { userName: cleanName, type: mediaType } })
@@ -497,7 +508,7 @@ export async function importFromTrakt(username, traktType = 'shows') {
   if (!cleanName) throw new Error('USERNAME_REQUIRED');
 
   const endpoint = `https://api.trakt.tv/users/${encodeURIComponent(cleanName)}/watched/${traktType}?extended=full`;
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     headers: {
       'Content-Type': 'application/json',
       'trakt-api-version': '2',
@@ -549,7 +560,7 @@ export async function importFromTrakt(username, traktType = 'shows') {
     await Promise.allSettled(
       items.slice(0, 35).map(async (it) => {
         if (!it.imdbId) return;
-        const r = await fetch(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(it.imdbId)}`);
+        const r = await fetchWithTimeout(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(it.imdbId)}`);
         if (!r.ok) return;
         const d = await r.json();
         if (d?.image?.medium) it.coverUrl = d.image.medium;
@@ -605,7 +616,7 @@ export async function importFromMalXml(xmlText) {
   for (let i = 0; i < malIds.length; i += 45) {
     const chunk = malIds.slice(i, i + 45);
     try {
-      const r = await fetch('https://graphql.anilist.co', {
+      const r = await fetchWithTimeout('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ query, variables: { ids: chunk, type: mediaType } })

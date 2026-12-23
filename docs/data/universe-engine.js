@@ -1,9 +1,9 @@
-// Kuvio Daily — Universe Character Engine (Mode: Personnage du Jour)
+// Kuvio Daily: Universe Character Engine (Mode: Personnage du Jour)
 // Each day picks a curated Anime or Manga/Manhwa universe (or one from the player's own AniList!)
 // and fetches its top 25 characters with live metadata (Role, Gender, Age, Popularity, Redacted Bio, HD Portrait).
 
-import { redactSynopsis } from './pool-engine.js?v=21';
-import { lookupCuratedHairColor } from './char-traits.js?v=21';
+import { redactSynopsis } from './pool-engine.js?v=22';
+import { lookupCuratedHairColor } from './char-traits.js?v=22';
 
 export const UNIVERSES_CATALOG = {
   anime: [
@@ -201,11 +201,19 @@ export async function fetchUniverseCharacters(universe) {
     }
   `;
 
-  const res = await fetch('https://graphql.anilist.co', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query, variables: { id: universe.anilistId } })
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let res;
+  try {
+    res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query, variables: { id: universe.anilistId } }),
+      signal: ctrl.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw new Error('API_ERROR');
   const json = await res.json();
   const media = json?.data?.Media;

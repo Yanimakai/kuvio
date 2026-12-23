@@ -1,5 +1,34 @@
-// Kuvio Studio Web — Interactive Live Extension Preview Widget in Hero
-import { t } from './i18n.js?v=21';
+// Kuvio Studio Web - Interactive Live Extension Preview Widget in Hero
+import { t } from './i18n.js?v=22';
+import { icon } from './icons.js?v=22';
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const DEMO_ITEMS = [
   {
@@ -26,7 +55,7 @@ const DEMO_ITEMS = [
     title: 'Vinland Saga',
     meta: 'ANIME · Season 2',
     time: '18m',
-    prog: 'Ep. 24 ✓',
+    prog: 'Ep. 24',
     resumeNote: 'Ep. 24 (Completed)',
     watchUrl: 'https://www.crunchyroll.com/series/GEXH3WKK0/vinland-saga',
     done: true,
@@ -74,7 +103,7 @@ const DEMO_ITEMS = [
     title: "Frieren: Beyond Journey's End",
     meta: 'ANIME · Season 1',
     time: '4h',
-    prog: 'Ep. 28 ✓',
+    prog: 'Ep. 28',
     resumeNote: 'Ep. 28 (Completed)',
     watchUrl: 'https://www.crunchyroll.com/series/GG5H5XQX4/frieren-beyond-journeys-end',
     done: true,
@@ -99,12 +128,12 @@ async function hydrateDemoCovers(onLoaded) {
     ];
     const query = `query ($ids: [Int]) { Page(perPage: 20) { media(id_in: $ids) { id coverImage { medium large } } } }`;
     const [aniRes, tvRes] = await Promise.allSettled([
-      fetch('https://graphql.anilist.co', {
+      fetchWithTimeout('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ query, variables: { ids: anilistIds } })
       }).then((r) => (r.ok ? r.json() : null)),
-      fetch('https://api.tvmaze.com/shows/44933').then((r) => (r.ok ? r.json() : null))
+      fetchWithTimeout('https://api.tvmaze.com/shows/44933').then((r) => (r.ok ? r.json() : null))
     ]);
 
     if (aniRes.status === 'fulfilled' && aniRes.value?.data?.Page?.media) {
@@ -128,10 +157,11 @@ async function hydrateDemoCovers(onLoaded) {
 }
 
 function renderCoverBox(url, bg, text) {
-  if (url) {
-    return `<div class="demo-cover has-img" style="background:${bg}"><img src="${url}" alt="" loading="lazy" /></div>`;
+  const safeUrl = url ? safeHttpUrl(url) : '';
+  if (safeUrl) {
+    return `<div class="demo-cover has-img" style="background:${bg}"><img src="${esc(safeUrl)}" alt="" loading="lazy" /></div>`;
   }
-  return `<div class="demo-cover" style="background:${bg}">${text}</div>`;
+  return `<div class="demo-cover" style="background:${bg}">${esc(text)}</div>`;
 }
 
 export function initDemoWidget(showToast) {
@@ -172,18 +202,18 @@ export function initDemoWidget(showToast) {
               ${renderCoverBox(item.coverUrl, item.coverBg, item.coverText)}
               <div class="demo-card-main">
                 <div class="demo-card-head">
-                  <div class="demo-card-title">${item.title}</div>
-                  <span class="demo-prog ${item.done ? 'done' : ''}">${item.prog}</span>
+                  <div class="demo-card-title">${esc(item.title)}</div>
+                  <span class="demo-prog ${item.done ? 'done' : ''}">${esc(item.prog)}${item.done ? ` ${icon('check', { size: 11 })}` : ''}</span>
                 </div>
                 <div class="demo-meta">
-                  <span>${item.meta}</span>
-                  <span>${item.time}</span>
+                  <span>${esc(item.meta)}</span>
+                  <span>${esc(item.time)}</span>
                 </div>
                 <div class="demo-actions-row">
-                  <button type="button" class="demo-resume-btn" data-demo-resume="${item.id}">${t('demoResume')}</button>
+                  <button type="button" class="demo-resume-btn" data-demo-resume="${esc(item.id)}">${esc(t('demoResume'))}</button>
                   ${
                     item.hasBridge
-                      ? `<button type="button" class="demo-mini-btn bridge" data-demo-bridge="${item.id}">${t('demoBridgeBtn')}</button>`
+                      ? `<button type="button" class="demo-mini-btn bridge" data-demo-bridge="${esc(item.id)}">${esc(t('demoBridgeBtn'))}</button>`
                       : ''
                   }
                 </div>
@@ -191,7 +221,7 @@ export function initDemoWidget(showToast) {
             </div>
             ${
               bridgeOpenFor === item.id
-                ? `<div class="demo-bridge-pop"><span><strong>${item.title}:</strong> ${t('demoBridgeHint')}</span><button type="button" class="demo-mini-btn" data-demo-bridge-close>✕</button></div>`
+                ? `<div class="demo-bridge-pop"><span><strong>${esc(item.title)}:</strong> ${esc(t('demoBridgeHint'))}</span><button type="button" class="demo-mini-btn" data-demo-bridge-close aria-label="Close">${icon('x', { size: 13 })}</button></div>`
                 : ''
             }
           `
@@ -270,16 +300,16 @@ export function initDemoWidget(showToast) {
             </div>
           </div>
           <div class="demo-time-strip">
-            <span>⏱ ${t('demoStatsHours')}</span>
+            <span>${icon('clock', { size: 13 })} ${esc(t('demoStatsHours'))}</span>
             <strong>~1,850 h (77.1 d)</strong>
           </div>
           <div class="demo-records-row">
             <div class="demo-record-chip">
               <span>STREAK</span>
-              <strong>🔥 12d</strong>
+              <strong>${icon('flame', { size: 13 })} 12d</strong>
             </div>
             <div class="demo-record-chip amber">
-              <span>🏆 RECORD</span>
+              <span>${icon('trophy', { size: 13 })} RECORD</span>
               <strong>4h 20 · Sat</strong>
             </div>
           </div>

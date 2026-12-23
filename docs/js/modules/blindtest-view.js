@@ -7,8 +7,9 @@ import {
   getBlindTestPool,
   isSameAnimeAnswer,
   resolveTrackPreview
-} from '../../data/blindtest-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
+} from '../../data/blindtest-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { icon } from '../icons.js?v=22';
 
 const SNIPPET_STEPS = [5, 10, 18, 30];
 const BT_SAVE_PREFIX = 'kuvio_bt_daily_v1_';
@@ -94,11 +95,27 @@ function bt(key, ...args) {
 }
 
 function esc(s) {
-  return String(s || '')
+  return String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeColor(raw, fallback = '#1e293b') {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
 }
 
 function hashSeed(str) {
@@ -178,8 +195,8 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
     if (playBtn) {
       playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
       playBtn.innerHTML = isPlaying
-        ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
-        : '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
+        ? icon('pause', { size: 22 })
+        : icon('play', { size: 22 });
       playBtn.classList.toggle('playing', isPlaying);
     }
     if (eqWrap) eqWrap.classList.toggle('playing', isPlaying);
@@ -416,8 +433,8 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
     }).join('');
     const tries = guesses.length;
     const sec = SNIPPET_STEPS[Math.min(tries - 1, SNIPPET_STEPS.length - 1)];
-    const header = runType === 'daily' ? `🎵 Kuvio Blind Test #${dayNum}` : '🎵 Kuvio Blind Test (Endless)';
-    const status = won ? `🔊 ${tries}/4 (${sec}s)` : '🔇 X/4';
+    const header = runType === 'daily' ? `Kuvio Blind Test #${dayNum}` : 'Kuvio Blind Test (Endless)';
+    const status = won ? `${tries}/4 (${sec}s)` : 'X/4';
     const txt = `${header} · ${status}\n${icons}\nhttps://yanimakai.github.io/kuvio/#/daily?mode=blindtest`;
     navigator.clipboard?.writeText(txt).then(() => showToast(bt('copied'))).catch(() => showToast(bt('copied')));
   }
@@ -435,6 +452,7 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
     const unlockedPct = Math.min(100, (limit / 30) * 100);
     const opts = !finished ? getFilteredChoices() : [];
 
+    const safeArtwork = safeHttpUrl(preview?.artwork);
     hostEl.innerHTML = `
       <div class="bt-wrap">
         <div class="bt-top-strip">
@@ -446,8 +464,8 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
           </div>
           ${runType === 'practice' ? `
             <div class="daily-stats-strip">
-              <span class="daily-stat-pill">🔥 ${bt('streak')} <strong>${streak}</strong></span>
-              <span class="daily-stat-pill">🏆 ${bt('best')} <strong>${best}</strong></span>
+              <span class="daily-stat-pill">${icon('flame', { size: 14 })} ${bt('streak')} <strong>${streak}</strong></span>
+              <span class="daily-stat-pill">${icon('trophy', { size: 14 })} ${bt('best')} <strong>${best}</strong></span>
             </div>
           ` : ''}
         </div>
@@ -456,7 +474,7 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
           !pool.length
             ? `<div class="hl-gameover"><p style="color:var(--text-secondary);">${bt('emptyPersonal')}</p></div>`
             : loading
-              ? `<div class="blind-stage spotlight-card"><div class="bt-loading">🎧 ${bt('loading')}</div></div>`
+              ? `<div class="blind-stage spotlight-card"><div class="bt-loading">${icon('headphones', { size: 16 })} <span>${bt('loading')}</span></div></div>`
               : loadError || !track
                 ? `<div class="blind-stage spotlight-card">
                      <p style="color:#fca5a5;margin-bottom:14px;">${bt('errLoad')}</p>
@@ -465,19 +483,19 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
                 : `
           ${finished ? `
             <div class="daily-victory ${gaveUp ? 'gave-up' : ''}" style="max-width:700px;">
-              <div class="daily-victory-cover" style="background:${track.color};width:108px;height:108px;border-radius:14px;">
-                ${preview?.artwork ? `<img src="${preview.artwork}" alt="" />` : '🎵'}
+              <div class="daily-victory-cover" style="background:${safeColor(track.color)};width:108px;height:108px;border-radius:14px;">
+                ${safeArtwork ? `<img src="${esc(safeArtwork)}" alt="" />` : icon('music', { size: 32 })}
               </div>
               <div>
-                <span class="badge badge-amber" style="margin-bottom:6px;">${esc(track.label)} · ${track.year}</span>
+                <span class="badge badge-amber" style="margin-bottom:6px;">${esc(track.label)} · ${Number(track.year) || ''}</span>
                 <h2>${won ? bt('wonTitle') : bt('lostTitle')} ${esc(track.anime)}</h2>
                 <p class="daily-victory-sub">
                   <strong style="color:var(--text-primary);">${esc(track.song)}</strong> · ${esc(track.artist)}
                   ${won ? ` · <span style="color:#6ee7b7;font-weight:700;">${bt('wonSub', guesses.length, SNIPPET_STEPS[Math.min(guesses.length - 1, 3)])}</span>` : ''}
-                  ${runType === 'daily' ? ` · ${bt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${getCountdown()}</strong>` : ''}
+                  ${runType === 'daily' ? ` · ${bt('nextDailyIn')} <strong id="daily-countdown" style="font-family:var(--font-mono);color:var(--amber-300);">${esc(getCountdown())}</strong>` : ''}
                 </p>
                 <div class="daily-victory-actions">
-                  <button type="button" class="btn btn-amber-solid btn-sm" data-bt-share>${bt('share')}</button>
+                  <button type="button" class="btn btn-amber-solid btn-sm" data-bt-share>${icon('copy', { size: 13 })} ${bt('share')}</button>
                   ${runType === 'practice' ? `<button type="button" class="btn btn-amber btn-sm" data-bt-next>${bt('nextTrack')}</button>` : ''}
                 </div>
               </div>
@@ -487,15 +505,13 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
           <div class="blind-stage spotlight-card">
             <div class="bt-clues-row">
               <span class="badge badge-amber">${bt('clueType')}: ${esc(track.kind)}</span>
-              ${stepIdx >= 1 || finished ? `<span class="badge badge-amber">${bt('clueYear')}: ${track.year}</span>` : `<span class="badge" style="opacity:0.45;">🔒 ${bt('clueYear')}</span>`}
-              ${stepIdx >= 2 || finished ? `<span class="badge badge-amber">${bt('clueArtist')}: ${esc(track.artist)}</span>` : `<span class="badge" style="opacity:0.45;">🔒 ${bt('clueArtist')}</span>`}
+              ${stepIdx >= 1 || finished ? `<span class="badge badge-amber">${bt('clueYear')}: ${Number(track.year) || ''}</span>` : `<span class="badge" style="opacity:0.55;">${icon('lock', { size: 12 })} ${bt('clueYear')}</span>`}
+              ${stepIdx >= 2 || finished ? `<span class="badge badge-amber">${bt('clueArtist')}: ${esc(track.artist)}</span>` : `<span class="badge" style="opacity:0.55;">${icon('lock', { size: 12 })} ${bt('clueArtist')}</span>`}
             </div>
 
             <div class="bt-player-core">
               <button type="button" class="bt-play-btn ${isPlaying ? 'playing' : ''}" data-bt-play aria-label="Play">
-                ${isPlaying
-                  ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
-                  : '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>'}
+                ${isPlaying ? icon('pause', { size: 22 }) : icon('play', { size: 22 })}
               </button>
 
               <div class="bt-eq ${isPlaying ? 'playing' : ''}" aria-hidden="true">
@@ -519,7 +535,7 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
             <div class="bt-player-foot">
               <span style="font-size:0.76rem;color:var(--text-muted);">${bt('playHint')}</span>
               <label class="bt-vol-wrap">
-                <span style="font-size:0.74rem;">🔊</span>
+                <span class="bt-vol-icon" style="display:inline-flex;align-items:center;color:var(--text-secondary);">${volume <= 0 ? icon('volumeOff', { size: 15 }) : icon('volume', { size: 15 })}</span>
                 <input type="range" id="bt-vol-slider" min="0" max="1" step="0.02" value="${volume}" aria-label="${bt('vol')}" />
               </label>
             </div>
@@ -532,34 +548,34 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
                 return `<div class="bt-slot empty"><span class="bt-slot-sec">${sec}s</span><span></span></div>`;
               }
               if (g.kind === 'skip') {
-                return `<div class="bt-slot skip"><span class="bt-slot-sec">${sec}s</span><span>⏭️ ${esc(g.text)}</span></div>`;
+                return `<div class="bt-slot skip"><span class="bt-slot-sec">${sec}s</span><span class="bt-slot-text">${icon('skipForward', { size: 13 })} ${esc(g.text)}</span></div>`;
               }
-              return `<div class="bt-slot ${g.ok ? 'ok' : 'bad'}"><span class="bt-slot-sec">${sec}s</span><span>${g.ok ? '✓' : '✕'} ${esc(g.text)}</span></div>`;
+              return `<div class="bt-slot ${g.ok ? 'ok' : 'bad'}"><span class="bt-slot-sec">${sec}s</span><span class="bt-slot-text">${g.ok ? icon('check', { size: 13 }) : icon('x', { size: 13 })} ${esc(g.text)}</span></div>`;
             }).join('')}
           </div>
 
           ${!finished ? `
             <div class="daily-search-wrap bt-search-wrap" style="max-width:680px;">
               <div class="daily-search-box">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="bt-search-input" class="daily-search-input" autocomplete="off" value="${esc(query)}" placeholder="${bt('searchPh')}" />
+                <span style="display:inline-flex;color:var(--text-muted);">${icon('search', { size: 17 })}</span>
+                <input type="text" id="bt-search-input" class="daily-search-input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="${dropdownOpen && opts.length > 0}" aria-controls="bt-dropdown" value="${esc(query)}" placeholder="${bt('searchPh')}" />
                 <button type="button" class="btn btn-surface btn-sm" data-bt-skip>
                   ${stepIdx < SNIPPET_STEPS.length - 1 ? bt('skipBtn', nextLimit) : bt('skipLast')}
                 </button>
               </div>
-              <div class="daily-dropdown ${dropdownOpen && opts.length ? 'open' : ''}" id="bt-dropdown">
+              <div class="daily-dropdown ${dropdownOpen && opts.length ? 'open' : ''}" id="bt-dropdown" role="listbox">
                 ${opts.map((c, i) => `
-                  <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" data-bt-pick="${esc(c.anime)}">
-                    <div class="daily-opt-thumb" style="background:${c.color};width:30px;height:38px;">${esc(c.anime.slice(0, 2).toUpperCase())}</div>
+                  <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === hlIdx}" data-bt-pick="${esc(c.anime)}">
+                    <div class="daily-opt-thumb" style="background:${safeColor(c.color)};width:30px;height:38px;">${esc(c.anime.slice(0, 2).toUpperCase())}</div>
                     <div>
                       <div class="daily-opt-title">${esc(c.anime)}</div>
-                      <div class="daily-opt-meta">${c.year}</div>
+                      <div class="daily-opt-meta">${Number(c.year) || ''}</div>
                     </div>
                   </button>
                 `).join('')}
               </div>
               <div style="text-align:center;margin-top:10px;">
-                <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.78rem;" data-bt-giveup>🏳️ ${bt('giveUp')}</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.78rem;" data-bt-giveup>${icon('flag', { size: 13 })} ${bt('giveUp')}</button>
               </div>
             </div>
           ` : ''}
@@ -583,27 +599,44 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
         if (!dd) return;
         const list = getFilteredChoices();
         dd.classList.toggle('open', dropdownOpen && list.length > 0);
+        inp.setAttribute('aria-expanded', String(dropdownOpen && list.length > 0));
         dd.innerHTML = list.map((c, i) => `
-          <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" data-bt-pick="${esc(c.anime)}">
-            <div class="daily-opt-thumb" style="background:${c.color};width:30px;height:38px;">${esc(c.anime.slice(0, 2).toUpperCase())}</div>
+          <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === hlIdx}" data-bt-pick="${esc(c.anime)}">
+            <div class="daily-opt-thumb" style="background:${safeColor(c.color)};width:30px;height:38px;">${esc(c.anime.slice(0, 2).toUpperCase())}</div>
             <div>
               <div class="daily-opt-title">${esc(c.anime)}</div>
-              <div class="daily-opt-meta">${c.year}</div>
+              <div class="daily-opt-meta">${Number(c.year) || ''}</div>
             </div>
           </button>
         `).join('');
       });
       inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          dropdownOpen = false;
+          inp.setAttribute('aria-expanded', 'false');
+          hostEl.querySelector('#bt-dropdown')?.classList.remove('open');
+          return;
+        }
         const list = getFilteredChoices();
         if (!list.length) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           hlIdx = (hlIdx + 1) % list.length;
-          hostEl.querySelectorAll('#bt-dropdown .daily-option').forEach((el, i) => el.classList.toggle('highlighted', i === hlIdx));
+          const items = hostEl.querySelectorAll('#bt-dropdown .daily-option');
+          items.forEach((el, i) => {
+            el.classList.toggle('highlighted', i === hlIdx);
+            el.setAttribute('aria-selected', String(i === hlIdx));
+          });
+          items[hlIdx]?.scrollIntoView({ block: 'nearest' });
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           hlIdx = (hlIdx - 1 + list.length) % list.length;
-          hostEl.querySelectorAll('#bt-dropdown .daily-option').forEach((el, i) => el.classList.toggle('highlighted', i === hlIdx));
+          const items = hostEl.querySelectorAll('#bt-dropdown .daily-option');
+          items.forEach((el, i) => {
+            el.classList.toggle('highlighted', i === hlIdx);
+            el.setAttribute('aria-selected', String(i === hlIdx));
+          });
+          items[hlIdx]?.scrollIntoView({ block: 'nearest' });
         } else if (e.key === 'Enter' && query.trim().length > 0) {
           e.preventDefault();
           submitGuess((list[hlIdx] || list[0]).anime);
@@ -614,6 +647,8 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
     hostEl.querySelector('#bt-vol-slider')?.addEventListener('input', (e) => {
       volume = Number(e.target.value);
       audio.volume = volume;
+      const vi = hostEl.querySelector('.bt-vol-icon');
+      if (vi) vi.innerHTML = volume <= 0 ? icon('volumeOff', { size: 15 }) : icon('volume', { size: 15 });
       try { localStorage.setItem('kuvio_bt_vol', String(volume)); } catch {}
     });
   }
@@ -637,6 +672,10 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
   }
 
   window.addEventListener('kuvio:stop-audio', stopAudio);
+  window.addEventListener('kuvio:route-leave', stopAudio);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAudio();
+  });
 
   document.addEventListener('keydown', (e) => {
     if (!hostEl || !hostEl.isConnected || !hostEl.closest('#route-daily.active')) return;

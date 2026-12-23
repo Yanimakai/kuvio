@@ -1,4 +1,4 @@
-// Kuvio Studio Web — Affinity Duel & Taste DNA Controller (Phase 4)
+// Kuvio Studio Web · Affinity Duel & Taste DNA Controller (Phase 4)
 // Friend Compatibility %, Biggest Clashes (10/10 vs 3/10), Mainstream vs Underground, Top 3 Hot Takes & HD PNG Cards.
 
 import {
@@ -8,18 +8,19 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
-import { getHashParams } from '../router.js?v=21';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=21';
+} from '../../data/affinity-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
+import { icon } from '../../js/icons.js?v=22';
+import { getHashParams } from '../router.js?v=22';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=22';
 
 const AFF_STRINGS = {
   fr: {
     kicker: 'Social & Analyse · AniList · MAL · IMDb · Kuvio',
-    title: 'Duel d\'Affinité & Profil DNA',
-    sub: 'Compare tes goûts avec un ami (score d\'affinité, plus gros clashs 10/10 vs 3/10, recommandations croisées) ou génère ta carte ADN culturelle en PNG HD.',
-    tabDuel: '⚔️ Duel d\'Affinité (2 amis)',
-    tabDna: '🧬 Mon Profil DNA',
+    title: 'Duel d\'Affinité & Taste DNA',
+    sub: 'Compare tes goûts avec un ami ou génère ta carte ADN culturelle en PNG HD.',
+    tabDuel: 'Duel',
+    tabDna: 'Taste DNA',
     slotA: 'Profil A (Toi)',
     slotB: 'Profil B (Ton ami)',
     slotSingle: 'Ton Profil',
@@ -36,6 +37,7 @@ const AFF_STRINGS = {
     errFew: 'Il faut au moins 3 œuvres vues/lues dans cette liste.',
     errFile: 'Format de fichier non reconnu.',
     errApi: 'Impossible de contacter AniList pour le moment.',
+    errLink: 'Lien de profil invalide ou incomplet.',
     kpiWorks: 'Œuvres suivies',
     kpiTime: 'Temps cumulé',
     kpiAvg: 'Note moyenne',
@@ -47,39 +49,38 @@ const AFF_STRINGS = {
     sevBalanced: 'Équilibré vs communauté',
     specMainstream: 'Mainstream',
     specUnderground: 'Underground',
-    hotTakesTitle: '🔥 Tes 3 Plus Gros Hot Takes',
+    hotTakesTitle: 'Tes 3 Plus Gros Hot Takes',
     hotTakesSub: 'Là où ton avis diverge le plus du reste du monde',
     youLbl: 'Toi',
     commLbl: 'Comm.',
     genresTitle: 'Genres Dominants',
-    histTitle: 'Distribution de tes Notes (1 à 10)',
-    topWorksTitle: '⭐ Tes Chefs-d\'œuvre',
+    histTitle: 'Distribution des Notes (1 à 10)',
+    topWorksTitle: 'Tes Chefs-d\'œuvre',
     topGenreLbl: 'Genre #1',
     topStudioLbl: 'Studio #1',
-    shareOf: (c, p) => `${c} œuvres (${p} %)`,
-    extremesTitle: '🎯 Tes Grands Extrêmes',
+    shareOf: (c, p) => `${c} œuvres (${p}%)`,
+    extremesTitle: 'Tes Grands Extrêmes',
     extBest: 'Meilleure note',
     extWorst: 'Pire déception',
     extNiche: 'Pépite la plus niche',
     exportDnaPng: 'Télécharger ma Carte DNA (PNG HD)',
-    copyDnaLink: 'Copier le lien de mon profil',
-    copiedLink: 'Lien copié dans le presse-papiers !',
-    copiedPng: 'Carte PNG HD téléchargée !',
-    copiedSummary: 'Résumé du duel copié !',
-    duelReadyHint: 'Charge les deux profils ci-dessus pour révéler votre score d\'affinité et vos plus gros clashs !',
-    dnaReadyHint: 'Entre ton pseudo AniList ou importe une liste MAL / IMDb / Kuvio pour révéler ton ADN culturel !',
+    copyDnaLink: 'Copier le lien du profil',
+    copiedLink: 'Lien copié dans le presse-papiers.',
+    copiedPng: 'Carte PNG HD téléchargée.',
+    copiedSummary: 'Résumé du duel copié.',
+    duelReadyHint: 'Charge les deux profils ci-dessus pour révéler votre affinité et vos clashs.',
+    dnaReadyHint: 'Entre ton pseudo AniList ou importe une liste MAL / IMDb / Kuvio.',
     duelShared: (s, r) => `${s} œuvre${s > 1 ? 's' : ''} en commun · ${r} notée${r > 1 ? 's' : ''} par vous deux`,
     exportDuelPng: 'Télécharger la Carte Duel (PNG HD)',
     copyDuelLink: 'Copier le lien du duel',
     copyDiscord: 'Copier le résumé Discord',
-    clashesTitle: '💥 Vos Plus Gros Clashs',
-    clashesSub: 'Les œuvres où vous n\'êtes absolument pas d\'accord',
-    noClashes: 'Aucun gros désaccord : vous avez des goûts étonnamment alignés !',
-    agreesTitle: '💚 Vos Accords Parfaits',
-    agreesSub: 'Les chefs-d\'œuvre que vous adorez tous les deux',
-    recsTitle: '🎯 À se faire découvrir absolument',
+    clashesTitle: 'Vos Plus Gros Clashs',
+    clashesSub: 'Les œuvres où vous n\'êtes pas d\'accord',
+    noClashes: 'Aucun gros désaccord : vos goûts sont très alignés.',
+    agreesTitle: 'Vos Accords Parfaits',
+    agreesSub: 'Les titres que vous notez tous les deux 8+',
+    recsTitle: 'À se faire découvrir',
     recFor: (name, from) => `Pour ${name} (adoré par ${from})`,
-    backHome: '← Accueil',
     verdicts: {
       soulmates: 'Âmes Sœurs Culturelles',
       allies: 'Complices Solides',
@@ -87,23 +88,23 @@ const AFF_STRINGS = {
       rivals: 'Rivaux Jurés'
     },
     archetypes: {
-      underground: { name: 'L\'Explorateur Underground', desc: 'Tu fuis la hype de masse pour dénicher des pépites méconnues que presque personne n\'a vues.' },
-      critic: { name: 'Le Critique Impitoyable', desc: 'Ton 8/10 vaut de l\'or. Tu notes nettement plus sévèrement que la moyenne mondiale et rien ne t\'échappe.' },
-      enthusiast: { name: 'Le Passionné Lumineux', desc: 'Tu sais profiter de chaque œuvre à fond et distribuer généreusement tes bonnes notes quand ça vibre.' },
-      mindbender: { name: 'Le Stratège Nocturne', desc: 'Thrillers, psychologie et intrigues sombres : tu adores les récits qui retournent le cerveau.' },
-      storyteller: { name: 'Le Chroniqueur Émotionnel', desc: 'Tu privilégies l\'écriture des personnages, les relations sincères et les histoires qui marquent durablement.' },
-      archivist: { name: 'L\'Archiviste Insatiable', desc: 'Une bibliothèque monumentale qui traverse les époques : difficile de te recommander quelque chose que tu ne connais pas déjà.' },
-      blockbuster: { name: 'Le Pilier des Classiques', desc: 'Tu maîtrises tous les grands monuments incontournables et les œuvres cultes qui fédèrent la communauté.' },
-      adventurer: { name: 'Le Chasseur d\'Épopées', desc: 'Action, mondes vastes et montée en puissance : tu vis pour les grandes aventures mémorables.' },
-      eclectic: { name: 'L\'Éclectique Curieux', desc: 'Impossible de te mettre dans une case : tu picore librement dans tous les genres et toutes les ambiances.' }
+      underground: { name: 'L\'Explorateur Underground', desc: 'Tu fuis la hype de masse pour dénicher des pépites méconnues.' },
+      critic: { name: 'Le Critique Impitoyable', desc: 'Ton 8/10 vaut de l\'or : tu notes plus sévèrement que la moyenne mondiale.' },
+      enthusiast: { name: 'Le Passionné Lumineux', desc: 'Tu profites de chaque œuvre à fond et récompenses généreusement ce qui vibre.' },
+      mindbender: { name: 'Le Stratège Nocturne', desc: 'Thrillers, psychologie et intrigues sombres : tu aimes les récits qui retournent l\'esprit.' },
+      storyteller: { name: 'Le Chroniqueur Émotionnel', desc: 'Tu privilégies l\'écriture des personnages et les histoires qui marquent.' },
+      archivist: { name: 'L\'Archiviste Insatiable', desc: 'Une bibliothèque monumentale qui traverse les époques.' },
+      blockbuster: { name: 'Le Pilier des Classiques', desc: 'Tu maîtrises tous les grands monuments incontournables.' },
+      adventurer: { name: 'Le Chasseur d\'Épopées', desc: 'Action, mondes vastes et montée en puissance.' },
+      eclectic: { name: 'L\'Éclectique Curieux', desc: 'Impossible de te mettre dans une case : tu picore dans tous les genres.' }
     }
   },
   en: {
     kicker: 'Social & Analytics · AniList · MAL · IMDb · Kuvio',
     title: 'Friend Affinity & Taste DNA',
-    sub: 'Compare tastes with a friend (compatibility %, biggest 10/10 vs 3/10 clashes, cross-recommendations) or generate your HD PNG Taste DNA card.',
-    tabDuel: '⚔️ Friend Duel (2 Players)',
-    tabDna: '🧬 My Taste DNA',
+    sub: 'Compare tastes with a friend or export your Taste DNA card in HD PNG.',
+    tabDuel: 'Duel',
+    tabDna: 'Taste DNA',
     slotA: 'Profile A (You)',
     slotB: 'Profile B (Friend)',
     slotSingle: 'Your Profile',
@@ -120,6 +121,7 @@ const AFF_STRINGS = {
     errFew: 'Need at least 3 watched/read entries in this list.',
     errFile: 'Unrecognized file format.',
     errApi: 'Could not reach AniList right now.',
+    errLink: 'This profile link is invalid or incomplete.',
     kpiWorks: 'Tracked Works',
     kpiTime: 'Total Time',
     kpiAvg: 'Average Rating',
@@ -131,39 +133,38 @@ const AFF_STRINGS = {
     sevBalanced: 'Aligned with community',
     specMainstream: 'Mainstream',
     specUnderground: 'Underground',
-    hotTakesTitle: '🔥 Your Top 3 Hot Takes',
+    hotTakesTitle: 'Your Top 3 Hot Takes',
     hotTakesSub: 'Where your ratings diverge most from the global average',
     youLbl: 'You',
     commLbl: 'World',
     genresTitle: 'Dominant Genres',
-    histTitle: 'Your Rating Distribution (1 to 10)',
-    topWorksTitle: '⭐ Your All-Time Favorites',
+    histTitle: 'Rating Distribution (1 to 10)',
+    topWorksTitle: 'Your All-Time Favorites',
     topGenreLbl: '#1 Genre',
     topStudioLbl: '#1 Studio',
     shareOf: (c, p) => `${c} works (${p}%)`,
-    extremesTitle: '🎯 Your Biggest Highs & Lows',
+    extremesTitle: 'Your Biggest Highs & Lows',
     extBest: 'Highest Rated',
     extWorst: 'Biggest Letdown',
     extNiche: 'Most Niche Gem',
     exportDnaPng: 'Download DNA Card (HD PNG)',
-    copyDnaLink: 'Copy Shareable Profile Link',
-    copiedLink: 'Link copied to clipboard!',
-    copiedPng: 'HD PNG card downloaded!',
-    copiedSummary: 'Duel summary copied!',
-    duelReadyHint: 'Load both profiles above to unlock your compatibility score and biggest clashes!',
-    dnaReadyHint: 'Enter your AniList username or upload a MAL / IMDb / Kuvio export to reveal your Taste DNA!',
+    copyDnaLink: 'Copy Profile Link',
+    copiedLink: 'Link copied to clipboard.',
+    copiedPng: 'HD PNG card downloaded.',
+    copiedSummary: 'Duel summary copied.',
+    duelReadyHint: 'Load both profiles above to unlock your compatibility score and clashes.',
+    dnaReadyHint: 'Enter your AniList username or upload a MAL / IMDb / Kuvio export.',
     duelShared: (s, r) => `${s} shared work${s > 1 ? 's' : ''} · ${r} rated by both`,
     exportDuelPng: 'Download Duel Card (HD PNG)',
     copyDuelLink: 'Copy Duel Link',
     copyDiscord: 'Copy Discord Summary',
-    clashesTitle: '💥 Biggest Rating Clashes',
+    clashesTitle: 'Biggest Rating Clashes',
     clashesSub: 'Where you completely disagree',
-    noClashes: 'Zero major clashes: your tastes are surprisingly aligned!',
-    agreesTitle: '💚 Perfect Agreements',
+    noClashes: 'Zero major clashes: your tastes are strongly aligned.',
+    agreesTitle: 'Perfect Agreements',
     agreesSub: 'Masterpieces you both rated 8+ out of 10',
-    recsTitle: '🎯 Must-Watch Cross-Recommendations',
+    recsTitle: 'Cross-Recommendations',
     recFor: (name, from) => `For ${name} (loved by ${from})`,
-    backHome: '← Home',
     verdicts: {
       soulmates: 'Cultural Soulmates',
       allies: 'Strong Taste Allies',
@@ -171,15 +172,15 @@ const AFF_STRINGS = {
       rivals: 'Sworn Taste Rivals'
     },
     archetypes: {
-      underground: { name: 'The Underground Scout', desc: 'You skip the mainstream hype to dig up niche gems almost nobody else has discovered yet.' },
-      critic: { name: 'The Ruthless Critic', desc: 'Your 8/10 carries serious weight. You rate significantly tougher than the global average.' },
-      enthusiast: { name: 'The Pure Enthusiast', desc: 'You know how to enjoy great stories fully and hand out high scores whenever a show clicks.' },
-      mindbender: { name: 'The Midnight Strategist', desc: 'Thrillers, psychological twists and dark mysteries: you live for stories that mess with your head.' },
-      storyteller: { name: 'The Emotional Chronicler', desc: 'Character writing, heartfelt bonds and lingering emotional weight matter most to you.' },
-      archivist: { name: 'The Grand Archivist', desc: 'A massive library spanning eras and formats: good luck recommending something you have not seen.' },
-      blockbuster: { name: 'The Pillar of Classics', desc: 'You know every major cultural touchstone and landmark series that brings fans together.' },
-      adventurer: { name: 'The Epic Seeker', desc: 'Action, vast worlds and unforgettable hype moments fuel your watchlist.' },
-      eclectic: { name: 'The Curious Polymath', desc: 'Impossible to box in: you jump freely across genres, decades and moods.' }
+      underground: { name: 'The Underground Scout', desc: 'You skip the hype to dig up niche gems few others have seen.' },
+      critic: { name: 'The Ruthless Critic', desc: 'Your 8/10 carries weight: you rate tougher than the global average.' },
+      enthusiast: { name: 'The Pure Enthusiast', desc: 'You enjoy great stories fully and reward shows that click.' },
+      mindbender: { name: 'The Midnight Strategist', desc: 'Thrillers, psychology and dark mysteries drive your watchlist.' },
+      storyteller: { name: 'The Emotional Chronicler', desc: 'Character writing and lingering emotional weight matter most.' },
+      archivist: { name: 'The Grand Archivist', desc: 'A massive library spanning eras and formats.' },
+      blockbuster: { name: 'The Pillar of Classics', desc: 'You know every major cultural touchstone and landmark series.' },
+      adventurer: { name: 'The Epic Seeker', desc: 'Action, vast worlds and unforgettable hype moments.' },
+      eclectic: { name: 'The Curious Polymath', desc: 'You jump freely across genres, decades and moods.' }
     }
   }
 };
@@ -196,7 +197,30 @@ function esc(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(raw) {
+  try {
+    const u = new URL(String(raw || '').trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeColor(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#1e293b';
+}
+
+function sanitizeUsernameParam(raw) {
+  if (typeof raw !== 'string') return '';
+  const clean = raw.trim();
+  if (!clean || clean.length > 40) return '';
+  if (!/^[A-Za-z0-9._-]+$/.test(clean)) return '';
+  return clean;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -209,12 +233,50 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-// Pure Studio Canvas 2D HD Card Exporter (1200x675, zero CORS taint!)
-function downloadDnaPng(profile, dna) {
+function loadImageCrossOrigin(url) {
+  const safe = safeUrl(url);
+  if (!safe) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 3500);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
+    img.src = safe;
+  });
+}
+
+async function waitForFonts() {
+  try {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+  } catch {}
+}
+
+function triggerCanvasDownload(canvas, filename) {
+  try {
+    const safeName = String(filename || 'kuvio-card.png').replace(/[^a-z0-9._-]+/gi, '-').toLowerCase();
+    const a = document.createElement('a');
+    a.download = safeName;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  } catch {
+    // Fallback if canvas tainted by any browser policy
+  }
+}
+
+// Pure Studio Canvas 2D HD Card Exporter (1200x675 @ DPR up to 2x)
+async function downloadDnaPng(profile, dna) {
+  await waitForFonts();
+  const avatarImg = await loadImageCrossOrigin(profile.avatar);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const c = document.createElement('canvas');
-  c.width = 1200;
-  c.height = 675;
+  c.width = 1200 * dpr;
+  c.height = 675 * dpr;
   const ctx = c.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(dpr, dpr);
 
   // Obsidian studio background + ambient amber glow
   ctx.fillStyle = '#0b0c10';
@@ -241,14 +303,26 @@ function downloadDnaPng(profile, dna) {
   ctx.fillText(`${profile.source} · ${profile.mediaType}`, 1132, 86);
   ctx.textAlign = 'left';
 
-  // Username & Archetype
+  // Username & Archetype (with optional crossOrigin avatar fallback)
   const arch = at('archetypes')[dna.archetypeKey] || at('archetypes').eclectic;
+  const nameX = avatarImg ? 162 : 68;
+  if (avatarImg) {
+    ctx.save();
+    roundRect(ctx, 68, 114, 78, 78, 16);
+    ctx.clip();
+    try { ctx.drawImage(avatarImg, 68, 114, 78, 78); } catch {}
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(245, 184, 65, 0.55)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, 68, 114, 78, 78, 16);
+    ctx.stroke();
+  }
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 50px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText(profile.name.slice(0, 22), 68, 152);
+  ctx.fillText(String(profile.name || '').slice(0, 22), nameX, 152);
   ctx.fillStyle = '#f5b841';
   ctx.font = '700 28px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText(arch.name, 68, 198);
+  ctx.fillText(arch.name, nameX, 198);
 
   // 4 KPI Boxes
   const loc = getLang() === 'fr' ? 'fr-FR' : 'en-US';
@@ -353,17 +427,18 @@ function downloadDnaPng(profile, dna) {
   ctx.font = '600 15px "JetBrains Mono", monospace';
   ctx.fillText('yanimakai.github.io/kuvio/#/affinity', 68, 622);
 
-  const a = document.createElement('a');
-  a.download = `kuvio-dna-${profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
-  a.href = c.toDataURL('image/png');
-  a.click();
+  triggerCanvasDownload(c, `kuvio-dna-${String(profile.name || 'user').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`);
 }
 
-function downloadDuelPng(profileA, profileB, duel, verdictLabel) {
+async function downloadDuelPng(profileA, profileB, duel, verdictLabel) {
+  await waitForFonts();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const c = document.createElement('canvas');
-  c.width = 1200;
-  c.height = 675;
+  c.width = 1200 * dpr;
+  c.height = 675 * dpr;
   const ctx = c.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(dpr, dpr);
 
   ctx.fillStyle = '#0b0c10';
   ctx.fillRect(0, 0, 1200, 675);
@@ -452,10 +527,7 @@ function downloadDuelPng(profileA, profileB, duel, verdictLabel) {
   ctx.font = '600 15px "JetBrains Mono", monospace';
   ctx.fillText('yanimakai.github.io/kuvio/#/affinity', 68, 622);
 
-  const a = document.createElement('a');
-  a.download = `kuvio-duel-${profileA.name.toLowerCase()}-vs-${profileB.name.toLowerCase()}.png`;
-  a.href = c.toDataURL('image/png');
-  a.click();
+  triggerCanvasDownload(c, `kuvio-duel-${String(profileA.name || 'a').toLowerCase()}-vs-${String(profileB.name || 'b').toLowerCase()}.png`);
 }
 
 export function createAffinityController(showToast) {
@@ -544,6 +616,7 @@ export function createAffinityController(showToast) {
     const help = st.source === 'mal' ? at('malHelp') : st.source === 'imdb' ? at('imdbHelp') : at('kuvioHelp');
 
     if (st.profile && !st.editing) {
+      const av = safeUrl(st.profile.avatar);
       return `
         <div class="aff-slot-card loaded">
           <div class="aff-slot-head">
@@ -553,14 +626,14 @@ export function createAffinityController(showToast) {
           <div class="aff-loaded-pill">
             <div class="aff-loaded-left">
               <div class="aff-avatar">
-                ${st.profile.avatar ? `<img src="${st.profile.avatar}" alt="" />` : esc(st.profile.name.slice(0, 2).toUpperCase())}
+                ${av ? `<img src="${esc(av)}" alt="" />` : esc(String(st.profile.name || '').slice(0, 2).toUpperCase())}
               </div>
               <div style="min-width:0;">
-                <div style="font-weight:800;font-size:1rem;">${esc(st.profile.name)}</div>
-                <div style="font-size:0.78rem;color:var(--text-secondary);">${esc(st.profile.source)} · ${esc(st.profile.mediaType)} · ${at('worksCount', st.profile.items.length)}</div>
+                <div style="font-weight:800;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(st.profile.name)}</div>
+                <div class="tabular-nums" style="font-size:0.78rem;color:var(--text-secondary);">${esc(st.profile.source)} · ${esc(st.profile.mediaType)} · ${at('worksCount', st.profile.items.length)}</div>
               </div>
             </div>
-            <span class="badge badge-green">✓</span>
+            <span class="badge badge-green inline-ico-text">${icon('check', { size: 12 })}</span>
           </div>
         </div>
       `;
@@ -658,8 +731,8 @@ export function createAffinityController(showToast) {
 
       <div class="dna-spectrum-card">
         <div class="dna-spectrum-head">
-          <span style="color:#7dd3fc;">🌍 ${at('specMainstream')} · ${dna.mainstreamPct}%</span>
-          <span style="color:#c084fc;">💎 ${at('specUnderground')} · ${dna.undergroundPct}%</span>
+          <span class="inline-ico-text tabular-nums" style="color:#7dd3fc;">${icon('globe', { size: 13 })} ${at('specMainstream')} · ${dna.mainstreamPct}%</span>
+          <span class="inline-ico-text tabular-nums" style="color:#c084fc;">${icon('award', { size: 13 })} ${at('specUnderground')} · ${dna.undergroundPct}%</span>
         </div>
         <div class="dna-spectrum-bar">
           <div class="dna-spectrum-pin" style="left:${dna.undergroundPct}%"></div>
@@ -672,14 +745,14 @@ export function createAffinityController(showToast) {
             <div class="dna-kpi">
               <div class="dna-kpi-lbl">${at('topGenreLbl')}</div>
               <div class="dna-kpi-val" style="color:var(--amber-300);font-size:1.5rem;">${esc(dna.topGenres[0].name)}</div>
-              <div class="dna-kpi-sub">${at('shareOf', dna.topGenres[0].count, dna.topGenres[0].pct)}</div>
+              <div class="dna-kpi-sub tabular-nums">${at('shareOf', dna.topGenres[0].count, dna.topGenres[0].pct)}</div>
             </div>
           ` : ''}
           ${dna.topStudio ? `
             <div class="dna-kpi">
               <div class="dna-kpi-lbl">${at('topStudioLbl')}</div>
               <div class="dna-kpi-val" style="color:var(--amber-300);font-size:1.5rem;">${esc(dna.topStudio.name)}</div>
-              <div class="dna-kpi-sub">${at('shareOf', dna.topStudio.count, dna.topStudio.pct)}</div>
+              <div class="dna-kpi-sub tabular-nums">${at('shareOf', dna.topStudio.count, dna.topStudio.pct)}</div>
             </div>
           ` : ''}
         </div>
@@ -687,26 +760,29 @@ export function createAffinityController(showToast) {
 
       ${(dna.bestDiscovery || dna.biggestLetdown || dna.mostNiche) ? `
         <div class="aff-section">
-          <div class="aff-section-head"><h3>${at('extremesTitle')}</h3></div>
+          <div class="aff-section-head"><h3 class="inline-ico-text">${icon('target', { size: 17 })}<span>${at('extremesTitle')}</span></h3></div>
           <div class="hottakes-grid">
             ${[
-              dna.bestDiscovery ? { lbl: `🏆 ${at('extBest')}`, item: dna.bestDiscovery, sub: `⭐ ${dna.bestDiscovery.userScore}/10`, cls: 'pos' } : null,
-              dna.biggestLetdown ? { lbl: `💀 ${at('extWorst')}`, item: dna.biggestLetdown, sub: `⭐ ${dna.biggestLetdown.userScore}/10`, cls: 'neg' } : null,
-              dna.mostNiche ? { lbl: `💎 ${at('extNiche')}`, item: dna.mostNiche, sub: `${(dna.mostNiche.popularity || 0).toLocaleString(loc)} fans`, cls: 'pos' } : null
-            ].filter(Boolean).map((ex) => `
-              <article class="hottake-card">
-                <div class="hottake-poster" style="background:${ex.item.color || '#1e293b'}">
-                  ${ex.item.coverUrl ? `<img src="${ex.item.coverUrl}" alt="" loading="lazy" />` : esc(ex.item.title.slice(0, 2).toUpperCase())}
-                </div>
-                <div style="min-width:0;">
-                  <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--amber-300);margin-bottom:3px;">${ex.lbl}</div>
-                  <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(ex.item.title)}</div>
-                  <div style="margin-top:6px;">
-                    <span class="delta-pill ${ex.cls}">${ex.sub}</span>
+              dna.bestDiscovery ? { lbl: `${icon('trophy', { size: 12 })} ${at('extBest')}`, item: dna.bestDiscovery, sub: `${icon('star', { size: 11 })} ${dna.bestDiscovery.userScore}/10`, cls: 'pos' } : null,
+              dna.biggestLetdown ? { lbl: `${icon('flag', { size: 12 })} ${at('extWorst')}`, item: dna.biggestLetdown, sub: `${icon('star', { size: 11 })} ${dna.biggestLetdown.userScore}/10`, cls: 'neg' } : null,
+              dna.mostNiche ? { lbl: `${icon('award', { size: 12 })} ${at('extNiche')}`, item: dna.mostNiche, sub: `${(dna.mostNiche.popularity || 0).toLocaleString(loc)} fans`, cls: 'pos' } : null
+            ].filter(Boolean).map((ex) => {
+              const cv = safeUrl(ex.item.coverUrl);
+              return `
+                <article class="hottake-card">
+                  <div class="hottake-poster" style="background:${safeColor(ex.item.color)}">
+                    ${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : esc(String(ex.item.title || '').slice(0, 2).toUpperCase())}
                   </div>
-                </div>
-              </article>
-            `).join('')}
+                  <div style="min-width:0;">
+                    <div class="inline-ico-text" style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--amber-300);margin-bottom:3px;">${ex.lbl}</div>
+                    <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(ex.item.title)}</div>
+                    <div style="margin-top:6px;">
+                      <span class="delta-pill inline-ico-text tabular-nums ${ex.cls}">${ex.sub}</span>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
           </div>
         </div>
       ` : ''}
@@ -714,28 +790,31 @@ export function createAffinityController(showToast) {
       ${dna.hotTakes.length ? `
         <div class="aff-section">
           <div class="aff-section-head">
-            <h3>${at('hotTakesTitle')}</h3>
+            <h3 class="inline-ico-text">${icon('flame', { size: 17 })}<span>${at('hotTakesTitle')}</span></h3>
             <span>${at('hotTakesSub')}</span>
           </div>
           <div class="hottakes-grid">
-            ${dna.hotTakes.map((ht) => `
-              <article class="hottake-card">
-                <div class="hottake-poster" style="background:${ht.item.color || '#1e293b'}">
-                  ${ht.item.coverUrl ? `<img src="${ht.item.coverUrl}" alt="" loading="lazy" />` : esc(ht.item.title.slice(0, 2).toUpperCase())}
-                </div>
-                <div style="min-width:0;">
-                  <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(ht.item.title)}</div>
-                  <div class="hottake-scores">
-                    <span>${at('youLbl')}: <strong style="color:#fff;">${ht.item.userScore}</strong></span>
-                    <span style="color:var(--text-muted);">vs</span>
-                    <span>${at('commLbl')}: <strong>${ht.item.commScore}</strong></span>
+            ${dna.hotTakes.map((ht) => {
+              const cv = safeUrl(ht.item.coverUrl);
+              return `
+                <article class="hottake-card">
+                  <div class="hottake-poster" style="background:${safeColor(ht.item.color)}">
+                    ${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : esc(String(ht.item.title || '').slice(0, 2).toUpperCase())}
                   </div>
-                  <div style="margin-top:6px;">
-                    <span class="delta-pill ${ht.delta > 0 ? 'pos' : 'neg'}">${ht.delta > 0 ? '+' : ''}${ht.delta}</span>
+                  <div style="min-width:0;">
+                    <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(ht.item.title)}</div>
+                    <div class="hottake-scores tabular-nums">
+                      <span>${at('youLbl')}: <strong style="color:#fff;">${ht.item.userScore}</strong></span>
+                      <span style="color:var(--text-muted);">vs</span>
+                      <span>${at('commLbl')}: <strong>${ht.item.commScore}</strong></span>
+                    </div>
+                    <div style="margin-top:6px;">
+                      <span class="delta-pill tabular-nums ${ht.delta > 0 ? 'pos' : 'neg'}">${ht.delta > 0 ? '+' : ''}${ht.delta}</span>
+                    </div>
                   </div>
-                </div>
-              </article>
-            `).join('')}
+                </article>
+              `;
+            }).join('')}
           </div>
         </div>
       ` : ''}
@@ -747,9 +826,9 @@ export function createAffinityController(showToast) {
           </div>
           ${dna.topGenres.map((g) => `
             <div class="dna-genre-row">
-              <div class="dna-genre-meta">
+              <div class="dna-genre-meta tabular-nums">
                 <strong>${esc(g.name)}</strong>
-                <span style="color:var(--text-secondary);">${g.count} (${g.pct}%)${g.avg ? ` · ⭐ ${g.avg}` : ''}</span>
+                <span class="inline-ico-text" style="color:var(--text-secondary);">${g.count} (${g.pct}%)${g.avg ? ` · ${icon('star', { size: 11 })} ${g.avg}` : ''}</span>
               </div>
               <div class="dna-genre-track"><div class="dna-genre-fill" style="width:${Math.min(100, g.pct * 1.4)}%"></div></div>
             </div>
@@ -762,14 +841,14 @@ export function createAffinityController(showToast) {
           </div>
           <div class="dna-hist-bars">
             ${dna.histogram.map((h) => {
-              const pct = h.count ? Math.max(6, Math.round((h.count / maxHist) * 100)) : 4;
+              const pct = h.count ? Math.max(8, Math.round((h.count / maxHist) * 100)) : 4;
               return `
                 <div class="dna-hist-col" title="${h.score}/10 : ${h.count}">
-                  <span style="font-size:0.7rem;font-family:var(--font-mono);color:${h.count ? 'var(--amber-300)' : 'var(--text-muted)'};">${h.count || '0'}</span>
+                  <span class="dna-hist-val tabular-nums ${h.count ? '' : 'empty'}">${h.count || '0'}</span>
                   <div class="dna-hist-bar-track">
                     <div class="dna-hist-bar ${h.count ? '' : 'empty'}" style="height:${pct}%"></div>
                   </div>
-                  <span class="dna-hist-lbl">${h.score}</span>
+                  <span class="dna-hist-lbl tabular-nums">${h.score}</span>
                 </div>
               `;
             }).join('')}
@@ -779,20 +858,23 @@ export function createAffinityController(showToast) {
 
       ${dna.topWorks.length ? `
         <div class="aff-section">
-          <div class="aff-section-head"><h3>${at('topWorksTitle')}</h3></div>
+          <div class="aff-section-head"><h3 class="inline-ico-text">${icon('star', { size: 17 })}<span>${at('topWorksTitle')}</span></h3></div>
           <div class="hottakes-grid">
-            ${dna.topWorks.map((w) => `
-              <article class="hottake-card">
-                <div class="hottake-poster" style="background:${w.color || '#1e293b'}">
-                  ${w.coverUrl ? `<img src="${w.coverUrl}" alt="" loading="lazy" />` : esc(w.title.slice(0, 2).toUpperCase())}
-                </div>
-                <div style="min-width:0;">
-                  <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(w.title)}</div>
-                  <div style="margin-top:6px;font-family:var(--font-mono);color:var(--amber-300);font-weight:800;">⭐ ${w.userScore}/10</div>
-                  <div style="margin-top:3px;font-size:0.74rem;color:var(--text-muted);">${(w.genres || []).slice(0, 2).join(' · ')}</div>
-                </div>
-              </article>
-            `).join('')}
+            ${dna.topWorks.map((w) => {
+              const cv = safeUrl(w.coverUrl);
+              return `
+                <article class="hottake-card">
+                  <div class="hottake-poster" style="background:${safeColor(w.color)}">
+                    ${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : esc(String(w.title || '').slice(0, 2).toUpperCase())}
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-weight:800;font-size:0.94rem;line-height:1.25;">${esc(w.title)}</div>
+                    <div class="inline-ico-text tabular-nums" style="margin-top:6px;font-family:var(--font-mono);color:var(--amber-300);font-weight:800;">${icon('star', { size: 12 })} ${w.userScore}/10</div>
+                    <div style="margin-top:3px;font-size:0.74rem;color:var(--text-muted);">${(w.genres || []).slice(0, 2).map((g) => esc(g)).join(' · ')}</div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
           </div>
         </div>
       ` : ''}
@@ -831,33 +913,36 @@ export function createAffinityController(showToast) {
 
       <div class="aff-section">
         <div class="aff-section-head">
-          <h3>${at('clashesTitle')}</h3>
+          <h3 class="inline-ico-text">${icon('zap', { size: 17 })}<span>${at('clashesTitle')}</span></h3>
           <span>${at('clashesSub')}</span>
         </div>
         ${
           duel.clashes.length
             ? `<div class="clash-grid">
-                ${duel.clashes.map((c) => `
-                  <article class="clash-card">
-                    <div class="hottake-poster" style="background:${c.color}">
-                      ${c.coverUrl ? `<img src="${c.coverUrl}" alt="" loading="lazy" />` : esc(c.title.slice(0, 2).toUpperCase())}
-                    </div>
-                    <div style="min-width:0;">
-                      <div style="font-weight:800;font-size:0.95rem;line-height:1.25;">${esc(c.title)}</div>
-                      <div class="clash-duel-bar">
-                        <div class="clash-side">
-                          <span style="font-size:0.7rem;color:var(--text-muted);">${esc(pA.name.slice(0, 12))}</span>
-                          <strong style="color:${c.scoreA > c.scoreB ? '#6ee7b7' : '#fca5a5'};">${c.scoreA}/10</strong>
-                        </div>
-                        <span class="clash-delta">⚡ Δ ${c.diff}</span>
-                        <div class="clash-side" style="text-align:right;">
-                          <span style="font-size:0.7rem;color:var(--text-muted);">${esc(pB.name.slice(0, 12))}</span>
-                          <strong style="color:${c.scoreB > c.scoreA ? '#6ee7b7' : '#fca5a5'};">${c.scoreB}/10</strong>
+                ${duel.clashes.map((c) => {
+                  const cv = safeUrl(c.coverUrl);
+                  return `
+                    <article class="clash-card">
+                      <div class="hottake-poster" style="background:${safeColor(c.color)}">
+                        ${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : esc(String(c.title || '').slice(0, 2).toUpperCase())}
+                      </div>
+                      <div style="min-width:0;">
+                        <div style="font-weight:800;font-size:0.95rem;line-height:1.25;">${esc(c.title)}</div>
+                        <div class="clash-duel-bar tabular-nums">
+                          <div class="clash-side">
+                            <span style="font-size:0.7rem;color:var(--text-muted);">${esc(String(pA.name || '').slice(0, 12))}</span>
+                            <strong style="color:${c.scoreA > c.scoreB ? '#6ee7b7' : '#fca5a5'};">${c.scoreA}/10</strong>
+                          </div>
+                          <span class="clash-delta inline-ico-text">${icon('zap', { size: 11 })} Δ ${c.diff}</span>
+                          <div class="clash-side" style="text-align:right;">
+                            <span style="font-size:0.7rem;color:var(--text-muted);">${esc(String(pB.name || '').slice(0, 12))}</span>
+                            <strong style="color:${c.scoreB > c.scoreA ? '#6ee7b7' : '#fca5a5'};">${c.scoreB}/10</strong>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </article>
-                `).join('')}
+                    </article>
+                  `;
+                }).join('')}
               </div>`
             : `<div class="bridge-note-banner">${at('noClashes')}</div>`
         }
@@ -866,65 +951,74 @@ export function createAffinityController(showToast) {
       ${duel.agreements.length ? `
         <div class="aff-section">
           <div class="aff-section-head">
-            <h3>${at('agreesTitle')}</h3>
+            <h3 class="inline-ico-text">${icon('check', { size: 17 })}<span>${at('agreesTitle')}</span></h3>
             <span>${at('agreesSub')}</span>
           </div>
           <div class="clash-grid">
-            ${duel.agreements.map((c) => `
-              <article class="clash-card agree">
-                <div class="hottake-poster" style="background:${c.color}">
-                  ${c.coverUrl ? `<img src="${c.coverUrl}" alt="" loading="lazy" />` : esc(c.title.slice(0, 2).toUpperCase())}
-                </div>
-                <div style="min-width:0;">
-                  <div style="font-weight:800;font-size:0.95rem;line-height:1.25;">${esc(c.title)}</div>
-                  <div class="clash-duel-bar">
-                    <div class="clash-side">
-                      <span style="font-size:0.7rem;color:var(--text-muted);">${esc(pA.name.slice(0, 12))}</span>
-                      <strong style="color:#6ee7b7;">${c.scoreA}/10</strong>
-                    </div>
-                    <span class="clash-delta">✓</span>
-                    <div class="clash-side" style="text-align:right;">
-                      <span style="font-size:0.7rem;color:var(--text-muted);">${esc(pB.name.slice(0, 12))}</span>
-                      <strong style="color:#6ee7b7;">${c.scoreB}/10</strong>
+            ${duel.agreements.map((c) => {
+              const cv = safeUrl(c.coverUrl);
+              return `
+                <article class="clash-card agree">
+                  <div class="hottake-poster" style="background:${safeColor(c.color)}">
+                    ${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : esc(String(c.title || '').slice(0, 2).toUpperCase())}
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-weight:800;font-size:0.95rem;line-height:1.25;">${esc(c.title)}</div>
+                    <div class="clash-duel-bar tabular-nums">
+                      <div class="clash-side">
+                        <span style="font-size:0.7rem;color:var(--text-muted);">${esc(String(pA.name || '').slice(0, 12))}</span>
+                        <strong style="color:#6ee7b7;">${c.scoreA}/10</strong>
+                      </div>
+                      <span class="clash-delta inline-ico-text">${icon('check', { size: 11 })}</span>
+                      <div class="clash-side" style="text-align:right;">
+                        <span style="font-size:0.7rem;color:var(--text-muted);">${esc(String(pB.name || '').slice(0, 12))}</span>
+                        <strong style="color:#6ee7b7;">${c.scoreB}/10</strong>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
-            `).join('')}
+                </article>
+              `;
+            }).join('')}
           </div>
         </div>
       ` : ''}
 
       ${(duel.recForB.length || duel.recForA.length) ? `
         <div class="aff-section">
-          <div class="aff-section-head"><h3>${at('recsTitle')}</h3></div>
+          <div class="aff-section-head"><h3 class="inline-ico-text">${icon('compass', { size: 17 })}<span>${at('recsTitle')}</span></h3></div>
           <div class="recs-two-col">
             <div class="dna-panel">
               <div style="font-weight:800;font-size:0.92rem;color:var(--amber-300);margin-bottom:12px;">${at('recFor', esc(pB.name), esc(pA.name))}</div>
               <div class="rec-mini-list">
-                ${duel.recForB.map((r) => `
-                  <div class="rec-mini-card">
-                    <div class="rec-mini-poster">${r.coverUrl ? `<img src="${r.coverUrl}" alt="" loading="lazy" />` : ''}</div>
-                    <div style="min-width:0;flex:1;">
-                      <div style="font-weight:700;font-size:0.88rem;">${esc(r.title)}</div>
-                      <div style="font-size:0.76rem;color:var(--amber-300);font-family:var(--font-mono);">⭐ ${r.userScore}/10</div>
+                ${duel.recForB.map((r) => {
+                  const cv = safeUrl(r.coverUrl);
+                  return `
+                    <div class="rec-mini-card">
+                      <div class="rec-mini-poster">${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : ''}</div>
+                      <div style="min-width:0;flex:1;">
+                        <div style="font-weight:700;font-size:0.88rem;">${esc(r.title)}</div>
+                        <div class="inline-ico-text tabular-nums" style="font-size:0.76rem;color:var(--amber-300);font-family:var(--font-mono);">${icon('star', { size: 11 })} ${r.userScore}/10</div>
+                      </div>
                     </div>
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
             </div>
             <div class="dna-panel">
               <div style="font-weight:800;font-size:0.92rem;color:var(--amber-300);margin-bottom:12px;">${at('recFor', esc(pA.name), esc(pB.name))}</div>
               <div class="rec-mini-list">
-                ${duel.recForA.map((r) => `
-                  <div class="rec-mini-card">
-                    <div class="rec-mini-poster">${r.coverUrl ? `<img src="${r.coverUrl}" alt="" loading="lazy" />` : ''}</div>
-                    <div style="min-width:0;flex:1;">
-                      <div style="font-weight:700;font-size:0.88rem;">${esc(r.title)}</div>
-                      <div style="font-size:0.76rem;color:var(--amber-300);font-family:var(--font-mono);">⭐ ${r.userScore}/10</div>
+                ${duel.recForA.map((r) => {
+                  const cv = safeUrl(r.coverUrl);
+                  return `
+                    <div class="rec-mini-card">
+                      <div class="rec-mini-poster">${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" />` : ''}</div>
+                      <div style="min-width:0;flex:1;">
+                        <div style="font-weight:700;font-size:0.88rem;">${esc(r.title)}</div>
+                        <div class="inline-ico-text tabular-nums" style="font-size:0.76rem;color:var(--amber-300);font-family:var(--font-mono);">${icon('star', { size: 11 })} ${r.userScore}/10</div>
+                      </div>
                     </div>
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
             </div>
           </div>
@@ -944,12 +1038,11 @@ export function createAffinityController(showToast) {
               <h1>${at('title')}</h1>
               <p>${at('sub')}</p>
             </div>
-            <button type="button" class="btn btn-surface btn-sm" data-route="home">${at('backHome')}</button>
           </div>
 
           <div class="aff-mode-tabs" role="tablist">
-            <button type="button" class="aff-mode-btn ${activeTab === 'duel' ? 'active' : ''}" data-aff-tab="duel">${at('tabDuel')}</button>
-            <button type="button" class="aff-mode-btn ${activeTab === 'dna' ? 'active' : ''}" data-aff-tab="dna">${at('tabDna')}</button>
+            <button type="button" class="aff-mode-btn ${activeTab === 'duel' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'duel'}" data-aff-tab="duel">${icon('swords', { size: 15 })}<span>${at('tabDuel')}</span></button>
+            <button type="button" class="aff-mode-btn ${activeTab === 'dna' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'dna'}" data-aff-tab="dna">${icon('dna', { size: 15 })}<span>${at('tabDna')}</span></button>
           </div>
 
           <div class="aff-slots-grid ${activeTab === 'dna' ? 'single' : ''}">
@@ -1051,10 +1144,10 @@ export function createAffinityController(showToast) {
         const duel = computeAffinityDuel(pA, pB);
         const topClash = duel.clashes[0];
         const lines = [
-          `⚔️ Kuvio Affinity Duel: **${pA.name} × ${pB.name}**`,
-          `Compatibilité : **${duel.affinityPct}%** (${getVerdictLabel(duel.affinityPct)})`,
+          `Kuvio Affinity Duel: ${pA.name} x ${pB.name}`,
+          `Compatibility: ${duel.affinityPct}% (${getVerdictLabel(duel.affinityPct)})`,
           at('duelShared', duel.sharedCount, duel.bothRatedCount),
-          topClash ? `💥 Plus gros clash : **${topClash.title}** (${pA.name} ${topClash.scoreA}/10 vs ${pB.name} ${topClash.scoreB}/10)` : '',
+          topClash ? `Top clash: ${topClash.title} (${pA.name} ${topClash.scoreA}/10 vs ${pB.name} ${topClash.scoreB}/10)` : '',
           `https://yanimakai.github.io/kuvio/#/affinity`
         ].filter(Boolean);
         navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast(at('copiedSummary'))).catch(() => showToast(at('copiedSummary')));
@@ -1066,28 +1159,47 @@ export function createAffinityController(showToast) {
     if (root?.classList.contains('active')) render();
   });
 
+  window.addEventListener('kuvio:open-submode', (e) => {
+    if (e.detail?.route !== 'affinity') return;
+    const mode = e.detail?.mode;
+    if (mode === 'duel' || mode === 'dna') {
+      activeTab = mode;
+      if (root?.classList.contains('active')) render();
+    }
+  });
+
   return {
     mount() {
       const params = getHashParams();
       const tab = params.get('tab');
       if (tab === 'dna') activeTab = 'dna';
-      const u = params.get('u');
-      const a = params.get('a');
-      const b = params.get('b');
+      else if (tab === 'duel') activeTab = 'duel';
+      const rawU = params.get('u');
+      const rawA = params.get('a');
+      const rawB = params.get('b');
       const t = (params.get('t') || 'ANIME').toUpperCase() === 'MANGA' ? 'MANGA' : 'ANIME';
-      if (a && b) {
+      if (rawA || rawB) {
+        const a = sanitizeUsernameParam(rawA || '');
+        const b = sanitizeUsernameParam(rawB || '');
         activeTab = 'duel';
-        slots.a.input = a; slots.a.mediaType = t;
-        slots.b.input = b; slots.b.mediaType = t;
-        loadAniListSlot('a');
-        loadAniListSlot('b');
-        return;
+        if (a && b) {
+          slots.a.input = a; slots.a.mediaType = t;
+          slots.b.input = b; slots.b.mediaType = t;
+          loadAniListSlot('a');
+          loadAniListSlot('b');
+          return;
+        }
+        slots.a.error = at('errLink');
       }
-      if (u) {
+      if (rawU) {
+        const u = sanitizeUsernameParam(rawU);
         activeTab = 'dna';
-        slots.a.input = u; slots.a.mediaType = t;
-        loadAniListSlot('a');
-        return;
+        if (u) {
+          slots.a.input = u; slots.a.mediaType = t;
+          loadAniListSlot('a');
+          return;
+        }
+        slots.a.error = at('errLink');
       }
       render();
     },

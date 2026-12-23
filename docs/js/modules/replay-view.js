@@ -1,8 +1,8 @@
 // Kuvio Studio Web - Kuvio Replay (Annual Wrapped Story Slides + HD 1080x1920 PNG Export)
 // Mounted as 3rd tab inside #/affinity -> Kuvio Replay.
 
-import { computeYearlyReplay } from '../../data/affinity-engine.js?v=21';
-import { getLang } from '../i18n.js?v=21';
+import { computeYearlyReplay } from '../../data/affinity-engine.js?v=22';
+import { getLang } from '../i18n.js?v=22';
 
 const MONTHS = {
   fr: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'],
