@@ -1321,6 +1321,60 @@ function cleanVideoTitle(raw) {
       return null;
     }
 
+    // 4s. WCO (wcostream / wcofun / wco.tv)
+    if (/(?:^|\.)(wcostream|wcofun|wco|wcoanimedub|wcoanimesub)\./i.test(host)) {
+      const hasEpSignal = parseSeasonEpisodeText(`${document.title} ${path}`).episode;
+      if (!hasEpSignal || !hasPlayerElementOnPage()) return null;
+      const showTitle = pickCleanVideoTitle([
+        document.querySelector('h1')?.textContent,
+        document.title,
+      ]);
+      const parsed = parseSeasonEpisodeText(`${document.title} ${path}`);
+      if (showTitle && parsed.episode) {
+        return { title: showTitle, season: parsed.season || null, episode: parsed.episode, type: 'anime' };
+      }
+      return null;
+    }
+
+    // 4t. KickAssAnime & AllAnime
+    if (/(?:^|\.)(kickassanime|allanime)\./i.test(host)) {
+      if (!/\/(?:watch|bangumi|anime)\//i.test(path)) return null;
+      const showTitle = pickCleanVideoTitle([
+        document.querySelector('h1, [class*="title" i]')?.textContent,
+        ms.artist,
+        ms.album,
+        document.title,
+      ]);
+      const parsed = parseSeasonEpisodeText(`${document.title} ${path} ${window.location.search}`);
+      const ep = parsed.episode || detectEpisodeFromDOM();
+      if (showTitle && ep) {
+        return { title: showTitle, season: parsed.season || null, episode: ep, type: 'anime' };
+      }
+      return null;
+    }
+
+    // 4u. Molotov.tv (uniquement VOD/replay >= 10 min, jamais live/direct)
+    if (host.includes('molotov.tv')) {
+      if (/\/(?:live|direct|channels)(?:\/|$)/i.test(path)) return null;
+      const vid = findMainVideo();
+      if (!vid || (Number(vid.duration) > 0 && Number(vid.duration) < 600)) return null;
+      const showTitle = pickCleanVideoTitle([
+        ldShowTitle,
+        ms.artist,
+        ms.album,
+        document.querySelector('h1')?.textContent,
+        document.title,
+      ]);
+      const parsed = parseSeasonEpisodeText(`${ms.title} ${document.title}`);
+      if (showTitle && (parsed.episode || ldEpisode)) {
+        return { title: showTitle, season: parsed.season || ldSeason || 1, episode: parsed.episode || ldEpisode, type: 'series', coverUrl: ms.coverUrl || null };
+      }
+      if (showTitle && vid.duration >= 2700) {
+        return { title: showTitle, season: null, episode: 1, type: 'movie', coverUrl: ms.coverUrl || null };
+      }
+      return null;
+    }
+
     // 5. YOUTUBE (opt-in uniquement : Playlists ou vidéos longues >= 15 min, jamais Shorts)
     if (host.includes('youtube.com') || host.includes('youtu.be')) {
       if (!youtubeTrackingEnabled) return null;
@@ -2063,6 +2117,11 @@ function cleanVideoTitle(raw) {
     return false;
   }
 
+  function extractImdbIdFromUrl() {
+    const m = window.location.href.match(/(?:^|[/?=&#:])(tt\d{7,9})(?:[^0-9]|$)/i);
+    return m ? m[1].toLowerCase() : null;
+  }
+
   function detectGenericMovieInfo(liveDurationSec = 0) {
     const host = window.location.hostname.toLowerCase();
     const path = window.location.pathname.toLowerCase();
@@ -2083,15 +2142,16 @@ function cleanVideoTitle(raw) {
       return null;
     }
 
+    const imdbId = extractImdbIdFromUrl();
     const hasPlayerOnPage = hasPlayerElementOnPage();
     const hasUrlMovieSignal = /(?:^|\/)(?:film|films|movie|movies|voirfilm|regarder-film|watch-movie|stream-film|cinema|long-metrage)(?:\/|-|_|$)/i.test(path);
-    const hasMetaMovie = hasSchemaOrMetaMovieSignal() || hasExplicitMovieRuntimeAndPosterSignal();
+    const hasMetaMovie = hasSchemaOrMetaMovieSignal() || hasExplicitMovieRuntimeAndPosterSignal() || Boolean(imdbId);
 
     if (!isLongVideoPlaying && !(hasPlayerOnPage && (hasUrlMovieSignal || hasMetaMovie))) {
       return null;
     }
 
-    const title = extractMovieTitleFromPage();
+    const title = extractMovieTitleFromPage() || (imdbId && hasPlayerOnPage ? imdbId : '');
     if (!title) return null;
 
     return {
@@ -2100,6 +2160,7 @@ function cleanVideoTitle(raw) {
       episode: 1,
       type: 'movie',
       coverUrl: extractPagePosterUrl(),
+      ...(imdbId ? { imdbId } : {}),
     };
   }
 
@@ -2149,6 +2210,22 @@ function cleanVideoTitle(raw) {
       }
     }
 
+    // 2b. Fragment #hash explicite (#ep=5, #episode-5, #S01E02, #s=1&e=5)
+    if (!episode && window.location.hash) {
+      const hashStr = window.location.hash;
+      const hashParsed = parseSeasonEpisodeText(hashStr.replace(/[-_/#=&]+/g, ' '));
+      if (hashParsed.episode && hashParsed.episode >= 1 && hashParsed.episode <= 2000) {
+        episode = hashParsed.episode;
+        if (hashParsed.season) season = season || hashParsed.season;
+      } else {
+        const hashParams = new URLSearchParams(hashStr.replace(/^#[^?]*\??/, ''));
+        const hS = Number(hashParams.get('season') || hashParams.get('s') || 0);
+        const hE = Number(hashParams.get('episode') || hashParams.get('ep') || hashParams.get('e') || 0);
+        if (hS >= 1 && hS <= 99) season = season || hS;
+        if (hE >= 1 && hE <= 2000) episode = hE;
+      }
+    }
+
     // 3. Motifs texte standards (S01E02, Saison X, Episode Y)
     if (!episode) {
       const sxe = combined.match(/\bS(\d{1,2})\s*[-_.]?\s*E(\d{1,4})\b/i);
@@ -2176,7 +2253,8 @@ function cleanVideoTitle(raw) {
       return detectGenericMovieInfo(effectiveDuration);
     }
 
-    const finalTitle = extractTitleFromPage();
+    const imdbId = extractImdbIdFromUrl();
+    const finalTitle = extractTitleFromPage() || (imdbId && hasPlayerElementOnPage() ? imdbId : '');
     if (!finalTitle) return null;
 
     return {
@@ -2184,6 +2262,7 @@ function cleanVideoTitle(raw) {
       season,
       episode,
       type: guessMediaType(url, rawTitle),
+      ...(imdbId ? { imdbId } : {}),
     };
   }
   
@@ -2412,6 +2491,7 @@ function cleanVideoTitle(raw) {
           type: 'VIDEO_PROGRESS_UPDATE',
           payload: {
             ...(episodeInfo.id ? { id: episodeInfo.id } : {}),
+            ...(episodeInfo.imdbId ? { imdbId: episodeInfo.imdbId } : {}),
             title: episodeInfo.title,
             chapter: episodeInfo.episode,
             season: episodeInfo.season,

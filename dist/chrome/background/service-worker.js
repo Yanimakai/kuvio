@@ -379,6 +379,56 @@ async function fetchMovieFromImdb(rawTitle) {
 }
 
 /**
+ * Résout directement un identifiant IMDb universel (ex: tt0470752) vers titre officiel + affiche HD.
+ */
+async function fetchByImdbId(rawImdbId) {
+  const cleanId = String(rawImdbId || '').trim().toLowerCase();
+  if (!/^tt\d{7,9}$/.test(cleanId)) return null;
+
+  const cacheKey = `imdb_id:${cleanId}`;
+  if (videoMetaCache.has(cacheKey)) return videoMetaCache.get(cacheKey);
+
+  try {
+    const res = await fetchWithTimeout(
+      `https://v3.sg.media-imdb.com/suggestion/t/${cleanId}.json`
+    );
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    const item = (json?.d || []).find((it) => String(it?.id || '').toLowerCase() === cleanId);
+    if (!item || !item.l) return null;
+
+    const rawImg = item?.i?.imageUrl ? String(item.i.imageUrl) : '';
+    const coverUrl = rawImg ? rawImg.replace(/\._V1_\.jpg$/i, '._V1_UX360_.jpg') : null;
+    const isMovie = ['movie', 'tvMovie'].includes(item.qid) || item.q === 'feature';
+
+    const result = {
+      id: `imdb_${cleanId}`,
+      title: String(item.l).trim(),
+      type: isMovie ? 'movie' : 'series',
+      aliases: [String(item.l).trim()],
+      coverUrl,
+    };
+    setVideoMetaCache(cacheKey, result);
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+function stripSeasonSubtitle(rawTitle) {
+  const t = String(rawTitle || '').trim();
+  if (!t) return '';
+  let base = t
+    .replace(/\s+(?:season|saison|part|partie|cour)\s*\d+\s*(?::|[-–—]).*$/i, '')
+    .replace(/\s+(?:final\s+season|saison\s+finale)\s*(?::|[-–—]).*$/i, '')
+    .replace(/\s+\b\d+(?:st|nd|rd|th)\s+season\b.*$/i, '')
+    .replace(/\s+\b(?:season|saison)\s*\d+\s*$/i, '')
+    .trim();
+  return base.length >= 2 && base.toLowerCase() !== t.toLowerCase() ? base : '';
+}
+
+/**
  * Résout la couverture d'un livre via Open Library (0€ / sans clé API).
  */
 async function fetchBookFromOpenLibrary(rawTitle) {
@@ -885,6 +935,25 @@ async function processVideoProgress(payload) {
   const data = { ...payload };
   const isFallbackVisit = Boolean(data.fallbackVisit);
   delete data.fallbackVisit;
+  const rawImdbId = typeof data.imdbId === 'string' && /^tt\d{7,9}$/i.test(data.imdbId.trim())
+    ? data.imdbId.trim().toLowerCase()
+    : null;
+  delete data.imdbId;
+
+  if (rawImdbId) {
+    const imdbMeta = await fetchByImdbId(rawImdbId);
+    if (imdbMeta) {
+      data.id = data.id || imdbMeta.id;
+      data.title = imdbMeta.title;
+      if (imdbMeta.coverUrl) data.coverUrl = data.coverUrl || imdbMeta.coverUrl;
+      if (imdbMeta.type === 'movie' && Number(data.chapter) === 1 && !data.season) {
+        data.type = 'movie';
+      }
+    } else if (/^tt\d{7,9}$/i.test(String(data.title || '').trim())) {
+      return null;
+    }
+  }
+
   if (data.type && !settings.enabledCategories.includes(data.type)) {
     return null;
   }
@@ -897,9 +966,11 @@ async function processVideoProgress(payload) {
         ? ['movie']
         : ['anime', 'series'];
 
-  const existing =
+  const baseSeasonTitle = !rawImdbId ? stripSeasonSubtitle(data.title) : '';
+  let existing =
     (data.id && allMap?.[data.id]) ||
     (await findBookmarkByTitle(data.title, scopedTypes)) ||
+    (baseSeasonTitle ? await findBookmarkByTitle(baseSeasonTitle, scopedTypes) : null) ||
     (await findBookmarkByVideoUrl(data.url, data.title, scopedTypes));
 
   const isLegacyFallback = Boolean(existing && !existing.coverUrl && existing.type === 'series');
@@ -976,6 +1047,15 @@ async function processVideoProgress(payload) {
     }
 
     if (meta) {
+      if (!existing && meta.title) {
+        const metaMatch = await findBookmarkByTitle(meta.title, scopedTypes);
+        if (metaMatch) {
+          existing = metaMatch;
+          data.id = metaMatch.id;
+          data.title = metaMatch.title;
+          data.type = metaMatch.type;
+        }
+      }
       if (!existing && meta.id) data.id = meta.id;
       if ((!existing || isLegacyFallback) && meta.title) data.title = meta.title;
       data.aliases = [...(data.aliases || []), ...(meta.aliases || [])];

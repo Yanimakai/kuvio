@@ -15,7 +15,7 @@
     /(?:^|\.)(wattpad|archiveofourown|fanfiction|fictionpress|inkitt|quotev|fyctia|atramenta|gutenberg|wikisource|readanybook|readonlinefreebook|bookfrom|readcomiconline|readallcomics|getcomics|izneo|comicsonline|ebooksgratuits|standardebooks|manybooks|globalgreyebooks)\./i;
 
   const NOISE_PATTERNS = [
-    /\s*[-|–—·•:]\s*(scan-manga|mangadex|webtoons?|asura\s*scans?|reaper\s*scans?|flame\s*scans?|flamecomics|lelscans?|japscan|crunchyroll|anime-sama|novelfrance|chireads|royal\s*road|novelbin|wuxiaworld|light\s*novel\s*world|lightnovelpub|scribble\s*hub|novelfull|novelfire|webnovel|novel\s*de\s*glace|ranobes|freewebnovel|mangafire|bato\.to|battwo|xbato|zbato|mangatoto|comick|mangakakalot|manganato|chapmanganato|manganelo|mangareader|mgeko|mangabuddy|manhuaplus|manhuaus|manhwaclan|kunmanga|sushiscan|phenixscans|fmteam|raijin-scans|rimuscans|scantrad|astralmanga|hivetoons|rizzfables|tappytoon|lezhin|toomics|piccoma|manga\s*plus|shueisha|viz|k\s*manga|syosetu|kakuyomu|weeb\s*central|cubari|mangapill|manta|webcomics|pocketcomics|dynasty[\s-]*scans).*$/i,
+    /\s*[-|–—·•:]\s*(scan-manga|mangadex|webtoons?|asura\s*scans?|reaper\s*scans?|flame\s*scans?|flamecomics|lelscans?|japscan|crunchyroll|anime-sama|novelfrance|chireads|royal\s*road|novelbin|wuxiaworld|light\s*novel\s*world|lightnovelpub|scribble\s*hub|novelfull|novelfire|webnovel|novel\s*de\s*glace|ranobes|freewebnovel|mangafire|bato\.to|battwo|xbato|zbato|mangatoto|comick|mangakakalot|manganato|chapmanganato|natomanga|manganelo|mangareader|mgeko|mangabuddy|manhuaplus|manhuaus|manhwaclan|kunmanga|sushiscan|phenixscans|fmteam|raijin-scans|rimuscans|scantrad|astralmanga|hivetoons|rizzfables|tappytoon|lezhin|toomics|piccoma|manga\s*plus|shueisha|shonen\s*jump\+?|naver\s*webtoon|viz|k\s*manga|syosetu|kakuyomu|weeb\s*central|cubari|mangapill|manta|webcomics|pocketcomics|dynasty[\s-]*scans).*$/i,
     /\b(lecture en ligne|lire en ligne|read online|gratuitement|scan vf|scans? vf|light\s*novel|web\s*novel|vostfr|vf|fr|eng|raw|free|manga|manhwa|manhua|webtoon|anime)\b/gi,
     /\[[^\]]*\]|\([^)]*(vf|fr|eng|scan|raw|novel|ln|wn)[^)]*\)/gi,
   ];
@@ -116,6 +116,17 @@
 
   function extractChapterFromString(text, allowHashPattern = false) {
     if (!text) return null;
+    // Sous-chapitres décimaux avec tiret dans l'URL (ex: chapter-42-5 ou chapter 42-5 -> 42.5, jamais 42-2025 ou 42-584300)
+    const dashDecMatch = text.match(/\b(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|chap|cap|ch)[\s_-]+(\d+)\s*[-_]\s*([1-9])(?=\s|[-_](?:fr|vf|en|eng|vostfr|raw)\b|$)/i);
+    if (dashDecMatch) {
+      return parseChapterNumber(`${dashDecMatch[1]}.${dashDecMatch[2]}`);
+    }
+    // Sous-chapitres avec lettre (ex: Chapter 42a -> 42.1, 42b -> 42.2)
+    const letterSubMatch = text.match(/\b(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|chap\.?|cap\.?|ch\.?)\s*[:#-]?\s*(\d+)([a-d])\b/i);
+    if (letterSubMatch) {
+      const sub = { a: 1, b: 2, c: 3, d: 4 }[letterSubMatch[2].toLowerCase()];
+      return parseChapterNumber(`${letterSubMatch[1]}.${sub}`);
+    }
     const patterns = allowHashPattern ? CHAPTER_PATTERNS : EXPLICIT_CHAPTER_PATTERNS;
     for (const regex of patterns) {
       const match = text.match(regex);
@@ -947,6 +958,67 @@
         return null;
       },
     },
+    {
+      name: 'naver-webtoon',
+      match: (host) => host.includes('comic.naver.com'),
+      extract: () => {
+        if (!/\/webtoon\/detail/i.test(window.location.pathname)) return { ignored: true };
+        const no = new URLSearchParams(window.location.search).get('no');
+        const chapter = no ? parseChapterNumber(no) : null;
+        const ogTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
+        const title = cleanText(document.querySelector('.title, h2.title')?.textContent || '') || extractTitleFromString(ogTitle || document.title);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'manhwa', coverUrl: extractPageCoverUrl(), source: 'rule:naver-webtoon' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'shonenjumpplus',
+      match: (host) => host.includes('shonenjumpplus.com'),
+      extract: () => {
+        if (!/^\/episode\/\d+/i.test(window.location.pathname)) return { ignored: true };
+        const seriesEl = document.querySelector('.series-title, a[href*="/episode/"]');
+        const h1 = cleanText(document.querySelector('h1')?.textContent || '');
+        const title = cleanText(seriesEl?.textContent || '') || extractTitleFromString(document.title);
+        const chapter = extractChapterFromString(h1) ?? extractChapterFromString(document.title);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'manga', source: 'rule:shonenjumpplus' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'anime-sama-scans',
+      match: (host) => host.includes('anime-sama.'),
+      extract: () => {
+        if (!/\/catalogue\/[^/]+\/scan(?:\/|$)/i.test(window.location.pathname)) return { ignored: true };
+        const title = cleanText(document.querySelector('#titreOeuvre')?.textContent || '') || extractTitleFromString(document.title);
+        const sel = document.querySelector('#selectChapitres');
+        const selText = sel?.options?.[sel.selectedIndex]?.textContent || '';
+        const chapter = extractChapterFromString(selText) ?? extractChapterFromString(document.title) ?? (sel && sel.selectedIndex >= 0 ? sel.selectedIndex + 1 : null);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'manga', source: 'rule:anime-sama-scans' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'manganato',
+      match: (host) => /(?:^|\.)(manganato\.com|chapmanganato\.to|chapmanganato\.com|mangakakalot\.com|manganelo\.com|natomanga\.com)$/i.test(host),
+      extract: () => {
+        if (!/chapter[-_/]\d+/i.test(window.location.pathname)) return { ignored: true };
+        const crumb = document.querySelector('.panel-breadcrumb a:nth-of-type(2), .breadcrumb p span:nth-of-type(2) a');
+        const rawDoc = (document.title || '').replace(/^\s*read\s+/i, '').trim();
+        const title = cleanText(crumb?.textContent || '') || extractTitleFromString(rawDoc);
+        const chapter = extractChapterFromString(window.location.pathname.replace(/[-_/]+/g, ' ')) ?? extractChapterFromString(rawDoc);
+        if (title && chapter !== null) {
+          const type = inferMediaType(`${rawDoc} ${window.location.pathname}`, window.location.hostname);
+          return { title, chapter, type: type === 'other' ? 'manga' : type, source: 'rule:manganato' };
+        }
+        return null;
+      },
+    },
   ];
 
   function detectBySiteRule() {
@@ -1110,8 +1182,11 @@
       decodedPath = window.location.pathname;
     }
 
-    const readable = decodedPath.replace(/[_/-]+/g, ' ');
-    const chapter = extractChapterFromString(readable);
+    const rawHash = window.location.hash || '';
+    const hasHashChapter = /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch|episode|ep)[-_.:#=\s]*\d/i.test(rawHash);
+    const rawCombinedUrl = `${decodedPath}${hasHashChapter ? ' ' + rawHash : ''}`.replace(/[/#]+/g, ' ');
+    const readable = rawCombinedUrl.replace(/[_-]+/g, ' ');
+    const chapter = extractChapterFromString(rawCombinedUrl) ?? extractChapterFromString(readable);
     if (chapter === null) return null;
 
     const title = extractTitleFromString(readable);
@@ -1356,7 +1431,7 @@
     const path = window.location.pathname;
     if (
       !/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(path) &&
-      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|animepahe\.|franime\.|kaido\.|anikai\.|movix\.|coflix\.|1waves\.|hydrahd\.|cineby\.|vidbinge\.|braflix\.|french-stream\.|vostfree\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
+      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|animepahe\.|franime\.|kaido\.|anikai\.|movix\.|coflix\.|1waves\.|hydrahd\.|cineby\.|vidbinge\.|braflix\.|french-stream\.|vostfree\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
         window.location.href
       )
     ) {
@@ -1525,6 +1600,18 @@
       }
     }).observe(titleElForObs, { childList: true, characterData: true, subtree: true });
   }
+
+  let lastScrollUrlCheck = 0;
+  document.addEventListener(
+    'scroll',
+    () => {
+      const now = Date.now();
+      if (now - lastScrollUrlCheck < 900) return;
+      lastScrollUrlCheck = now;
+      if (window.location.href !== lastUrl) onPossibleUrlChange();
+    },
+    { passive: true, capture: true }
+  );
 
   const observer = new MutationObserver(onPossibleUrlChange);
 
