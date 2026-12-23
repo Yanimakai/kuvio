@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: Manga, Webtoon, Anime, Filme \u0026 Serien"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "Automatisches Lesezeichen für Manga, Webtoon, Anime, Filme, Serien, Bücher \u0026 YouTube-Playlists. AniList/MAL/Trakt Sync."
-                },
-    "cmdOpen":  {
-                    "message":  "Kuvio öffnen"
-                }
+  "extName": {
+    "message": "Kuvio - Lese- und Streaming-Tracker"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "Speichert automatisch deinen Fortschritt bei Mangas, Animes und auf Streaming-Seiten, mit optionaler Synchronisierung."
+  },
+  "cmdOpen": {
+    "message": "Kuvio öffnen"
+  }
 }

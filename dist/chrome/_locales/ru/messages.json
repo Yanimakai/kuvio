@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: Трекер Манги, Аниме, Фильмов и Сериалов"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "Автосохранение глав манги, вебтунов, аниме, фильмов, сериалов, книг и плейлистов YouTube. Синхронизация AniList/MAL/Trakt."
-                },
-    "cmdOpen":  {
-                    "message":  "Открыть Kuvio"
-                }
+  "extName": {
+    "message": "Kuvio - Трекер чтения и просмотра"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "Автоматически сохраняет прогресс чтения манги и просмотра аниме и фильмов на сайтах, с опциональной синхронизацией."
+  },
+  "cmdOpen": {
+    "message": "Открыть Kuvio"
+  }
 }

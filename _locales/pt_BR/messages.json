@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: Mangá, Webtoon, Anime, Filmes e Séries"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "Salve automaticamente mangá, webtoon, anime, filmes, séries, livros e playlists do YouTube. Sync AniList/MAL/Trakt."
-                },
-    "cmdOpen":  {
-                    "message":  "Abrir Kuvio"
-                }
+  "extName": {
+    "message": "Kuvio - Rastreador de leitura e streaming"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "Salve automaticamente seu progresso em mangás, animes e sites de streaming, com sincronização opcional."
+  },
+  "cmdOpen": {
+    "message": "Abrir Kuvio"
+  }
 }

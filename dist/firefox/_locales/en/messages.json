@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: Manga, Anime, Movies \u0026 Series Tracker"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "Auto-bookmark manga, webtoon, anime, movies, series, books \u0026 YouTube playlists. Sync AniList/MAL/Trakt. Cinema Mode \u0026 Tier List."
-                },
-    "cmdOpen":  {
-                    "message":  "Open Kuvio"
-                }
+  "extName": {
+    "message": "Kuvio - Media & Reading Tracker"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "Automatically save your reading and watching progress across manga, anime, and streaming sites, with optional tracker sync."
+  },
+  "cmdOpen": {
+    "message": "Open Kuvio"
+  }
 }

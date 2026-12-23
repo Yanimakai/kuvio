@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: Pelacak Manga, Webtoon, Anime \u0026 Film"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "Simpan otomatis progres manga, webtoon, anime, film, serial, buku \u0026 playlist YouTube. Sinkron AniList/MAL/Trakt \u0026 Mode Bioskop."
-                },
-    "cmdOpen":  {
-                    "message":  "Buka Kuvio"
-                }
+  "extName": {
+    "message": "Kuvio - Pelacak bacaan dan tontonan"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "Simpan otomatis progres membaca manga serta menonton anime dan situs streaming, dengan sinkronisasi opsional."
+  },
+  "cmdOpen": {
+    "message": "Buka Kuvio"
+  }
 }

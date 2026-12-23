@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: Seguimiento Manga, Anime, Cine y Series"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "Marcador auto de manga, webtoon, anime, películas, series, libros y playlists de YouTube. Sync AniList/MAL/Trakt y Modo Cine."
-                },
-    "cmdOpen":  {
-                    "message":  "Abrir Kuvio"
-                }
+  "extName": {
+    "message": "Kuvio - Seguimiento de lectura y streaming"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "Guarda automáticamente tu progreso en manga, anime y plataformas de streaming, con sincronización opcional."
+  },
+  "cmdOpen": {
+    "message": "Abrir Kuvio"
+  }
 }

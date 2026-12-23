@@ -1,14 +1,14 @@
 {
-    "extName":  {
-                    "message":  "Kuvio: تتبع المانغا والويبتون والأنمي والأفلام"
-                },
-    "extShortName":  {
-                         "message":  "Kuvio"
-                     },
-    "extDesc":  {
-                    "message":  "حفظ تلقائي لفصول المانغا والويبتون والأنمي والأفلام والمسلسلات والكتب وقوائم يوتيوب مع مزامنة AniList وMAL وTrakt."
-                },
-    "cmdOpen":  {
-                    "message":  "فتح Kuvio"
-                }
+  "extName": {
+    "message": "Kuvio - متتبع القراءة والمشاهدة"
+  },
+  "extShortName": {
+    "message": "Kuvio"
+  },
+  "extDesc": {
+    "message": "يحفظ تلقائيًا تقدمك في قراءة المانغا ومشاهدة الأنمي ومواقع البث، مع مزامنة اختيارية."
+  },
+  "cmdOpen": {
+    "message": "فتح Kuvio"
+  }
 }
