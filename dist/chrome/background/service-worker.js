@@ -226,8 +226,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
  * Autorise les sections /scan/ et /novel/.
  */
 function isVideoStreamingUrl(url = '') {
-  if (/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(url)) return false;
-  return /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
+  if (/\/(scan|scans|manga|manhwa|manhua|webtoon|novel|novels|chapter|chapitre)\b/i.test(url)) return false;
+  return /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|reanime\.|netflix\.|disneyplus\.|primevideo\.|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|animepahe\.|franime\.|kaido\.|anikai\.|movix\.|coflix\.|1waves\.|hydrahd\.|cineby\.|vidbinge\.|braflix\.|french-stream\.|vostfree\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/watch(?:\/|$)|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
     url
   );
 }
@@ -694,6 +694,21 @@ async function handlePageDetected(payload) {
 
   if (isVideoStreamingUrl(url)) {
     return { status: 'ignored_video_page' };
+  }
+
+  // Bloque tout doublon lecture sur une URL déjà suivie en vidéo (animé, série, film, YouTube)
+  const normalizedTargetUrl = String(url || '').split('#')[0].replace(/\/+$/, '');
+  if (normalizedTargetUrl) {
+    const allMap = await getAllBookmarks();
+    const videoMatchOnUrl = Object.values(allMap).some(
+      (bm) =>
+        bm &&
+        VIDEO_TYPES.includes(bm.type) &&
+        String(bm.url || '').split('#')[0].replace(/\/+$/, '') === normalizedTargetUrl
+    );
+    if (videoMatchOnUrl) {
+      return { status: 'ignored_video_page' };
+    }
   }
 
   const settings = await getSettings();

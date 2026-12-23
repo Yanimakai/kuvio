@@ -138,6 +138,11 @@
 
         const commit = () => {
           if (committed) return;
+          if (globalThis.__KUVIO_VIDEO_ACTIVE__ === window.location.href) {
+            committed = true;
+            cleanupActiveTracker();
+            return;
+          }
           committed = true;
           cleanupActiveTracker();
           submitDetection(detection);

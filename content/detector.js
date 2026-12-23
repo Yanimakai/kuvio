@@ -46,7 +46,7 @@
     /\b(manga|manhwa|manhua|webtoon|webtoons|scan|scans|chapitre|chapter|light[\s-]?novel|web[\s-]?novel|wuxia|xianxia|comic|comics|tome|lecture|livre|book|roman|ebook|fanfic|story|issue)\b/i;
 
   const EXCLUDED_TEXT_ANCESTORS =
-    'header, nav, footer, aside, form, [role="navigation"], [class*="comment" i], [id*="comment" i], [class*="sidebar" i], [class*="footer" i]';
+    'header, nav, footer, aside, form, dialog, [role="navigation"], [role="dialog"], [class*="comment" i], [id*="comment" i], [class*="chat" i], [id*="chat" i], [class*="disqus" i], [id*="disqus" i], [class*="reply" i], [class*="replies" i], [class*="review" i], [class*="sidebar" i], [class*="footer" i], [class*="modal" i]';
 
   function cleanText(text) {
     if (typeof text !== 'string') return '';
@@ -213,7 +213,25 @@
    * Détecte si la page est un chapitre de texte long (Light Novel / Web Novel)
    * plutôt qu'une galerie de planches de manga.
    */
+  function hasMainVideoPlayerOnPage() {
+    for (const v of document.querySelectorAll('video')) {
+      const r = v.getBoundingClientRect();
+      if ((r.width >= 260 && r.height >= 150) || Number(v.duration) >= 180) return true;
+    }
+    if (document.querySelector('.video-js, .plyr, media-player, .jwplayer, [class*="video-player" i], [id*="video-player" i]')) {
+      return true;
+    }
+    for (const frame of document.querySelectorAll('iframe')) {
+      if (frame.hasAttribute('allowfullscreen') || (frame.getAttribute('allow') || '').toLowerCase().includes('fullscreen')) {
+        const r = frame.getBoundingClientRect();
+        if (r.width >= 320 && r.height >= 180) return true;
+      }
+    }
+    return false;
+  }
+
   function hasNovelTextBody() {
+    if (hasMainVideoPlayerOnPage()) return false;
     if (getReaderImageCount() >= 3) return false;
     if (
       document.querySelectorAll(
@@ -1423,19 +1441,28 @@
 
   function runDetection() {
     if (isCurrentHostIgnored()) return null;
+    if (globalThis.__KUVIO_VIDEO_ACTIVE__ === window.location.href) return null;
     const host = window.location.hostname.toLowerCase();
     if (IGNORED_NON_READER_HOSTS.test(host)) {
       return null;
     }
 
     const path = window.location.pathname;
-    if (
-      !/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(path) &&
-      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|animepahe\.|franime\.|kaido\.|anikai\.|movix\.|coflix\.|1waves\.|hydrahd\.|cineby\.|vidbinge\.|braflix\.|french-stream\.|vostfree\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
-        window.location.href
-      )
-    ) {
-      return null;
+    const isExplicitReadingPath = /\/(scan|scans|manga|manhwa|manhua|webtoon|novel|novels|chapter|chapitre|fiction|story|book|books|comic|comics|read|lecture)\b/i.test(path);
+    const isKnownReaderHost = NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host);
+
+    if (!isExplicitReadingPath && !isKnownReaderHost) {
+      if (
+        hasMainVideoPlayerOnPage() ||
+        /\/watch(?:\/|$)/i.test(path) ||
+        /(?:^|\.|-)anime/i.test(host) ||
+        (/^\s*(?:watch|regarder)\s+/i.test(document.title || '') && /\b(?:episode|épisode|ep\.?)\s*\d+/i.test(document.title || '')) ||
+        /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|reanime\.|netflix\.|disneyplus\.|primevideo\.|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|animepahe\.|franime\.|kaido\.|anikai\.|movix\.|coflix\.|1waves\.|hydrahd\.|cineby\.|vidbinge\.|braflix\.|french-stream\.|vostfree\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
+          window.location.href
+        )
+      ) {
+        return null;
+      }
     }
 
     const siteResult = detectBySiteRule();

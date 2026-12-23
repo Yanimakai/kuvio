@@ -2450,6 +2450,8 @@ function cleanVideoTitle(raw) {
     if (!episodeInfo) return;
     if (fallbackVisit && (!['movie', 'anime', 'series'].includes(episodeInfo.type) || !isTypeEnabled(episodeInfo.type))) return;
     if (wasUnset && isTypeEnabled(episodeInfo.type)) {
+      globalThis.__KUVIO_VIDEO_ACTIVE__ = window.location.href;
+      globalThis.__MANGA_TRACKER__?.cleanupActiveTracker?.();
       notifyVideoBadge(true, episodeInfo.title);
       checkSavedResume();
     }
@@ -2675,6 +2677,9 @@ function cleanVideoTitle(raw) {
 
   function refreshTopDetection() {
     if (isCurrentHostIgnored()) {
+      if (globalThis.__KUVIO_VIDEO_ACTIVE__ === window.location.href) {
+        globalThis.__KUVIO_VIDEO_ACTIVE__ = null;
+      }
       if (lastObservedEpisodeSig) {
         lastObservedEpisodeSig = '';
         notifyVideoBadge(false);
@@ -2694,6 +2699,9 @@ function cleanVideoTitle(raw) {
     episodeInfo = detected;
 
     if (!detected || !isTypeEnabled(detected.type)) {
+      if (globalThis.__KUVIO_VIDEO_ACTIVE__ === window.location.href) {
+        globalThis.__KUVIO_VIDEO_ACTIVE__ = null;
+      }
       if (lastObservedEpisodeSig) {
         lastObservedEpisodeSig = '';
         notifyVideoBadge(false);
@@ -2701,6 +2709,9 @@ function cleanVideoTitle(raw) {
       postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: false });
       return;
     }
+
+    globalThis.__KUVIO_VIDEO_ACTIVE__ = window.location.href;
+    globalThis.__MANGA_TRACKER__?.cleanupActiveTracker?.();
 
     const allowGuard = misclickGuardEnabled && !isYouTubeHost();
     postToIframes({ source: 'MT_VIDEO_TOP', type: 'GUARD_STATE', enabled: allowGuard });
