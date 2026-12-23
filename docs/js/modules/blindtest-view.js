@@ -4,12 +4,14 @@
 
 import {
   BLINDTEST_ANIME_CHOICES,
+  getBlindTestCover,
   getBlindTestPool,
+  hydrateBlindTestCovers,
   isSameAnimeAnswer,
   resolveTrackPreview
-} from '../../data/blindtest-engine.js?v=24';
-import { getLang } from '../i18n.js?v=24';
-import { icon } from '../icons.js?v=24';
+} from '../../data/blindtest-engine.js?v=26';
+import { getLang } from '../i18n.js?v=26';
+import { icon } from '../icons.js?v=26';
 
 const SNIPPET_STEPS = [5, 10, 18, 30];
 const BT_SAVE_PREFIX = 'kuvio_bt_daily_v1_';
@@ -439,6 +441,24 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
     navigator.clipboard?.writeText(txt).then(() => showToast(bt('copied'))).catch(() => showToast(bt('copied')));
   }
 
+  function renderDropdownOptions(list) {
+    return list.map((c, i) => {
+      const cover = getBlindTestCover(c.anilistId);
+      const thumbContent = cover
+        ? `<img src="${esc(cover)}" alt="" loading="lazy" />`
+        : esc(c.anime.slice(0, 2).toUpperCase());
+      return `
+        <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === hlIdx}" data-bt-pick="${esc(c.anime)}">
+          <div class="daily-opt-thumb" style="background:${safeColor(c.color)};">${thumbContent}</div>
+          <div>
+            <div class="daily-opt-title">${esc(c.anime)}</div>
+            <div class="daily-opt-meta">${Number(c.year) || ''}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
   function render() {
     if (!hostEl) return;
     const wasFocused = document.activeElement?.id === 'bt-search-input';
@@ -564,15 +584,7 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
                 </button>
               </div>
               <div class="daily-dropdown ${dropdownOpen && opts.length ? 'open' : ''}" id="bt-dropdown" role="listbox">
-                ${opts.map((c, i) => `
-                  <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === hlIdx}" data-bt-pick="${esc(c.anime)}">
-                    <div class="daily-opt-thumb" style="background:${safeColor(c.color)};width:30px;height:38px;">${esc(c.anime.slice(0, 2).toUpperCase())}</div>
-                    <div>
-                      <div class="daily-opt-title">${esc(c.anime)}</div>
-                      <div class="daily-opt-meta">${Number(c.year) || ''}</div>
-                    </div>
-                  </button>
-                `).join('')}
+                ${renderDropdownOptions(opts)}
               </div>
               <div style="text-align:center;margin-top:10px;">
                 <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.78rem;" data-bt-giveup>${icon('flag', { size: 13 })} ${bt('giveUp')}</button>
@@ -600,15 +612,7 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
         const list = getFilteredChoices();
         dd.classList.toggle('open', dropdownOpen && list.length > 0);
         inp.setAttribute('aria-expanded', String(dropdownOpen && list.length > 0));
-        dd.innerHTML = list.map((c, i) => `
-          <button type="button" class="daily-option ${i === hlIdx ? 'highlighted' : ''}" role="option" aria-selected="${i === hlIdx}" data-bt-pick="${esc(c.anime)}">
-            <div class="daily-opt-thumb" style="background:${safeColor(c.color)};width:30px;height:38px;">${esc(c.anime.slice(0, 2).toUpperCase())}</div>
-            <div>
-              <div class="daily-opt-title">${esc(c.anime)}</div>
-              <div class="daily-opt-meta">${Number(c.year) || ''}</div>
-            </div>
-          </button>
-        `).join('');
+        dd.innerHTML = renderDropdownOptions(list);
       });
       inp.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -711,6 +715,11 @@ export function createBlindTestController({ showToast, getUtcDateInfo, getCountd
       } else {
         render();
       }
+      hydrateBlindTestCovers(() => {
+        if (!hostEl) return;
+        const dd = hostEl.querySelector('#bt-dropdown');
+        if (dd && query.trim().length > 0) dd.innerHTML = renderDropdownOptions(getFilteredChoices());
+      });
     },
     stop: stopAudio,
     newRound() {

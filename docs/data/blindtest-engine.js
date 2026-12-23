@@ -3,12 +3,135 @@
 // (CORS-enabled, 30s HD AAC .m4a previews, works natively on Chrome, Firefox, Edge & iOS Safari).
 
 const PREVIEW_CACHE_KEY = 'kuvio_bt_previews_v1';
+const BT_COVERS_CACHE_KEY = 'kuvio_bt_covers_v1';
+const MASTER_ANIME_POOL_KEY = 'kuvio_master_pool_v3_anime';
 const memCache = new Map();
+const btCoverCache = new Map();
+const coverUpdateListeners = new Set();
+let coverHydrationPromise = null;
 
 try {
   const saved = JSON.parse(sessionStorage.getItem(PREVIEW_CACHE_KEY) || '{}');
   Object.entries(saved).forEach(([k, v]) => memCache.set(k, v));
 } catch {}
+
+// Pre-seed covers from persistent Blind Test cache
+try {
+  const savedCovers = JSON.parse(localStorage.getItem(BT_COVERS_CACHE_KEY) || '{}');
+  Object.entries(savedCovers).forEach(([k, v]) => {
+    const clean = safeHttpUrl(v);
+    if (clean) btCoverCache.set(Number(k), clean);
+  });
+} catch {}
+
+// Also pre-seed instantly from the shared 750+ anime master pool cache if present
+try {
+  const poolRaw = JSON.parse(localStorage.getItem(MASTER_ANIME_POOL_KEY) || 'null');
+  const poolItems = Array.isArray(poolRaw?.items) ? poolRaw.items : [];
+  poolItems.forEach((it) => {
+    const id = Number(it?.anilistId);
+    const clean = safeHttpUrl(it?.coverUrl || '');
+    if (id > 0 && clean && !btCoverCache.has(id)) {
+      btCoverCache.set(id, clean);
+    }
+  });
+} catch {}
+
+function persistCovers() {
+  try {
+    const obj = {};
+    for (const [k, v] of btCoverCache.entries()) {
+      obj[String(k)] = v;
+    }
+    localStorage.setItem(BT_COVERS_CACHE_KEY, JSON.stringify(obj));
+  } catch {}
+}
+
+function notifyCoverListeners() {
+  coverUpdateListeners.forEach((fn) => {
+    try { fn(); } catch {}
+  });
+}
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+export function getBlindTestCover(anilistId) {
+  return btCoverCache.get(Number(anilistId)) || '';
+}
+
+export function hydrateBlindTestCovers(onUpdate) {
+  if (typeof onUpdate === 'function') coverUpdateListeners.add(onUpdate);
+  const missingIds = [
+    ...new Set(
+      BLINDTEST_ANIME_CHOICES
+        .map((c) => Number(c.anilistId))
+        .filter((id) => id > 0 && !btCoverCache.has(id))
+    )
+  ];
+  if (!missingIds.length) {
+    if (typeof onUpdate === 'function') onUpdate();
+    return Promise.resolve();
+  }
+  if (coverHydrationPromise) return coverHydrationPromise;
+
+  const chunks = [];
+  for (let i = 0; i < missingIds.length; i += 50) {
+    chunks.push(missingIds.slice(i, i + 50));
+  }
+
+  const query = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { id coverImage { medium large } } } }`;
+
+  const fetchChunk = async (ids, isRetry = false) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query, variables: { ids } }),
+        signal: ctrl.signal
+      });
+      if (res.status === 429 && !isRetry) {
+        clearTimeout(timer);
+        await sleep(1200);
+        return fetchChunk(ids, true);
+      }
+      if (!res.ok) return false;
+      const json = await res.json();
+      const media = json?.data?.Page?.media || [];
+      let added = 0;
+      media.forEach((m) => {
+        const url = safeHttpUrl(m?.coverImage?.medium || m?.coverImage?.large || '');
+        if (m?.id && url) {
+          btCoverCache.set(Number(m.id), url);
+          added++;
+        }
+      });
+      return added > 0;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  coverHydrationPromise = (async () => {
+    for (let i = 0; i < chunks.length; i++) {
+      const updated = await fetchChunk(chunks[i]);
+      if (updated) {
+        persistCovers();
+        notifyCoverListeners();
+      }
+      if (i < chunks.length - 1) await sleep(200);
+    }
+    coverHydrationPromise = null;
+    notifyCoverListeners();
+  })();
+
+  return coverHydrationPromise;
+}
 
 function persistPreview(id, data) {
   memCache.set(id, data);

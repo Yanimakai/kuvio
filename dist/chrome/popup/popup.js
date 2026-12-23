@@ -247,6 +247,8 @@ const settingMisclickGuard = document.getElementById('setting-misclick-guard');
 const settingVideoSpeed = document.getElementById('setting-video-speed');
 const settingSkipIntro = document.getElementById('setting-skip-intro');
 const settingSkipIntroSec = document.getElementById('setting-skip-intro-sec');
+const btnSkipIntroDec = document.getElementById('btn-skip-intro-dec');
+const btnSkipIntroInc = document.getElementById('btn-skip-intro-inc');
 const settingIgnoreSiteRow = document.getElementById('setting-ignore-site-row');
 const settingIgnoreSiteHost = document.getElementById('setting-ignore-site-host');
 const settingIgnoreCurrentSite = document.getElementById('setting-ignore-current-site');
@@ -319,7 +321,7 @@ const btnStatsCopy = document.getElementById('btn-stats-copy');
 const btnStatsShare = document.getElementById('btn-stats-share');
 
 let appSettings = {
-  enabledCategories: ['manga', 'manhwa', 'manhua', 'other', 'anime', 'series', 'ln'],
+  enabledCategories: ['manga', 'manhwa', 'manhua', 'anime', 'series', 'ln'],
   mergedCategories: [],
   resumeScrollEnabled: true,
   autoScrollEnabled: true,
@@ -487,6 +489,7 @@ function getEnabledTabs() {
 
   for (const cat of CATEGORY_ORDER) {
     if (!enabled.includes(cat) || emitted.has(cat)) continue;
+    if (cat === 'other' && !allBookmarks.some((bm) => bm.type === 'other')) continue;
 
     const group = merged.find((g) => g.includes(cat));
     if (group && group.length >= 2) {
@@ -1002,6 +1005,7 @@ async function loadBookmarks() {
   const visibleCount = allBookmarks.filter((bm) => enabled.includes(bm.type)).length;
   countBadge.textContent = String(visibleCount);
   updateDiscoverLiveDot();
+  renderFilterBar();
   renderFolderBar();
   renderList();
   if (!statsPanel.classList.contains('hidden')) {
@@ -1978,7 +1982,10 @@ function openEditPanel(bm) {
   editDraftCustomCover = Boolean(bm.customCover);
 
   editTitleInput.value = bm.title || '';
-  editTypeSelect.value = bm.type || 'other';
+  const targetType = bm.type || 'manga';
+  editTypeSelect.value = Array.from(editTypeSelect.options).some((o) => o.value === targetType)
+    ? targetType
+    : 'manga';
   editStatusSelect.value = getEffectiveStatus(bm);
   editChapterInput.value = bm.chapter ?? 0;
   editSeasonInput.value = bm.season ?? '';
@@ -4266,7 +4273,8 @@ let statsSelectedCats = new Set();
 function getAvailableStatsCategories(mode) {
   const enabled = appSettings.enabledCategories || CATEGORY_ORDER;
   const base = mode === 'video' ? STATS_VIDEO_ORDER : STATS_READING_ORDER;
-  return base.filter((cat) => enabled.includes(cat));
+  const hasOther = allBookmarks.some((bm) => bm.type === 'other');
+  return base.filter((cat) => enabled.includes(cat) && (cat !== 'other' || hasOther));
 }
 
 function pickDefaultStatsMode() {
@@ -5067,8 +5075,7 @@ function applySettingsToUI() {
   if (settingSkipIntro) settingSkipIntro.checked = appSettings.skipIntroEnabled !== false;
   if (settingSkipIntroSec) {
     settingSkipIntroSec.value = String(appSettings.skipIntroSeconds || 85);
-    settingSkipIntroSec.disabled = appSettings.skipIntroEnabled === false;
-    settingSkipIntroSec.closest('.settings-skip-input-wrap')?.classList.toggle('is-disabled', appSettings.skipIntroEnabled === false);
+    syncSkipIntroState(appSettings.skipIntroEnabled !== false);
   }
   renderIgnoredDomainsUI();
   settingLanguage.value = appSettings.language || 'en';
@@ -5227,7 +5234,6 @@ settingsCategories.addEventListener('change', async () => {
 // --- Profils rapides & Onboarding Studio (Ouverture Grand Public) ---
 const welcomeProfilesGrid = document.getElementById('welcome-profiles-grid');
 const btnWelcomeCustom = document.getElementById('btn-welcome-custom');
-const settingsProfilesGrid = document.getElementById('settings-profiles-grid');
 
 document.getElementById('manual-type')?.addEventListener('change', (e) => {
   const chInput = document.getElementById('manual-chapter');
@@ -5280,7 +5286,6 @@ function bindProfilesGrid(gridEl, closeWelcome = false) {
 }
 
 bindProfilesGrid(welcomeProfilesGrid, true);
-bindProfilesGrid(settingsProfilesGrid, false);
 
 btnWelcomeCustom?.addEventListener('click', async () => {
   welcomePanel?.classList.add('hidden');
@@ -5372,22 +5377,42 @@ settingVideoSpeed?.addEventListener('change', async () => {
   showStatus(t('settingsSaved'));
 });
 
-settingSkipIntro?.addEventListener('change', async () => {
-  const enabled = settingSkipIntro.checked;
+function syncSkipIntroState(enabled) {
   if (settingSkipIntroSec) {
     settingSkipIntroSec.disabled = !enabled;
     settingSkipIntroSec.closest('.settings-skip-input-wrap')?.classList.toggle('is-disabled', !enabled);
   }
+  if (btnSkipIntroDec) btnSkipIntroDec.disabled = !enabled;
+  if (btnSkipIntroInc) btnSkipIntroInc.disabled = !enabled;
+}
+
+async function commitSkipIntroSeconds(nextVal) {
+  const raw = Number(nextVal);
+  const clamped = Number.isFinite(raw) ? Math.max(5, Math.min(300, Math.round(raw))) : 85;
+  if (settingSkipIntroSec) settingSkipIntroSec.value = String(clamped);
+  appSettings = await saveSettings({ skipIntroSeconds: clamped });
+  showStatus(t('settingsSaved'));
+}
+
+settingSkipIntro?.addEventListener('change', async () => {
+  const enabled = settingSkipIntro.checked;
+  syncSkipIntroState(enabled);
   appSettings = await saveSettings({ skipIntroEnabled: enabled });
   showStatus(t('settingsSaved'));
 });
 
-settingSkipIntroSec?.addEventListener('change', async () => {
-  const raw = Number(settingSkipIntroSec.value);
-  const clamped = Number.isFinite(raw) ? Math.max(5, Math.min(300, Math.round(raw))) : 85;
-  settingSkipIntroSec.value = String(clamped);
-  appSettings = await saveSettings({ skipIntroSeconds: clamped });
-  showStatus(t('settingsSaved'));
+settingSkipIntroSec?.addEventListener('change', () => {
+  commitSkipIntroSeconds(settingSkipIntroSec.value);
+});
+
+btnSkipIntroDec?.addEventListener('click', () => {
+  if (!settingSkipIntroSec || settingSkipIntroSec.disabled) return;
+  commitSkipIntroSeconds((Number(settingSkipIntroSec.value) || 85) - 5);
+});
+
+btnSkipIntroInc?.addEventListener('click', () => {
+  if (!settingSkipIntroSec || settingSkipIntroSec.disabled) return;
+  commitSkipIntroSeconds((Number(settingSkipIntroSec.value) || 85) + 5);
 });
 
 settingIgnoreCurrentSite?.addEventListener('change', async () => {

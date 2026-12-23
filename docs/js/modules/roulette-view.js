@@ -2,11 +2,11 @@
 // Picks 1 anime/manga from your AniList (PLANNING, CURRENT, PAUSED, COMPLETED or ALL),
 // Kuvio extension, or Kuvio catalog using a horizontal reel with length, genre (AND/OR) & veto.
 
-import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=24';
-import { getMasterPool } from '../../data/pool-engine.js?v=24';
-import { getLang } from '../i18n.js?v=24';
-import { icon } from '../../js/icons.js?v=24';
-import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=24';
+import { fetchAniListPlanning } from '../../data/affinity-engine.js?v=26';
+import { getMasterPool } from '../../data/pool-engine.js?v=26';
+import { getLang } from '../i18n.js?v=26';
+import { icon } from '../../js/icons.js?v=26';
+import { isExtensionConnected, requestExtensionLibrary } from '../ext-bridge.js?v=26';
 
 const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',

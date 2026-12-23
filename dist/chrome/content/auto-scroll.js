@@ -5,17 +5,17 @@
   // Vitesses en pixels par seconde (du niveau 1 très lent au niveau 10 rapide)
   const SPEEDS_PX_PER_SEC = [0, 35, 60, 90, 125, 165, 215, 275, 350, 440, 560];
   const AUTOSCROLL_I18N = {
-    en: { play: 'Auto-scroll (Alt + S)', slower: 'Slower (Alt + ↓)', faster: 'Faster (Alt + ↑)' },
-    fr: { play: 'Défilement auto (Alt + S)', slower: 'Ralentir (Alt + ↓)', faster: 'Accélérer (Alt + ↑)' },
-    zh: { play: '自动滚动 (Alt + S)', slower: '减速 (Alt + ↓)', faster: '加速 (Alt + ↑)' },
-    es: { play: 'Desplazamiento auto (Alt + S)', slower: 'Más lento (Alt + ↓)', faster: 'Más rápido (Alt + ↑)' },
-    ar: { play: 'التمرير التلقائي (Alt + S)', slower: 'أبطأ (Alt + ↓)', faster: 'أسرع (Alt + ↑)' },
-    pt: { play: 'Rolagem automática (Alt + S)', slower: 'Mais lento (Alt + ↓)', faster: 'Mais rápido (Alt + ↑)' },
-    id: { play: 'Gulir otomatis (Alt + S)', slower: 'Perlambat (Alt + ↓)', faster: 'Percepat (Alt + ↑)' },
-    ja: { play: '自動スクロール (Alt + S)', slower: '遅くする (Alt + ↓)', faster: '速くする (Alt + ↑)' },
-    ru: { play: 'Автопрокрутка (Alt + S)', slower: 'Медленнее (Alt + ↓)', faster: 'Быстрее (Alt + ↑)' },
-    de: { play: 'Auto-Scroll (Alt + S)', slower: 'Langsamer (Alt + ↓)', faster: 'Schneller (Alt + ↑)' },
-    it: { play: 'Scorrimento auto (Alt + S)', slower: 'Più lento (Alt + ↓)', faster: 'Più veloce (Alt + ↑)' },
+    en: { play: 'Auto-scroll (Alt + S)', slower: 'Slower (Alt + ↓)', faster: 'Faster (Alt + ↑)', hide: 'Hide (Alt + H)', show: 'Show auto-scroll (Alt + H)' },
+    fr: { play: 'Défilement auto (Alt + S)', slower: 'Ralentir (Alt + ↓)', faster: 'Accélérer (Alt + ↑)', hide: 'Masquer (Alt + H)', show: 'Afficher le défilement auto (Alt + H)' },
+    zh: { play: '自动滚动 (Alt + S)', slower: '减速 (Alt + ↓)', faster: '加速 (Alt + ↑)', hide: '隐藏 (Alt + H)', show: '显示自动滚动 (Alt + H)' },
+    es: { play: 'Desplazamiento auto (Alt + S)', slower: 'Más lento (Alt + ↓)', faster: 'Más rápido (Alt + ↑)', hide: 'Ocultar (Alt + H)', show: 'Mostrar desplazamiento auto (Alt + H)' },
+    ar: { play: 'التمرير التلقائي (Alt + S)', slower: 'أبطأ (Alt + ↓)', faster: 'أسرع (Alt + ↑)', hide: 'إخفاء (Alt + H)', show: 'إظهار التمرير التلقائي (Alt + H)' },
+    pt: { play: 'Rolagem automática (Alt + S)', slower: 'Mais lento (Alt + ↓)', faster: 'Mais rápido (Alt + ↑)', hide: 'Ocultar (Alt + H)', show: 'Mostrar rolagem automática (Alt + H)' },
+    id: { play: 'Gulir otomatis (Alt + S)', slower: 'Perlambat (Alt + ↓)', faster: 'Percepat (Alt + ↑)', hide: 'Sembunyikan (Alt + H)', show: 'Tampilkan gulir otomatis (Alt + H)' },
+    ja: { play: '自動スクロール (Alt + S)', slower: '遅くする (Alt + ↓)', faster: '速くする (Alt + ↑)', hide: '非表示 (Alt + H)', show: '自動スクロールを表示 (Alt + H)' },
+    ru: { play: 'Автопрокрутка (Alt + S)', slower: 'Медленнее (Alt + ↓)', faster: 'Быстрее (Alt + ↑)', hide: 'Скрыть (Alt + H)', show: 'Показать автопрокрутку (Alt + H)' },
+    de: { play: 'Auto-Scroll (Alt + S)', slower: 'Langsamer (Alt + ↓)', faster: 'Schneller (Alt + ↑)', hide: 'Ausblenden (Alt + H)', show: 'Auto-Scroll anzeigen (Alt + H)' },
+    it: { play: 'Scorrimento auto (Alt + S)', slower: 'Più lento (Alt + ↓)', faster: 'Più veloce (Alt + ↑)', hide: 'Nascondi (Alt + H)', show: 'Mostra scorrimento auto (Alt + H)' },
   };
 
   let currentLang = 'en';
@@ -32,6 +32,8 @@
   let urlCheckTimer = null;
   let retryInitTimer = null;
   let stopScrollFn = null;
+  let hiddenByUser = false;
+  let updateTooltipsFn = null;
 
   function isCurrentHostIgnored() {
     if (!ignoredDomains.length) return false;
@@ -184,6 +186,34 @@
       .mt-dock.active .mt-controls {
         display: flex;
       }
+      .mt-dock.is-hidden-peek {
+        opacity: 0;
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .mt-dock.is-hidden-peek .mt-controls {
+        display: none !important;
+      }
+      .mt-dock.is-hidden-peek:hover,
+      .mt-dock.is-hidden-peek:focus-within {
+        opacity: 0.94;
+        background: rgba(11, 12, 16, 0.90);
+        border-color: rgba(245, 184, 65, 0.60);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .mt-btn-hide {
+        background: transparent;
+        color: #8b93a7;
+      }
+      .mt-btn-hide:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #f4f4f6;
+      }
       .mt-speed {
         min-width: 24px;
         text-align: center;
@@ -232,8 +262,13 @@
           line.setAttribute('y2', y2);
           return line;
         };
-        if (kind === 'plus') svg.appendChild(makeLine('12', '5', '12', '19'));
-        svg.appendChild(makeLine('5', '12', '19', '12'));
+        if (kind === 'close') {
+          svg.appendChild(makeLine('6', '6', '18', '18'));
+          svg.appendChild(makeLine('18', '6', '6', '18'));
+        } else {
+          if (kind === 'plus') svg.appendChild(makeLine('12', '5', '12', '19'));
+          svg.appendChild(makeLine('5', '12', '19', '12'));
+        }
       }
       return svg;
     };
@@ -268,10 +303,32 @@
     btnFaster.setAttribute('aria-label', labels.faster);
     btnFaster.appendChild(createSvgIcon('plus'));
 
+    const btnHide = document.createElement('button');
+    btnHide.type = 'button';
+    btnHide.className = 'mt-btn mt-btn-hide';
+    btnHide.title = labels.hide;
+    btnHide.setAttribute('aria-label', labels.hide);
+    btnHide.appendChild(createSvgIcon('close'));
+
+    const updateTooltips = () => {
+      const l = AUTOSCROLL_I18N[currentLang] || AUTOSCROLL_I18N.en;
+      btnPlay.title = hiddenByUser ? l.show : l.play;
+      btnPlay.setAttribute('aria-label', hiddenByUser ? l.show : l.play);
+      btnSlower.title = l.slower;
+      btnSlower.setAttribute('aria-label', l.slower);
+      btnFaster.title = l.faster;
+      btnFaster.setAttribute('aria-label', l.faster);
+      btnHide.title = l.hide;
+      btnHide.setAttribute('aria-label', l.hide);
+    };
+    updateTooltipsFn = updateTooltips;
+
     const updateUI = () => {
-      dock.classList.toggle('active', isScrolling);
-      btnPlay.replaceChildren(createSvgIcon(isScrolling ? 'pause' : 'play'));
+      dock.classList.toggle('active', isScrolling && !hiddenByUser);
+      dock.classList.toggle('is-hidden-peek', hiddenByUser);
+      btnPlay.replaceChildren(createSvgIcon(isScrolling && !hiddenByUser ? 'pause' : 'play'));
       speedLabel.textContent = `x${speedLevel}`;
+      updateTooltips();
     };
 
     const step = (timestamp) => {
@@ -347,15 +404,38 @@
       saveSpeed(speedLevel);
     };
 
-    btnPlay.addEventListener('click', toggleScroll);
+    btnPlay.addEventListener('click', () => {
+      if (hiddenByUser) {
+        hiddenByUser = false;
+        updateUI();
+        return;
+      }
+      toggleScroll();
+    });
     btnSlower.addEventListener('click', () => changeSpeed(-1));
     btnFaster.addEventListener('click', () => changeSpeed(1));
+    btnHide.addEventListener('click', () => {
+      stopScroll();
+      hiddenByUser = true;
+      updateUI();
+    });
 
     window.addEventListener('keydown', (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || isTypingInField(e.target)) return;
 
-      if (e.code === 'KeyS') {
+      if (e.code === 'KeyH') {
         e.preventDefault();
+        if (hiddenByUser) {
+          hiddenByUser = false;
+          updateUI();
+        } else {
+          stopScroll();
+          hiddenByUser = true;
+          updateUI();
+        }
+      } else if (e.code === 'KeyS') {
+        e.preventDefault();
+        if (hiddenByUser) hiddenByUser = false;
         toggleScroll();
       } else if (e.code === 'ArrowUp') {
         e.preventDefault();
@@ -372,7 +452,7 @@
       }
     });
 
-    controls.append(btnSlower, speedLabel, btnFaster);
+    controls.append(btnSlower, speedLabel, btnFaster, btnHide);
     dock.append(btnPlay, controls);
     shadow.append(style, dock);
     document.documentElement.appendChild(dockHost);
@@ -398,6 +478,7 @@
     autoScrollEnabled = settings.autoScrollEnabled !== false;
     if (settings.language && AUTOSCROLL_I18N[settings.language]) {
       currentLang = settings.language;
+      updateTooltipsFn?.();
     }
     ignoredDomains = Array.isArray(settings.ignoredDomains)
       ? settings.ignoredDomains.map((d) => String(d || '').trim().toLowerCase().replace(/^www\./, '')).filter(Boolean)

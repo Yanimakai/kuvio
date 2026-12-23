@@ -8,11 +8,11 @@ import {
   parseKuvioJsonProfile,
   computeTasteDNA,
   computeAffinityDuel
-} from '../../data/affinity-engine.js?v=24';
-import { getLang } from '../i18n.js?v=24';
-import { icon } from '../../js/icons.js?v=24';
-import { getHashParams } from '../router.js?v=24';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=24';
+} from '../../data/affinity-engine.js?v=26';
+import { getLang } from '../i18n.js?v=26';
+import { icon } from '../../js/icons.js?v=26';
+import { getHashParams } from '../router.js?v=26';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=26';
 
 const AFF_STRINGS = {
   fr: {

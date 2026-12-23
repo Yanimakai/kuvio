@@ -163,7 +163,6 @@
             <option value="book" data-i18n="catBook">Books / Comics</option>
             <option value="ln" data-i18n="catLn">Light Novel</option>
             <option value="youtube" data-i18n="catYoutube">YouTube</option>
-            <option value="other" data-i18n="catOther">Other</option>
           </select>
         </div>
       </div>
@@ -226,7 +225,6 @@
             <option value="series" data-i18n="catSeries">Series</option>
             <option value="movie" data-i18n="catMovie">Movies</option>
             <option value="youtube" data-i18n="catYoutube">YouTube</option>
-            <option value="other" data-i18n="catOther">Other</option>
           </select>
         </div>
         <div class="field">
@@ -625,7 +623,6 @@
         <label class="tl-check"><input type="checkbox" value="series" checked /> <span data-i18n="catSeries">Series</span></label>
         <label class="tl-check"><input type="checkbox" value="movie" checked /> <span data-i18n="catMovie">Movies</span></label>
         <label class="tl-check"><input type="checkbox" value="youtube" /> <span data-i18n="catYoutube">YouTube</span></label>
-        <label class="tl-check"><input type="checkbox" value="other" /> <span data-i18n="catOther">Other</span></label>
       </div>
     </div>
 
@@ -726,29 +723,6 @@
     <!-- ONGLET 2 : BIBLIOTHÈQUE -->
     <div class="settings-pane hidden" data-settings-pane="library">
       <div class="settings-card">
-        <h3 class="settings-card-title" data-i18n="settingsProfilesTitle">Quick profile</h3>
-        <p class="tl-hint" data-i18n="settingsProfilesHint">Apply a preset in 1 click, then fine-tune any category below.</p>
-        <div id="settings-profiles-grid" class="profiles-grid profiles-grid--compact">
-          <button type="button" class="profile-card" data-profile-id="otaku">
-            <span class="profile-card-name" data-i18n="profileOtaku">Manga &amp; Anime</span>
-            <span class="profile-card-desc" data-i18n="profileOtakuDesc">Manga, Webtoon, Anime, LN</span>
-          </button>
-          <button type="button" class="profile-card" data-profile-id="cine">
-            <span class="profile-card-name" data-i18n="profileCine">Movies &amp; Series</span>
-            <span class="profile-card-desc" data-i18n="profileCineDesc">Movies, TV Series, Anime</span>
-          </button>
-          <button type="button" class="profile-card" data-profile-id="reader">
-            <span class="profile-card-name" data-i18n="profileReader">Books &amp; Comics</span>
-            <span class="profile-card-desc" data-i18n="profileReaderDesc">Books, Wattpad, Comics, Manga</span>
-          </button>
-          <button type="button" class="profile-card" data-profile-id="all">
-            <span class="profile-card-name" data-i18n="profileAll">All-in-One</span>
-            <span class="profile-card-desc" data-i18n="profileAllDesc">Everything + YouTube playlists</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="settings-card">
         <h3 class="settings-card-title" data-i18n="settingsCategories">Tracked categories</h3>
         <p class="tl-hint" data-i18n="settingsCategoriesHint">Unchecked categories are hidden and ignored by auto-detection.</p>
         <div id="settings-categories" class="cat-chips-grid">
@@ -761,7 +735,6 @@
           <label class="cat-chip"><input type="checkbox" value="series" checked /><span data-i18n="catSeries">Series</span></label>
           <label class="cat-chip"><input type="checkbox" value="movie" /><span data-i18n="catMovie">Movies</span></label>
           <label class="cat-chip"><input type="checkbox" value="youtube" /><span data-i18n="catYoutube">YouTube</span></label>
-          <label class="cat-chip"><input type="checkbox" value="other" checked /><span data-i18n="catOther">Other</span></label>
         </div>
       </div>
 
@@ -919,8 +892,19 @@
             <span class="toggle-switch"></span>
           </label>
           <div class="settings-skip-input-wrap">
+            <button id="btn-skip-intro-dec" type="button" class="settings-skip-step" aria-label="-5s" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </button>
             <input id="setting-skip-intro-sec" type="number" min="5" max="300" step="5" value="85" aria-label="Skip seconds" />
             <span class="settings-skip-unit">s</span>
+            <button id="btn-skip-intro-inc" type="button" class="settings-skip-step" aria-label="+5s" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </button>
           </div>
         </div>
       </div>

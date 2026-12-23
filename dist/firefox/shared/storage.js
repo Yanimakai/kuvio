@@ -18,7 +18,7 @@ import {
   sanitizeReview,
 } from './sanitizer.js';
 
-const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'ln', 'other',];
+const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'ln'];
 
 let bookmarksQueue = Promise.resolve();
 let settingsQueue = Promise.resolve();

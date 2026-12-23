@@ -39,7 +39,7 @@ export const USER_PROFILES = Object.freeze([
   },
   {
     id: 'all',
-    categories: ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'book', 'ln', 'youtube', 'other'],
+    categories: ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'book', 'ln', 'youtube'],
   },
 ]);
 

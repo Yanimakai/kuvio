@@ -3,10 +3,10 @@
 // 2) Binge Calculator (live AniList/TVMaze lookup + Skip OP/ED + exact finish date)
 // 3) Where to Continue? Bridge (embedded Anime -> Manga / LN lookup)
 
-import { getLang } from '../i18n.js?v=24';
-import { getHashParams } from '../router.js?v=24';
-import { icon } from '../icons.js?v=24';
-import { createBridgeController } from './bridge.js?v=24';
+import { getLang } from '../i18n.js?v=26';
+import { getHashParams } from '../router.js?v=26';
+import { icon } from '../icons.js?v=26';
+import { createBridgeController } from './bridge.js?v=26';
 
 const CAL_CACHE_KEY = 'kuvio_cal_cache_v1';
 const CAL_CACHE_TTL_MS = 30 * 60 * 1000;
