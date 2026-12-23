@@ -43,7 +43,7 @@
   ];
 
   const READING_HINT_RE =
-    /\b(manga|manhwa|manhua|webtoon|webtoons|scan|scans|chapitre|chapter|light[\s-]?novel|web[\s-]?novel|wuxia|xianxia|comic|comics|tome|lecture|livre|book|roman|ebook|fanfic|story|issue)\b/i;
+    /\b(manga|manhwa|manhua|webtoon|webtoons|scan|scans|chapitre|chapter|light[\s-]?novel|web[\s-]?novel|wuxia|xianxia|comic|comics|tome|volume|lecture|livre|book|roman|ebook|fanfic|story|issue)\b/i;
 
   const EXCLUDED_TEXT_ANCESTORS =
     'header, nav, footer, aside, form, dialog, [role="navigation"], [role="dialog"], [class*="comment" i], [id*="comment" i], [class*="chat" i], [id*="chat" i], [class*="disqus" i], [id*="disqus" i], [class*="reply" i], [class*="replies" i], [class*="review" i], [class*="sidebar" i], [class*="footer" i], [class*="modal" i]';
@@ -77,11 +77,14 @@
     return total > 0 && total <= 3000 ? total : null;
   }
 
+  const MANGA_READER_HOST_RE =
+    /(?:^|\.)(sushiscan|lelscans|japscan|scan-manga|mangadex|bato\.to|battwo|xbato|zbato|mangatoto|mangafire|comick|phenixscans|fmteam|raijin-scans|rimuscans|scantrad|asuracomic|asurascans|reaperscans|flamecomics|mangakakalot|manganato|weebcentral|mangapill)\./i;
+
   function isConfirmedReaderContext() {
     const host = window.location.hostname.toLowerCase();
     const path = window.location.pathname.toLowerCase();
-    if (NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host)) return true;
-    if (document.querySelector('.reading-content, #chapter-heading, .single-chapter-select, #readerarea')) return true;
+    if (NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host) || MANGA_READER_HOST_RE.test(host)) return true;
+    if (document.querySelector('.reading-content, #chapter-heading, .single-chapter-select, #readerarea, #select-paged, .ts-select-paged, .ts-main-image')) return true;
     return /\/(?:novel|novels|fiction|story|chapter|chapitre|manga|manhwa|manhua|webtoon)\b/i.test(path);
   }
 
@@ -112,6 +115,12 @@
   function extractPrologueFallback(text) {
     if (!text || !isConfirmedReaderContext()) return null;
     return /\bprologue\b/i.test(text) ? 0 : null;
+  }
+
+  function extractVolumeFallback(text) {
+    if (!text || !isConfirmedReaderContext()) return null;
+    const m = text.match(/\b(?:volume|tome|vol\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i);
+    return m ? parseChapterNumber(m[1]) : null;
   }
 
   function extractChapterFromString(text, allowHashPattern = false) {
@@ -146,6 +155,7 @@
     const host = window.location.hostname.toLowerCase();
     const path = window.location.pathname.toLowerCase();
     if (NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host)) return true;
+    if (document.querySelector('.reading-content, #chapter-heading, .single-chapter-select, #readerarea, .ts-main-image')) return true;
     if (READING_HINT_RE.test(`${host} ${path} ${document.title}`)) return true;
     if (getReaderImageCount() >= 3) return true;
     if (hasNovelTextBody()) return true;
@@ -1064,6 +1074,9 @@
         extractChapterFromString(selText) ??
         extractChapterFromString(headingText) ??
         extractChapterFromString(document.title) ??
+        extractVolumeFallback(selText) ??
+        extractVolumeFallback(headingText) ??
+        extractVolumeFallback(document.title) ??
         extractPrologueFallback(`${selText} ${headingText} ${document.title}`);
       if (chapter !== null) {
         const crumbLink =
@@ -1096,6 +1109,9 @@
         extractChapterFromString(selText) ??
         extractChapterFromString(entryTitle) ??
         extractChapterFromString(document.title) ??
+        extractVolumeFallback(selText) ??
+        extractVolumeFallback(entryTitle) ??
+        extractVolumeFallback(document.title) ??
         extractPrologueFallback(`${selText} ${entryTitle}`);
       if (chapter !== null) {
         const seriesLink = document.querySelector('.allc a');
@@ -1129,7 +1145,7 @@
     ].filter(Boolean);
 
     for (const raw of candidates) {
-      const chapter = extractChapterFromString(raw, false);
+      const chapter = extractChapterFromString(raw, false) ?? extractVolumeFallback(raw);
       if (chapter !== null) {
         const title = extractTitleFromString(raw);
         if (title.length >= 2) {
@@ -1156,9 +1172,11 @@
     );
 
     let selectedChapter = null;
+    let selectedOptionText = '';
     const selects = document.querySelectorAll('select');
     for (const select of selects) {
       const activeOption = select.options?.[select.selectedIndex]?.textContent;
+      if (!selectedOptionText && activeOption) selectedOptionText = activeOption;
       const chap = extractChapterFromString(activeOption);
       if (chap !== null) {
         selectedChapter = chap;
@@ -1169,7 +1187,10 @@
     const chapter =
       selectedChapter ??
       extractChapterFromString(h1Text) ??
-      extractChapterFromString(breadcrumbText);
+      extractChapterFromString(breadcrumbText) ??
+      extractVolumeFallback(selectedOptionText) ??
+      extractVolumeFallback(h1Text) ??
+      extractVolumeFallback(breadcrumbText);
 
     if (chapter === null) return null;
 
@@ -1204,7 +1225,10 @@
     const hasHashChapter = /(?:chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch|episode|ep)[-_.:#=\s]*\d/i.test(rawHash);
     const rawCombinedUrl = `${decodedPath}${hasHashChapter ? ' ' + rawHash : ''}`.replace(/[/#]+/g, ' ');
     const readable = rawCombinedUrl.replace(/[_-]+/g, ' ');
-    const chapter = extractChapterFromString(rawCombinedUrl) ?? extractChapterFromString(readable);
+    const chapter =
+      extractChapterFromString(rawCombinedUrl) ??
+      extractChapterFromString(readable) ??
+      extractVolumeFallback(readable);
     if (chapter === null) return null;
 
     const title = extractTitleFromString(readable);
@@ -1248,7 +1272,7 @@
         const label = cleanText(opt.textContent || '');
         if (!label || /\bpage\s*\d+/i.test(label)) continue;
 
-        let ch = extractChapterFromString(label);
+        let ch = extractChapterFromString(label) ?? extractVolumeFallback(label);
         if (ch === null) {
           const numMatch = label.match(/^0*(\d+(?:[.,]\d{1,2})?)(?:\s*[-:|]|$)/);
           if (numMatch) {

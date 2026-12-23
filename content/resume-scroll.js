@@ -7,7 +7,7 @@
   const CHAPTER_END_PERCENT = 0.95;
 
   const CHAPTER_URL_RE =
-    /(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter|\/works\/\d+|\/s\/\d+\/\d+|wattpad\.com\/\d+-)/i;
+    /(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|volume[-_/]?\d+|tome[-_/]?\d+|vol[-_/]?\d+|\/c\d+|\/lecture\/|\/read\/|\/novel\/[^/]+\/.+|\/fiction\/\d+\/[^/]+\/chapter|\/works\/\d+|\/s\/\d+\/\d+|wattpad\.com\/\d+-)/i;
 
   const RESUME_LABELS = {
     en: 'Continue where you left off',
@@ -228,6 +228,193 @@
     });
   }
 
+  function getVisibleReaderImages() {
+    return Array.from(document.querySelectorAll('img')).filter((img) => {
+      const rect = img.getBoundingClientRect();
+      if (rect.width < 260 || rect.height < 160) return false;
+      const st = window.getComputedStyle(img);
+      return st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) !== 0;
+    });
+  }
+
+  function getLargeReaderCanvases() {
+    return Array.from(document.querySelectorAll('canvas')).filter((cv) => {
+      const rect = cv.getBoundingClientRect();
+      if (rect.width < 260 || rect.height < 160) return false;
+      const st = window.getComputedStyle(cv);
+      return st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) !== 0;
+    });
+  }
+
+  function extractUrlPageNumber() {
+    try {
+      const path = window.location.pathname;
+      const host = window.location.hostname.toLowerCase();
+      if (host.includes('mangadex.org')) {
+        const md = path.match(/\/chapter\/[0-9a-f-]{36}\/(\d{1,4})(?:\/|$)/i);
+        if (md) return Number(md[1]);
+      }
+      const sp = new URLSearchParams(window.location.search);
+      const qp = Number(sp.get('page') || sp.get('p') || 0);
+      if (Number.isInteger(qp) && qp >= 1 && qp <= 2000) return qp;
+      const hm = (window.location.hash || '').match(/page[-_=]?(\d{1,4})\b/i);
+      if (hm) {
+        const hp = Number(hm[1]);
+        if (hp >= 1 && hp <= 2000) return hp;
+      }
+    } catch {
+      // Silencieux
+    }
+    return null;
+  }
+
+  function extractPageCounter() {
+    const validPair = (cur, tot) =>
+      Number.isInteger(cur) && Number.isInteger(tot) && tot >= 2 && tot <= 2000 && cur >= 1 && cur <= tot;
+
+    const urlPage = extractUrlPageNumber();
+
+    // 1. Page <select> (ex: SushiScan #select-paged, MangaThemesia, Madara)
+    for (const select of document.querySelectorAll('select')) {
+      const meta = `${select.id || ''} ${select.name || ''} ${select.className || ''} ${select.getAttribute('aria-label') || ''}`;
+      if (/chapter|chapitre|mode|server|lang|quality|sort|theme/i.test(meta)) continue;
+      const options = Array.from(select.options || []);
+      if (options.length < 2) continue;
+
+      let slashCount = 0;
+      let pageLabelCount = 0;
+      for (let i = 0; i < options.length && i < 20; i++) {
+        const txt = String(options[i].textContent || '').trim();
+        if (/^\s*(?:page|p\.?|pg\.?)?\s*\d{1,4}\s*\/\s*\d{1,4}\s*$/i.test(txt)) slashCount++;
+        else if (/^\s*(?:page|p\.?|pg\.?)\s*\d{1,4}\s*$/i.test(txt)) pageLabelCount++;
+      }
+
+      const isPageSelect = /page|pager|paged/i.test(meta) || slashCount >= 3 || pageLabelCount >= 3;
+      if (!isPageSelect) continue;
+
+      const selectedOpt = select.options?.[select.selectedIndex];
+      const selTxt = String(selectedOpt?.textContent || '').trim();
+      const slashM = selTxt.match(/(\d{1,4})\s*\/\s*(\d{1,4})/);
+      if (slashM) {
+        const cur = Number(slashM[1]);
+        const tot = Number(slashM[2]);
+        if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
+      }
+      const cur = (select.selectedIndex >= 0 ? select.selectedIndex + 1 : 0) || urlPage || 1;
+      const tot = options.length;
+      if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
+    }
+
+    // 2. Page slider (<input type="range"> / [role="slider"])
+    for (const el of document.querySelectorAll('input[type="range"], [role="slider"]')) {
+      const meta = `${el.id || ''} ${el.name || ''} ${el.className || ''} ${el.getAttribute('aria-label') || ''}`;
+      if (!/page|pager/i.test(meta)) continue;
+      const cur = Math.round(Number(el.value ?? el.getAttribute('aria-valuenow')));
+      const tot = Math.round(Number(el.max ?? el.getAttribute('aria-valuemax')));
+      if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
+    }
+
+    // 3. Compact visible DOM counter (ex: "15 / 30", "Page 4 of 22", "4 sur 30")
+    const counterNodes = document.querySelectorAll(
+      '[class*="page" i], [id*="page" i], [class*="pager" i], [class*="counter" i], [class*="reader" i] span, [class*="reader" i] div, [aria-label*="page" i], [role="status"], output'
+    );
+    const limit = Math.min(counterNodes.length, 400);
+    for (let i = 0; i < limit; i++) {
+      const el = counterNodes[i];
+      if (el.children.length > 2) continue;
+      const raw = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!raw || raw.length > 28) continue;
+      const parentText = String(el.parentElement?.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/chapter|chapitre|ep\.|episode|vol\.?|tome|rating|score|★|comment/i.test(`${raw} ${parentText}`)) {
+        continue;
+      }
+      const m = raw.match(/^(?:page|p\.?|pg\.?)?\s*(\d{1,4})\s*(?:\/|of|sur)\s*(\d{1,4})$/i);
+      if (!m) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      const cur = Number(m[1]);
+      const tot = Number(m[2]);
+      if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
+    }
+
+    return null;
+  }
+
+  function detectPagedMangaMode() {
+    let explicitPaged = false;
+    let explicitVertical = false;
+    const modeSelects = document.querySelectorAll(
+      'select#readingmode, select[name*="mode" i], select[aria-label*="reading mode" i]'
+    );
+    for (const sel of modeSelects) {
+      const opt = sel.options?.[sel.selectedIndex];
+      const probe = `${opt?.value || ''} ${opt?.textContent || ''}`;
+      if (/page|single|double|horizontal|paged/i.test(probe) && !/vertical|longstrip|webtoon|all/i.test(probe)) {
+        explicitPaged = true;
+      } else if (/vertical|longstrip|webtoon|all\s*pages|strip/i.test(probe)) {
+        explicitVertical = true;
+      }
+    }
+
+    const visibleImages = getVisibleReaderImages();
+    const largeCanvases = getLargeReaderCanvases();
+    const paragraphs = visibleImages.length >= 1 ? [] : getReaderParagraphs();
+    const pageInfo = extractPageCounter();
+
+    if (
+      paragraphs.length >= 6 &&
+      !explicitPaged &&
+      !document.querySelector('#readerarea, .ts-main-image, #select-paged') &&
+      visibleImages.length === 0
+    ) {
+      return { isPaged: false, currentPage: null, totalPages: null };
+    }
+
+    if (explicitVertical && visibleImages.length >= 3) {
+      return { isPaged: false, currentPage: null, totalPages: null };
+    }
+
+    if (visibleImages.length >= 3) {
+      let minTop = Infinity;
+      let maxBottom = -Infinity;
+      let minLeft = Infinity;
+      let maxRight = -Infinity;
+      for (const img of visibleImages) {
+        const r = img.getBoundingClientRect();
+        if (r.top < minTop) minTop = r.top;
+        if (r.bottom > maxBottom) maxBottom = r.bottom;
+        if (r.left < minLeft) minLeft = r.left;
+        if (r.right > maxRight) maxRight = r.right;
+      }
+      const verticalSpan = maxBottom - minTop;
+      const horizontalSpan = maxRight - minLeft;
+      if (verticalSpan > window.innerHeight * 1.4 && verticalSpan >= horizontalSpan && !explicitPaged) {
+        return { isPaged: false, currentPage: null, totalPages: null };
+      }
+      if (horizontalSpan > window.innerWidth * 1.4 && horizontalSpan > verticalSpan) {
+        return {
+          isPaged: true,
+          currentPage: pageInfo?.currentPage ?? null,
+          totalPages: pageInfo?.totalPages ?? null,
+        };
+      }
+    }
+
+    if (
+      explicitPaged ||
+      ((visibleImages.length === 1 || visibleImages.length === 2 || largeCanvases.length >= 1) && paragraphs.length < 6) ||
+      (pageInfo && visibleImages.length <= 2)
+    ) {
+      return {
+        isPaged: true,
+        currentPage: pageInfo?.currentPage ?? null,
+        totalPages: pageInfo?.totalPages ?? null,
+      };
+    }
+
+    return { isPaged: false, currentPage: null, totalPages: null };
+  }
+
   function extractParagraphsFromRoot(root) {
     if (!root) return [];
     const nodes = Array.from(root.querySelectorAll('p'));
@@ -345,7 +532,7 @@
     };
   }
 
-  function syncChapterProgress(key, scrollPercent) {
+  function syncChapterProgress(key, scrollPercent, { allowZero = false, allowLow = false } = {}) {
     if (pillHost) return;
 
     const rawPct = Math.max(0, Math.min(100, Math.round(scrollPercent * 100)));
@@ -356,7 +543,24 @@
       lastSentPct = -1;
     }
 
-    if (pct < 5) return;
+    if (allowZero && pct === 0) {
+      if (lastSentPct === 0) return;
+      lastSentPct = 0;
+      try {
+        chrome.runtime.sendMessage(
+          {
+            action: 'CHAPTER_PROGRESS_UPDATE',
+            payload: { url: window.location.href, progress: 0 },
+          },
+          () => void chrome.runtime.lastError
+        );
+      } catch {
+        // Extension rechargée
+      }
+      return;
+    }
+
+    if (!allowLow && pct < 5) return;
     if (lastSentPct === pct) return;
     if (pct < 100 && lastSentPct >= 0 && Math.abs(pct - lastSentPct) < 2) return;
 
@@ -379,8 +583,19 @@
     if (isCurrentHostIgnored()) return;
     if (!(await isTrackedReadingPage())) return;
 
-    const pos = capturePosition();
     const key = getChapterKey();
+    const paged = detectPagedMangaMode();
+    if (paged.isPaged) {
+      if (paged.currentPage && paged.totalPages) {
+        const ratio = paged.currentPage >= paged.totalPages ? 1 : paged.currentPage / paged.totalPages;
+        syncChapterProgress(key, ratio, { allowLow: true });
+      } else {
+        syncChapterProgress(key, 0, { allowZero: true });
+      }
+      return;
+    }
+
+    const pos = capturePosition();
 
     if (pos.scrollPercent >= CHAPTER_END_PERCENT || pos.scrollY >= MIN_SCROLL_TO_SAVE || pos.scrollPercent >= 0.06) {
       syncChapterProgress(key, pos.scrollPercent);
@@ -700,6 +915,10 @@
         clearPillDom();
         return;
       }
+      if (detectPagedMangaMode().isPaged) {
+        clearPillDom();
+        return;
+      }
       const map = data[STORAGE_KEY] && typeof data[STORAGE_KEY] === 'object' ? data[STORAGE_KEY] : {};
 
       // Si cette page n'est pas un favori suivi, on n'affiche rien et on nettoie un éventuel ancien faux positif
@@ -778,6 +997,26 @@
         saveCurrentPosition();
       }
     });
+
+    let pagedTimer = null;
+    const schedulePagedSave = () => {
+      if (pagedTimer) clearTimeout(pagedTimer);
+      pagedTimer = setTimeout(() => {
+        pagedTimer = null;
+        if (detectPagedMangaMode().isPaged) saveCurrentPosition();
+      }, 400);
+    };
+
+    document.addEventListener('change', schedulePagedSave, true);
+    document.addEventListener('click', schedulePagedSave, true);
+    document.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD') {
+        schedulePagedSave();
+      }
+    });
+    setTimeout(() => {
+      if (detectPagedMangaMode().isPaged) saveCurrentPosition();
+    }, 1200);
 
     // Détection des changements de chapitre sans rechargement (sites SPA comme NovelFrance)
     window.addEventListener('popstate', handleUrlChange);

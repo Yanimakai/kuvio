@@ -272,6 +272,7 @@
   // =========================================================
   if (window !== window.top) {
     let attachedVideo = null;
+    let lastAttachedSrc = '';
     let lastSent = 0;
     let stableTime = 0;
     let ignoreJumpUntil = 0;
@@ -398,7 +399,7 @@
         guardAllowed &&
         Date.now() > ignoreJumpUntil &&
         Date.now() > intentionalSeekUntil &&
-        stableTime >= 15 &&
+        stableTime >= 5 &&
         Math.abs(current - stableTime) >= JUMP_THRESHOLD_SEC &&
         current !== stableTime
       ) {
@@ -416,7 +417,7 @@
         if (
           Date.now() <= ignoreJumpUntil ||
           Date.now() <= intentionalSeekUntil ||
-          stableTime < 15 ||
+          stableTime < 5 ||
           Math.abs(current - stableTime) <= 10 ||
           Date.now() - lastSeekEventTs > 1500
         ) {
@@ -455,12 +456,18 @@
     function attachIframeVideo(videoEl) {
       if (attachedVideo === videoEl) return;
       attachedVideo = videoEl;
+      lastAttachedSrc = videoEl.currentSrc || videoEl.src || '';
       resetIframeBaseline();
       requestGuardStateFromTop();
 
       if (listenedVideos.has(videoEl)) return;
       listenedVideos.add(videoEl);
-      videoEl.addEventListener('timeupdate', () => notifyTop(videoEl, false));
+      videoEl.addEventListener('timeupdate', () => {
+        if (videoEl === attachedVideo && videoEl.currentSrc) {
+          lastAttachedSrc = videoEl.currentSrc;
+        }
+        notifyTop(videoEl, false);
+      });
       videoEl.addEventListener('pause', () => notifyTop(videoEl, true));
       videoEl.addEventListener('seeking', () => {
         if (videoEl === attachedVideo) lastSeekEventTs = Date.now();
@@ -468,7 +475,13 @@
       videoEl.addEventListener('seeked', () => notifyTop(videoEl, true));
       for (const evt of ['loadstart', 'emptied']) {
         videoEl.addEventListener(evt, () => {
-          if (videoEl === attachedVideo) resetIframeBaseline();
+          if (videoEl !== attachedVideo) return;
+          const nextSrc = videoEl.currentSrc || videoEl.src || '';
+          const srcChanged = Boolean(nextSrc && lastAttachedSrc && nextSrc !== lastAttachedSrc);
+          if ((videoEl.currentTime || 0) < 5 || srcChanged) {
+            lastAttachedSrc = nextSrc;
+            resetIframeBaseline();
+          }
         });
       }
       videoEl.addEventListener('loadedmetadata', () => {
@@ -541,9 +554,14 @@
     let checkTimer = null;
     const check = () => {
       checkTimer = null;
-      if (attachedVideo?.isConnected) return;
       const vid = findMainVideo();
-      if (vid) attachIframeVideo(vid);
+      if (!attachedVideo?.isConnected) {
+        if (vid) attachIframeVideo(vid);
+        return;
+      }
+      if ((attachedVideo.readyState === 0 || attachedVideo.paused) && vid && vid !== attachedVideo && !vid.paused) {
+        attachIframeVideo(vid);
+      }
     };
     const scheduleCheck = () => {
       if (!checkTimer) checkTimer = setTimeout(check, 500);
@@ -551,6 +569,11 @@
 
     check();
     requestGuardStateFromTop();
+    setInterval(() => {
+      if (document.hidden) return;
+      check();
+      if (!topGuardAllowed) requestGuardStateFromTop();
+    }, 2000);
     new MutationObserver(scheduleCheck).observe(document.documentElement, { childList: true, subtree: true });
     return;
   }
@@ -576,6 +599,11 @@
   let localIgnoreJumpUntil = 0;
   let localLastKnownDuration = 0;
   let localLastSeekTs = 0;
+  let localLastAttachedSrc = '';
+  let lastIframeSource = null;
+  let lastIframeStableTime = 0;
+  let lastIframeLastKnownDuration = 0;
+  let lastIframeIgnoreUntil = 0;
 
   function getCanonicalVideoPageUrl() {
     try {
@@ -2421,7 +2449,17 @@ function cleanVideoTitle(raw) {
       localVid.currentTime = seconds;
       localVid.play().catch(() => {});
     }
-    postToIframes({ source: 'MT_VIDEO_TOP', type: 'SEEK_TO', time: seconds });
+    lastIframeIgnoreUntil = Date.now() + 4000;
+    lastIframeStableTime = Math.floor(seconds);
+    const msg = { source: 'MT_VIDEO_TOP', type: 'SEEK_TO', time: seconds };
+    if (lastIframeSource && typeof lastIframeSource.postMessage === 'function') {
+      try {
+        lastIframeSource.postMessage(msg, '*');
+      } catch {
+        // Silencieux
+      }
+    }
+    postToIframes(msg);
   }
 
   function showResumePill(savedSeconds) {
@@ -2681,14 +2719,46 @@ function cleanVideoTitle(raw) {
     if (e.data.type === 'JUMP_RESOLVED') {
       iframeGuardActive = false;
       if (e.data.action === 'confirmed' && safeTime !== null) {
+        lastIframeStableTime = safeTime;
         saveVideoProgress(safeTime, safeDur, true);
+      } else if (e.data.action === 'reverted' || e.data.action === 'cancelled') {
+        lastIframeIgnoreUntil = Date.now() + 4000;
       }
       return;
     }
 
     if (e.data.type === 'TIME_UPDATE' && safeTime !== null) {
+      lastIframeSource = e.source;
       replyGuardStateToSource(e.source);
-      saveVideoProgress(safeTime, safeDur, Boolean(e.data.force));
+      if (safeDur > 0) lastIframeLastKnownDuration = safeDur;
+      const effectiveDur = safeDur > 0 ? safeDur : lastIframeLastKnownDuration;
+      const topGuardAllowedForIframe =
+        !iframeGuardActive &&
+        !jumpGuardActive &&
+        misclickGuardEnabled &&
+        !isYouTubeHost() &&
+        !isCurrentHostIgnored() &&
+        Boolean(episodeInfo && isTypeEnabled(episodeInfo.type)) &&
+        effectiveDur >= MIN_GUARD_DURATION_SEC;
+
+      if (
+        topGuardAllowedForIframe &&
+        Date.now() > lastIframeIgnoreUntil &&
+        Date.now() > intentionalSeekUntil &&
+        lastIframeStableTime >= 5 &&
+        Math.abs(safeTime - lastIframeStableTime) >= JUMP_THRESHOLD_SEC
+      ) {
+        const isEndReset = safeTime < 5 && effectiveDur > 0 && lastIframeStableTime / effectiveDur > 0.9;
+        const fromTime = lastIframeStableTime;
+        lastIframeStableTime = safeTime;
+        if (!isEndReset && fromTime !== safeTime) {
+          handleLocalBigJump(fromTime, safeTime, effectiveDur);
+          return;
+        }
+      }
+
+      lastIframeStableTime = safeTime;
+      saveVideoProgress(safeTime, effectiveDur, Boolean(e.data.force));
     }
   });
 
@@ -2771,7 +2841,7 @@ function cleanVideoTitle(raw) {
       guardAllowed &&
       Date.now() > localIgnoreJumpUntil &&
       Date.now() > intentionalSeekUntil &&
-      localStableTime >= 15 &&
+      localStableTime >= 5 &&
       Math.abs(current - localStableTime) >= JUMP_THRESHOLD_SEC
     ) {
       const isEndReset = current < 5 && effectiveDuration > 0 && localStableTime / effectiveDuration > 0.9;
@@ -2787,7 +2857,7 @@ function cleanVideoTitle(raw) {
       if (
         Date.now() <= localIgnoreJumpUntil ||
         Date.now() <= intentionalSeekUntil ||
-        localStableTime < 15 ||
+        localStableTime < 5 ||
         Math.abs(current - localStableTime) <= 10 ||
         Date.now() - localLastSeekTs > 1500
       ) {
@@ -2824,12 +2894,18 @@ function cleanVideoTitle(raw) {
 
     if (activeLocalVideo !== localVid) {
       activeLocalVideo = localVid;
+      localLastAttachedSrc = localVid.currentSrc || localVid.src || '';
       resetLocalBaseline(localVid);
     }
 
     if (attachedLocalVideos.has(localVid)) return;
     attachedLocalVideos.add(localVid);
-    localVid.addEventListener('timeupdate', () => handleLocalVideoTick(localVid, false));
+    localVid.addEventListener('timeupdate', () => {
+      if (localVid === activeLocalVideo && localVid.currentSrc) {
+        localLastAttachedSrc = localVid.currentSrc;
+      }
+      handleLocalVideoTick(localVid, false);
+    });
     localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
     localVid.addEventListener('seeking', () => {
       if (localVid === activeLocalVideo) localLastSeekTs = Date.now();
@@ -2837,7 +2913,13 @@ function cleanVideoTitle(raw) {
     localVid.addEventListener('seeked', () => handleLocalVideoTick(localVid, true));
     for (const evt of ['loadstart', 'emptied']) {
       localVid.addEventListener(evt, () => {
-        if (localVid === activeLocalVideo) resetLocalBaseline(localVid);
+        if (localVid !== activeLocalVideo) return;
+        const nextSrc = localVid.currentSrc || localVid.src || '';
+        const srcChanged = Boolean(nextSrc && localLastAttachedSrc && nextSrc !== localLastAttachedSrc);
+        if ((localVid.currentTime || 0) < 5 || srcChanged) {
+          localLastAttachedSrc = nextSrc;
+          resetLocalBaseline(localVid);
+        }
       });
     }
     localVid.addEventListener('loadedmetadata', () => {
@@ -2911,6 +2993,10 @@ function cleanVideoTitle(raw) {
       lastSavedTime = 0;
       localStableTime = 0;
       localIgnoreJumpUntil = now + 4000;
+      lastIframeSource = null;
+      lastIframeStableTime = 0;
+      lastIframeLastKnownDuration = 0;
+      lastIframeIgnoreUntil = now + 4000;
       clearJumpGuard(false);
       iframeGuardActive = false;
       notifyVideoBadge(true, detected.title);

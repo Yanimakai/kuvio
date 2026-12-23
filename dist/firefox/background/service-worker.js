@@ -1129,6 +1129,9 @@ function normalizeChapterUrlForMatch(rawUrl) {
       u.searchParams.delete(p)
     );
     u.pathname = u.pathname.replace(/\/+$/, '') || '/';
+    if (u.hostname.toLowerCase().includes('mangadex.org')) {
+      u.pathname = u.pathname.replace(/(\/chapter\/[0-9a-f-]{36})\/\d+$/i, '$1');
+    }
     return `${u.origin.toLowerCase()}${u.pathname}${u.search}`;
   } catch {
     return String(rawUrl || '').split('#')[0].replace(/\/+$/, '');
