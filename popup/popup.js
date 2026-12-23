@@ -244,6 +244,7 @@ const settingAutoScroll = document.getElementById('setting-auto-scroll');
 const settingCinemaMode = document.getElementById('setting-cinema-mode');
 const settingYtLongVideos = document.getElementById('setting-yt-long-videos');
 const settingMisclickGuard = document.getElementById('setting-misclick-guard');
+const settingVideoSpeed = document.getElementById('setting-video-speed');
 const btnOpenWelcome = document.getElementById('btn-open-welcome');
 const settingLanguage = document.getElementById('setting-language');
 const settingTheme = document.getElementById('setting-theme');
@@ -4657,6 +4658,7 @@ function applySettingsToUI() {
   if (settingCinemaMode) settingCinemaMode.checked = appSettings.cinemaModeEnabled !== false;
   if (settingYtLongVideos) settingYtLongVideos.checked = Boolean(appSettings.youtubeLongVideosEnabled);
   if (settingMisclickGuard) settingMisclickGuard.checked = appSettings.misclickGuardEnabled !== false;
+  if (settingVideoSpeed) settingVideoSpeed.checked = appSettings.videoSpeedEnabled !== false;
   settingLanguage.value = appSettings.language || 'en';
   if (settingTheme) {
     settingTheme.value =
@@ -4876,6 +4878,11 @@ settingYtLongVideos?.addEventListener('change', async () => {
 
 settingMisclickGuard?.addEventListener('change', async () => {
   appSettings = await saveSettings({ misclickGuardEnabled: settingMisclickGuard.checked });
+  showStatus(t('settingsSaved'));
+});
+
+settingVideoSpeed?.addEventListener('change', async () => {
+  appSettings = await saveSettings({ videoSpeedEnabled: settingVideoSpeed.checked });
   showStatus(t('settingsSaved'));
 });
 

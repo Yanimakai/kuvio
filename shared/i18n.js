@@ -4546,6 +4546,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Open welcome guide',
     settingsYtLongVideos: 'Include long YouTube videos (+1h)',
     settingsMisclickGuard: 'Anti-misclick jump guard (video)',
+    settingsVideoSpeed: 'Video speed controller (±0.1×)',
   },
   fr: {
     pinBookmark: 'Épingler en haut',
@@ -4555,6 +4556,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Revoir le guide d’accueil',
     settingsYtLongVideos: 'Inclure les vidéos YouTube longues (+1 h)',
     settingsMisclickGuard: 'Bouton anti-misclick (vidéo)',
+    settingsVideoSpeed: 'Contrôleur de vitesse vidéo (±0,1×)',
   },
   zh: {
     pinBookmark: '置顶',
@@ -4564,6 +4566,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: '查看欢迎指南',
     settingsYtLongVideos: '同时记录 YouTube 长视频（1 小时以上）',
     settingsMisclickGuard: '视频防误触跳转提示',
+    settingsVideoSpeed: '视频倍速控制器 (±0.1×)',
   },
   es: {
     pinBookmark: 'Fijar arriba',
@@ -4573,6 +4576,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Abrir guía de bienvenida',
     settingsYtLongVideos: 'Incluir vídeos largos de YouTube (+1 h)',
     settingsMisclickGuard: 'Botón anticlic accidental (vídeo)',
+    settingsVideoSpeed: 'Control de velocidad de vídeo (±0,1×)',
   },
   ar: {
     pinBookmark: 'تثبيت في الأعلى',
@@ -4582,6 +4586,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'فتح دليل الترحيب',
     settingsYtLongVideos: 'تضمين فيديوهات يوتيوب الطويلة (+1 ساعة)',
     settingsMisclickGuard: 'زر منع النقر الخاطئ (فيديو)',
+    settingsVideoSpeed: 'التحكم بسرعة الفيديو (±0.1×)',
   },
   pt: {
     pinBookmark: 'Fixar no topo',
@@ -4591,6 +4596,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Abrir guia de boas-vindas',
     settingsYtLongVideos: 'Incluir vídeos longos do YouTube (+1 h)',
     settingsMisclickGuard: 'Botão anticlique acidental (vídeo)',
+    settingsVideoSpeed: 'Controle de velocidade de vídeo (±0,1×)',
   },
   id: {
     pinBookmark: 'Sematkan di atas',
@@ -4600,6 +4606,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Buka panduan selamat datang',
     settingsYtLongVideos: 'Sertakan video YouTube panjang (+1 jam)',
     settingsMisclickGuard: 'Tombol anti-salah klik (video)',
+    settingsVideoSpeed: 'Pengatur kecepatan video (±0,1×)',
   },
   ja: {
     pinBookmark: '上部にピン留め',
@@ -4609,6 +4616,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'ウェルカムガイドを開く',
     settingsYtLongVideos: 'YouTubeの長尺動画（1時間以上）も記録',
     settingsMisclickGuard: '誤操作防止ボタン（動画）',
+    settingsVideoSpeed: '動画再生速度コントローラー (±0.1×)',
   },
   ru: {
     pinBookmark: 'Закрепить сверху',
@@ -4618,6 +4626,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Открыть приветственный гид',
     settingsYtLongVideos: 'Учитывать длинные видео YouTube (+1 ч)',
     settingsMisclickGuard: 'Защита от случайного клика (видео)',
+    settingsVideoSpeed: 'Регулятор скорости видео (±0,1×)',
   },
   de: {
     pinBookmark: 'Oben anheften',
@@ -4627,6 +4636,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Willkommens-Guide öffnen',
     settingsYtLongVideos: 'Lange YouTube-Videos (+1 Std.) einbeziehen',
     settingsMisclickGuard: 'Fehlklick-Schutz (Video)',
+    settingsVideoSpeed: 'Videogeschwindigkeit-Regler (±0,1×)',
   },
   it: {
     pinBookmark: 'Fissa in alto',
@@ -4636,6 +4646,7 @@ const POLISH_10_TRANSLATIONS = {
     settingsOpenWelcome: 'Apri guida di benvenuto',
     settingsYtLongVideos: 'Includi video YouTube lunghi (+1 ora)',
     settingsMisclickGuard: 'Pulsante anti-clic accidentale (video)',
+    settingsVideoSpeed: 'Controllo velocità video (±0,1×)',
   },
 };
 

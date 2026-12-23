@@ -987,6 +987,53 @@ function cleanVideoTitle(raw) {
     return null;
   }
 
+  const MOVIE_TITLE_SESSION_KEY = 'kuvio_movie_titles_v1';
+  const movieTitleByIdCache = new Map();
+
+  function loadMovieTitleCacheFromSession() {
+    try {
+      const raw = sessionStorage.getItem(MOVIE_TITLE_SESSION_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (/^\d+$/.test(k) && typeof v === 'string' && v.trim()) {
+            movieTitleByIdCache.set(k, v.trim());
+          }
+        }
+      }
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function getMovieNumericIdFromPath() {
+    const m = window.location.pathname.match(/\/(?:movie|movies|film|films)\/(\d+)(?:\/|$)/i);
+    return m ? m[1] : null;
+  }
+
+  function saveMovieTitleForId(id, title) {
+    if (!id || !title) return;
+    movieTitleByIdCache.set(id, title);
+    try {
+      const obj = {};
+      const entries = Array.from(movieTitleByIdCache.entries()).slice(-40);
+      for (const [k, v] of entries) obj[k] = v;
+      sessionStorage.setItem(MOVIE_TITLE_SESSION_KEY, JSON.stringify(obj));
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function cacheCurrentPageMovieTitle() {
+    const movieId = getMovieNumericIdFromPath();
+    if (!movieId) return;
+    const title = extractMovieTitleFromPage({ skipCache: true });
+    if (title) saveMovieTitleForId(movieId, title);
+  }
+
+  loadMovieTitleCacheFromSession();
+
   function cleanMovieTitle(raw) {
     if (!raw) return '';
     let title = String(raw)
@@ -1013,31 +1060,34 @@ function cleanVideoTitle(raw) {
       if (new RegExp(`^${hostRoot}$`, 'i').test(title)) return '';
     }
 
-    if (/^(?:accueil|home|films?|movies?|streaming|regarder|watch|video|player)$/i.test(title)) {
+    if (/^(?:accueil|home|films?|movies?|s[ée]ries?|series|anim[ée]s?|streaming|regarder|watch|video|player|retour|back|connexion|login|profil|profile|recherche|search|serveurs?|servers?|lecteurs?|players?|sources?|qualit[ée]|quality|audio|sous-titres?|subtitles?|similaires?|similar|recommandations?|recommended|casting|cast|synopsis|commentaires?|comments?|partager|share|favoris|watchlist|chargement|loading|erreur|error|menu|parametres|settings)$/i.test(title)) {
       return '';
     }
+    if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(title)) return '';
+    if (/^(?:vf|vostfr|hd|4k|1080p|720p|480p|sd|cam|ts|sub|dub|fr|en|\d+p)$/i.test(title)) return '';
     // Slogans génériques de site ("Films, séries et animés", "Movies & TV Shows")
     const genericWords = title.match(/\b(?:films?|movies?|séries?|series|animés?|animes?|tv\s*shows?|streaming|gratuit|free)\b/gi) || [];
     if (genericWords.length >= 2) return '';
     return title.length >= 2 ? title.slice(0, 140) : '';
   }
 
-  function extractMovieTitleFromPage() {
+  function extractMovieTitleFromPage({ skipCache = false } = {}) {
+    // Pass 1 : JSON-LD Movie
     const ldMovie = findLdJsonMovie();
     if (ldMovie?.name) {
       const cleaned = cleanMovieTitle(ldMovie.name);
       if (cleaned) return cleaned;
     }
 
-    // Priorité stricte des sélecteurs en ignorant header, nav, footer et aside
-    const selectorGroups = [
+    // Pass 2 : Titres principaux hors header, nav, footer et aside
+    const mainSelectorGroups = [
       'main h1',
       'article h1',
-      '[class*="movie-title" i], [class*="film-title" i], [class*="media-title" i], [data-testid*="title" i]',
+      '[class*="movie-title" i], [class*="film-title" i], [class*="media-title" i], [class*="player-title" i], [class*="video-title" i], [data-testid*="title" i]',
       'h1',
-      'main h2',
+      'main h2, article h2',
     ];
-    for (const sel of selectorGroups) {
+    for (const sel of mainSelectorGroups) {
       for (const el of document.querySelectorAll(sel)) {
         if (el.closest('header, nav, footer, aside')) continue;
         const cleaned = cleanMovieTitle(el.textContent || '');
@@ -1045,15 +1095,53 @@ function cleanVideoTitle(raw) {
       }
     }
 
-    // Sur les sites SPA, document.title est mis à jour plus fiablement que og:title
+    // Pass 3 : Barre supérieure du lecteur plein écran (header SPA type Movix)
+    for (const el of document.querySelectorAll('header h1, header h2, header h3, h2, h3')) {
+      if (el.closest('nav, footer, aside, button, a')) continue;
+      const cleaned = cleanMovieTitle(el.textContent || '');
+      if (cleaned) return cleaned;
+    }
+    for (const el of document.querySelectorAll('[class*="title" i], [class*="topbar" i] span, [class*="top-bar" i] span, [class*="header" i] span, [class*="header" i] p')) {
+      if (el.closest('nav, footer, aside, button, a, select, option')) continue;
+      if (el.children.length > 0) continue;
+      const raw = (el.textContent || '').trim();
+      if (raw.length < 2 || raw.length > 100) continue;
+      const cleaned = cleanMovieTitle(raw);
+      if (cleaned) return cleaned;
+    }
+
+    // Pass 4 : document.title (souvent mis à jour en SPA)
     const fromDocTitle = cleanMovieTitle(document.title || '');
     if (fromDocTitle) return fromDocTitle;
 
-    const og = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
-    const cleanedOg = cleanMovieTitle(og);
-    if (cleanedOg) return cleanedOg;
+    // Pass 5 : og:title / twitter:title
+    for (const sel of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+      const val = document.querySelector(sel)?.getAttribute('content') || '';
+      const cleanedMeta = cleanMovieTitle(val);
+      if (cleanedMeta) return cleanedMeta;
+    }
 
-    // Fallback slug d'URL uniquement si non numérique (ex. /film/ex-machina-2014)
+    // Pass 6 : Attributs des éléments lecteur
+    for (const el of document.querySelectorAll('video[title], video[aria-label], iframe[title], iframe[aria-label]')) {
+      const raw = el.getAttribute('title') || el.getAttribute('aria-label') || '';
+      const cleanedAttr = cleanMovieTitle(raw);
+      if (cleanedAttr) return cleanedAttr;
+    }
+
+    // Pass 7 : Affiche/backdrop img alt
+    for (const img of document.querySelectorAll('img[alt]')) {
+      const alt = (img.getAttribute('alt') || '').trim();
+      if (!alt || /(logo|avatar|icon|favicon|banner|profil|profile)/i.test(alt)) continue;
+      const src = img.currentSrc || img.src || '';
+      const isMediaImg = /(tmdb\.org|imdb|media-amazon|poster|backdrop|cover)/i.test(src);
+      const rect = img.getBoundingClientRect();
+      if (isMediaImg || (rect.width >= 90 && rect.height >= 120)) {
+        const cleanedAlt = cleanMovieTitle(alt);
+        if (cleanedAlt) return cleanedAlt;
+      }
+    }
+
+    // Pass 8 : Fallback slug d'URL uniquement si non numérique (ex. /film/ex-machina-2014)
     const slugMatch = window.location.pathname.match(/\/(?:film|films|movie|movies)\/([^/]+)\/?$/i);
     if (slugMatch) {
       let rawSlug = slugMatch[1];
@@ -1074,6 +1162,14 @@ function cleanVideoTitle(raw) {
       }
     }
 
+    // Pass 9 : Cache de titre issu de la fiche /movie/<id> visitée juste avant /watch/movie/<id>
+    if (!skipCache) {
+      const movieId = getMovieNumericIdFromPath();
+      if (movieId && movieTitleByIdCache.has(movieId)) {
+        return movieTitleByIdCache.get(movieId);
+      }
+    }
+
     return '';
   }
 
@@ -1084,7 +1180,12 @@ function cleanVideoTitle(raw) {
   }
 
   function hasPlayerElementOnPage() {
-    if (findMainVideo()) return true;
+    const videos = [];
+    collectVideosDeep(document, videos);
+    if (videos.length > 0) return true;
+    if (/\/watch\/(?:movie|film)\/\d+/i.test(window.location.pathname) || /\/(?:movie|film)\/\d+\/watch/i.test(window.location.pathname)) {
+      return true;
+    }
     if (document.querySelector('.video-js, .plyr, media-player, video-js, [id*="player" i], [class*="player" i], [class*="video-container" i]')) {
       return true;
     }
@@ -1361,7 +1462,7 @@ function cleanVideoTitle(raw) {
   let fallbackSavedForSig = false;
   let movieVisibleMs = 0;
   let lastMovieCheckTs = 0;
-  const MOVIE_FALLBACK_VISIBLE_MS = 15000;
+  const MOVIE_FALLBACK_VISIBLE_MS = 10000;
 
   async function saveVideoProgress(current, duration, force = false, { fallbackVisit = false } = {}) {
     if (!fallbackVisit && (jumpGuardActive || iframeGuardActive)) {
@@ -1591,6 +1692,9 @@ function cleanVideoTitle(raw) {
 
   function refreshTopDetection() {
     attachLocalVideoIfNeeded();
+    if (getMovieNumericIdFromPath()) {
+      cacheCurrentPageMovieTitle();
+    }
     const detected = detectEpisodeInfo();
     episodeInfo = detected;
 

@@ -18,7 +18,7 @@ import {
   sanitizeReview,
 } from './sanitizer.js';
 
-const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'ln', 'other',];
+const FALLBACK_ENABLED_CATEGORIES = ['manga', 'manhwa', 'manhua', 'anime', 'series', 'movie', 'ln', 'other',];
 
 /**
  * Récupère tous les bookmarks enregistrés (dictionnaire indexé par ID).
@@ -324,6 +324,8 @@ export async function getSettings() {
     youtubeLongVideosEnabled: Boolean(merged.youtubeLongVideosEnabled),
     misclickGuardEnabled:
       typeof merged.misclickGuardEnabled === 'boolean' ? merged.misclickGuardEnabled : true,
+    videoSpeedEnabled:
+      typeof merged.videoSpeedEnabled === 'boolean' ? merged.videoSpeedEnabled : true,
     language: typeof merged.language === 'string' ? merged.language : 'en',
     theme: ['light', 'dark', 'auto', 'system'].includes(merged.theme) ? merged.theme : 'dark',
     traktClientId: typeof merged.traktClientId === 'string' ? merged.traktClientId.trim() : '',
