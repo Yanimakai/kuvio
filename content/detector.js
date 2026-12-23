@@ -9,20 +9,23 @@
   // --- 1. Utilitaires de nettoyage & détection Light Novel ---
 
   const NOVEL_HOST_RE =
-    /(?:^|\.)(novelfrance|chireads|noveldeglace|xiaowaz|royalroad|novelbin|lightnovelworld|lightnovelpub|lightnovelcave|wuxiaworld|webnovel|scribblehub|novelfull|ranobes|freewebnovel|novelfire|readnovelfull|novelcool|mvlempyr|syosetu|kakuyomu|fenrirtranslations|genesistudio|novelhi|boxnovel|allnovel|novelsonline)\./i;
+    /(?:^|\.)(novelfrance|chireads|noveldeglace|xiaowaz|royalroad|novelbin|lightnovelworld|lightnovelpub|lightnovelcave|wuxiaworld|webnovel|scribblehub|novelfull|ranobes|freewebnovel|novelfire|readnovelfull|novelcool|mvlempyr|syosetu|kakuyomu|fenrirtranslations|genesistudio|novelhi|boxnovel|allnovel|novelsonline|novellive|readlightnovel|mtlnovel|mtlnation|allnovelbook|novelbuddy|lightnovelreader|lnmtl|chrysanthemumgarden|foxaholic|neovel|j-novel|koreanmtl|wuxia\.blog|genesistls|helscans|vortexscans|imperialscans)\./i;
 
   const BOOK_HOST_RE =
     /(?:^|\.)(wattpad|archiveofourown|fanfiction|fictionpress|inkitt|quotev|fyctia|atramenta|gutenberg|wikisource|readanybook|readonlinefreebook|bookfrom|readcomiconline|readallcomics|getcomics|izneo|comicsonline|ebooksgratuits|standardebooks|manybooks|globalgreyebooks)\./i;
 
   const NOISE_PATTERNS = [
-    /\s*[-|–—·•:]\s*(scan-manga|mangadex|webtoons?|asura\s*scans?|reaper\s*scans?|flame\s*scans?|lelscans?|japscan|crunchyroll|anime-sama|novelfrance|chireads|royal\s*road|novelbin|wuxiaworld|light\s*novel\s*world|lightnovelpub|scribble\s*hub|novelfull|novelfire|webnovel|novel\s*de\s*glace|ranobes|freewebnovel).*$/i,
+    /\s*[-|–—·•:]\s*(scan-manga|mangadex|webtoons?|asura\s*scans?|reaper\s*scans?|flame\s*scans?|flamecomics|lelscans?|japscan|crunchyroll|anime-sama|novelfrance|chireads|royal\s*road|novelbin|wuxiaworld|light\s*novel\s*world|lightnovelpub|scribble\s*hub|novelfull|novelfire|webnovel|novel\s*de\s*glace|ranobes|freewebnovel|mangafire|bato\.to|battwo|xbato|zbato|mangatoto|comick|mangakakalot|manganato|chapmanganato|manganelo|mangareader|mgeko|mangabuddy|manhuaplus|manhuaus|manhwaclan|kunmanga|sushiscan|phenixscans|fmteam|raijin-scans|rimuscans|scantrad|astralmanga|hivetoons|rizzfables|tappytoon|lezhin|toomics|piccoma|manga\s*plus|shueisha|viz|k\s*manga|syosetu|kakuyomu).*$/i,
     /\b(lecture en ligne|lire en ligne|read online|gratuitement|scan vf|scans? vf|light\s*novel|web\s*novel|vostfr|vf|fr|eng|raw|free|manga|manhwa|manhua|webtoon|anime)\b/gi,
     /\[[^\]]*\]|\([^)]*(vf|fr|eng|scan|raw|novel|ln|wn)[^)]*\)/gi,
   ];
 
-  // Sites explicitement non-lecteurs (stats gaming, dev, réseaux sociaux, utilitaires, docs/news)
+  // Sites explicitement non-lecteurs (stats gaming, dev, réseaux sociaux, utilitaires, docs/news, bases de données)
   const IGNORED_NON_READER_HOSTS =
-    /(?:^|\.)(deeplol\.gg|op\.gg|u\.gg|leagueofgraphs\.com|porofessor\.gg|mobalytics\.gg|blitz\.gg|tracker\.gg|lolalytics\.com|dpm\.lol|riotgames\.com|leagueoflegends\.com|github\.com|gitlab\.com|stackoverflow\.com|reddit\.com|discord\.com|twitter\.com|x\.com|youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|linkedin\.com|wikipedia\.org|google\.|bing\.com|duckduckgo\.com|notion\.so|figma\.com|canva\.com|mail\.google\.com|outlook\.|amazon\.|ebay\.|netflix\.com|disneyplus\.com|primevideo\.com|steampowered\.com|store\.steampowered\.com|medium\.com|substack\.com|dev\.to|hashnode\.dev|readthedocs\.io|readthedocs\.org|developer\.mozilla\.org|docs\.google\.com|w3schools\.com|geeksforgeeks\.org|coursera\.org|udemy\.com|bbc\.com|cnn\.com|lemonde\.fr|lefigaro\.fr|nytimes\.com|theguardian\.com)$/i;
+    /(?:^|\.)(deeplol\.gg|op\.gg|u\.gg|leagueofgraphs\.com|porofessor\.gg|mobalytics\.gg|blitz\.gg|tracker\.gg|lolalytics\.com|dpm\.lol|riotgames\.com|leagueoflegends\.com|github\.com|gitlab\.com|stackoverflow\.com|reddit\.com|discord\.com|twitter\.com|x\.com|youtube\.com|youtu\.be|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|linkedin\.com|wikipedia\.org|google\.|bing\.com|duckduckgo\.com|notion\.so|figma\.com|canva\.com|mail\.google\.com|outlook\.|amazon\.|ebay\.|netflix\.com|disneyplus\.com|primevideo\.com|steampowered\.com|store\.steampowered\.com|medium\.com|substack\.com|dev\.to|hashnode\.dev|readthedocs\.io|readthedocs\.org|developer\.mozilla\.org|docs\.google\.com|w3schools\.com|geeksforgeeks\.org|coursera\.org|udemy\.com|bbc\.com|cnn\.com|lemonde\.fr|lefigaro\.fr|nytimes\.com|theguardian\.com|myanimelist\.net|anilist\.co|kitsu\.io|kitsu\.app|anime-planet\.com|mangaupdates\.com|novelupdates\.com|imdb\.com|themoviedb\.org|letterboxd\.com|trakt\.tv|senscritique\.com|allocine\.fr|rottentomatoes\.com|metacritic\.com|goodreads\.com|babelio\.com|booknode\.com|fandom\.com|wikia\.org|nyaa\.si|yanimakai\.github\.io|chromewebstore\.google\.com|addons\.mozilla\.org)$/i;
+
+  const NON_CHAPTER_PATH_RE =
+    /(?:^|\/)(?:browse|latest|popular|ranking|rankings|top|search|recherche|genre|genres|tag|tags|author|auteur|category|categories|catalogue|catalog|directory|login|signin|register|signup|profile|profil|account|compte|settings|parametres|faq|about|contact|terms|privacy|dmca|bookmarks|library|history|updates|schedule|calendar)(?:\/|$)/i;
 
   const EXPLICIT_CHAPTER_PATTERNS = [
     /\b(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|chap\.?|cap\.?|ch\.?)\s*[:#-]?\s*(\d+(?:[.,]\d{1,2})?)\b/i,
@@ -61,6 +64,32 @@
     return Math.round(num * 100) / 100;
   }
 
+  function parseRomanNumeral(raw) {
+    const s = String(raw || '').trim().toUpperCase();
+    if (!s || !/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(s)) return null;
+    const map = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+    let total = 0;
+    for (let i = 0; i < s.length; i++) {
+      const cur = map[s[i]];
+      const next = map[s[i + 1]] || 0;
+      total += cur < next ? -cur : cur;
+    }
+    return total > 0 && total <= 3000 ? total : null;
+  }
+
+  function isConfirmedReaderContext() {
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    if (NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host)) return true;
+    if (document.querySelector('.reading-content, #chapter-heading, .single-chapter-select, #readerarea')) return true;
+    return /\/(?:novel|novels|fiction|story|chapter|chapitre|manga|manhwa|manhua|webtoon)\b/i.test(path);
+  }
+
+  function extractPrologueFallback(text) {
+    if (!text || !isConfirmedReaderContext()) return null;
+    return /\bprologue\b/i.test(text) ? 0 : null;
+  }
+
   function extractChapterFromString(text, allowHashPattern = false) {
     if (!text) return null;
     const patterns = allowHashPattern ? CHAPTER_PATTERNS : EXPLICIT_CHAPTER_PATTERNS;
@@ -70,6 +99,10 @@
         const chapter = parseChapterNumber(match[1]);
         if (chapter !== null) return chapter;
       }
+    }
+    const romanMatch = text.match(/\b(?:chapitre|chapter|cap[íi]tulo|kapitel|capitolo|ch\.?)\s*[:#-]?\s*([IVXLCDM]{1,8})\b/i);
+    if (romanMatch && romanMatch[1]) {
+      return parseRomanNumeral(romanMatch[1]);
     }
     return null;
   }
@@ -552,6 +585,204 @@
         return null;
       },
     },
+    {
+      name: 'mangaplus',
+      match: (host) => host.includes('mangaplus.shueisha.co.jp'),
+      extract: () => {
+        if (!/^\/viewer\/\d+/i.test(window.location.pathname)) return { ignored: true };
+        const rawDoc = (document.title || '')
+          .replace(/^\[official\]\s*/i, '')
+          .replace(/\s*\|\s*manga\s*plus.*$/i, '')
+          .trim();
+        const headerText = cleanText(document.querySelector('header h1, header h2, [class*="title" i]')?.textContent || '');
+        const chapter =
+          extractChapterFromString(rawDoc, true) ??
+          extractChapterFromString(headerText, true) ??
+          extractPrologueFallback(`${rawDoc} ${headerText}`) ??
+          (/\bex(?:tra)?\b/i.test(rawDoc) ? 0 : null);
+        const title = extractTitleFromString(rawDoc) || extractTitleFromString(headerText);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'manga', coverUrl: extractPageCoverUrl(), source: 'rule:mangaplus' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'viz',
+      match: (host) => /(?:^|\.)viz\.com$/i.test(host),
+      extract: () => {
+        if (!/\/(?:shonenjump|vizmanga)\/[^/]+\/chapter\//i.test(window.location.pathname)) {
+          return { ignored: true };
+        }
+        const raw = (document.title || '').replace(/\s*[-|–—]\s*viz.*$/i, '').trim();
+        const h1 = cleanText(document.querySelector('h1')?.textContent || '');
+        const chapter =
+          extractChapterFromString(raw) ??
+          extractChapterFromString(h1) ??
+          extractChapterFromString(window.location.pathname);
+        const title = extractTitleFromString(raw) || extractTitleFromString(h1);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'manga', coverUrl: extractPageCoverUrl(), source: 'rule:viz' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'kmanga',
+      match: (host) => host.includes('kmanga.kodansha.com'),
+      extract: () => {
+        if (!/\/title\/\d+\/episode\/\d+/i.test(window.location.pathname)) {
+          return { ignored: true };
+        }
+        const raw = (document.title || '').replace(/\s*\|\s*k\s*manga.*$/i, '').trim();
+        const h1 = cleanText(document.querySelector('h1, [class*="title" i]')?.textContent || '');
+        const chapter =
+          extractChapterFromString(raw) ??
+          extractChapterFromString(h1) ??
+          extractPrologueFallback(`${raw} ${h1}`);
+        const title = extractTitleFromString(raw) || extractTitleFromString(h1);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'manga', coverUrl: extractPageCoverUrl(), source: 'rule:kmanga' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'mangafire',
+      match: (host) => host.includes('mangafire.'),
+      extract: () => {
+        if (!/^\/read\//i.test(window.location.pathname)) return { ignored: true };
+        const rawDoc = (document.title || '').replace(/\s*[-|–—]\s*mangafire.*$/i, '').trim();
+        const linkTitle = cleanText(document.querySelector('a[href*="/manga/"]')?.textContent || '');
+        const urlCh = window.location.pathname.match(/\/chapter[-_](\d+(?:\.\d+)?)/i);
+        const selectEl = document.querySelector('select');
+        const selText = selectEl?.options?.[selectEl.selectedIndex]?.textContent || '';
+        const chapter =
+          (urlCh ? parseChapterNumber(urlCh[1]) : null) ??
+          extractChapterFromString(selText) ??
+          extractChapterFromString(rawDoc);
+        let title = linkTitle || extractTitleFromString(rawDoc);
+        if (!title) {
+          const slugM = window.location.pathname.match(/^\/read\/([^/.]+)/i);
+          if (slugM) title = cleanText(slugM[1].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
+        }
+        if (title && chapter !== null) {
+          const type = inferMediaType(`${rawDoc} ${window.location.pathname}`, window.location.hostname);
+          return { title, chapter, type: type === 'other' ? 'manga' : type, source: 'rule:mangafire' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'batoto',
+      match: (host) => /(?:^|\.)(bato\.to|battwo\.com|xbato\.com|zbato\.com|mangatoto\.com|readtoto\.com)$/i.test(host),
+      extract: () => {
+        if (!/^\/(?:chapter\/\d+|title\/[^/]+\/\d+)/i.test(window.location.pathname)) {
+          return { ignored: true };
+        }
+        const seriesLink = document.querySelector('h3 a[href*="/series/"], h3 a[href*="/title/"], a.link-hover[href*="/title/"]');
+        const rawDoc = (document.title || '').replace(/\s*[-|–—]\s*(?:bato|battwo|xbato|zbato|mangatoto|readtoto).*$/i, '').trim();
+        const selectEl = document.querySelector('select');
+        const selText = selectEl?.options?.[selectEl.selectedIndex]?.textContent || '';
+        const chapter =
+          extractChapterFromString(selText) ??
+          extractChapterFromString(rawDoc) ??
+          extractChapterFromString(document.querySelector('h3')?.textContent || '') ??
+          extractPrologueFallback(rawDoc);
+        const title = cleanText(seriesLink?.textContent || '') || extractTitleFromString(rawDoc);
+        if (title && chapter !== null) {
+          const type = inferMediaType(`${rawDoc} ${seriesLink?.textContent || ''}`, window.location.hostname);
+          return { title, chapter, type: type === 'other' ? 'manga' : type, source: 'rule:batoto' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'comick',
+      match: (host) => /(?:^|\.)comick\.(io|cc|live|app)$/i.test(host),
+      extract: () => {
+        if (!/^\/comic\/[^/]+\/[^/]*chapter/i.test(window.location.pathname)) {
+          return { ignored: true };
+        }
+        const rawDoc = (document.title || '').replace(/\s*[-|–—]\s*comick.*$/i, '').trim();
+        const linkTitle = cleanText(document.querySelector('a[href^="/comic/"] h1, a[href^="/comic/"]')?.textContent || '');
+        const chapter =
+          extractChapterFromString(window.location.pathname.replace(/[-_]+/g, ' ')) ??
+          extractChapterFromString(rawDoc) ??
+          extractPrologueFallback(rawDoc);
+        const title = linkTitle || extractTitleFromString(rawDoc);
+        if (title && chapter !== null) {
+          const type = inferMediaType(`${rawDoc} ${window.location.pathname}`, window.location.hostname);
+          return { title, chapter, type: type === 'other' ? 'manga' : type, source: 'rule:comick' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'webtoon-official',
+      match: (host) => /(?:^|\.)(tappytoon\.com|lezhinus\.com|lezhin\.com|toomics\.com|piccoma\.com)$/i.test(host),
+      extract: () => {
+        if (!/\/(?:chapters|episodes|episode|viewer|web\/viewer)\//i.test(window.location.pathname)) {
+          return { ignored: true };
+        }
+        const host = window.location.hostname.toLowerCase();
+        const rawDoc = (document.title || '')
+          .replace(/\s*[-|–—]\s*(?:tappytoon|lezhin|toomics|piccoma).*$/i, '')
+          .trim();
+        const h1 = cleanText(document.querySelector('h1, [class*="series-title" i]')?.textContent || '');
+        const chapter =
+          extractChapterFromString(h1) ??
+          extractChapterFromString(rawDoc) ??
+          extractChapterFromString(window.location.pathname.replace(/[-_/]+/g, ' ')) ??
+          extractPrologueFallback(`${rawDoc} ${h1}`);
+        const title = extractTitleFromString(rawDoc) || extractTitleFromString(h1);
+        if (title && chapter !== null) {
+          return {
+            title,
+            chapter,
+            type: host.includes('piccoma') ? 'manga' : 'manhwa',
+            coverUrl: extractPageCoverUrl(),
+            source: 'rule:webtoon-official',
+          };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'syosetu',
+      match: (host) => host.includes('ncode.syosetu.com'),
+      extract: () => {
+        const m = window.location.pathname.match(/^\/(n\d+[a-z]+)\/(\d+)\/?$/i);
+        if (!m) return { ignored: true };
+        const chapter = parseChapterNumber(m[2]);
+        const titleEl = document.querySelector('.p-novel__title, .novel_title, a[href*="/n"]');
+        const title = cleanText(titleEl?.textContent || '') || extractTitleFromString(document.title);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'ln', source: 'rule:syosetu' };
+        }
+        return null;
+      },
+    },
+    {
+      name: 'kakuyomu',
+      match: (host) => host.includes('kakuyomu.jp'),
+      extract: () => {
+        if (!/^\/works\/\d+\/episodes\/\d+/i.test(window.location.pathname)) {
+          return { ignored: true };
+        }
+        const workLink = document.querySelector('#contentMain-header a[href*="/works/"], .widget-workTitle, a[href^="/works/"]');
+        const epTitle = cleanText(document.querySelector('.widget-episodeTitle, h1')?.textContent || '');
+        const title = cleanText(workLink?.textContent || '') || extractTitleFromString(document.title);
+        const chapter =
+          extractChapterFromString(epTitle) ??
+          extractChapterFromString(document.title) ??
+          extractPrologueFallback(epTitle);
+        if (title && chapter !== null) {
+          return { title, chapter, type: 'ln', source: 'rule:kakuyomu' };
+        }
+        return null;
+      },
+    },
   ];
 
   function detectBySiteRule() {
@@ -562,6 +793,75 @@
         if (result) return result;
       }
     }
+    return null;
+  }
+
+  // --- 2b. Niveau 1.5 : Détection universelle CMS (Madara WordPress & MangaThemesia) ---
+
+  function detectByCMS() {
+    // A. Madara WordPress (utilisé par des centaines de sites manga/manhwa/LN)
+    const madaraBody = document.querySelector('.reading-content, .text-left .reading-content');
+    const madaraHeading = document.querySelector('#chapter-heading');
+    const madaraSelect = document.querySelector('.single-chapter-select');
+    if (madaraBody || madaraHeading || madaraSelect) {
+      const selText = madaraSelect?.options?.[madaraSelect.selectedIndex]?.textContent || '';
+      const headingText = cleanText(madaraHeading?.textContent || '');
+      const chapter =
+        extractChapterFromString(selText) ??
+        extractChapterFromString(headingText) ??
+        extractChapterFromString(document.title) ??
+        extractPrologueFallback(`${selText} ${headingText} ${document.title}`);
+      if (chapter !== null) {
+        const crumbLink =
+          document.querySelector('.breadcrumb a[href*="/manga/"], .breadcrumb a[href*="/novel/"], .breadcrumb a[href*="/webtoon/"]') ||
+          document.querySelector('.breadcrumb li:nth-last-child(2) a');
+        const title =
+          cleanText(crumbLink?.textContent || '') ||
+          extractTitleFromString(headingText) ||
+          extractTitleFromString(document.title);
+        if (title.length >= 2) {
+          const type = inferMediaType(`${headingText} ${document.title}`, window.location.hostname);
+          return {
+            title,
+            chapter,
+            type: type === 'other' ? 'manga' : type,
+            coverUrl: type === 'ln' || type === 'book' ? extractPageCoverUrl() : null,
+            source: 'cms:madara',
+          };
+        }
+      }
+    }
+
+    // B. MangaThemesia (utilisé par Asura, Flame, Reaper, etc.)
+    const themesiaReader = document.querySelector('#readerarea');
+    if (themesiaReader) {
+      const chSel = document.querySelector('#chapter');
+      const selText = chSel?.options?.[chSel.selectedIndex]?.textContent || '';
+      const entryTitle = cleanText(document.querySelector('h1.entry-title')?.textContent || '');
+      const chapter =
+        extractChapterFromString(selText) ??
+        extractChapterFromString(entryTitle) ??
+        extractChapterFromString(document.title) ??
+        extractPrologueFallback(`${selText} ${entryTitle}`);
+      if (chapter !== null) {
+        const seriesLink = document.querySelector('.allc a');
+        const title =
+          cleanText(seriesLink?.textContent || '') ||
+          extractTitleFromString(entryTitle) ||
+          extractTitleFromString(document.title);
+        if (title.length >= 2) {
+          const type = inferMediaType(`${entryTitle} ${document.title}`, window.location.hostname);
+          return {
+            title,
+            chapter,
+            type: type === 'other' ? 'manga' : type,
+            coverUrl: type === 'ln' || type === 'book' ? extractPageCoverUrl() : null,
+            source: 'cms:themesia',
+          };
+        }
+      }
+    }
+
     return null;
   }
 
@@ -892,7 +1192,7 @@
     const path = window.location.pathname;
     if (
       !/\/(scan|scans|manga|novel|novels|chapter|chapitre)\b/i.test(path) &&
-      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
+      /(anime-sama\.|voiranime\.|hianime\.|aniwatch\.|crunchyroll\.|miruro\.|netflix\.|disneyplus\.|primevideo\.|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|animepahe\.|franime\.|kaido\.|anikai\.|movix\.|coflix\.|1waves\.|hydrahd\.|cineby\.|vidbinge\.|braflix\.|french-stream\.|vostfree\.|amazon\.[^/]+\/(?:gp\/video|dp)\/|\/vostfr(?:\/|$)|\/serie(?:s)?\/|\/tv\/|\/saison[-_]?\d+|\/season[-_]?\d+|\/episode[-_]?\d+|\bS\d{1,2}E\d{1,4}\b)/i.test(
         window.location.href
       )
     ) {
@@ -903,8 +1203,8 @@
     if (siteResult?.ignored) return null;
 
     let result = siteResult;
-    if (!result && hasReadingPageSignals()) {
-      result = detectByMetadata() || detectByDOM() || detectByUrl();
+    if (!result && !NON_CHAPTER_PATH_RE.test(path) && hasReadingPageSignals()) {
+      result = detectByCMS() || detectByMetadata() || detectByDOM() || detectByUrl();
     }
 
     if (!result) return null;

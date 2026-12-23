@@ -915,12 +915,26 @@ async function processVideoProgress(payload) {
         : (existing.coverUrl || payload.coverUrl || null);
     }
     if (isFallbackVisit) {
-      if (Number(existing.timestamp) > 0) {
-        data.timestamp = existing.timestamp;
-        data.duration = existing.duration || data.duration;
+      const sameEpisode =
+        data.type === 'movie' ||
+        (Number(data.chapter) === Number(existing.chapter) &&
+          Number(data.season || 0) === Number(existing.season || 0));
+      const sameSeasonAhead =
+        data.type !== 'movie' &&
+        Number(existing.season || 1) === Number(data.season || 1) &&
+        Number(existing.chapter) > Number(data.chapter);
+
+      if (sameSeasonAhead) {
+        return existing;
       }
-      data.chapter = existing.chapter || data.chapter;
-      data.episodeCompleted = Boolean(existing.episodeCompleted);
+      if (sameEpisode) {
+        if (Number(existing.timestamp) > 0) {
+          data.timestamp = existing.timestamp;
+          data.duration = existing.duration || data.duration;
+        }
+        data.chapter = existing.chapter || data.chapter;
+        data.episodeCompleted = Boolean(existing.episodeCompleted);
+      }
     }
   }
 
