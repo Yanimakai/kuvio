@@ -130,8 +130,8 @@
         if (chrome.runtime?.lastError) return;
 
         const settings = response?.settings || {
-          minReadTimeSeconds: 15,
-          minScrollPercent: 30,
+          minReadTimeSeconds: 10,
+          minScrollPercent: 15,
         };
 
         let committed = false;
@@ -143,25 +143,52 @@
           submitDetection(detection);
         };
 
-        // Déclencheur 1 : Temps minimum passé sur l'onglet actif (gère aussi les onglets ouverts en arrière-plan)
+        // Vérifie immédiatement si l'utilisateur a déjà scrollé au-delà du seuil pendant le chargement
+        if (getScrollPercent() >= settings.minScrollPercent) {
+          commit();
+          return;
+        }
+
+        // Déclencheur 1 : Temps cumulé sur l'onglet actif (mis en pause au lieu de repartir à 0)
+        const targetMs = Math.max(1000, (Number(settings.minReadTimeSeconds) || 10) * 1000);
+        let elapsedMs = 0;
+        let visibleSince = null;
         let timerId = null;
+
         const startReadTimer = () => {
           if (timerId !== null || committed) return;
           if (document.visibilityState !== 'visible') return;
+          const remaining = Math.max(0, targetMs - elapsedMs);
+          if (remaining === 0) {
+            commit();
+            return;
+          }
+          visibleSince = Date.now();
           timerId = setTimeout(() => {
             timerId = null;
+            visibleSince = null;
             if (document.visibilityState === 'visible') {
               commit();
             }
-          }, settings.minReadTimeSeconds * 1000);
+          }, remaining);
+        };
+
+        const pauseReadTimer = () => {
+          if (visibleSince !== null) {
+            elapsedMs += Math.max(0, Date.now() - visibleSince);
+            visibleSince = null;
+          }
+          if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
         };
 
         const onVisibilityChange = () => {
           if (document.visibilityState === 'visible') {
             startReadTimer();
-          } else if (timerId !== null) {
-            clearTimeout(timerId);
-            timerId = null;
+          } else {
+            pauseReadTimer();
           }
         };
 
@@ -178,7 +205,7 @@
         document.addEventListener('scroll', onScroll, { passive: true, capture: true });
 
         activeCleanup = () => {
-          if (timerId !== null) clearTimeout(timerId);
+          pauseReadTimer();
           document.removeEventListener('visibilitychange', onVisibilityChange);
           document.removeEventListener('scroll', onScroll, { capture: true });
         };

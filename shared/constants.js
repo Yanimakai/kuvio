@@ -53,8 +53,8 @@ export const LIMITS = Object.freeze({
 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  minReadTimeSeconds: 15,
-  minScrollPercent: 30,
+  minReadTimeSeconds: 10,
+  minScrollPercent: 15,
   missclickJumpThreshold: 5,
   skipIntroEnabled: true,
   skipIntroSeconds: 85,

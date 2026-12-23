@@ -431,6 +431,8 @@ export async function getSettings() {
   const merged = {
     ...DEFAULT_SETTINGS,
     ...(saved && typeof saved === 'object' ? saved : {}),
+    minReadTimeSeconds: DEFAULT_SETTINGS.minReadTimeSeconds,
+    minScrollPercent: DEFAULT_SETTINGS.minScrollPercent,
   };
 
   const enabledCategories =
