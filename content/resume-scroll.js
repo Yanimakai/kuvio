@@ -63,6 +63,20 @@
   let lastSentPct = -1;
   let currentUrlKey = '';
   let ignoredDomains = [];
+  let cachedPagedKey = '';
+  let cachedPageInfo = null; // { currentPage, totalPages }
+  let lastPageTurnTs = 0;
+
+  function rememberPageInfo(key, info) {
+    if (!key || !info) return;
+    const cur = Number(info.currentPage);
+    const tot = Number(info.totalPages);
+    if (!Number.isInteger(cur) || !Number.isInteger(tot) || tot < 2 || tot > 2000 || cur < 1 || cur > tot) {
+      return;
+    }
+    cachedPagedKey = key;
+    cachedPageInfo = { currentPage: cur, totalPages: tot };
+  }
 
   function isCurrentHostIgnored() {
     if (!ignoredDomains.length) return false;
@@ -268,6 +282,55 @@
     return null;
   }
 
+  const COUNTER_META_RE = /page|pager|paged|compteur|counter|hud|toast|notif|overlay|indicator|indicateur|badge|num|reader|lecteur|scan/i;
+  const PARENT_COUNTER_META_RE = /page|pager|paged|compteur|counter|hud|toast|notif|overlay|indicator|indicateur|badge|reader|lecteur|scan/i;
+
+  function parseCounterFromElement(el, { allowHidden = false, allowRecentMutation = false } = {}) {
+    if (!el || el.nodeType !== 1) return null;
+    if (el.children && el.children.length > 3) return null;
+    if (el.closest?.(EXCLUDED_ANCESTOR_SELECTOR)) return null;
+
+    const raw = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!raw || raw.length > 28 || raw.includes(':')) return null;
+
+    const elMeta = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute?.('aria-label') || ''}`;
+    if (/chapter|chapitre|ep\.|episode|vol\.?|tome|rating|score|★|comment|date|time|heure/i.test(`${raw} ${elMeta}`)) {
+      return null;
+    }
+
+    const m = raw.match(/^(?:page|p\.?|pg\.?)?\s*(\d{1,4})\s*(?:\/|of|sur)\s*(\d{1,4})$/i);
+    if (!m) return null;
+    const cur = Number(m[1]);
+    const tot = Number(m[2]);
+    if (!Number.isInteger(cur) || !Number.isInteger(tot) || tot < 2 || tot > 2000 || cur < 1 || cur > tot) {
+      return null;
+    }
+
+    const hasExplicitLabel = /^(?:page|p\.?|pg\.?)\s*\d|\b(?:of|sur)\b/i.test(raw);
+    const hasPageMeta = COUNTER_META_RE.test(elMeta);
+    const parent = el.parentElement;
+    const parentMeta = parent
+      ? `${parent.id || ''} ${typeof parent.className === 'string' ? parent.className : ''} ${parent.getAttribute?.('aria-label') || ''}`
+      : '';
+    const hasParentPageMeta = PARENT_COUNTER_META_RE.test(parentMeta);
+
+    const rect = el.getBoundingClientRect();
+    const isVisible = rect.width > 0 || rect.height > 0;
+
+    if (!isVisible) {
+      if (!allowHidden || !(hasExplicitLabel || hasPageMeta)) return null;
+      return { currentPage: cur, totalPages: tot };
+    }
+
+    if (hasExplicitLabel || hasPageMeta || hasParentPageMeta) {
+      return { currentPage: cur, totalPages: tot };
+    }
+    if (allowRecentMutation && tot >= 3) {
+      return { currentPage: cur, totalPages: tot };
+    }
+    return null;
+  }
+
   function extractPageCounter() {
     const validPair = (cur, tot) =>
       Number.isInteger(cur) && Number.isInteger(tot) && tot >= 2 && tot <= 2000 && cur >= 1 && cur <= tot;
@@ -289,7 +352,7 @@
         else if (/^\s*(?:page|p\.?|pg\.?)\s*\d{1,4}\s*$/i.test(txt)) pageLabelCount++;
       }
 
-      const isPageSelect = /page|pager|paged/i.test(meta) || slashCount >= 3 || pageLabelCount >= 3;
+      const isPageSelect = /page|pager|paged|num|saut/i.test(meta) || slashCount >= 3 || pageLabelCount >= 3;
       if (!isPageSelect) continue;
 
       const selectedOpt = select.options?.[select.selectedIndex];
@@ -314,27 +377,27 @@
       if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
     }
 
-    // 3. Compact visible DOM counter (ex: "15 / 30", "Page 4 of 22", "4 sur 30")
+    // 3. Explicit data-page + data-total/data-pages/data-max attributes
+    for (const el of document.querySelectorAll('[data-page][data-total], [data-page][data-pages], [data-page][data-max]')) {
+      const cur = Math.round(Number(el.getAttribute('data-page')));
+      const tot = Math.round(
+        Number(el.getAttribute('data-total') || el.getAttribute('data-pages') || el.getAttribute('data-max'))
+      );
+      if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
+    }
+
+    // 4. Two-pass compact DOM counter scan (visible first, then auto-hiding hidden HUD)
     const counterNodes = document.querySelectorAll(
-      '[class*="page" i], [id*="page" i], [class*="pager" i], [class*="counter" i], [class*="reader" i] span, [class*="reader" i] div, [aria-label*="page" i], [role="status"], output'
+      '[class*="page" i], [id*="page" i], [class*="pager" i], [class*="counter" i], [class*="compteur" i], [class*="hud" i], [class*="toast" i], [class*="notif" i], [class*="indicator" i], [class*="indicateur" i], [class*="overlay" i], [class*="badge" i], [class*="reader" i] span, [class*="reader" i] div, [class*="lecteur" i] span, [class*="lecteur" i] div, [aria-label*="page" i], [role="status"], output'
     );
     const limit = Math.min(counterNodes.length, 400);
     for (let i = 0; i < limit; i++) {
-      const el = counterNodes[i];
-      if (el.children.length > 2) continue;
-      const raw = String(el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!raw || raw.length > 28) continue;
-      const parentText = String(el.parentElement?.textContent || '').replace(/\s+/g, ' ').trim();
-      if (/chapter|chapitre|ep\.|episode|vol\.?|tome|rating|score|★|comment/i.test(`${raw} ${parentText}`)) {
-        continue;
-      }
-      const m = raw.match(/^(?:page|p\.?|pg\.?)?\s*(\d{1,4})\s*(?:\/|of|sur)\s*(\d{1,4})$/i);
-      if (!m) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) continue;
-      const cur = Number(m[1]);
-      const tot = Number(m[2]);
-      if (validPair(cur, tot)) return { currentPage: cur, totalPages: tot };
+      const parsed = parseCounterFromElement(counterNodes[i], { allowHidden: false });
+      if (parsed) return parsed;
+    }
+    for (let i = 0; i < limit; i++) {
+      const parsed = parseCounterFromElement(counterNodes[i], { allowHidden: true });
+      if (parsed) return parsed;
     }
 
     return null;
@@ -587,7 +650,13 @@
     const paged = detectPagedMangaMode();
     if (paged.isPaged) {
       if (paged.currentPage && paged.totalPages) {
+        rememberPageInfo(key, paged);
         const ratio = paged.currentPage >= paged.totalPages ? 1 : paged.currentPage / paged.totalPages;
+        syncChapterProgress(key, ratio, { allowLow: true });
+      } else if (cachedPagedKey === key && cachedPageInfo) {
+        const ratio = cachedPageInfo.currentPage >= cachedPageInfo.totalPages
+          ? 1
+          : cachedPageInfo.currentPage / cachedPageInfo.totalPages;
         syncChapterProgress(key, ratio, { allowLow: true });
       } else {
         syncChapterProgress(key, 0, { allowZero: true });
@@ -954,6 +1023,8 @@
     const nextKey = getChapterKey();
     if (nextKey === currentUrlKey) return;
     currentUrlKey = nextKey;
+    cachedPagedKey = '';
+    cachedPageInfo = null;
     hasRestoredOrDismissed = false;
     invalidateTrackedCache();
     clearPillDom();
@@ -998,13 +1069,20 @@
       }
     });
 
-    let pagedTimer = null;
+    let pagedTimerQuick = null;
+    let pagedTimerLate = null;
     const schedulePagedSave = () => {
-      if (pagedTimer) clearTimeout(pagedTimer);
-      pagedTimer = setTimeout(() => {
-        pagedTimer = null;
+      lastPageTurnTs = Date.now();
+      if (pagedTimerQuick) clearTimeout(pagedTimerQuick);
+      if (pagedTimerLate) clearTimeout(pagedTimerLate);
+      pagedTimerQuick = setTimeout(() => {
+        pagedTimerQuick = null;
         if (detectPagedMangaMode().isPaged) saveCurrentPosition();
-      }, 400);
+      }, 120);
+      pagedTimerLate = setTimeout(() => {
+        pagedTimerLate = null;
+        if (detectPagedMangaMode().isPaged) saveCurrentPosition();
+      }, 500);
     };
 
     document.addEventListener('change', schedulePagedSave, true);
@@ -1018,12 +1096,50 @@
       if (detectPagedMangaMode().isPaged) saveCurrentPosition();
     }, 1200);
 
-    // Détection des changements de chapitre sans rechargement (sites SPA comme NovelFrance)
+    // Détection des changements de chapitre sans rechargement & capture des compteurs éphémères
     window.addEventListener('popstate', handleUrlChange);
     window.addEventListener('hashchange', handleUrlChange);
-    const observer = new MutationObserver(handleUrlChange);
+    const observer = new MutationObserver((mutations) => {
+      handleUrlChange();
+      const recentTurn = Date.now() - lastPageTurnTs <= 2000;
+      let checked = 0;
+      let foundInfo = null;
+      for (let i = 0; i < mutations.length && checked < 25 && !foundInfo; i++) {
+        const m = mutations[i];
+        const candidates = [];
+        if (m.type === 'characterData' && m.target?.parentElement) {
+          candidates.push(m.target.parentElement);
+        } else if (m.type === 'childList' && m.addedNodes?.length) {
+          for (let j = 0; j < m.addedNodes.length && candidates.length < 10; j++) {
+            const node = m.addedNodes[j];
+            if (node.nodeType === 1) candidates.push(node);
+            else if (node.nodeType === 3 && node.parentElement) candidates.push(node.parentElement);
+          }
+        }
+        for (const el of candidates) {
+          if (checked >= 25) break;
+          checked++;
+          const elMeta = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute?.('aria-label') || ''}`;
+          const parentMeta = el.parentElement
+            ? `${el.parentElement.id || ''} ${typeof el.parentElement.className === 'string' ? el.parentElement.className : ''}`
+            : '';
+          if (!recentTurn && !COUNTER_META_RE.test(elMeta) && !PARENT_COUNTER_META_RE.test(parentMeta)) {
+            continue;
+          }
+          const info = parseCounterFromElement(el, { allowHidden: false, allowRecentMutation: recentTurn });
+          if (info) {
+            foundInfo = info;
+            break;
+          }
+        }
+      }
+      if (foundInfo && detectPagedMangaMode().isPaged) {
+        rememberPageInfo(getChapterKey(), foundInfo);
+        saveCurrentPosition();
+      }
+    });
     if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
   }
 
