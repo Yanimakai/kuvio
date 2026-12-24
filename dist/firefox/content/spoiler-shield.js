@@ -1,0 +1,429 @@
+/**
+ * Kuvio Anti-Spoiler Shield (YouTube, Reddit, X/Twitter).
+ * Automatically blurs feed cards mentioning active (non-completed) works using
+ * local titles, acronyms/short prefixes, hashtags, and AniList main characters.
+ */
+(() => {
+  'use strict';
+
+  const SPOILER_INDEX_KEY = 'spoiler_index_v1';
+  const HOST = window.location.hostname.toLowerCase();
+
+  const IS_YT = /(?:^|\.)youtube\.com$/i.test(HOST);
+  const IS_REDDIT = /(?:^|\.)reddit\.com$/i.test(HOST);
+  const IS_X = /(?:^|\.)(x|twitter)\.com$/i.test(HOST);
+  if (!IS_YT && !IS_REDDIT && !IS_X) return;
+
+  const CARD_SELECTORS = IS_YT
+    ? 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-reel-item-renderer, ytm-video-with-context-renderer, ytm-rich-item-renderer'
+    : IS_REDDIT
+      ? 'shreddit-post, [data-testid="post-container"], .thing.link'
+      : 'article[data-testid="tweet"]';
+
+  const CONTEXT_SIGNAL_RE =
+    /\b(anime|anim[ée]|manga|manhwa|manhua|webtoon|light\s*novel|ln|episode|épisode|ep\.?\s*\d|saison|season|chapitre|chapter|ch\.?\s*\d|arc|spoiler|spoil|mort|death|dies|died|dead|kill|killed|fin|ending|finale|twist|plottwist|plot\s*twist|combat|fight|goat|goated|peak|ost|opening|op\b|ed\b|ending\b|scan|scans|vf|vostfr|sub|dub|crunchyroll|anilist|myanimelist|mal\b|perso|personnage|character|mc\b|protagonist|antagonist|villain)\b/i;
+
+  const ANIME_SUBREDDIT_RE =
+    /\/r\/(anime|manga|manhwa|manhua|webtoons|lightnovels|animememes|goodanimemes|shounen|seinen|franime|mangafrance|onepiece|naruto|jujutsukaisen|chainsawman|attackontitan|shingekinokyojin|vinlandsaga|berserk|kingdom|soloLeveling|tbate|frieren|dandadan|bleach|hunterxhunter|codegeass)\b/i;
+
+  const SHIELD_I18N = {
+    en: { label: 'Anti-Spoiler', reveal: 'Reveal', exclude: 'Stop hiding this work' },
+    fr: { label: 'Anti-Spoil', reveal: 'Révéler', exclude: 'Ne plus masquer cette œuvre' },
+    zh: { label: '防剧透', reveal: '显示', exclude: '不再屏蔽此作品' },
+    es: { label: 'Anti-Spoiler', reveal: 'Mostrar', exclude: 'Dejar de ocultar esta obra' },
+    ar: { label: 'مانع الحرق', reveal: 'إظهار', exclude: 'إيقاف إخفاء هذا العمل' },
+    pt: { label: 'Anti-Spoiler', reveal: 'Mostrar', exclude: 'Parar de ocultar esta obra' },
+    id: { label: 'Anti-Spoiler', reveal: 'Tampilkan', exclude: 'Berhenti sembunyikan' },
+    ja: { label: 'ネタバレ防止', reveal: '表示', exclude: 'この作品を除外' },
+    ru: { label: 'Анти-спойлер', reveal: 'Показать', exclude: 'Не скрывать это произведение' },
+    de: { label: 'Anti-Spoiler', reveal: 'Anzeigen', exclude: 'Werk nicht mehr verbergen' },
+    it: { label: 'Anti-Spoiler', reveal: 'Mostra', exclude: 'Non nascondere più' },
+  };
+
+  let enabled = false;
+  let lang = 'en';
+  let excludedIds = new Set();
+  let matchers = []; // { id, title, strictRe, contextRe, hashtags }
+  let scanTimer = null;
+
+  function st(key) {
+    return SHIELD_I18N[lang]?.[key] || SHIELD_I18N.en[key];
+  }
+
+  function escapeRegex(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function normalizeText(raw) {
+    return String(raw || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function compileTermRegex(terms) {
+    if (!Array.isArray(terms) || terms.length === 0) return null;
+    const cleaned = terms
+      .map((t) => normalizeText(t))
+      .filter((t) => t.length >= 3)
+      .sort((a, b) => b.length - a.length)
+      .map(escapeRegex);
+    if (cleaned.length === 0) return null;
+    try {
+      return new RegExp(`(?<![\\p{L}\\p{N}])(?:${cleaned.join('|')})(?![\\p{L}\\p{N}])`, 'u');
+    } catch {
+      return new RegExp(`\\b(?:${cleaned.join('|')})\\b`);
+    }
+  }
+
+  function ensureStyles() {
+    if (document.getElementById('kuvio-spoiler-style')) return;
+    const style = document.createElement('style');
+    style.id = 'kuvio-spoiler-style';
+    style.textContent = `
+      [data-kuvio-spoiler-masked="1"] {
+        position: relative !important;
+        overflow: hidden !important;
+        border-radius: 12px !important;
+      }
+      [data-kuvio-spoiler-masked="1"] > :not([data-kuvio-spoiler-overlay="1"]) {
+        filter: blur(15px) brightness(0.42) !important;
+        pointer-events: none !important;
+        user-select: none !important;
+        transition: filter 0.18s ease !important;
+      }
+      [data-kuvio-spoiler-overlay="1"] {
+        position: absolute !important;
+        inset: 0 !important;
+        z-index: 2147483000 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 10px !important;
+        padding: 14px !important;
+        background: rgba(11, 12, 16, 0.72) !important;
+        backdrop-filter: blur(4px) !important;
+        color: #f4f4f6 !important;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        text-align: center !important;
+        box-sizing: border-box !important;
+      }
+      .kuvio-sp-badge {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        padding: 4px 10px !important;
+        border-radius: 999px !important;
+        border: 1px solid rgba(245, 184, 65, 0.55) !important;
+        background: rgba(245, 184, 65, 0.12) !important;
+        color: #f5b841 !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.04em !important;
+        text-transform: uppercase !important;
+      }
+      .kuvio-sp-title {
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        color: #f4f4f6 !important;
+        max-width: 90% !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+      }
+      .kuvio-sp-actions {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+      }
+      .kuvio-sp-reveal {
+        all: unset !important;
+        cursor: pointer !important;
+        padding: 6px 14px !important;
+        border-radius: 999px !important;
+        background: #f5b841 !important;
+        color: #0b0c10 !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+      }
+      .kuvio-sp-reveal:hover {
+        filter: brightness(1.06) !important;
+      }
+      .kuvio-sp-exclude {
+        all: unset !important;
+        cursor: pointer !important;
+        width: 26px !important;
+        height: 26px !important;
+        border-radius: 50% !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #d4d7df !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+      }
+      .kuvio-sp-exclude:hover {
+        background: rgba(239, 68, 68, 0.22) !important;
+        border-color: rgba(239, 68, 68, 0.6) !important;
+        color: #fecaca !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function createShieldIcon() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '13');
+    svg.setAttribute('height', '13');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function unmaskCard(card) {
+    card.removeAttribute('data-kuvio-spoiler-masked');
+    card.removeAttribute('data-kuvio-spoiler-id');
+    card.querySelector('[data-kuvio-spoiler-overlay="1"]')?.remove();
+  }
+
+  function clearAllMasks() {
+    document.querySelectorAll('[data-kuvio-spoiler-masked="1"]').forEach(unmaskCard);
+  }
+
+  function maskCard(card, matched) {
+    if (card.getAttribute('data-kuvio-revealed') === '1') return;
+    if (card.getAttribute('data-kuvio-spoiler-id') === matched.id) return;
+
+    ensureStyles();
+    unmaskCard(card);
+    card.setAttribute('data-kuvio-spoiler-masked', '1');
+    card.setAttribute('data-kuvio-spoiler-id', matched.id);
+
+    const overlay = document.createElement('div');
+    overlay.setAttribute('data-kuvio-spoiler-overlay', '1');
+    for (const evt of ['click', 'mousedown', 'pointerdown']) {
+      overlay.addEventListener(evt, (e) => e.stopPropagation());
+    }
+
+    const badge = document.createElement('div');
+    badge.className = 'kuvio-sp-badge';
+    badge.append(createShieldIcon(), document.createTextNode(st('label')));
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'kuvio-sp-title';
+    titleEl.textContent = matched.title;
+
+    const actions = document.createElement('div');
+    actions.className = 'kuvio-sp-actions';
+
+    const btnReveal = document.createElement('button');
+    btnReveal.type = 'button';
+    btnReveal.className = 'kuvio-sp-reveal';
+    btnReveal.textContent = st('reveal');
+    btnReveal.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      card.setAttribute('data-kuvio-revealed', '1');
+      unmaskCard(card);
+    });
+
+    const btnExclude = document.createElement('button');
+    btnExclude.type = 'button';
+    btnExclude.className = 'kuvio-sp-exclude';
+    btnExclude.title = st('exclude');
+    btnExclude.setAttribute('aria-label', st('exclude'));
+    btnExclude.textContent = '×';
+    btnExclude.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      excludedIds.add(matched.id);
+      matchers = matchers.filter((m) => m.id !== matched.id);
+      document
+        .querySelectorAll(`[data-kuvio-spoiler-id="${CSS.escape(matched.id)}"]`)
+        .forEach(unmaskCard);
+      try {
+        chrome.runtime.sendMessage(
+          { type: 'SPOILER_EXCLUDE_BOOKMARK', bookmarkId: matched.id },
+          () => void chrome.runtime.lastError
+        );
+      } catch {
+        // Silencieux
+      }
+    });
+
+    actions.append(btnReveal, btnExclude);
+    overlay.append(badge, titleEl, actions);
+    card.appendChild(overlay);
+  }
+
+  function extractCardText(card) {
+    const parts = [card.textContent || ''];
+    card.querySelectorAll('img[alt]').forEach((img) => {
+      const alt = img.getAttribute('alt');
+      if (alt && alt.length >= 3) parts.push(alt);
+    });
+    if (IS_REDDIT) {
+      const sub = card.getAttribute('subreddit-prefixed-name') || card.getAttribute('data-subreddit') || '';
+      if (sub) parts.push(`/r/${sub.replace(/^r\//, '')}`);
+      const postTitle = card.getAttribute('post-title');
+      if (postTitle) parts.push(postTitle);
+    }
+    return parts.join(' ');
+  }
+
+  function extractHashtags(text) {
+    const tags = new Set();
+    const matches = String(text || '').match(/#([\p{L}\p{N}_]{2,40})/gu);
+    if (!matches) return tags;
+    for (const m of matches) {
+      const clean = normalizeText(m.slice(1)).replace(/[^a-z0-9]+/g, '');
+      if (clean.length >= 2) tags.add(clean);
+    }
+    return tags;
+  }
+
+  function matchCard(card) {
+    const raw = extractCardText(card);
+    if (!raw || raw.length < 3) return null;
+    const norm = normalizeText(raw);
+    const tags = extractHashtags(raw);
+    const hasContext = CONTEXT_SIGNAL_RE.test(norm) || (IS_REDDIT && ANIME_SUBREDDIT_RE.test(raw));
+
+    for (const m of matchers) {
+      if (m.strictRe && m.strictRe.test(norm)) return m;
+      if (m.hashtags.size > 0 && tags.size > 0) {
+        for (const t of tags) {
+          if (m.hashtags.has(t)) return m;
+        }
+      }
+      if (hasContext && m.contextRe && m.contextRe.test(norm)) return m;
+    }
+    return null;
+  }
+
+  function scanFeed() {
+    if (!enabled || matchers.length === 0) {
+      clearAllMasks();
+      return;
+    }
+    // Never blur directly opened Reddit post comments page header
+    if (IS_REDDIT && /\/comments\//i.test(window.location.pathname)) {
+      return;
+    }
+    const cards = document.querySelectorAll(CARD_SELECTORS);
+    for (let i = 0; i < cards.length && i < 200; i++) {
+      const card = cards[i];
+      if (card.getAttribute('data-kuvio-revealed') === '1') continue;
+      if (card.getAttribute('data-kuvio-spoiler-masked') === '1') continue;
+      const matched = matchCard(card);
+      if (matched) maskCard(card, matched);
+    }
+  }
+
+  function scheduleScan() {
+    if (!enabled || document.hidden || scanTimer) return;
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      if (!document.hidden) scanFeed();
+    }, 200);
+  }
+
+  function rebuildMatchers(bookmarksDict, indexObj) {
+    const activeTypes = new Set(['anime', 'manga', 'manhwa', 'manhua', 'ln', 'series', 'movie', 'book']);
+    const indexEntries = indexObj?.entries && typeof indexObj.entries === 'object' ? indexObj.entries : {};
+    const next = [];
+
+    for (const bm of Object.values(bookmarksDict || {})) {
+      if (!bm || !bm.id || !bm.title) continue;
+      if (!activeTypes.has(bm.type)) continue;
+      if (bm.status === 'completed' || bm.status === 'dropped') continue;
+      if (excludedIds.has(bm.id)) continue;
+
+      const idx = indexEntries[bm.id];
+      const strictTerms = idx?.strictTerms?.length
+        ? idx.strictTerms
+        : [bm.title, ...(Array.isArray(bm.aliases) ? bm.aliases : [])].filter(
+            (t) => normalizeText(t).length >= 5
+          );
+      const contextTerms = idx?.contextTerms || [];
+      const hashtags = new Set(idx?.hashtags || []);
+
+      const strictRe = compileTermRegex(strictTerms);
+      const contextRe = compileTermRegex(contextTerms);
+      if (!strictRe && !contextRe && hashtags.size === 0) continue;
+
+      next.push({ id: bm.id, title: bm.title, strictRe, contextRe, hashtags });
+    }
+    matchers = next;
+
+    // Immediately unmask any card whose work was completed/excluded
+    const activeIds = new Set(next.map((m) => m.id));
+    document.querySelectorAll('[data-kuvio-spoiler-masked="1"]').forEach((card) => {
+      if (!activeIds.has(card.getAttribute('data-kuvio-spoiler-id'))) unmaskCard(card);
+    });
+  }
+
+  async function loadAndApply() {
+    try {
+      const res = await chrome.storage.local.get(['settings_v1', 'bookmarks_v1', SPOILER_INDEX_KEY]);
+      const settings = res?.settings_v1 || {};
+      enabled = Boolean(settings.spoilerShieldEnabled);
+      if (settings.language && SHIELD_I18N[settings.language]) lang = settings.language;
+      excludedIds = new Set(Array.isArray(settings.spoilerExcludedIds) ? settings.spoilerExcludedIds : []);
+
+      if (!enabled) {
+        clearAllMasks();
+        return;
+      }
+
+      rebuildMatchers(res?.bookmarks_v1, res?.[SPOILER_INDEX_KEY]);
+      scanFeed();
+    } catch {
+      // Silencieux
+    }
+  }
+
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.settings_v1 || changes.bookmarks_v1 || changes[SPOILER_INDEX_KEY]) {
+      loadAndApply();
+    }
+  });
+
+  async function init() {
+    await loadAndApply();
+    if (enabled) {
+      try {
+        chrome.runtime.sendMessage({ type: 'SPOILER_INDEX_REFRESH' }, () => void chrome.runtime.lastError);
+      } catch {
+        // Silencieux
+      }
+    }
+    const observer = new MutationObserver(scheduleScan);
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && enabled) scanFeed();
+    });
+  }
+
+  if (document.readyState === 'complete') {
+    setTimeout(init, 300);
+  } else {
+    window.addEventListener('load', () => setTimeout(init, 300), { once: true });
+  }
+})();

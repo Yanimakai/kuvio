@@ -13,6 +13,7 @@
   let youtubeTrackingEnabled = false;
   let youtubeLongVideosEnabled = false;
   let misclickGuardEnabled = true;
+  let bingeFlowEnabled = true;
   let enabledCategories = null;
   let ignoredDomains = [];
   let intentionalSeekUntil = 0;
@@ -54,17 +55,17 @@
   }
 
   const VIDEO_I18N = {
-    en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here' },
-    fr: { resume: 'Reprendre à', missclick: 'Missclick ?', back: 'Revenir à', stay: 'Rester ici' },
-    zh: { resume: '继续观看', missclick: '误触了吗？', back: '返回至', stay: '留在此处' },
-    es: { resume: 'Reanudar en', missclick: '¿Clic accidental?', back: 'Volver a', stay: 'Quedarse aquí' },
-    ar: { resume: 'متابعة من', missclick: 'نقرة خاطئة؟', back: 'العودة إلى', stay: 'البقاء هنا' },
-    pt: { resume: 'Retomar em', missclick: 'Clique acidental?', back: 'Voltar para', stay: 'Ficar aqui' },
-    id: { resume: 'Lanjutkan di', missclick: 'Salah klik?', back: 'Kembali ke', stay: 'Tetap di sini' },
-    ja: { resume: '続きから再生', missclick: '誤操作ですか？', back: '戻る', stay: 'このまま' },
-    ru: { resume: 'Продолжить с', missclick: 'Случайный клик?', back: 'Вернуться к', stay: 'Остаться' },
-    de: { resume: 'Fortsetzen ab', missclick: 'Verklickt?', back: 'Zurück zu', stay: 'Hier bleiben' },
-    it: { resume: 'Riprendi da', missclick: 'Clic accidentale?', back: 'Torna a', stay: 'Resta qui' },
+    en: { resume: 'Resume at', missclick: 'Misclick?', back: 'Back to', stay: 'Stay here', nextEp: 'Next episode in {s}s', now: 'Now', cancel: 'Cancel' },
+    fr: { resume: 'Reprendre à', missclick: 'Missclick ?', back: 'Revenir à', stay: 'Rester ici', nextEp: 'Épisode suivant dans {s}s', now: 'Maintenant', cancel: 'Annuler' },
+    zh: { resume: '继续观看', missclick: '误触了吗？', back: '返回至', stay: '留在此处', nextEp: '{s}秒后播放下一集', now: '立即播放', cancel: '取消' },
+    es: { resume: 'Reanudar en', missclick: '¿Clic accidental?', back: 'Volver a', stay: 'Quedarse aquí', nextEp: 'Siguiente episodio en {s}s', now: 'Ahora', cancel: 'Cancelar' },
+    ar: { resume: 'متابعة من', missclick: 'نقرة خاطئة؟', back: 'العودة إلى', stay: 'البقاء هنا', nextEp: 'الحلقة التالية خلال {s}ث', now: 'الآن', cancel: 'إلغاء' },
+    pt: { resume: 'Retomar em', missclick: 'Clique acidental?', back: 'Voltar para', stay: 'Ficar aqui', nextEp: 'Próximo episódio em {s}s', now: 'Agora', cancel: 'Cancelar' },
+    id: { resume: 'Lanjutkan di', missclick: 'Salah klik?', back: 'Kembali ke', stay: 'Tetap di sini', nextEp: 'Episode berikutnya {s}d', now: 'Sekarang', cancel: 'Batal' },
+    ja: { resume: '続きから再生', missclick: '誤操作ですか？', back: '戻る', stay: 'このまま', nextEp: '{s}秒後に次の話', now: '今すぐ', cancel: 'キャンセル' },
+    ru: { resume: 'Продолжить с', missclick: 'Случайный клик?', back: 'Вернуться к', stay: 'Остаться', nextEp: 'След. серия через {s}с', now: 'Сейчас', cancel: 'Отмена' },
+    de: { resume: 'Fortsetzen ab', missclick: 'Verklickt?', back: 'Zurück zu', stay: 'Hier bleiben', nextEp: 'Nächste Folge in {s}s', now: 'Jetzt', cancel: 'Abbrechen' },
+    it: { resume: 'Riprendi da', missclick: 'Clic accidentale?', back: 'Torna a', stay: 'Resta qui', nextEp: 'Prossimo episodio tra {s}s', now: 'Ora', cancel: 'Annulla' },
   };
 
   let currentVideoLang = 'en';
@@ -81,6 +82,7 @@
     enabledCategories = Array.isArray(cats) ? cats : null;
     youtubeLongVideosEnabled = Boolean(res?.settings_v1?.youtubeLongVideosEnabled);
     misclickGuardEnabled = res?.settings_v1?.misclickGuardEnabled !== false;
+    bingeFlowEnabled = res?.settings_v1?.bingeFlowEnabled !== false;
     applyIgnoredDomains(res?.settings_v1);
   }).catch(() => {});
 
@@ -98,6 +100,7 @@
       youtubeLongVideosEnabled = Boolean(next.youtubeLongVideosEnabled);
       const prevGuard = misclickGuardEnabled;
       misclickGuardEnabled = next.misclickGuardEnabled !== false;
+      bingeFlowEnabled = next.bingeFlowEnabled !== false;
       const prevIgnored = isCurrentHostIgnored();
       applyIgnoredDomains(next);
       const ignoredChanged = prevIgnored !== isCurrentHostIgnored();
@@ -433,11 +436,12 @@
       if (current < 5) return;
 
       const now = Date.now();
-      if (!force && now - lastSent < IFRAME_INTERVAL_MS) return;
+      const nearEnd = effectiveDuration > 0 && current > 0 && effectiveDuration - current <= 15;
+      if (!force && !nearEnd && now - lastSent < IFRAME_INTERVAL_MS) return;
       lastSent = now;
 
       window.top.postMessage(
-        { source: 'MT_VIDEO_IFRAME', type: 'TIME_UPDATE', currentTime: current, duration, force },
+        { source: 'MT_VIDEO_IFRAME', type: 'TIME_UPDATE', currentTime: current, duration: effectiveDuration, force },
         '*'
       );
     }
@@ -473,6 +477,15 @@
         if (videoEl === attachedVideo) lastSeekEventTs = Date.now();
       });
       videoEl.addEventListener('seeked', () => notifyTop(videoEl, true));
+      videoEl.addEventListener('ended', () => {
+        if (videoEl === attachedVideo) {
+          try {
+            window.top.postMessage({ source: 'MT_VIDEO_IFRAME', type: 'VIDEO_ENDED' }, '*');
+          } catch {
+            // Silencieux
+          }
+        }
+      });
       for (const evt of ['loadstart', 'emptied']) {
         videoEl.addEventListener(evt, () => {
           if (videoEl !== attachedVideo) return;
@@ -2681,6 +2694,149 @@ function cleanVideoTitle(raw) {
     }
   }
 
+  // =========================================================
+  // BINGE FLOW VIDEO (compte à rebours épisode suivant)
+  // =========================================================
+  let videoBingeHost = null;
+  let videoBingeTimer = null;
+  let videoBingeTriggeredSig = '';
+  let videoBingeTriggerTime = 0;
+
+  function clearVideoBingePill() {
+    if (videoBingeTimer) {
+      clearInterval(videoBingeTimer);
+      videoBingeTimer = null;
+    }
+    videoBingeHost?.remove();
+    videoBingeHost = null;
+  }
+
+  function findNextEpisodeControl() {
+    const selectors = [
+      '#boutonSuivant',
+      '#nextEpisode',
+      'a[rel="next"]',
+      'a.btn-next',
+      '.ep-next a',
+      '.next-ep a',
+      'button[data-testid="next-episode-button"]',
+      'a[data-testid="next-episode-button"]',
+      '[aria-label*="next episode" i]',
+      '[aria-label*="épisode suivant" i]',
+      '[aria-label*="episode suivant" i]',
+    ];
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+      if (el.closest('[class*="comment" i], [id*="comment" i]')) continue;
+      const href = el.tagName === 'A' ? el.getAttribute('href') || el.href : null;
+      if (href && /^https?:/i.test(href)) {
+        try {
+          const u = new URL(href, window.location.href);
+          if (u.origin === window.location.origin && u.href !== window.location.href) {
+            return { el, url: u.href };
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return { el, url: null };
+    }
+    const NEXT_EP_RE = /^(?:next(?:\s+ep(?:isode)?)?|épisode\s+suivant|episode\s+suivant|suivant)\s*[→›»►▶]?$/i;
+    for (const el of document.querySelectorAll('button, a')) {
+      if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+      if (el.closest('header, [class*="comment" i], [id*="comment" i]')) continue;
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!txt || txt.length > 26 || !NEXT_EP_RE.test(txt)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      return { el, url: null };
+    }
+    return null;
+  }
+
+  function showVideoBingePill(target, currentSec) {
+    if (videoBingeHost || !bingeFlowEnabled) return;
+    let remaining = 5;
+    videoBingeTriggerTime = currentSec;
+
+    videoBingeHost = document.createElement('div');
+    videoBingeHost.id = 'kuvio-video-binge-host';
+    const shadow = videoBingeHost.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent = `
+      .kv-vb { position: fixed; bottom: 28px; right: 24px; z-index: 2147483647; display: flex; flex-direction: column; overflow: hidden; background: rgba(11,12,16,0.95); backdrop-filter: blur(10px); border: 1px solid rgba(245,184,65,0.68); box-shadow: 0 12px 30px rgba(0,0,0,0.55); border-radius: 12px; color: #f4f4f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .kv-vb-row { display: flex; align-items: center; gap: 10px; padding: 9px 13px; }
+      .kv-vb-lbl { font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .kv-vb-now, .kv-vb-cancel { all: unset; cursor: pointer; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+      .kv-vb-now { background: #f5b841; color: #0b0c10; }
+      .kv-vb-cancel { background: rgba(255,255,255,0.1); color: #e5e7eb; border: 1px solid rgba(255,255,255,0.2); }
+      .kv-vb-bar { height: 3px; background: linear-gradient(90deg,#f5b841,#fbbf24); transform-origin: left center; animation: kv-vb-s 5s linear forwards; }
+      @keyframes kv-vb-s { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    `;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'kv-vb';
+    stopPlayerEventLeak(wrap);
+    const row = document.createElement('div');
+    row.className = 'kv-vb-row';
+    const lbl = document.createElement('span');
+    lbl.className = 'kv-vb-lbl';
+    lbl.textContent = vt('nextEp').replace('{s}', String(remaining));
+
+    const goNext = () => {
+      clearVideoBingePill();
+      if (target.url) window.location.assign(target.url);
+      else target.el?.click?.();
+    };
+
+    const btnNow = document.createElement('button');
+    btnNow.type = 'button';
+    btnNow.className = 'kv-vb-now';
+    btnNow.textContent = vt('now');
+    btnNow.addEventListener('click', (e) => { e.stopPropagation(); goNext(); });
+
+    const btnCancel = document.createElement('button');
+    btnCancel.type = 'button';
+    btnCancel.className = 'kv-vb-cancel';
+    btnCancel.textContent = vt('cancel');
+    btnCancel.addEventListener('click', (e) => { e.stopPropagation(); clearVideoBingePill(); });
+
+    const bar = document.createElement('div');
+    bar.className = 'kv-vb-bar';
+    row.append(lbl, btnNow, btnCancel);
+    wrap.append(row, bar);
+    shadow.append(style, wrap);
+    mountOverlay(videoBingeHost);
+
+    videoBingeTimer = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) goNext();
+      else lbl.textContent = vt('nextEp').replace('{s}', String(remaining));
+    }, 1000);
+  }
+
+  function maybeTriggerVideoBinge(currentSec, durationSec, isEnded = false) {
+    if (!bingeFlowEnabled || isYouTubeHost() || isCurrentHostIgnored()) return;
+    if (!episodeInfo || (episodeInfo.type !== 'anime' && episodeInfo.type !== 'series')) return;
+    if (!isTypeEnabled(episodeInfo.type)) return;
+    if (!isEnded && (durationSec < MIN_GUARD_DURATION_SEC || durationSec - currentSec > 12)) return;
+    if (videoBingeHost && !isEnded && currentSec < videoBingeTriggerTime - 5) {
+      clearVideoBingePill();
+      return;
+    }
+    const sig = lastObservedEpisodeSig || getCanonicalVideoPageUrl();
+    if (videoBingeTriggeredSig === sig) return;
+    const target = findNextEpisodeControl();
+    if (!target) return;
+    videoBingeTriggeredSig = sig;
+    showVideoBingePill(target, currentSec);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (videoBingeHost && e.key === 'Escape') clearVideoBingePill();
+  });
+
   function replyGuardStateToSource(source) {
     if (!source || typeof source.postMessage !== 'function') return;
     const detected = episodeInfo || detectEpisodeInfo();
@@ -2703,6 +2859,11 @@ function cleanVideoTitle(raw) {
 
     if (e.data.type === 'IFRAME_READY') {
       replyGuardStateToSource(e.source);
+      return;
+    }
+
+    if (e.data.type === 'VIDEO_ENDED') {
+      maybeTriggerVideoBinge(lastIframeStableTime, lastIframeLastKnownDuration, true);
       return;
     }
 
@@ -2758,6 +2919,7 @@ function cleanVideoTitle(raw) {
       }
 
       lastIframeStableTime = safeTime;
+      maybeTriggerVideoBinge(safeTime, effectiveDur, false);
       saveVideoProgress(safeTime, effectiveDur, Boolean(e.data.force));
     }
   });
@@ -2765,6 +2927,8 @@ function cleanVideoTitle(raw) {
   document.addEventListener('change', (e) => {
     if (e.target?.tagName === 'SELECT') {
       clearJumpGuard(false);
+      clearVideoBingePill();
+      videoBingeTriggeredSig = '';
       iframeGuardActive = false;
       postToIframes({ source: 'MT_VIDEO_TOP', type: 'CLEAR_GUARD' });
       setTimeout(() => {
@@ -2788,6 +2952,8 @@ function cleanVideoTitle(raw) {
       lastClickedEpisode = num;
       lastClickedUrl = window.location.href;
       clearJumpGuard(false);
+      clearVideoBingePill();
+      videoBingeTriggeredSig = '';
       iframeGuardActive = false;
       postToIframes({ source: 'MT_VIDEO_TOP', type: 'CLEAR_GUARD' });
 
@@ -2865,6 +3031,7 @@ function cleanVideoTitle(raw) {
       }
     }
     if (current < 5) return;
+    maybeTriggerVideoBinge(current, effectiveDuration, false);
     saveVideoProgress(current, effectiveDuration, force);
   }
 
@@ -2906,7 +3073,17 @@ function cleanVideoTitle(raw) {
       }
       handleLocalVideoTick(localVid, false);
     });
-    localVid.addEventListener('pause', () => handleLocalVideoTick(localVid, true));
+    localVid.addEventListener('pause', () => {
+      if (localVid === activeLocalVideo && videoBingeHost && !localVid.ended) {
+        clearVideoBingePill();
+      }
+      handleLocalVideoTick(localVid, true);
+    });
+    localVid.addEventListener('ended', () => {
+      if (localVid === activeLocalVideo) {
+        maybeTriggerVideoBinge(Math.floor(localVid.currentTime || 0), Math.floor(localVid.duration || 0), true);
+      }
+    });
     localVid.addEventListener('seeking', () => {
       if (localVid === activeLocalVideo) localLastSeekTs = Date.now();
     });
@@ -2998,6 +3175,8 @@ function cleanVideoTitle(raw) {
       lastIframeLastKnownDuration = 0;
       lastIframeIgnoreUntil = now + 4000;
       clearJumpGuard(false);
+      clearVideoBingePill();
+      videoBingeTriggeredSig = '';
       iframeGuardActive = false;
       notifyVideoBadge(true, detected.title);
       checkSavedResume();

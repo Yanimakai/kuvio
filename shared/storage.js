@@ -482,6 +482,16 @@ export async function getSettings() {
       if (!Number.isFinite(n)) return 85;
       return Math.max(5, Math.min(300, Math.round(n)));
     })(),
+    bingeFlowEnabled:
+      typeof merged.bingeFlowEnabled === 'boolean' ? merged.bingeFlowEnabled : true,
+    spoilerShieldEnabled: Boolean(merged.spoilerShieldEnabled),
+    spoilerExcludedIds: Array.from(
+      new Set(
+        (Array.isArray(merged.spoilerExcludedIds) ? merged.spoilerExcludedIds : [])
+          .map((x) => String(x || '').trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 300),
     ignoredDomains: Array.from(
       new Set(
         (Array.isArray(merged.ignoredDomains) ? merged.ignoredDomains : [])

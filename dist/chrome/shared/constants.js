@@ -58,5 +58,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   missclickJumpThreshold: 5,
   skipIntroEnabled: true,
   skipIntroSeconds: 85,
+  bingeFlowEnabled: true,
+  spoilerShieldEnabled: false,
+  spoilerExcludedIds: [],
   ignoredDomains: [],
 });

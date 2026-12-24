@@ -638,6 +638,7 @@
 
   function setCinemaActive(active, { fromUserGesture = false } = {}) {
     cinemaActive = Boolean(active);
+    globalThis.__KUVIO_CINEMA_ACTIVE__ = cinemaActive;
     if (cinemaActive) {
       ensureBackdrop();
       updateBackdropLayout();
@@ -1464,6 +1465,22 @@
     notifyReaderActive();
     if (prefs.autoEnable && !cinemaActive) {
       setCinemaActive(true);
+    } else if (!cinemaActive) {
+      try {
+        const rawCarry = sessionStorage.getItem('kuvio_binge_carry_v1');
+        if (rawCarry) {
+          const carry = JSON.parse(rawCarry);
+          if (carry && Date.now() - (Number(carry.ts) || 0) < 30000 && carry.cinema) {
+            sessionStorage.setItem(
+              'kuvio_binge_carry_v1',
+              JSON.stringify({ ...carry, cinema: false })
+            );
+            setCinemaActive(true);
+          }
+        }
+      } catch {
+        // Silencieux
+      }
     }
   }
 

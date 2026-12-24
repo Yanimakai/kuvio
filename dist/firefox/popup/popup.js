@@ -241,6 +241,11 @@ const btnCloseSettings = document.getElementById('btn-close-settings');
 const settingsCategories = document.getElementById('settings-categories');
 const settingResumeScroll = document.getElementById('setting-resume-scroll');
 const settingAutoScroll = document.getElementById('setting-auto-scroll');
+const settingBingeFlow = document.getElementById('setting-binge-flow');
+const settingSpoilerShield = document.getElementById('setting-spoiler-shield');
+const spoilerExcludedRow = document.getElementById('spoiler-excluded-row');
+const spoilerExcludedCount = document.getElementById('spoiler-excluded-count');
+const btnSpoilerResetExclusions = document.getElementById('btn-spoiler-reset-exclusions');
 const settingCinemaMode = document.getElementById('setting-cinema-mode');
 const settingYtLongVideos = document.getElementById('setting-yt-long-videos');
 const settingMisclickGuard = document.getElementById('setting-misclick-guard');
@@ -2685,7 +2690,7 @@ function renderCalendarPane() {
     }
   }
 
-  if (renderedCount === 0) {
+  if (renderedCount === 0 && !renderSequelRadarSection()) {
     const box = document.createElement('div');
     box.className = 'discover-empty-box';
     const msg = document.createElement('span');
@@ -2704,6 +2709,8 @@ function renderCalendarPane() {
       box.appendChild(btnExplore);
     }
     calendarListEl.appendChild(box);
+  } else if (renderedCount > 0) {
+    renderSequelRadarSection();
   }
 }
 
@@ -2992,13 +2999,19 @@ btnDiscoverRefresh?.addEventListener('click', async () => {
   if (activeDiscoverTab === 'calendar') {
     btnDiscoverRefresh.classList.add('is-spinning');
     try {
-      const reply = await chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE', force: true });
+      const [reply, seqReply] = await Promise.all([
+        chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE', force: true }),
+        chrome.runtime.sendMessage({ type: 'REFRESH_SEQUEL_RADAR', force: true }),
+      ]);
       if (reply?.ok && reply.cache) {
         releaseCache = reply.cache;
         updateDiscoverLiveDot();
         renderList();
-        renderCalendarPane();
       }
+      if (seqReply?.ok && seqReply.cache) {
+        sequelRadarCache = seqReply.cache;
+      }
+      renderCalendarPane();
     } catch {
       // Silencieux
     } finally {
@@ -5070,6 +5083,9 @@ function applySettingsToUI() {
   syncProfileCardsHighlight();
   settingResumeScroll.checked = appSettings.resumeScrollEnabled;
   settingAutoScroll.checked = appSettings.autoScrollEnabled;
+  if (settingBingeFlow) settingBingeFlow.checked = appSettings.bingeFlowEnabled !== false;
+  if (settingSpoilerShield) settingSpoilerShield.checked = Boolean(appSettings.spoilerShieldEnabled);
+  syncSpoilerExcludedUI();
   if (settingCinemaMode) settingCinemaMode.checked = appSettings.cinemaModeEnabled !== false;
   if (settingYtLongVideos) settingYtLongVideos.checked = Boolean(appSettings.youtubeLongVideosEnabled);
   if (settingMisclickGuard) settingMisclickGuard.checked = appSettings.misclickGuardEnabled !== false;
@@ -5370,8 +5386,40 @@ settingResumeScroll.addEventListener('change', async () => {
   showStatus(t('settingsSaved'));
 });
 
+function syncSpoilerExcludedUI() {
+  if (!spoilerExcludedRow || !spoilerExcludedCount) return;
+  const count = Array.isArray(appSettings.spoilerExcludedIds) ? appSettings.spoilerExcludedIds.length : 0;
+  spoilerExcludedRow.classList.toggle('hidden', count === 0);
+  if (count > 0) {
+    spoilerExcludedCount.textContent = t('settingsSpoilerExcludedCount').replace('{n}', String(count));
+  }
+}
+
 settingAutoScroll.addEventListener('change', async () => {
   appSettings = await saveSettings({ autoScrollEnabled: settingAutoScroll.checked });
+  showStatus(t('settingsSaved'));
+});
+
+settingBingeFlow?.addEventListener('change', async () => {
+  appSettings = await saveSettings({ bingeFlowEnabled: settingBingeFlow.checked });
+  showStatus(t('settingsSaved'));
+});
+
+settingSpoilerShield?.addEventListener('change', async () => {
+  const on = settingSpoilerShield.checked;
+  appSettings = await saveSettings({ spoilerShieldEnabled: on });
+  if (on) {
+    chrome.runtime.sendMessage({ type: 'SPOILER_INDEX_REFRESH', force: true }, () => void chrome.runtime.lastError);
+  }
+  showStatus(t('settingsSaved'));
+});
+
+btnSpoilerResetExclusions?.addEventListener('click', async () => {
+  appSettings = await saveSettings({ spoilerExcludedIds: [] });
+  syncSpoilerExcludedUI();
+  if (appSettings.spoilerShieldEnabled) {
+    chrome.runtime.sendMessage({ type: 'SPOILER_INDEX_REFRESH', force: true }, () => void chrome.runtime.lastError);
+  }
   showStatus(t('settingsSaved'));
 });
 
@@ -6337,27 +6385,162 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 let releaseCache = {};
+let sequelRadarCache = { items: [] };
+let sequelDismissedIds = new Set();
+
+function renderSequelRadarSection() {
+  if (!calendarListEl || selectedCalendarDay !== 'all') return false;
+  if (selectedCalendarType === 'series') return false;
+  const items = Array.isArray(sequelRadarCache?.items) ? sequelRadarCache.items : [];
+  const existingAnimeIds = new Set(
+    allBookmarks
+      .filter((b) => b.type === 'anime')
+      .map((b) => Number(b.anilistId) || 0)
+      .filter((n) => n > 0)
+  );
+  const visible = items.filter(
+    (s) => s && s.id && !sequelDismissedIds.has(s.id) && !existingAnimeIds.has(Number(s.id))
+  );
+  if (visible.length === 0) return false;
+
+  const heading = document.createElement('h4');
+  heading.className = 'cal-group-title cal-sequel-heading';
+  heading.textContent = t('sequelRadarGroup');
+  calendarListEl.appendChild(heading);
+
+  for (const seq of visible.slice(0, 12)) {
+    const card = document.createElement('div');
+    card.className = 'cal-card cal-sequel-card';
+
+    const safeCover = sanitizeCoverUrl(seq.coverUrl);
+    if (safeCover) {
+      const img = document.createElement('img');
+      img.className = 'cal-cover';
+      img.src = safeCover;
+      img.alt = seq.title;
+      img.referrerPolicy = 'no-referrer';
+      card.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.className = 'cal-cover-ph';
+      ph.textContent = (seq.title || '?').slice(0, 2).toUpperCase();
+      card.appendChild(ph);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'cal-body';
+    const title = document.createElement('div');
+    title.className = 'cal-title';
+    title.textContent = seq.title;
+
+    const sub = document.createElement('div');
+    sub.className = 'cal-meta';
+    const statusBadge = document.createElement('span');
+    statusBadge.className = `cal-sequel-badge is-${String(seq.status || '').toLowerCase()}`;
+    const statusLabel =
+      seq.status === 'RELEASING'
+        ? t('sequelStatusAiring')
+        : seq.status === 'NOT_YET_RELEASED'
+          ? t('sequelStatusUpcoming')
+          : t('sequelStatusReleased');
+    statusBadge.textContent = seq.year ? `${statusLabel} · ${seq.year}` : statusLabel;
+    sub.appendChild(statusBadge);
+
+    if (seq.sourceTitle) {
+      const fromEl = document.createElement('span');
+      fromEl.className = 'cal-sequel-from';
+      fromEl.textContent = t('sequelFromTitle').replace('{title}', seq.sourceTitle);
+      sub.appendChild(fromEl);
+    }
+    body.append(title, sub);
+
+    const actions = document.createElement('div');
+    actions.className = 'cal-sequel-actions';
+
+    const btnAdd = document.createElement('button');
+    btnAdd.type = 'button';
+    btnAdd.className = 'cal-sequel-add';
+    btnAdd.textContent = t('sequelAddPlan');
+    btnAdd.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      try {
+        await upsertBookmark({
+          id: `anilist_anime_${seq.id}`,
+          anilistId: Number(seq.id),
+          title: seq.title,
+          type: 'anime',
+          status: 'planning',
+          chapter: 0,
+          url: sanitizeUrl(seq.siteUrl) || `https://anilist.co/anime/${seq.id}`,
+          ...(seq.coverUrl ? { coverUrl: seq.coverUrl } : {}),
+        });
+        btnAdd.textContent = t('sequelAdded');
+        btnAdd.disabled = true;
+        await refreshBookmarks();
+        renderCalendarPane();
+      } catch {
+        // Silencieux
+      }
+    });
+
+    const btnDismiss = document.createElement('button');
+    btnDismiss.type = 'button';
+    btnDismiss.className = 'cal-sequel-dismiss';
+    btnDismiss.title = t('sequelDismissTip');
+    btnDismiss.setAttribute('aria-label', t('sequelDismissTip'));
+    btnDismiss.textContent = '×';
+    btnDismiss.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      sequelDismissedIds.add(seq.id);
+      try {
+        await chrome.storage.local.set({
+          sequel_dismissed_v1: Array.from(sequelDismissedIds).slice(-200),
+        });
+      } catch {
+        // Silencieux
+      }
+      renderCalendarPane();
+    });
+
+    actions.append(btnAdd, btnDismiss);
+    card.append(body, actions);
+    calendarListEl.appendChild(card);
+  }
+  return true;
+}
 
 async function loadReleaseCacheAndRefresh() {
-  const res = await chrome.storage.local.get('release_cache_v1');
+  const res = await chrome.storage.local.get(['release_cache_v1', 'sequel_radar_v1', 'sequel_dismissed_v1']);
   if (res?.release_cache_v1 && typeof res.release_cache_v1 === 'object') {
     releaseCache = res.release_cache_v1;
     updateDiscoverLiveDot();
     renderList();
-    if (discoverPanel && !discoverPanel.classList.contains('hidden') && activeDiscoverTab === 'calendar') {
-      renderCalendarPane();
-    }
+  }
+  if (res?.sequel_radar_v1 && typeof res.sequel_radar_v1 === 'object') {
+    sequelRadarCache = res.sequel_radar_v1;
+  }
+  if (Array.isArray(res?.sequel_dismissed_v1)) {
+    sequelDismissedIds = new Set(res.sequel_dismissed_v1.map(Number).filter((n) => n > 0));
+  }
+  if (discoverPanel && !discoverPanel.classList.contains('hidden') && activeDiscoverTab === 'calendar') {
+    renderCalendarPane();
   }
 
   try {
-    const reply = await chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE' });
+    const [reply, seqReply] = await Promise.all([
+      chrome.runtime.sendMessage({ type: 'REFRESH_RELEASE_CACHE' }),
+      chrome.runtime.sendMessage({ type: 'REFRESH_SEQUEL_RADAR' }),
+    ]);
     if (reply?.ok && reply.cache) {
       releaseCache = reply.cache;
       updateDiscoverLiveDot();
       renderList();
-      if (discoverPanel && !discoverPanel.classList.contains('hidden') && activeDiscoverTab === 'calendar') {
-        renderCalendarPane();
-      }
+    }
+    if (seqReply?.ok && seqReply.cache) {
+      sequelRadarCache = seqReply.cache;
+    }
+    if (discoverPanel && !discoverPanel.classList.contains('hidden') && activeDiscoverTab === 'calendar') {
+      renderCalendarPane();
     }
   } catch {
     // Ignore si le service worker est inactif

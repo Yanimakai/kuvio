@@ -1393,6 +1393,403 @@ export async function refreshReleaseBadges({ force = false } = {}) {
   return cache;
 }
 
+// =========================================================
+// RADAR NOUVELLES SAISONS & SUITES (sequel_radar_v1)
+// =========================================================
+const SEQUEL_RADAR_KEY = 'sequel_radar_v1';
+const SEQUEL_RADAR_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_SEQUEL_REFRESH_PER_OPEN = 20;
+
+const ANILIST_SEQUEL_QUERY = `
+  query ($search: String, $id: Int) {
+    Media(id: $id, search: $search, type: ANIME) {
+      id
+      relations {
+        edges {
+          relationType
+          node {
+            id
+            type
+            format
+            status
+            title { romaji english }
+            coverImage { large medium }
+            season
+            seasonYear
+            startDate { year month day }
+            episodes
+            siteUrl
+          }
+        }
+      }
+    }
+  }
+`;
+
+async function getSequelRadarCache() {
+  const res = await chrome.storage.local.get(SEQUEL_RADAR_KEY);
+  const raw = res?.[SEQUEL_RADAR_KEY];
+  if (raw && typeof raw === 'object' && raw.bySourceId && typeof raw.bySourceId === 'object') {
+    return raw;
+  }
+  return { bySourceId: {}, items: [], checkedAt: 0 };
+}
+
+async function fetchAniListSequels(bm) {
+  const id = extractAniListId(bm);
+  const variables = id ? { id } : { search: bm.title };
+  try {
+    const res = await fetchWithTimeout('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: ANILIST_SEQUEL_QUERY, variables }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const edges = json?.data?.Media?.relations?.edges;
+    if (!Array.isArray(edges)) return [];
+    const allowedFormats = new Set(['TV', 'TV_SHORT', 'MOVIE', 'ONA', 'OVA']);
+    const currentYear = new Date().getFullYear();
+    const sequels = [];
+    for (const edge of edges) {
+      if (edge?.relationType !== 'SEQUEL') continue;
+      const node = edge.node;
+      if (!node || node.type !== 'ANIME' || !allowedFormats.has(node.format)) continue;
+      const year = Number(node.startDate?.year || node.seasonYear || 0) || null;
+      const keep =
+        node.status === 'RELEASING' ||
+        node.status === 'NOT_YET_RELEASED' ||
+        (node.status === 'FINISHED' && year && year >= currentYear - 1);
+      if (!keep) continue;
+      const title = String(node.title?.english || node.title?.romaji || '').trim();
+      if (!title) continue;
+      sequels.push({
+        id: Number(node.id),
+        title,
+        format: node.format,
+        status: node.status,
+        coverUrl: node.coverImage?.large || node.coverImage?.medium || null,
+        season: node.season || null,
+        year,
+        episodes: Number(node.episodes) || null,
+        siteUrl: node.siteUrl || `https://anilist.co/anime/${node.id}`,
+      });
+    }
+    return sequels;
+  } catch {
+    return null;
+  }
+}
+
+export async function refreshSequelRadar({ force = false } = {}) {
+  const allDict = await getAllBookmarks();
+  const allList = Object.values(allDict);
+  const sources = allList
+    .filter(
+      (bm) =>
+        bm.type === 'anime' &&
+        (bm.status === 'completed' || bm.status === 'on_hold') &&
+        Boolean(bm.title)
+    )
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  const cache = await getSequelRadarCache();
+  const bySourceId = { ...(cache.bySourceId || {}) };
+  const now = Date.now();
+  let refreshed = 0;
+
+  for (const bm of sources) {
+    if (refreshed >= MAX_SEQUEL_REFRESH_PER_OPEN) break;
+    const entry = bySourceId[bm.id];
+    const isFresh = entry && now - (entry.checkedAt || 0) < SEQUEL_RADAR_TTL_MS;
+    if (!force && isFresh) continue;
+    const sequels = await fetchAniListSequels(bm);
+    if (sequels !== null) {
+      bySourceId[bm.id] = { sourceTitle: bm.title, sequels, checkedAt: now };
+      refreshed++;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  // Filter out sequels already present in library & deduplicate by sequel AniList ID
+  const existingAnimeIds = new Set();
+  const existingAnimeTitles = new Set();
+  for (const bm of allList) {
+    if (bm.type !== 'anime') continue;
+    const aid = extractAniListId(bm) || Number(bm.anilistId) || 0;
+    if (aid > 0) existingAnimeIds.add(aid);
+    for (const t of [bm.title, ...(bm.aliases || [])]) {
+      const k = normalizeTitleKey(t);
+      if (k) existingAnimeTitles.add(k);
+    }
+  }
+
+  const seenSequelIds = new Set();
+  const items = [];
+  for (const bm of sources) {
+    const entry = bySourceId[bm.id];
+    if (!entry || !Array.isArray(entry.sequels)) continue;
+    for (const seq of entry.sequels) {
+      if (!seq?.id || seenSequelIds.has(seq.id)) continue;
+      if (existingAnimeIds.has(seq.id)) continue;
+      if (existingAnimeTitles.has(normalizeTitleKey(seq.title))) continue;
+      seenSequelIds.add(seq.id);
+      items.push({
+        ...seq,
+        sourceId: bm.id,
+        sourceTitle: bm.title,
+      });
+    }
+  }
+
+  const statusRank = { RELEASING: 0, NOT_YET_RELEASED: 1, FINISHED: 2 };
+  items.sort((a, b) => {
+    const ra = statusRank[a.status] ?? 3;
+    const rb = statusRank[b.status] ?? 3;
+    if (ra !== rb) return ra - rb;
+    if (a.status === 'NOT_YET_RELEASED') {
+      return (a.year || 9999) - (b.year || 9999);
+    }
+    return (b.year || 0) - (a.year || 0);
+  });
+
+  const nextCache = { bySourceId, items: items.slice(0, 40), checkedAt: now };
+  await chrome.storage.local.set({ [SEQUEL_RADAR_KEY]: nextCache });
+  return nextCache;
+}
+
+// =========================================================
+// BOUCLIER ANTI-SPOIL INTELLIGENT (spoiler_index_v1)
+// =========================================================
+const SPOILER_INDEX_KEY = 'spoiler_index_v1';
+const SPOILER_INDEX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_SPOILER_REFRESH_PER_PASS = 15;
+const SPOILER_GENERIC_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'into', 'over',
+  'after', 'before', 'life', 'love', 'world', 'time', 'girl', 'boy', 'king',
+  'hero', 'dark', 'blue', 'black', 'white', 'red', 'zero', 'home', 'days',
+  'story', 'tales', 'diary', 'quest', 'magic', 'blade', 'sword', 'star', 'moon',
+  'anime', 'manga', 'novel', 'movie', 'series', 'season', 'chapter', 'episode',
+]);
+const SPOILER_COMMON_FIRST_NAMES = new Set([
+  'light', 'power', 'max', 'claire', 'anna', 'alice', 'emma', 'luna', 'john',
+  'jack', 'mark', 'alex', 'mike', 'sara', 'maya', 'mina', 'hana', 'yuki', 'sora',
+  'kai', 'ren', 'rei', 'ryo', 'ken', 'jin', 'jun', 'mei', 'mio', 'yui', 'rin',
+  'aoi', 'leo', 'eli', 'ace', 'roy', 'ray', 'eve', 'ada', 'noah', 'eric', 'luke',
+]);
+
+const ANILIST_SPOILER_META_QUERY = `
+  query ($search: String, $id: Int, $type: MediaType) {
+    Media(id: $id, search: $search, type: $type) {
+      id
+      title { romaji english native }
+      synonyms
+      characters(sort: FAVOURITES_DESC, perPage: 8) {
+        nodes {
+          name { full first last alternative }
+        }
+      }
+    }
+  }
+`;
+
+function normalizeSpoilerToken(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}\s'-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function compactSpoilerTag(raw) {
+  return normalizeSpoilerToken(raw).replace(/[^a-z0-9]+/g, '');
+}
+
+function buildAutoAcronym(title) {
+  const words = normalizeSpoilerToken(title)
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length < 3 || words.length > 7) return '';
+  const ac = words.map((w) => w[0]).join('');
+  if (ac.length >= 3 && ac.length <= 6 && !SPOILER_GENERIC_WORDS.has(ac)) {
+    return ac;
+  }
+  return '';
+}
+
+function buildSpoilerRulesForBookmark(bm, anilistMedia = null) {
+  const strictSet = new Set();
+  const contextSet = new Set();
+  const hashtagSet = new Set();
+
+  const rawTitles = new Set([bm.title, ...(Array.isArray(bm.aliases) ? bm.aliases : [])]);
+  if (anilistMedia?.title) {
+    if (anilistMedia.title.english) rawTitles.add(anilistMedia.title.english);
+    if (anilistMedia.title.romaji) rawTitles.add(anilistMedia.title.romaji);
+  }
+  if (Array.isArray(anilistMedia?.synonyms)) {
+    for (const s of anilistMedia.synonyms.slice(0, 10)) rawTitles.add(s);
+  }
+
+  for (const rt of rawTitles) {
+    const clean = String(rt || '').trim();
+    if (!clean) continue;
+    const norm = normalizeSpoilerToken(clean);
+    if (!norm) continue;
+
+    // Colon prefix (e.g., "Orb: On the Movements of the Earth" -> "orb")
+    const colonIdx = clean.indexOf(':');
+    if (colonIdx > 0) {
+      const prefix = normalizeSpoilerToken(clean.slice(0, colonIdx));
+      if (prefix.length >= 3 && prefix.length <= 16 && !SPOILER_GENERIC_WORDS.has(prefix)) {
+        if (prefix.length >= 6) strictSet.add(prefix);
+        else contextSet.add(prefix);
+        const tag = compactSpoilerTag(prefix);
+        if (tag.length >= 3) hashtagSet.add(tag);
+      }
+    }
+
+    if (norm.length >= 5 && !SPOILER_GENERIC_WORDS.has(norm)) {
+      strictSet.add(norm);
+    } else if (norm.length >= 3 && norm.length <= 4 && !SPOILER_GENERIC_WORDS.has(norm)) {
+      contextSet.add(norm);
+    }
+
+    const fullTag = compactSpoilerTag(norm);
+    if (fullTag.length >= 5 && fullTag.length <= 40) hashtagSet.add(fullTag);
+
+    const ac = buildAutoAcronym(clean);
+    if (ac) {
+      contextSet.add(ac);
+      hashtagSet.add(ac);
+    }
+  }
+
+  // Characters from AniList (top 8 by favorites)
+  const charNodes = anilistMedia?.characters?.nodes;
+  if (Array.isArray(charNodes)) {
+    for (const ch of charNodes.slice(0, 8)) {
+      const nameObj = ch?.name;
+      if (!nameObj) continue;
+      const full = normalizeSpoilerToken(nameObj.full);
+      if (full && full.includes(' ') && full.length >= 6) {
+        strictSet.add(full);
+        const cTag = compactSpoilerTag(full);
+        if (cTag.length >= 6) hashtagSet.add(cTag);
+      }
+      const singleCandidates = [
+        nameObj.first,
+        ...(Array.isArray(nameObj.alternative) ? nameObj.alternative.slice(0, 2) : []),
+      ];
+      for (const sc of singleCandidates) {
+        const sNorm = normalizeSpoilerToken(sc);
+        if (!sNorm || sNorm.length < 3) continue;
+        if (sNorm.includes(' ')) {
+          if (sNorm.length >= 6) strictSet.add(sNorm);
+          continue;
+        }
+        if (sNorm.length >= 6 && !SPOILER_COMMON_FIRST_NAMES.has(sNorm) && !SPOILER_GENERIC_WORDS.has(sNorm)) {
+          strictSet.add(sNorm);
+        } else if (sNorm.length >= 3 && !SPOILER_GENERIC_WORDS.has(sNorm)) {
+          contextSet.add(sNorm);
+        }
+      }
+    }
+  }
+
+  // Don't duplicate strict terms in context terms
+  for (const s of strictSet) contextSet.delete(s);
+
+  return {
+    id: bm.id,
+    title: bm.title,
+    strictTerms: Array.from(strictSet).slice(0, 35),
+    contextTerms: Array.from(contextSet).slice(0, 25),
+    hashtags: Array.from(hashtagSet).slice(0, 25),
+    enriched: Boolean(anilistMedia),
+    updatedAt: Date.now(),
+  };
+}
+
+async function fetchAniListSpoilerMeta(bm) {
+  const mediaType = bm.type === 'anime' ? 'ANIME' : 'MANGA';
+  const id = extractAniListId(bm) || Number(bm.anilistId) || 0;
+  const variables = id > 0 ? { id, type: mediaType } : { search: bm.title, type: mediaType };
+  try {
+    const res = await fetchWithTimeout('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: ANILIST_SPOILER_META_QUERY, variables }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data?.Media || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function refreshSpoilerIndex({ force = false } = {}) {
+  const [settings, allDict, stored] = await Promise.all([
+    getSettings(),
+    getAllBookmarks(),
+    chrome.storage.local.get(SPOILER_INDEX_KEY),
+  ]);
+  const prev = stored?.[SPOILER_INDEX_KEY];
+  const entries = prev?.entries && typeof prev.entries === 'object' ? { ...prev.entries } : {};
+  if (!settings.spoilerShieldEnabled) {
+    return prev || { entries, updatedAt: 0 };
+  }
+
+  const excluded = new Set(settings.spoilerExcludedIds || []);
+  const activeTypes = new Set(['anime', 'manga', 'manhwa', 'manhua', 'ln', 'series', 'movie', 'book']);
+  const enrichableTypes = new Set(['anime', 'manga', 'manhwa', 'manhua', 'ln']);
+  const activeList = Object.values(allDict).filter(
+    (bm) =>
+      bm &&
+      bm.id &&
+      bm.title &&
+      activeTypes.has(bm.type) &&
+      bm.status !== 'completed' &&
+      bm.status !== 'dropped' &&
+      !excluded.has(bm.id)
+  );
+
+  const activeIds = new Set(activeList.map((bm) => bm.id));
+  for (const key of Object.keys(entries)) {
+    if (!activeIds.has(key)) delete entries[key];
+  }
+
+  const now = Date.now();
+  let enrichedCount = 0;
+
+  for (const bm of activeList) {
+    const existing = entries[bm.id];
+    const isFresh =
+      existing &&
+      existing.title === bm.title &&
+      now - (existing.updatedAt || 0) < SPOILER_INDEX_TTL_MS &&
+      (existing.enriched || !enrichableTypes.has(bm.type));
+
+    if (!force && isFresh) continue;
+
+    if (enrichableTypes.has(bm.type) && enrichedCount < MAX_SPOILER_REFRESH_PER_PASS) {
+      const media = await fetchAniListSpoilerMeta(bm);
+      entries[bm.id] = buildSpoilerRulesForBookmark(bm, media);
+      enrichedCount++;
+      await new Promise((r) => setTimeout(r, 250));
+    } else if (!existing || existing.title !== bm.title) {
+      entries[bm.id] = buildSpoilerRulesForBookmark(bm, null);
+    }
+  }
+
+  const next = { entries, updatedAt: now };
+  await chrome.storage.local.set({ [SPOILER_INDEX_KEY]: next });
+  return next;
+}
+
 let autoSyncTimer = null;
 
 function scheduleAutoSync() {
@@ -1684,6 +2081,7 @@ const PRIVILEGED_TYPES = new Set([
   'AUTH_SIGN_OUT',
   'SYNC_NOW',
   'REFRESH_RELEASE_CACHE',
+  'REFRESH_SEQUEL_RADAR',
   'OFFSCREEN_AUDIO_STATE',
   'FETCH_COVER',
 ]);
@@ -1882,6 +2280,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === 'REFRESH_SEQUEL_RADAR') {
+    refreshSequelRadar({ force: Boolean(message.force) })
+      .then((cache) => sendResponse({ ok: true, cache }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error' }));
+    return true;
+  }
+
+  if (message?.type === 'SPOILER_INDEX_REFRESH') {
+    refreshSpoilerIndex({ force: Boolean(message.force) })
+      .then((index) => sendResponse({ ok: true, count: Object.keys(index?.entries || {}).length }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error' }));
+    return true;
+  }
+
+  if (message?.type === 'SPOILER_EXCLUDE_BOOKMARK') {
+    const bmId = typeof message.bookmarkId === 'string' ? message.bookmarkId.trim().slice(0, 120) : '';
+    if (!bmId) {
+      sendResponse({ ok: false, error: 'INVALID_ID' });
+      return false;
+    }
+    getSettings()
+      .then((settings) => {
+        const next = Array.from(new Set([...(settings.spoilerExcludedIds || []), bmId])).slice(0, 300);
+        return saveSettings({ spoilerExcludedIds: next });
+      })
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Error' }));
+    return true;
+  }
+
   if (message?.action === 'TRACKING_STATUS_PING') {
     if (sender.tab?.id !== undefined) {
       getSettings()
@@ -2031,6 +2459,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then((result) => {
         if (result?.bookmark && result.status !== 'needs_confirmation') {
           triggerAniListSync(result.bookmark);
+          if (result.status === 'created') {
+            refreshSpoilerIndex().catch(() => {});
+          }
           if (sender.tab?.id !== undefined) {
             setTabTrackingBadge(sender.tab.id, true, result.bookmark.title);
           }

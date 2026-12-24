@@ -363,12 +363,14 @@
       if (target) {
         if (target.scrollTop >= target.scrollHeight - target.clientHeight - 2) {
           stopScroll();
+          window.dispatchEvent(new CustomEvent('kuvio:chapter-end'));
           return;
         }
       } else {
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
         if (window.scrollY >= maxScroll - 2) {
           stopScroll();
+          window.dispatchEvent(new CustomEvent('kuvio:chapter-end'));
           return;
         }
       }
@@ -379,6 +381,7 @@
     const startScroll = () => {
       if (isScrolling) return;
       isScrolling = true;
+      globalThis.__KUVIO_AUTOSCROLL_ACTIVE__ = true;
       lastTimestamp = 0;
       pixelAccumulator = 0;
       updateUI();
@@ -388,6 +391,7 @@
     const stopScroll = () => {
       if (!isScrolling) return;
       isScrolling = false;
+      globalThis.__KUVIO_AUTOSCROLL_ACTIVE__ = false;
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -461,6 +465,27 @@
     dock.append(btnPlay, controls);
     shadow.append(style, dock);
     document.documentElement.appendChild(dockHost);
+
+    // Continuity handoff from Binge Flow
+    try {
+      const rawCarry = sessionStorage.getItem('kuvio_binge_carry_v1');
+      if (rawCarry) {
+        const carry = JSON.parse(rawCarry);
+        if (carry && Date.now() - (Number(carry.ts) || 0) < 30000 && carry.autoScroll) {
+          sessionStorage.setItem(
+            'kuvio_binge_carry_v1',
+            JSON.stringify({ ...carry, autoScroll: false })
+          );
+          setTimeout(() => {
+            if (autoScrollEnabled && !isCurrentHostIgnored() && !isScrolling) {
+              startScroll();
+            }
+          }, 700);
+        }
+      }
+    } catch {
+      // Silencieux
+    }
   }
 
   function syncDockVisibility() {

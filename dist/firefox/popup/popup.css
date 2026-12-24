@@ -4493,3 +4493,107 @@ html[dir="rtl"] .search-field #search-input {
     scroll-behavior: auto !important;
   }
 }
+
+/* --- v1.3.0: Anti-Spoiler Shield & Sequel Radar --- */
+.spoiler-excluded-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cal-sequel-heading {
+  margin-top: 12px;
+}
+
+.cal-sequel-card {
+  cursor: default;
+}
+
+.cal-sequel-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid rgba(245, 184, 65, 0.4);
+  background: rgba(245, 184, 65, 0.12);
+  color: #f5b841;
+  white-space: nowrap;
+}
+
+.cal-sequel-badge.is-releasing {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
+
+.cal-sequel-badge.is-finished {
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+}
+
+.cal-sequel-from {
+  font-size: 11px;
+  color: var(--text-muted, #8b93a7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-sequel-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.cal-sequel-add {
+  cursor: pointer;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(245, 184, 65, 0.5);
+  background: rgba(245, 184, 65, 0.14);
+  color: #f5b841;
+  white-space: nowrap;
+}
+
+.cal-sequel-add:hover:not(:disabled) {
+  background: #f5b841;
+  color: #0b0c10;
+}
+
+.cal-sequel-add:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.cal-sequel-dismiss {
+  cursor: pointer;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #8b93a7);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-sequel-dismiss:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary, #f4f4f6);
+}

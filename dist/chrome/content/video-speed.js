@@ -27,7 +27,14 @@
   let currentLang = 'en';
   let hiddenByUser = false;
   let activeVideo = null;
-  let userSelectedSpeed = null;
+  let userSelectedSpeed = (() => {
+    try {
+      const s = Number(sessionStorage.getItem('kuvio_vsc_speed_v1'));
+      return Number.isFinite(s) && s >= MIN_SPEED && s <= MAX_SPEED ? Math.round(s * 10) / 10 : null;
+    } catch {
+      return null;
+    }
+  })();
   let lastNonDefaultSpeed = 1.5;
   let dockHost = null;
   let dockEl = null;
@@ -131,7 +138,14 @@
     if (Math.abs(rounded - 1.0) >= 0.05) {
       lastNonDefaultSpeed = rounded;
     }
-    if (remember) userSelectedSpeed = rounded;
+    if (remember) {
+      userSelectedSpeed = rounded;
+      try {
+        sessionStorage.setItem('kuvio_vsc_speed_v1', String(rounded));
+      } catch {
+        // Silencieux
+      }
+    }
     try {
       activeVideo.playbackRate = rounded;
     } catch {

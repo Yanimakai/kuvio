@@ -866,6 +866,21 @@
           <span class="toggle-switch"></span>
         </label>
         <label class="settings-toggle-row">
+          <span data-i18n="settingsBingeFlow">Binge Flow (auto-next chapter &amp; episode)</span>
+          <input id="setting-binge-flow" type="checkbox" class="toggle-input" checked />
+          <span class="toggle-switch"></span>
+        </label>
+        <label class="settings-toggle-row">
+          <span data-i18n="settingsSpoilerShield">Anti-Spoiler Shield (YouTube, Reddit, X)</span>
+          <input id="setting-spoiler-shield" type="checkbox" class="toggle-input" />
+          <span class="toggle-switch"></span>
+        </label>
+        <p class="tl-hint" style="margin: -2px 0 6px;" data-i18n="settingsSpoilerHint">Blurs posts mentioning your active works (titles, acronyms &amp; main characters).</p>
+        <div id="spoiler-excluded-row" class="spoiler-excluded-row hidden">
+          <span id="spoiler-excluded-count" class="tl-hint"></span>
+          <button id="btn-spoiler-reset-exclusions" type="button" class="btn-secondary btn-small" data-i18n="settingsSpoilerResetExclusions">Reset</button>
+        </div>
+        <label class="settings-toggle-row">
           <span data-i18n="settingsCinemaMode">Cinema &amp; Ambient mode (Alt + C)</span>
           <input id="setting-cinema-mode" type="checkbox" class="toggle-input" checked />
           <span class="toggle-switch"></span>
