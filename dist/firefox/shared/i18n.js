@@ -4676,7 +4676,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   en: {
     settingsSkipIntro: 'Skip Intro / Outro',
     settingsBingeFlow: 'Binge Flow (auto-next chapter & episode)',
-    settingsSpoilerShield: 'Anti-Spoiler Shield (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Anti-Spoiler Shield (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Blurs posts mentioning your active works (titles, acronyms & main characters).',
     settingsSpoilerExcludedCount: '{n} excluded',
     settingsSpoilerResetExclusions: 'Reset',
@@ -4705,7 +4705,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   fr: {
     settingsSkipIntro: 'Passer intro / outro',
     settingsBingeFlow: 'Binge Flow (chapitre & épisode suivant auto)',
-    settingsSpoilerShield: 'Bouclier Anti-Spoil (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Bouclier Anti-Spoil (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Floute les posts mentionnant tes œuvres en cours (titres, acronymes et persos principaux).',
     settingsSpoilerExcludedCount: '{n} exclue(s)',
     settingsSpoilerResetExclusions: 'Réinitialiser',
@@ -4734,7 +4734,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   zh: {
     settingsSkipIntro: '跳过片头 / 片尾',
     settingsBingeFlow: '连看模式（自动跳转下一话 / 下一集）',
-    settingsSpoilerShield: '防剧透护盾（YouTube / Reddit / X）',
+    settingsSpoilerShield: '防剧透护盾（YouTube / Reddit / X / TikTok）',
     settingsSpoilerHint: '自动模糊提及在追作品的帖子（标题、简称与主要角色）。',
     settingsSpoilerExcludedCount: '已排除 {n} 部',
     settingsSpoilerResetExclusions: '重置',
@@ -4763,7 +4763,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   es: {
     settingsSkipIntro: 'Saltar intro / outro',
     settingsBingeFlow: 'Binge Flow (siguiente capítulo y episodio auto)',
-    settingsSpoilerShield: 'Escudo Anti-Spoiler (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Escudo Anti-Spoiler (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Difumina posts que mencionen tus obras activas (títulos, siglas y personajes).',
     settingsSpoilerExcludedCount: '{n} excluida(s)',
     settingsSpoilerResetExclusions: 'Restablecer',
@@ -4792,7 +4792,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   ar: {
     settingsSkipIntro: 'تخطي المقدمة / الخاتمة',
     settingsBingeFlow: 'التشغيل المتتالي (الفصل والحلقة التالية تلقائياً)',
-    settingsSpoilerShield: 'درع منع الحرق (YouTube، Reddit، X)',
+    settingsSpoilerShield: 'درع منع الحرق (YouTube، Reddit، X، TikTok)',
     settingsSpoilerHint: 'يطمس المنشورات التي تذكر أعمالك الجارية (العناوين والاختصارات والشخصيات الرئيسية).',
     settingsSpoilerExcludedCount: 'تم استثناء {n}',
     settingsSpoilerResetExclusions: 'إعادة تعيين',
@@ -4821,7 +4821,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   pt: {
     settingsSkipIntro: 'Pular intro / outro',
     settingsBingeFlow: 'Binge Flow (próximo capítulo e episódio auto)',
-    settingsSpoilerShield: 'Escudo Anti-Spoiler (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Escudo Anti-Spoiler (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Desfoca posts que mencionem obras em andamento (títulos, siglas e personagens).',
     settingsSpoilerExcludedCount: '{n} excluída(s)',
     settingsSpoilerResetExclusions: 'Redefinir',
@@ -4850,7 +4850,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   id: {
     settingsSkipIntro: 'Lewati intro / outro',
     settingsBingeFlow: 'Binge Flow (chapter & episode berikutnya otomatis)',
-    settingsSpoilerShield: 'Perisai Anti-Spoiler (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Perisai Anti-Spoiler (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Memburamkan postingan yang menyebut karya aktif (judul, singkatan & karakter utama).',
     settingsSpoilerExcludedCount: '{n} dikecualikan',
     settingsSpoilerResetExclusions: 'Reset',
@@ -4879,7 +4879,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   ja: {
     settingsSkipIntro: 'OP / ED スキップ',
     settingsBingeFlow: '連続再生（次の話・エピソード自動移動）',
-    settingsSpoilerShield: 'ネタバレ防止シールド（YouTube・Reddit・X）',
+    settingsSpoilerShield: 'ネタバレ防止シールド（YouTube・Reddit・X・TikTok）',
     settingsSpoilerHint: '視聴中・読書中の作品名・略称・主要キャラを含む投稿をぼかします。',
     settingsSpoilerExcludedCount: '除外中 {n}件',
     settingsSpoilerResetExclusions: 'リセット',
@@ -4908,7 +4908,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   ru: {
     settingsSkipIntro: 'Пропуск интро / аутро',
     settingsBingeFlow: 'Binge Flow (автопереход к след. главе и серии)',
-    settingsSpoilerShield: 'Анти-спойлер (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Анти-спойлер (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Размывает посты с упоминанием текущих тайтлов (названия, аббревиатуры и персонажи).',
     settingsSpoilerExcludedCount: 'Исключено: {n}',
     settingsSpoilerResetExclusions: 'Сбросить',
@@ -4937,7 +4937,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   de: {
     settingsSkipIntro: 'Intro / Outro überspringen',
     settingsBingeFlow: 'Binge Flow (nächstes Kapitel & Folge auto)',
-    settingsSpoilerShield: 'Anti-Spoiler-Schild (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Anti-Spoiler-Schild (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Verdeckt Posts über aktive Werke (Titel, Abkürzungen & Hauptfiguren).',
     settingsSpoilerExcludedCount: '{n} ausgeschlossen',
     settingsSpoilerResetExclusions: 'Zurücksetzen',
@@ -4966,7 +4966,7 @@ const RELIABILITY_POLISH_TRANSLATIONS = {
   it: {
     settingsSkipIntro: 'Salta intro / outro',
     settingsBingeFlow: 'Binge Flow (prossimo capitolo ed episodio auto)',
-    settingsSpoilerShield: 'Scudo Anti-Spoiler (YouTube, Reddit, X)',
+    settingsSpoilerShield: 'Scudo Anti-Spoiler (YouTube, Reddit, X, TikTok)',
     settingsSpoilerHint: 'Sfoca i post che citano opere in corso (titoli, sigle e personaggi principali).',
     settingsSpoilerExcludedCount: '{n} escluse',
     settingsSpoilerResetExclusions: 'Reimposta',

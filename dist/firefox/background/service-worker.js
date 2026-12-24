@@ -1563,7 +1563,7 @@ export async function refreshSequelRadar({ force = false } = {}) {
 // =========================================================
 const SPOILER_INDEX_KEY = 'spoiler_index_v1';
 const SPOILER_INDEX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_SPOILER_REFRESH_PER_PASS = 15;
+const MAX_SPOILER_REFRESH_PER_PASS = 30;
 const SPOILER_GENERIC_WORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'into', 'over',
   'after', 'before', 'life', 'love', 'world', 'time', 'girl', 'boy', 'king',
@@ -1604,7 +1604,11 @@ function normalizeSpoilerToken(raw) {
 }
 
 function compactSpoilerTag(raw) {
-  return normalizeSpoilerToken(raw).replace(/[^a-z0-9]+/g, '');
+  return normalizeSpoilerToken(raw).replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function squeezeSpoilerRepeats(raw) {
+  return String(raw || '').replace(/([a-z])\1+/g, '$1');
 }
 
 function buildAutoAcronym(title) {
@@ -1628,6 +1632,7 @@ function buildSpoilerRulesForBookmark(bm, anilistMedia = null) {
   if (anilistMedia?.title) {
     if (anilistMedia.title.english) rawTitles.add(anilistMedia.title.english);
     if (anilistMedia.title.romaji) rawTitles.add(anilistMedia.title.romaji);
+    if (anilistMedia.title.native) rawTitles.add(anilistMedia.title.native);
   }
   if (Array.isArray(anilistMedia?.synonyms)) {
     for (const s of anilistMedia.synonyms.slice(0, 10)) rawTitles.add(s);
@@ -1638,6 +1643,7 @@ function buildSpoilerRulesForBookmark(bm, anilistMedia = null) {
     if (!clean) continue;
     const norm = normalizeSpoilerToken(clean);
     if (!norm) continue;
+    const hasNonLatin = /[^\u0000-\u007f]/.test(norm);
 
     // Colon prefix (e.g., "Orb: On the Movements of the Earth" -> "orb")
     const colonIdx = clean.indexOf(':');
@@ -1651,14 +1657,44 @@ function buildSpoilerRulesForBookmark(bm, anilistMedia = null) {
       }
     }
 
-    if (norm.length >= 5 && !SPOILER_GENERIC_WORDS.has(norm)) {
+    if ((norm.length >= 5 || (hasNonLatin && norm.length >= 2)) && !SPOILER_GENERIC_WORDS.has(norm)) {
       strictSet.add(norm);
+      if (norm.length >= 7 && !hasNonLatin) {
+        const squeezed = squeezeSpoilerRepeats(norm);
+        if (squeezed !== norm && squeezed.length >= 5) strictSet.add(squeezed);
+      }
     } else if (norm.length >= 3 && norm.length <= 4 && !SPOILER_GENERIC_WORDS.has(norm)) {
       contextSet.add(norm);
     }
 
     const fullTag = compactSpoilerTag(norm);
-    if (fullTag.length >= 5 && fullTag.length <= 40) hashtagSet.add(fullTag);
+    if ((fullTag.length >= 5 || (hasNonLatin && fullTag.length >= 2)) && fullTag.length <= 40) {
+      hashtagSet.add(fullTag);
+      if (fullTag.length >= 7 && !hasNonLatin) {
+        const sqTag = squeezeSpoilerRepeats(fullTag);
+        if (sqTag !== fullTag) hashtagSet.add(sqTag);
+      }
+    }
+
+    // Article-stripped variant (e.g., "The Vermilion Mask" -> "vermilion mask" & #vermilionmask)
+    const stripped = norm.replace(/^(?:the|a|an|le|la|les|l['’])\s+/i, '').trim();
+    if (stripped && stripped !== norm && !SPOILER_GENERIC_WORDS.has(stripped)) {
+      if (stripped.length >= 5) {
+        strictSet.add(stripped);
+        if (stripped.length >= 7 && !hasNonLatin) {
+          const sqStripped = squeezeSpoilerRepeats(stripped);
+          if (sqStripped !== stripped && sqStripped.length >= 5) strictSet.add(sqStripped);
+        }
+      }
+      const strippedTag = compactSpoilerTag(stripped);
+      if (strippedTag.length >= 5 && strippedTag.length <= 40) {
+        hashtagSet.add(strippedTag);
+        if (strippedTag.length >= 7 && !hasNonLatin) {
+          const sqTag = squeezeSpoilerRepeats(strippedTag);
+          if (sqTag !== strippedTag) hashtagSet.add(sqTag);
+        }
+      }
+    }
 
     const ac = buildAutoAcronym(clean);
     if (ac) {

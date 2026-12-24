@@ -1,5 +1,5 @@
 /**
- * Kuvio Anti-Spoiler Shield (YouTube, Reddit, X/Twitter).
+ * Kuvio Anti-Spoiler Shield (YouTube, Reddit, X/Twitter, TikTok).
  * Automatically blurs feed cards mentioning active (non-completed) works using
  * local titles, acronyms/short prefixes, hashtags, and AniList main characters.
  */
@@ -12,13 +12,16 @@
   const IS_YT = /(?:^|\.)youtube\.com$/i.test(HOST);
   const IS_REDDIT = /(?:^|\.)reddit\.com$/i.test(HOST);
   const IS_X = /(?:^|\.)(x|twitter)\.com$/i.test(HOST);
-  if (!IS_YT && !IS_REDDIT && !IS_X) return;
+  const IS_TIKTOK = /(?:^|\.)tiktok\.com$/i.test(HOST);
+  if (!IS_YT && !IS_REDDIT && !IS_X && !IS_TIKTOK) return;
 
   const CARD_SELECTORS = IS_YT
     ? 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-reel-item-renderer, ytm-video-with-context-renderer, ytm-rich-item-renderer'
     : IS_REDDIT
       ? 'shreddit-post, [data-testid="post-container"], .thing.link'
-      : 'article[data-testid="tweet"]';
+      : IS_TIKTOK
+        ? '[data-e2e="recommend-list-item-container"], [data-e2e="search_top-item"], [data-e2e="search_video-item"], [data-e2e="user-post-item"], div[class*="DivItemContainerV2" i]'
+        : 'article[data-testid="tweet"]';
 
   const CONTEXT_SIGNAL_RE =
     /\b(anime|anim[ée]|manga|manhwa|manhua|webtoon|light\s*novel|ln|episode|épisode|ep\.?\s*\d|saison|season|chapitre|chapter|ch\.?\s*\d|arc|spoiler|spoil|mort|death|dies|died|dead|kill|killed|fin|ending|finale|twist|plottwist|plot\s*twist|combat|fight|goat|goated|peak|ost|opening|op\b|ed\b|ending\b|scan|scans|vf|vostfr|sub|dub|crunchyroll|anilist|myanimelist|mal\b|perso|personnage|character|mc\b|protagonist|antagonist|villain)\b/i;
@@ -40,11 +43,40 @@
     it: { label: 'Anti-Spoiler', reveal: 'Mostra', exclude: 'Non nascondere più' },
   };
 
+  const SPOILER_GENERIC_WORDS = new Set([
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'into', 'over',
+    'after', 'before', 'life', 'love', 'world', 'time', 'girl', 'boy', 'king',
+    'hero', 'dark', 'blue', 'black', 'white', 'red', 'zero', 'home', 'days',
+    'story', 'tales', 'diary', 'quest', 'magic', 'blade', 'sword', 'star', 'moon',
+    'anime', 'manga', 'novel', 'movie', 'series', 'season', 'chapter', 'episode',
+  ]);
+
   let enabled = false;
   let lang = 'en';
   let excludedIds = new Set();
-  let matchers = []; // { id, title, strictRe, contextRe, hashtags }
+  let matchers = []; // { id, title, strictRe, squeezedStrictRe, contextRe, hashtags }
   let scanTimer = null;
+
+  function squeezeRepeats(s) {
+    return String(s || '').replace(/([a-z])\1+/g, '$1');
+  }
+
+  function compactTag(raw) {
+    return normalizeText(raw).replace(/[^\p{L}\p{N}]+/gu, '');
+  }
+
+  function buildAutoAcronym(title) {
+    const words = normalizeText(title)
+      .replace(/[^\p{L}\p{N}\s'-]+/gu, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 0);
+    if (words.length < 3 || words.length > 7) return '';
+    const ac = words.map((w) => w[0]).join('');
+    if (ac.length >= 3 && ac.length <= 6 && !SPOILER_GENERIC_WORDS.has(ac)) {
+      return ac;
+    }
+    return '';
+  }
 
   function st(key) {
     return SHIELD_I18N[lang]?.[key] || SHIELD_I18N.en[key];
@@ -63,11 +95,11 @@
       .trim();
   }
 
-  function compileTermRegex(terms) {
+  function compileTermRegex(terms, minLen = 3) {
     if (!Array.isArray(terms) || terms.length === 0) return null;
     const cleaned = terms
       .map((t) => normalizeText(t))
-      .filter((t) => t.length >= 3)
+      .filter((t) => t.length >= minLen || (/[^\u0000-\u007f]/.test(t) && t.length >= 2))
       .sort((a, b) => b.length - a.length)
       .map(escapeRegex);
     if (cleaned.length === 0) return null;
@@ -104,8 +136,9 @@
         justify-content: center !important;
         gap: 10px !important;
         padding: 14px !important;
-        background: rgba(11, 12, 16, 0.72) !important;
-        backdrop-filter: blur(4px) !important;
+        background: rgba(11, 12, 16, 0.90) !important;
+        backdrop-filter: blur(22px) !important;
+        -webkit-backdrop-filter: blur(22px) !important;
         color: #f4f4f6 !important;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         text-align: center !important;
@@ -280,6 +313,27 @@
       if (sub) parts.push(`/r/${sub.replace(/^r\//, '')}`);
       const postTitle = card.getAttribute('post-title');
       if (postTitle) parts.push(postTitle);
+      card.querySelectorAll('a[href*="/r/"]').forEach((a) => {
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/\/r\/([a-z0-9_]+)/i);
+        if (m) parts.push(`/r/${m[1]}`, m[1]);
+        const txt = (a.textContent || '').trim();
+        if (txt) parts.push(txt);
+      });
+      const subNameEl = card.querySelector('[data-testid="subreddit-name"], a[data-click-id="subreddit"], faceplate-hovercard[aria-label*="r/"]');
+      if (subNameEl?.textContent) parts.push(subNameEl.textContent.trim());
+      if (/\/comments\//i.test(window.location.pathname)) {
+        const pathSub = window.location.pathname.match(/\/r\/([a-z0-9_]+)/i);
+        if (pathSub) parts.push(`/r/${pathSub[1]}`, pathSub[1]);
+      }
+    }
+    if (IS_TIKTOK) {
+      card
+        .querySelectorAll('[data-e2e="video-desc"], [data-e2e="search-card-video-caption"], [data-e2e="video-music"], a[href*="/tag/"], a[href*="/music/"]')
+        .forEach((el) => {
+          const txt = (el.textContent || '').trim();
+          if (txt) parts.push(txt);
+        });
     }
     return parts.join(' ');
   }
@@ -289,8 +343,13 @@
     const matches = String(text || '').match(/#([\p{L}\p{N}_]{2,40})/gu);
     if (!matches) return tags;
     for (const m of matches) {
-      const clean = normalizeText(m.slice(1)).replace(/[^a-z0-9]+/g, '');
-      if (clean.length >= 2) tags.add(clean);
+      const clean = compactTag(m.slice(1));
+      if (clean.length >= 2) {
+        tags.add(clean);
+        if (clean.length >= 7 && !/[^\u0000-\u007f]/.test(clean)) {
+          tags.add(squeezeRepeats(clean));
+        }
+      }
     }
     return tags;
   }
@@ -299,11 +358,13 @@
     const raw = extractCardText(card);
     if (!raw || raw.length < 3) return null;
     const norm = normalizeText(raw);
+    const squeezedNorm = squeezeRepeats(norm);
     const tags = extractHashtags(raw);
     const hasContext = CONTEXT_SIGNAL_RE.test(norm) || (IS_REDDIT && ANIME_SUBREDDIT_RE.test(raw));
 
     for (const m of matchers) {
       if (m.strictRe && m.strictRe.test(norm)) return m;
+      if (m.squeezedStrictRe && m.squeezedStrictRe.test(squeezedNorm)) return m;
       if (m.hashtags.size > 0 && tags.size > 0) {
         for (const t of tags) {
           if (m.hashtags.has(t)) return m;
@@ -317,10 +378,6 @@
   function scanFeed() {
     if (!enabled || matchers.length === 0) {
       clearAllMasks();
-      return;
-    }
-    // Never blur directly opened Reddit post comments page header
-    if (IS_REDDIT && /\/comments\//i.test(window.location.pathname)) {
       return;
     }
     const cards = document.querySelectorAll(CARD_SELECTORS);
@@ -353,19 +410,76 @@
       if (excludedIds.has(bm.id)) continue;
 
       const idx = indexEntries[bm.id];
-      const strictTerms = idx?.strictTerms?.length
-        ? idx.strictTerms
-        : [bm.title, ...(Array.isArray(bm.aliases) ? bm.aliases : [])].filter(
-            (t) => normalizeText(t).length >= 5
-          );
-      const contextTerms = idx?.contextTerms || [];
-      const hashtags = new Set(idx?.hashtags || []);
+      const strictSet = new Set(Array.isArray(idx?.strictTerms) ? idx.strictTerms : []);
+      const contextSet = new Set(Array.isArray(idx?.contextTerms) ? idx.contextTerms : []);
+      const hashtags = new Set(Array.isArray(idx?.hashtags) ? idx.hashtags : []);
+
+      // Always derive local article-stripped, colon-prefix, acronym, and hashtag variants
+      // so newly added bookmarks work immediately even before AniList enrichment finishes.
+      const localTitles = [bm.title, ...(Array.isArray(bm.aliases) ? bm.aliases : [])];
+      for (const rt of localTitles) {
+        const clean = String(rt || '').trim();
+        if (!clean) continue;
+        const norm = normalizeText(clean);
+        if (!norm) continue;
+        const hasNonLatin = /[^\u0000-\u007f]/.test(norm);
+
+        if ((norm.length >= 5 || (hasNonLatin && norm.length >= 2)) && !SPOILER_GENERIC_WORDS.has(norm)) {
+          strictSet.add(norm);
+        } else if (norm.length >= 3 && norm.length <= 4 && !SPOILER_GENERIC_WORDS.has(norm)) {
+          contextSet.add(norm);
+        }
+
+        const colonIdx = clean.indexOf(':');
+        if (colonIdx > 0) {
+          const prefix = normalizeText(clean.slice(0, colonIdx));
+          if (prefix.length >= 3 && prefix.length <= 16 && !SPOILER_GENERIC_WORDS.has(prefix)) {
+            if (prefix.length >= 6) strictSet.add(prefix);
+            else contextSet.add(prefix);
+            const pTag = compactTag(prefix);
+            if (pTag.length >= 3) hashtags.add(pTag);
+          }
+        }
+
+        const fullTag = compactTag(norm);
+        if ((fullTag.length >= 5 || (hasNonLatin && fullTag.length >= 2)) && fullTag.length <= 40) {
+          hashtags.add(fullTag);
+        }
+
+        const stripped = norm.replace(/^(?:the|a|an|le|la|les|l['’])\s+/i, '').trim();
+        if (stripped && stripped !== norm && !SPOILER_GENERIC_WORDS.has(stripped)) {
+          if (stripped.length >= 5) strictSet.add(stripped);
+          const sTag = compactTag(stripped);
+          if (sTag.length >= 5 && sTag.length <= 40) hashtags.add(sTag);
+        }
+
+        const ac = buildAutoAcronym(clean);
+        if (ac) {
+          contextSet.add(ac);
+          hashtags.add(ac);
+        }
+      }
+
+      const strictTerms = Array.from(strictSet);
+      const contextTerms = Array.from(contextSet);
+      const squeezedStrictTerms = strictTerms
+        .map((t) => normalizeText(t))
+        .filter((t) => t.length >= 7 && !/[^\u0000-\u007f]/.test(t))
+        .map((t) => squeezeRepeats(t))
+        .filter((t) => t.length >= 5);
+
+      for (const h of Array.from(hashtags)) {
+        if (h.length >= 7 && !/[^\u0000-\u007f]/.test(h)) {
+          hashtags.add(squeezeRepeats(h));
+        }
+      }
 
       const strictRe = compileTermRegex(strictTerms);
+      const squeezedStrictRe = compileTermRegex(squeezedStrictTerms, 5);
       const contextRe = compileTermRegex(contextTerms);
-      if (!strictRe && !contextRe && hashtags.size === 0) continue;
+      if (!strictRe && !squeezedStrictRe && !contextRe && hashtags.size === 0) continue;
 
-      next.push({ id: bm.id, title: bm.title, strictRe, contextRe, hashtags });
+      next.push({ id: bm.id, title: bm.title, strictRe, squeezedStrictRe, contextRe, hashtags });
     }
     matchers = next;
 
