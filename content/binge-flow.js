@@ -29,11 +29,13 @@
     it: { next: 'Prossimo capitolo tra {s}s', now: 'Ora', cancel: 'Annulla', hint: '↑ / Esc', prevCh: 'Capitolo precedente', nextCh: 'Prossimo capitolo' },
   };
 
+  const EDGE_DWELL_MS = 1000;
   let enabled = true;
   let lang = 'en';
   let ignoredDomains = [];
   let triggeredForUrl = '';
   let lastUrl = window.location.href;
+  let pageReadyAt = Date.now();
   let pillHost = null;
   let edgeHost = null;
   let edgeTimer = null;
@@ -112,10 +114,17 @@
     return getReaderImages().length >= 3;
   }
 
+  function isExplicitUrlString(raw) {
+    if (!raw) return false;
+    const t = String(raw).trim();
+    if (!t || /^\d+$/.test(t)) return false;
+    return /^(?:https?:\/\/|\/|\.\.?\/)/i.test(t) || /\.(?:html?|php)(?:[?#].*)?$/i.test(t);
+  }
+
   function isValidSameOriginUrl(rawHref) {
     if (!rawHref) return null;
     const trimmed = String(rawHref).trim();
-    if (!trimmed || trimmed === '#' || /^javascript:/i.test(trimmed)) return null;
+    if (!trimmed || trimmed === '#' || /^javascript:/i.test(trimmed) || /^\d+$/.test(trimmed)) return null;
     try {
       const u = new URL(trimmed, window.location.href);
       if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
@@ -132,12 +141,41 @@
     return m ? parseFloat(m[1]) : NaN;
   }
 
+  function parseUrlChapterInfo(pathname) {
+    const parts = String(pathname || '').split('/').filter(Boolean);
+    if (parts.length === 0) return null;
+    const last = parts[parts.length - 1];
+    const dir = '/' + parts.slice(0, -1).join('/');
+    const m = last.match(/^(.*?)(?:[-_](?:ch(?:ap(?:ter|itre)?)?|cap[íi]tulo|kapitel|capitolo|ep(?:isode)?)[-_]?|[-_])(\d+(?:\.\d+)?)(?:[-_.]|$)/i);
+    if (!m) return null;
+    const prefix = m[1].toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const num = parseFloat(m[2]);
+    if (!prefix || !Number.isFinite(num)) return null;
+    return { dir, prefix, num };
+  }
+
+  function findLinkByOptionId(rawId) {
+    const id = String(rawId || '').trim();
+    if (id.length < 3 || !/^[a-z0-9_-]+$/i.test(id)) return null;
+    const idRe = new RegExp(`(?:^|[^a-z0-9])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`, 'i');
+    const links = document.querySelectorAll('a[href]');
+    for (let i = 0; i < links.length && i < 600; i++) {
+      const a = links[i];
+      if (a.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+      const safe = isValidSameOriginUrl(a.getAttribute('href') || a.href);
+      if (!safe) continue;
+      if (idRe.test(safe)) return { url: safe, el: a };
+    }
+    return null;
+  }
+
   function findAdjacentChapterTarget(direction = 'next') {
     const isNext = direction === 'next';
+    const PAGINATION_URL_RE = /[?&]page=\d+|\/page\/\d+/i;
 
     // 1. <link rel="next|prev">
     const linkRel = document.querySelector(`link[rel="${isNext ? 'next' : 'prev'}"]`);
-    if (linkRel?.href) {
+    if (linkRel?.href && !PAGINATION_URL_RE.test(linkRel.href)) {
       const safe = isValidSameOriginUrl(linkRel.href);
       if (safe) return { url: safe, el: null };
     }
@@ -156,6 +194,18 @@
           '.chap-next a',
           'a.next_chap',
           'a.next-chapter',
+          'a.chapitre_suivant',
+          '#chapitre_suivant',
+          'a[id*="next_chap" i]',
+          'a[id*="chap_next" i]',
+          'a[id*="chapitre_suivant" i]',
+          'a[class*="next_chap" i]',
+          'a[class*="next-chap" i]',
+          'a[class*="chapitre_suivant" i]',
+          'a[title*="chapitre suivant" i]',
+          'a[title*="next chapter" i]',
+          'a[aria-label*="chapitre suivant" i]',
+          'a[aria-label*="next chapter" i]',
           '.chapter-nav a.next',
           '.btn-next',
           'a[data-direction="next"]',
@@ -173,12 +223,30 @@
           '.chap-prev a',
           'a.prev_chap',
           'a.prev-chapter',
+          'a.chapitre_precedent',
+          '#chapitre_precedent',
+          'a[id*="prev_chap" i]',
+          'a[id*="chap_prev" i]',
+          'a[id*="chapitre_precedent" i]',
+          'a[class*="prev_chap" i]',
+          'a[class*="prev-chap" i]',
+          'a[class*="chapitre_precedent" i]',
+          'a[title*="chapitre précédent" i]',
+          'a[title*="chapitre precedent" i]',
+          'a[title*="previous chapter" i]',
+          'a[title*="prev chapter" i]',
+          'a[aria-label*="chapitre précédent" i]',
+          'a[aria-label*="chapitre precedent" i]',
+          'a[aria-label*="previous chapter" i]',
+          'a[aria-label*="prev chapter" i]',
           '.chapter-nav a.prev',
           '.btn-prev',
           'a[data-direction="prev"]',
           'a.md-btn-prev',
         ];
-    const PAGINATION_RE = isNext ? /\bpage\s*(?:suivante|next)\b|\bnext\s*page\b/i : /\bpage\s*(?:pr[ée]c[ée]dente|prev(?:ious)?)\b|\bprev(?:ious)?\s*page\b/i;
+    const PAGINATION_RE = isNext
+      ? /\bpage\s*(?:suivante|next)\b|\bnext\s*page\b/i
+      : /\bpage\s*(?:pr[ée]c[ée]dente|prev(?:ious)?)\b|\bprev(?:ious)?\s*page\b/i;
 
     for (const sel of selectors) {
       for (const el of document.querySelectorAll(sel)) {
@@ -188,7 +256,7 @@
         if (PAGINATION_RE.test(label)) continue;
         if (el.tagName === 'A') {
           const safe = isValidSameOriginUrl(el.getAttribute('href') || el.href);
-          if (safe) return { url: safe, el };
+          if (safe && !PAGINATION_URL_RE.test(safe)) return { url: safe, el };
         } else {
           return { url: null, el };
         }
@@ -199,52 +267,127 @@
     const TEXT_RE = isNext
       ? /^[→›»►▶\s]*(?:next\s+chapter|chapitre\s+suivant|cap[íi]tulo\s+siguiente|pr[óo]ximo\s+cap[íi]tulo|n[äa]chstes\s+kapitel|capitolo\s+successivo|next\s+ep(?:isode)?|ep(?:isode)?\s+suivant|suivant|next|siguiente|pr[óo]ximo|次へ|次の話|下一章|下一話)\s*[→›»►▶]?$/i
       : /^[←‹«◄◀\s]*(?:prev(?:ious)?\s+chapter|chapitre\s+pr[ée]c[ée]dent|cap[íi]tulo\s+anterior|vorheriges\s+kapitel|capitolo\s+precedente|prev(?:ious)?\s+ep(?:isode)?|ep(?:isode)?\s+pr[ée]c[ée]dent|pr[ée]c[ée]dent|prev(?:ious)?|anterior|前へ|前の話|上一章|上一話)\s*[←‹«◄◀]?$/i;
+    const TITLE_RE = isNext
+      ? /\b(?:next\s+ch(?:ap(?:ter)?)?|chapitre\s+suivant|next\s+ep(?:isode)?|[ée]pisode\s+suivant)\b/i
+      : /\b(?:prev(?:ious)?\s+ch(?:ap(?:ter)?)?|chapitre\s+pr[ée]c[ée]dent|prev(?:ious)?\s+ep(?:isode)?|[ée]pisode\s+pr[ée]c[ée]dent)\b/i;
+
     const candidates = document.querySelectorAll('a, button');
-    for (let i = 0; i < candidates.length && i < 350; i++) {
+    for (let i = 0; i < candidates.length && i < 400; i++) {
       const el = candidates[i];
-      if (el.closest('header, [class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+      if (el.closest('header, footer, [class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
       if (el.disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true') continue;
-      const probes = [
-        String(el.textContent || '').replace(/\s+/g, ' ').trim(),
-        String(el.getAttribute('title') || '').replace(/\s+/g, ' ').trim(),
-        String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(),
-      ];
-      const matched = probes.some((p) => p && p.length <= 36 && !PAGINATION_RE.test(p) && TEXT_RE.test(p));
+      const textVal = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      const titleVal = String(el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+      const ariaVal = String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+      const matched =
+        (textVal && textVal.length <= 36 && !PAGINATION_RE.test(textVal) && TEXT_RE.test(textVal)) ||
+        (titleVal && !PAGINATION_RE.test(titleVal) && TITLE_RE.test(titleVal)) ||
+        (ariaVal && !PAGINATION_RE.test(ariaVal) && TITLE_RE.test(ariaVal));
       if (!matched) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
       if (el.tagName === 'A') {
         const safe = isValidSameOriginUrl(el.getAttribute('href') || el.href);
-        if (safe) return { url: safe, el };
+        if (safe && !PAGINATION_URL_RE.test(safe)) return { url: safe, el };
       } else {
         return { url: null, el };
       }
     }
 
-    // 4. Chapter <select> dropdown fallback (auto-detects ascending vs descending order)
+    // 4. Same-series adjacent chapter URL match (only real existing <a> links on the page)
+    const curInfo = parseUrlChapterInfo(window.location.pathname);
+    if (curInfo) {
+      let best = null;
+      let bestNum = isNext ? Infinity : -Infinity;
+      const anchors = document.querySelectorAll('a[href]');
+      for (let i = 0; i < anchors.length && i < 600; i++) {
+        const a = anchors[i];
+        if (a.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i], [class*="related" i], aside, [class*="sidebar" i]')) {
+          continue;
+        }
+        const safe = isValidSameOriginUrl(a.getAttribute('href') || a.href);
+        if (!safe) continue;
+        let parsed;
+        try {
+          parsed = parseUrlChapterInfo(new URL(safe).pathname);
+        } catch {
+          continue;
+        }
+        if (!parsed || parsed.dir !== curInfo.dir || parsed.prefix !== curInfo.prefix) continue;
+        if (isNext) {
+          if (parsed.num > curInfo.num && parsed.num <= curInfo.num + 2 && parsed.num < bestNum) {
+            bestNum = parsed.num;
+            best = { url: safe, el: a };
+          }
+        } else {
+          if (parsed.num < curInfo.num && parsed.num >= curInfo.num - 2 && parsed.num > bestNum) {
+            bestNum = parsed.num;
+            best = { url: safe, el: a };
+          }
+        }
+      }
+      if (best) return best;
+    }
+
+    // 5. Chapter <select> dropdown fallback (never resolves bare numeric IDs as URLs)
+    const PAGE_OPT_RE = /^\s*(?:page\s*)?\d+(?:\s*\/\s*\d+)?\s*$/i;
     const selects = document.querySelectorAll('select');
     for (const sel of selects) {
       if (sel.closest('[class*="comment" i], [id*="comment" i], header')) continue;
       const opts = Array.from(sel.options || []);
       if (opts.length < 2) continue;
       const sig = `${sel.id || ''} ${sel.name || ''} ${sel.className || ''}`;
+      if (/page/i.test(sig)) continue;
+      const sampleOpts = opts.slice(0, 5);
+      if (sampleOpts.every((o) => PAGE_OPT_RE.test(o.text || ''))) continue;
+
       const looksChapterSelect =
         /(chap|ep|vol|tome|list)/i.test(sig) ||
-        opts.slice(0, 5).some((o) => /(chapter|chapitre|ch\.?\s*\d|ep\.?\s*\d)/i.test(o.text || ''));
+        sampleOpts.some((o) => /(chapter|chapitre|ch\.?\s*\d|ep\.?\s*\d)/i.test(o.text || ''));
       if (!looksChapterSelect) continue;
       const idx = sel.selectedIndex;
       if (idx < 0 || idx >= opts.length) continue;
 
-      const firstNum = parseChapterNum(opts[0].text || opts[0].value);
-      const lastNum = parseChapterNum(opts[opts.length - 1].text || opts[opts.length - 1].value);
+      let firstNum = NaN;
+      let lastNum = NaN;
+      for (let i = 0; i < opts.length; i++) {
+        const n = parseChapterNum(opts[i].text || '');
+        if (Number.isFinite(n)) {
+          firstNum = n;
+          break;
+        }
+      }
+      for (let i = opts.length - 1; i >= 0; i--) {
+        const n = parseChapterNum(opts[i].text || '');
+        if (Number.isFinite(n)) {
+          lastNum = n;
+          break;
+        }
+      }
       const descending = Number.isFinite(firstNum) && Number.isFinite(lastNum) && firstNum > lastNum;
       const targetIdx = isNext ? (descending ? idx - 1 : idx + 1) : (descending ? idx + 1 : idx - 1);
       if (targetIdx < 0 || targetIdx >= opts.length) continue;
 
       const targetOpt = opts[targetIdx];
-      const rawUrl = targetOpt.getAttribute('data-url') || targetOpt.getAttribute('data-href') || targetOpt.value;
-      const safe = isValidSameOriginUrl(rawUrl);
-      if (safe) return { url: safe, el: null };
+      const urlCandidates = [
+        targetOpt.getAttribute('data-url'),
+        targetOpt.getAttribute('data-href'),
+        targetOpt.getAttribute('data-link'),
+        targetOpt.value,
+      ];
+      for (const rawUrl of urlCandidates) {
+        if (isExplicitUrlString(rawUrl)) {
+          const safe = isValidSameOriginUrl(rawUrl);
+          if (safe) return { url: safe, el: null };
+        }
+      }
+
+      // Bare numeric/slug ID (e.g. Scan-Manga value="559796"): try matching a real <a> link on the page
+      const matchedLink = findLinkByOptionId(targetOpt.value);
+      if (matchedLink) return matchedLink;
+
+      // Fallback: trigger the site's native <select> change handler directly
+      return { url: null, el: null, selectEl: sel, selectIdx: targetIdx };
     }
 
     return null;
@@ -297,6 +440,12 @@
 
     if (target.url) {
       window.location.assign(target.url);
+    } else if (target.selectEl && typeof target.selectIdx === 'number' && target.selectEl.options[target.selectIdx]) {
+      const opt = target.selectEl.options[target.selectIdx];
+      target.selectEl.selectedIndex = target.selectIdx;
+      target.selectEl.value = opt.value;
+      target.selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+      target.selectEl.dispatchEvent(new Event('change', { bubbles: true }));
     } else if (target.el && typeof target.el.click === 'function') {
       target.el.click();
     }
@@ -317,8 +466,10 @@
       clearEdgeNav();
       return;
     }
-    const prevKey = prevTarget?.url || (prevTarget?.el ? '__el__' : '');
-    const nextKey = nextTarget?.url || (nextTarget?.el ? '__el__' : '');
+    const keyOf = (t) =>
+      t?.url || (t?.selectEl ? `select:${t.selectIdx}` : t?.el ? '__el__' : '');
+    const prevKey = keyOf(prevTarget);
+    const nextKey = keyOf(nextTarget);
     if (edgeHost && edgeState.prevUrl === prevKey && edgeState.nextUrl === nextKey) return;
 
     clearEdgeNav();
@@ -333,31 +484,38 @@
     style.textContent = `
       .kv-edge-btn {
         all: unset;
+        box-sizing: border-box;
         position: fixed;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 48px;
-        height: 112px;
+        top: 64px;
+        bottom: 24px;
+        width: 44px;
         z-index: 2147483644;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 999px;
         cursor: pointer;
-        opacity: 0;
-        background: rgba(11, 12, 16, 0.78);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        backdrop-filter: blur(8px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        opacity: 0.28;
+        background: rgba(11, 12, 16, 0.45);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(6px);
         color: #f4f4f6;
-        transition: opacity 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+        transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
         user-select: none;
       }
-      .kv-edge-btn.kv-prev { left: 8px; }
-      .kv-edge-btn.kv-next { right: 18px; }
+      .kv-edge-btn.kv-prev {
+        left: 0;
+        border-left: none;
+        border-radius: 0 14px 14px 0;
+      }
+      .kv-edge-btn.kv-next {
+        right: 0;
+        border-right: none;
+        border-radius: 14px 0 0 14px;
+      }
       .kv-edge-btn:hover, .kv-edge-btn:focus-visible {
         opacity: 1;
-        border-color: rgba(245, 184, 65, 0.75);
+        background: rgba(11, 12, 16, 0.84);
+        border-color: rgba(245, 184, 65, 0.78);
       }
       .kv-edge-icon {
         position: relative;
@@ -366,13 +524,18 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 26px;
-        font-weight: 700;
-        line-height: 1;
+        flex-shrink: 0;
+      }
+      .kv-edge-chevron {
+        width: 20px;
+        height: 20px;
+        display: block;
       }
       .kv-edge-ring {
         position: absolute;
         inset: 0;
+        width: 44px;
+        height: 44px;
         transform: rotate(-90deg);
         pointer-events: none;
       }
@@ -381,7 +544,7 @@
         stroke-width: 2.6;
       }
       .kv-edge-ring .kv-ring-bg {
-        stroke: rgba(255, 255, 255, 0.12);
+        stroke: rgba(255, 255, 255, 0.14);
       }
       .kv-edge-ring .kv-ring-fg {
         stroke: #f5b841;
@@ -392,7 +555,13 @@
       }
       .kv-edge-btn.kv-dwelling .kv-edge-ring .kv-ring-fg {
         stroke-dashoffset: 0;
-        transition: stroke-dashoffset 2s linear;
+        transition: stroke-dashoffset ${EDGE_DWELL_MS}ms linear;
+      }
+      @media (max-width: 760px) {
+        .kv-edge-btn { width: 28px; opacity: 0.16; }
+        .kv-edge-icon { width: 28px; height: 28px; }
+        .kv-edge-ring { width: 28px; height: 28px; }
+        .kv-edge-chevron { width: 15px; height: 15px; }
       }
       @media (prefers-reduced-motion: reduce) {
         .kv-edge-btn, .kv-edge-ring .kv-ring-fg { transition: none; }
@@ -426,9 +595,19 @@
       fg.setAttribute('r', '20');
       svg.append(bg, fg);
 
-      const arrow = document.createElement('span');
-      arrow.textContent = direction === 'prev' ? '‹' : '›';
-      iconWrap.append(svg, arrow);
+      const chev = document.createElementNS(ns, 'svg');
+      chev.setAttribute('class', 'kv-edge-chevron');
+      chev.setAttribute('viewBox', '0 0 24 24');
+      chev.setAttribute('fill', 'none');
+      chev.setAttribute('stroke', 'currentColor');
+      chev.setAttribute('stroke-width', '2.4');
+      chev.setAttribute('stroke-linecap', 'round');
+      chev.setAttribute('stroke-linejoin', 'round');
+      const poly = document.createElementNS(ns, 'polyline');
+      poly.setAttribute('points', direction === 'prev' ? '15 18 9 12 15 6' : '9 18 15 12 9 6');
+      chev.appendChild(poly);
+
+      iconWrap.append(svg, chev);
       btn.appendChild(iconWrap);
 
       const cancelDwell = () => {
@@ -440,8 +619,8 @@
       };
 
       btn.addEventListener('mouseenter', () => {
+        if (Date.now() - pageReadyAt < 1200) return;
         cancelDwell();
-        // Force reflow so transition restarts cleanly
         void btn.offsetWidth;
         btn.classList.add('kv-dwelling');
         edgeTimer = setTimeout(() => {
@@ -449,7 +628,7 @@
           btn.classList.remove('kv-dwelling');
           const fresh = findAdjacentChapterTarget(direction) || target;
           navigateToTarget(fresh);
-        }, 2000);
+        }, EDGE_DWELL_MS);
       });
       btn.addEventListener('mouseleave', cancelDwell);
       btn.addEventListener('click', (e) => {
@@ -475,6 +654,7 @@
       edgeRefreshTimer = null;
       if (window.location.href !== lastUrl) {
         lastUrl = window.location.href;
+        pageReadyAt = Date.now();
         triggeredForUrl = '';
         clearBingePill();
         clearEdgeNav();
