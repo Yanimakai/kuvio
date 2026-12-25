@@ -748,6 +748,7 @@ async function handlePageDetected(payload) {
         url,
         type: 'book',
         aliases: [title],
+        ...(!existing.status || (existing.status === 'planning' && Number(chapter) > 0) ? { status: 'watching' } : {}),
         ...restartMeta,
         coverUrl: existing.customCover
           ? existing.coverUrl
@@ -778,6 +779,7 @@ async function handlePageDetected(payload) {
         url,
         type: 'ln',
         aliases: [title, ...(resolvedLn?.aliases || [])],
+        ...(!existing.status || (existing.status === 'planning' && Number(chapter) > 0) ? { status: 'watching' } : {}),
         ...restartMeta,
         coverUrl: existing.customCover
           ? existing.coverUrl
@@ -807,6 +809,7 @@ async function handlePageDetected(payload) {
       url,
       type: finalType,
       aliases: [title],
+      ...(!existing.status || (existing.status === 'planning' && Number(chapter) > 0) ? { status: 'watching' } : {}),
       ...restartMeta,
       coverUrl: existing.customCover
         ? existing.coverUrl
@@ -835,6 +838,7 @@ async function handlePageDetected(payload) {
       chapter,
       url,
       type: 'book',
+      status: 'watching',
       aliases: [title],
       ...restartMeta,
       coverUrl: pageCoverUrl || resolvedBook?.coverUrl || null,
@@ -867,6 +871,7 @@ async function handlePageDetected(payload) {
       chapter,
       url,
       type: 'ln',
+      status: 'watching',
       aliases: resolvedLn?.aliases || [title],
       ...restartMeta,
       coverUrl: resolvedLn?.coverUrl || pageCoverUrl || null,
@@ -898,6 +903,7 @@ async function handlePageDetected(payload) {
     chapter,
     url,
     type: finalType,
+    status: 'watching',
     aliases: resolved?.aliases || [title],
     ...restartMeta,
     coverUrl: resolved?.coverUrl || pageCoverUrl || null,
@@ -928,6 +934,7 @@ async function handleConfirmUpdate(payload) {
     url,
     type: existing.type || type,
     aliases: [title],
+    ...(!existing.status || (existing.status === 'planning' && Number(chapter) > 0) ? { status: 'watching' } : {}),
     ...(firstChapter ? { firstChapter } : {}),
     ...(firstUrl ? { firstUrl } : {}),
     ...(seriesUrl ? { seriesUrl } : {}),

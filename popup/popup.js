@@ -794,7 +794,7 @@ function getEffectiveStatus(bm) {
   if (['watching', 'completed', 'on_hold', 'dropped', 'planning'].includes(bm.status)) {
     return bm.status;
   }
-  if (bm.timestamp > 0) return 'watching';
+  if (bm.timestamp > 0 || Number(bm.chapter) > 0) return 'watching';
   return 'none';
 }
 
