@@ -10,7 +10,7 @@
   if (window !== window.top) return;
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
-  const CHARGE_DISTANCE_PX = 650;
+  const CHARGE_DISTANCE_PX = 1050;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -36,6 +36,8 @@
   let dismissedForUrl = '';
   let dismissMenuOpen = false;
   let bottomCharge = 0;
+  let navigatingUntil = 0;
+  let navResetTimer = null;
   let lastScrollY = 0;
   let lastWheelAt = 0;
   let lastTouchY = null;
@@ -570,13 +572,33 @@
     edgeState = { prevUrl: '', nextUrl: '' };
   }
 
-  function navigateToTarget(target) {
-    clearBingePill();
+  function navigateToTarget(target, { keepBottomAtFull = false } = {}) {
+    if (!target || Date.now() < navigatingUntil) return;
+    navigatingUntil = Date.now() + 3000;
+
+    if (navResetTimer) {
+      clearTimeout(navResetTimer);
+      navResetTimer = null;
+    }
+    if (keepBottomAtFull && bottomUi) {
+      cancelAutoCharge();
+      updateBottomCharge(1);
+      const lockedHref = window.location.href;
+      navResetTimer = setTimeout(() => {
+        navResetTimer = null;
+        if (window.location.href === lockedHref) {
+          navigatingUntil = 0;
+          clearBingePill();
+        }
+      }, 3000);
+    } else {
+      clearBingePill();
+    }
+
     if (edgeTimer) {
       clearTimeout(edgeTimer);
       edgeTimer = null;
     }
-    if (!target) return;
 
     try {
       sessionStorage.setItem(
@@ -608,6 +630,18 @@
             .then((res) => {
               if (res.ok && window.location.href === startHref) {
                 window.location.assign(candidateUrl);
+                return;
+              }
+              if (res.status === 405 && window.location.href === startHref) {
+                const ctrl = new AbortController();
+                return fetch(candidateUrl, { method: 'GET', credentials: 'same-origin', signal: ctrl.signal })
+                  .then((getRes) => {
+                    const ok = getRes.ok;
+                    ctrl.abort();
+                    if (ok && window.location.href === startHref) {
+                      window.location.assign(candidateUrl);
+                    }
+                  });
               }
             })
             .catch(() => {});
@@ -619,7 +653,8 @@
   }
 
   function navigateToNext() {
-    navigateToTarget(activeNextTarget);
+    const target = activeNextTarget || findNextChapterLink();
+    navigateToTarget(target, { keepBottomAtFull: true });
   }
 
   function mountEdgeNavButtons() {
@@ -856,6 +891,11 @@
       lastUrl = window.location.href;
       pageReadyAt = Date.now();
       dismissedForUrl = '';
+      navigatingUntil = 0;
+      if (navResetTimer) {
+        clearTimeout(navResetTimer);
+        navResetTimer = null;
+      }
       lastScrollY = getScrollMetrics().y;
       cachedTargets = { url: lastUrl, prev: null, next: null };
       clearBingePill();
@@ -1156,6 +1196,7 @@
 
   function applyBottomChargeDelta(deltaPx) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
+    if (Date.now() < navigatingUntil) return;
     if (dismissedForUrl === window.location.href) return;
     if (!isLikelyChapterPage()) return;
 
@@ -1181,6 +1222,7 @@
 
   function startAutoCharge() {
     if (!enabled || document.hidden || isTypingInField(document.activeElement)) return;
+    if (Date.now() < navigatingUntil) return;
     if (dismissedForUrl === window.location.href || dismissMenuOpen) return;
     if (!isLikelyChapterPage()) return;
     const target = findNextChapterLink();
