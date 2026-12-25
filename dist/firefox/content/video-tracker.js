@@ -9,7 +9,7 @@
   const JUMP_GUARD_MS = 12000;    // Durée d'affichage de la pilule anti-missclick
   const IGNORED_HOSTS = /(twitch\.tv|tiktok\.com|instagram\.com|x\.com|twitter\.com|facebook\.com)/i;
   const NON_STREAMING_HOSTS =
-    /(?:^|\.)(myanimelist\.net|anilist\.co|kitsu\.io|kitsu\.app|anime-planet\.com|mangaupdates\.com|novelupdates\.com|imdb\.com|themoviedb\.org|letterboxd\.com|trakt\.tv|senscritique\.com|allocine\.fr|rottentomatoes\.com|metacritic\.com|goodreads\.com|babelio\.com|booknode\.com|fandom\.com|wikia\.org|wikipedia\.org|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|duckduckgo\.com|ebay\.|steampowered\.com|store\.steampowered\.com|yanimakai\.github\.io|chromewebstore\.google\.com|addons\.mozilla\.org|nyaa\.si|lemonde\.fr|lefigaro\.fr|bbc\.com|cnn\.com|nytimes\.com|theguardian\.com)$/i;
+    /(?:^|\.)(myanimelist\.net|anilist\.co|kitsu\.io|kitsu\.app|anime-planet\.com|mangaupdates\.com|novelupdates\.com|imdb\.com|themoviedb\.org|letterboxd\.com|trakt\.tv|senscritique\.com|allocine\.fr|rottentomates\.com|metacritic\.com|goodreads\.com|babelio\.com|booknode\.com|fandom\.com|wikia\.org|wikipedia\.org|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|duckduckgo\.com|ebay\.|steampowered\.com|store\.steampowered\.com|yanimakai\.github\.io|chromewebstore\.google\.com|addons\.mozilla\.org|nyaa\.si|lemonde\.fr|lefigaro\.fr|bbc\.com|cnn\.com|nytimes\.com|theguardian\.com|tappytoon\.com|webtoons\.com|lezhinus\.com|lezhin\.com|toomics\.com|piccoma\.com|tapas\.io|manta\.net|pocketcomics\.com|webcomicsapp\.com|mangadex\.org|mangaplus\.shueisha\.co\.jp|viz\.com|kmanga\.kodansha\.com|comick\.io|comick\.cc|bato\.to|battwo\.com|xbato\.com|zbato\.com|mangatoto\.com|scan-manga\.com|sushiscan\.net|asuracomic\.net|asurascans\.com|reaperscans\.com|flamecomics\.xyz|mangafire\.to|mangakakalot\.com|manganato\.com|natomanga\.com|weebcentral\.com|mangapill\.com|royalroad\.com|webnovel\.com|wuxiaworld\.com|scribblehub\.com|novelbin\.com|novelfull\.com|novelfire\.net|chireads\.com|novelfrance\.fr|syosetu\.com|kakuyomu\.jp|wattpad\.com|archiveofourown\.org|fanfiction\.net)$/i;
   let youtubeTrackingEnabled = false;
   let youtubeLongVideosEnabled = false;
   let misclickGuardEnabled = true;
@@ -651,6 +651,8 @@ function cleanVideoTitle(raw) {
       .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     let cleaned = (raw || '')
+      // Retire un préfixe action éventuel ("Read Episode 1 - ..." / "Watch S01E02 - ...")
+      .replace(/^\s*(?:read|lire|watch|regarder)\s+/i, '')
       // Retire un préfixe épisode éventuel placé avant le titre ("Episode 5 - Frieren" / "S01E02 - Breaking Bad")
       .replace(/^\s*(?:S\d{1,2}\s*[-_.]?\s*E\d{1,4}|(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d{1,4})\s*[-|–—·•:]\s*/i, '')
       // Coupe tout à partir des mentions typiques de streaming / langues (ex: "en streaming VF et VOSTFR")
@@ -688,7 +690,7 @@ function cleanVideoTitle(raw) {
 
     if (!cleaned || cleaned.length < 2) return '';
     if (hostRoot && hostRoot.length >= 3 && new RegExp(`^${hostRoot}$`, 'i').test(cleaned)) return '';
-    if (/^(?:accueil|home|watch|regarder|streaming|anime|animes|animé|animés|series|séries|série|serie|film|films|movie|movies|player|lecteur|episode\s*\d+|épisode\s*\d+|ep\.?\s*\d+|saison\s*\d+|season\s*\d+|miruro|hianime|aniwatch|franime|animepahe|adn|hidive|max|viki|netflix|crunchyroll|disney\+?|prime\s*video|canal\+?|arte|france\.?tv|bilibili|hulu|peacock|tubi|pluto\s*tv)$/i.test(cleaned)) {
+    if (/^(?:accueil|home|watch|regarder|read|lire|streaming|anime|animes|animé|animés|series|séries|série|serie|film|films|movie|movies|player|lecteur|episode\s*\d+|épisode\s*\d+|ep\.?\s*\d+|saison\s*\d+|season\s*\d+|miruro|hianime|aniwatch|franime|animepahe|adn|hidive|max|viki|netflix|crunchyroll|disney\+?|prime\s*video|canal\+?|arte|france\.?tv|bilibili|hulu|peacock|tubi|pluto\s*tv)$/i.test(cleaned)) {
       return '';
     }
     return cleaned;

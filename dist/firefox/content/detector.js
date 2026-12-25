@@ -178,9 +178,10 @@
           .slice(match.index + match[0].length)
           .replace(/^[\s\-|–—•:/]+|[\s\-|–—•:/]+$/g, '');
 
-        // Si le chapitre est au début (ou précédé uniquement de "Tome X" / "Vol. X"), on garde ce qui suit
+        // Si le chapitre est au début (ou précédé uniquement de "Tome X" / "Vol. X" / "Read" / "Lire"), on garde ce qui suit
         const beforeWithoutVol = before
-          .replace(/^(?:tome|volume|vol\.?|livre|book)\s*\d+\s*[-|–—•:,]?\s*/i, '')
+          .replace(/^(?:(?:read|lire|watch|regarder|lecture(?:\s+en\s+ligne)?)\s+)?(?:tome|volume|vol\.?|livre|book)\s*\d+\s*[-|–—•:,]?\s*/i, '')
+          .replace(/^(?:read|lire|watch|regarder|lecture(?:\s+en\s+ligne)?)(?:\s+|$)/i, '')
           .trim();
 
         if (beforeWithoutVol.length >= 2) {
@@ -791,16 +792,37 @@
           return { ignored: true };
         }
         const host = window.location.hostname.toLowerCase();
-        const rawDoc = (document.title || '')
-          .replace(/\s*[-|–—]\s*(?:tappytoon|lezhin|toomics|piccoma).*$/i, '')
-          .trim();
-        const h1 = cleanText(document.querySelector('h1, [class*="series-title" i]')?.textContent || '');
+        const stripPlatform = (s) =>
+          String(s || '')
+            .replace(/\s*[-|–—]\s*(?:tappytoon(?:\s+comics(?:\s*&\s*novels)?)?|lezhin(?:\s+comics)?|toomics|piccoma).*$/i, '')
+            .trim();
+        const rawDoc = stripPlatform(document.title || '');
+        const ogTitle = stripPlatform(
+          document.querySelector('meta[property="og:title"], meta[name="twitter:title"]')?.getAttribute('content') || ''
+        );
+        const h1 = cleanText(document.querySelector('h1, [class*="series-title" i], [class*="comic-title" i]')?.textContent || '');
+        const seriesLinkText = cleanText(
+          document.querySelector('a[href*="/book/"], a[href*="/comics/"], a[href*="/series/"], [class*="series-title" i], [class*="comic-title" i]')?.textContent || ''
+        );
         const chapter =
           extractChapterFromString(h1) ??
           extractChapterFromString(rawDoc) ??
+          extractChapterFromString(ogTitle) ??
           extractChapterFromString(window.location.pathname.replace(/[-_/]+/g, ' ')) ??
-          extractPrologueFallback(`${rawDoc} ${h1}`);
-        const title = extractTitleFromString(rawDoc) || extractTitleFromString(h1);
+          extractPrologueFallback(`${rawDoc} ${ogTitle} ${h1}`);
+        const GENERIC_OFFICIAL_TITLE_RE =
+          /^(?:read|lire|comics?|webtoons?|novels?|tappytoon|lezhin|toomics|piccoma|episode\s*\d+|chapter\s*\d+|chapitre\s*\d+|ep\.?\s*\d+|ch\.?\s*\d+)$/i;
+        const candidates = [
+          seriesLinkText,
+          extractTitleFromString(rawDoc),
+          extractTitleFromString(ogTitle),
+          extractTitleFromString(h1),
+        ];
+        const title =
+          candidates.find((c) => {
+            const clean = cleanText(c || '');
+            return clean.length >= 2 && !GENERIC_OFFICIAL_TITLE_RE.test(clean);
+          }) || '';
         if (title && chapter !== null) {
           return {
             title,
@@ -1472,7 +1494,7 @@
     }
 
     const path = window.location.pathname;
-    const isExplicitReadingPath = /\/(scan|scans|manga|manhwa|manhua|webtoon|novel|novels|chapter|chapitre|fiction|story|book|books|comic|comics|read|lecture)\b/i.test(path);
+    const isExplicitReadingPath = /\/(scan|scans|manga|manhwa|manhua|webtoon|novel|novels|chapters?|chapitres?|fiction|story|book|books|comic|comics|read|lecture)\b/i.test(path);
     const isKnownReaderHost = NOVEL_HOST_RE.test(host) || BOOK_HOST_RE.test(host);
 
     if (!isExplicitReadingPath && !isKnownReaderHost) {
