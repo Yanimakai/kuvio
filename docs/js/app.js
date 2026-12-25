@@ -1,5 +1,5 @@
 // Kuvio Studio Web - Main Application Bootstrap
-import { KUVIO_CONFIG, detectBrowser } from './config.js?v=26';
+import { KUVIO_CONFIG, detectBrowser } from './config.js?v=29';
 import { initLang, getLang, setLang, applyTranslations } from './i18n.js?v=26';
 import { initDemoWidget } from './demo-widget.js?v=26';
 import { parseRoute, navigateTo, renderRoute, registerRouteHook, updateDocumentTitle } from './router.js?v=26';

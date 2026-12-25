@@ -1,11 +1,10 @@
 // Kuvio Studio Web - Centralized Store & External Links Config
 // Update chromeStore and firefoxStore as soon as store reviews are approved.
 export const KUVIO_CONFIG = {
-  version: '1.0.0',
+  version: '1.3.0',
   links: {
-    // Replace empty strings with live store URLs once approved:
-    chromeStore: '',
-    firefoxStore: '',
+    chromeStore: 'https://chromewebstore.google.com/detail/apkkickolefmcojahompepmfmnoiidej',
+    firefoxStore: 'https://addons.mozilla.org/firefox/addon/kuvio/',
     github: 'https://github.com/Yanimakai/kuvio',
     issues: 'https://github.com/Yanimakai/kuvio/issues',
     privacy: 'https://github.com/Yanimakai/kuvio/blob/main/PRIVACY.md',
