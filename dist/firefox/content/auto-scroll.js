@@ -140,6 +140,7 @@
       }
       .mt-dock.active {
         border-color: rgba(245, 184, 65, 0.65);
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 184, 65, 0.2);
       }
       .mt-btn {
         all: unset;
@@ -156,7 +157,7 @@
         align-items: center;
         justify-content: center;
         color: #d4d7e0;
-        background: rgba(255, 255, 255, 0.07);
+        background: rgba(255, 255, 255, 0.06);
         transition: background 0.15s ease, transform 0.1s ease;
       }
       .mt-btn svg {
@@ -165,7 +166,7 @@
         display: block;
       }
       .mt-btn:hover {
-        background: rgba(255, 255, 255, 0.15);
+        background: rgba(255, 255, 255, 0.14);
         color: #ffffff;
       }
       .mt-btn:active {
@@ -175,12 +176,13 @@
         outline: 2px solid #f5b841;
         outline-offset: 2px;
       }
-      .mt-btn-play {
+      .mt-btn-play.is-scrolling {
         background: #f5b841;
         color: #0b0c10;
       }
-      .mt-btn-play:hover {
+      .mt-btn-play.is-scrolling:hover {
         background: #fcd34d;
+        color: #0b0c10;
       }
       .mt-controls {
         display: none;
@@ -330,6 +332,7 @@
     const updateUI = () => {
       dock.classList.toggle('active', isScrolling && !hiddenByUser);
       dock.classList.toggle('is-hidden-peek', hiddenByUser);
+      btnPlay.classList.toggle('is-scrolling', isScrolling);
       btnPlay.replaceChildren(createSvgIcon(isScrolling ? 'pause' : 'play'));
       speedLabel.textContent = `x${speedLevel}`;
       updateTooltips();
