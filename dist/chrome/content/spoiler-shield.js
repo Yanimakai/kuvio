@@ -309,8 +309,12 @@
       if (alt && alt.length >= 3) parts.push(alt);
     });
     if (IS_REDDIT) {
-      const sub = card.getAttribute('subreddit-prefixed-name') || card.getAttribute('data-subreddit') || '';
-      if (sub) parts.push(`/r/${sub.replace(/^r\//, '')}`);
+      const sub =
+        card.getAttribute('subreddit-prefixed-name') ||
+        card.getAttribute('subreddit-name') ||
+        card.getAttribute('data-subreddit') ||
+        '';
+      if (sub) parts.push(`/r/${sub.replace(/^\/?r\//i, '')}`);
       const postTitle = card.getAttribute('post-title');
       if (postTitle) parts.push(postTitle);
       card.querySelectorAll('a[href*="/r/"]').forEach((a) => {
@@ -354,23 +358,74 @@
     return tags;
   }
 
+  function extractSubreddits(card) {
+    const subs = new Set();
+    const addSub = (rawSub) => {
+      const clean = compactTag(String(rawSub || '').replace(/^\/?r\//i, ''));
+      if (clean.length >= 3) {
+        subs.add(clean);
+        if (clean.length >= 7 && !/[^\u0000-\u007f]/.test(clean)) {
+          subs.add(squeezeRepeats(clean));
+        }
+      }
+    };
+    addSub(card.getAttribute('subreddit-prefixed-name'));
+    addSub(card.getAttribute('subreddit-name'));
+    addSub(card.getAttribute('data-subreddit'));
+    card.querySelectorAll('a[href*="/r/"]').forEach((a) => {
+      const href = a.getAttribute('href') || '';
+      const m = href.match(/\/r\/([a-z0-9_]{2,40})/i);
+      if (m) addSub(m[1]);
+    });
+    const pathSub = window.location.pathname.match(/\/r\/([a-z0-9_]{2,40})/i);
+    if (pathSub) addSub(pathSub[1]);
+    return subs;
+  }
+
   function matchCard(card) {
     const raw = extractCardText(card);
     if (!raw || raw.length < 3) return null;
     const norm = normalizeText(raw);
     const squeezedNorm = squeezeRepeats(norm);
+    const dehyphenatedNorm = norm.replace(/([\p{L}\p{N}])-([\p{L}\p{N}])/gu, '$1$2');
+    const spacedHyphenNorm = norm.replace(/([\p{L}\p{N}])-([\p{L}\p{N}])/gu, '$1 $2');
+    const hasHyphenVariants = dehyphenatedNorm !== norm || spacedHyphenNorm !== norm;
+    const squeezedDehyphenated = hasHyphenVariants ? squeezeRepeats(dehyphenatedNorm) : squeezedNorm;
     const tags = extractHashtags(raw);
+    const subreddits = IS_REDDIT ? extractSubreddits(card) : null;
     const hasContext = CONTEXT_SIGNAL_RE.test(norm) || (IS_REDDIT && ANIME_SUBREDDIT_RE.test(raw));
 
     for (const m of matchers) {
-      if (m.strictRe && m.strictRe.test(norm)) return m;
-      if (m.squeezedStrictRe && m.squeezedStrictRe.test(squeezedNorm)) return m;
+      if (m.strictRe) {
+        if (m.strictRe.test(norm)) return m;
+        if (hasHyphenVariants && (m.strictRe.test(dehyphenatedNorm) || m.strictRe.test(spacedHyphenNorm))) {
+          return m;
+        }
+      }
+      if (m.squeezedStrictRe) {
+        if (m.squeezedStrictRe.test(squeezedNorm)) return m;
+        if (squeezedDehyphenated !== squeezedNorm && m.squeezedStrictRe.test(squeezedDehyphenated)) {
+          return m;
+        }
+      }
       if (m.hashtags.size > 0 && tags.size > 0) {
         for (const t of tags) {
           if (m.hashtags.has(t)) return m;
         }
       }
-      if (hasContext && m.contextRe && m.contextRe.test(norm)) return m;
+      if (subreddits && subreddits.size > 0 && m.hashtags.size > 0) {
+        for (const s of subreddits) {
+          if ((s.length >= 5 || (s.length >= 3 && hasContext)) && m.hashtags.has(s)) {
+            return m;
+          }
+        }
+      }
+      if (hasContext && m.contextRe) {
+        if (m.contextRe.test(norm)) return m;
+        if (hasHyphenVariants && (m.contextRe.test(dehyphenatedNorm) || m.contextRe.test(spacedHyphenNorm))) {
+          return m;
+        }
+      }
     }
     return null;
   }
