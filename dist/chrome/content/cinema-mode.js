@@ -670,18 +670,6 @@
       if (fromUserGesture && prefs.fullscreenWithCinema && !isPageFullscreen()) {
         togglePageFullscreen(true);
       }
-    } else if (kind === 'close') {
-      const l1 = document.createElementNS(ns, 'line');
-      l1.setAttribute('x1', '6');
-      l1.setAttribute('y1', '6');
-      l1.setAttribute('x2', '18');
-      l1.setAttribute('y2', '18');
-      const l2 = document.createElementNS(ns, 'line');
-      l2.setAttribute('x1', '18');
-      l2.setAttribute('y1', '6');
-      l2.setAttribute('x2', '6');
-      l2.setAttribute('y2', '18');
-      svg.append(l1, l2);
     } else {
       stopAmbientLoop();
       leftCurtain?.classList.remove('is-visible');
@@ -880,19 +868,7 @@
       } else if (audioPlaying) {
         statusBadge.textContent = `● ${audioStreamLabel || ct('livePlaying')}`;
         statusBadge.className = 'mt-sound-status is-live';
-      } else if (kind === 'close') {
-      const l1 = document.createElementNS(ns, 'line');
-      l1.setAttribute('x1', '6');
-      l1.setAttribute('y1', '6');
-      l1.setAttribute('x2', '18');
-      l1.setAttribute('y2', '18');
-      const l2 = document.createElementNS(ns, 'line');
-      l2.setAttribute('x1', '18');
-      l2.setAttribute('y1', '6');
-      l2.setAttribute('x2', '6');
-      l2.setAttribute('y2', '18');
-      svg.append(l1, l2);
-    } else {
+      } else {
         statusBadge.textContent = 'Alt + M';
         statusBadge.className = 'mt-sound-status';
       }
@@ -1451,19 +1427,7 @@
       mBtn.addEventListener('click', () => {
         if (prefs.soundMood === mood && (audioPlaying || audioLoading)) {
           stopAmbientAudio();
-        } else if (kind === 'close') {
-      const l1 = document.createElementNS(ns, 'line');
-      l1.setAttribute('x1', '6');
-      l1.setAttribute('y1', '6');
-      l1.setAttribute('x2', '18');
-      l1.setAttribute('y2', '18');
-      const l2 = document.createElementNS(ns, 'line');
-      l2.setAttribute('x1', '18');
-      l2.setAttribute('y1', '6');
-      l2.setAttribute('x2', '6');
-      l2.setAttribute('y2', '18');
-      svg.append(l1, l2);
-    } else {
+        } else {
           prefs.soundMood = mood;
           savePrefs();
           startAmbientAudio(mood);
@@ -1504,19 +1468,7 @@
     zenBtn.addEventListener('click', () => {
       if (prefs.soundMood === 'zen' && (audioPlaying || audioLoading)) {
         stopAmbientAudio();
-      } else if (kind === 'close') {
-      const l1 = document.createElementNS(ns, 'line');
-      l1.setAttribute('x1', '6');
-      l1.setAttribute('y1', '6');
-      l1.setAttribute('x2', '18');
-      l1.setAttribute('y2', '18');
-      const l2 = document.createElementNS(ns, 'line');
-      l2.setAttribute('x1', '18');
-      l2.setAttribute('y1', '6');
-      l2.setAttribute('x2', '6');
-      l2.setAttribute('y2', '18');
-      svg.append(l1, l2);
-    } else {
+      } else {
         prefs.soundMood = 'zen';
         savePrefs();
         startAmbientAudio('zen');
@@ -1789,19 +1741,7 @@
                   // Silencieux
                 }
               }
-            } else if (kind === 'close') {
-      const l1 = document.createElementNS(ns, 'line');
-      l1.setAttribute('x1', '6');
-      l1.setAttribute('y1', '6');
-      l1.setAttribute('x2', '18');
-      l1.setAttribute('y2', '18');
-      const l2 = document.createElementNS(ns, 'line');
-      l2.setAttribute('x1', '18');
-      l2.setAttribute('y1', '6');
-      l2.setAttribute('x2', '6');
-      l2.setAttribute('y2', '18');
-      svg.append(l1, l2);
-    } else {
+            } else {
               tryMount();
               scheduleLayoutUpdate();
             }
