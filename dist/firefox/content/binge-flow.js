@@ -11,10 +11,10 @@
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
   const CHARGE_DISTANCE_PX = 1900;
-  const TOUCH_CHARGE_DISTANCE_PX = 420;
-  const TOUCH_PULL_DEADZONE_PX = 42;
-  const TOUCH_PULL_CHARGE_PX = 140;
-  const TOUCH_VERTICAL_LOCK_PX = 14;
+  const TOUCH_CHARGE_DISTANCE_PX = 360;
+  const TOUCH_DECISION_PX = 14;
+  const TOUCH_PULL_DEADZONE_PX = 34;
+  const TOUCH_PULL_CHARGE_PX = 120;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -100,16 +100,17 @@
   }
 
   function getScrollMetrics() {
-    const maxDoc = document.documentElement.scrollHeight - window.innerHeight;
+    const vh = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
+    const maxDoc = Math.max(0, document.documentElement.scrollHeight - vh);
     if (maxDoc > 120) {
       const y = window.scrollY || document.documentElement.scrollTop || 0;
-      return { y, max: maxDoc, ratio: y / maxDoc, remaining: maxDoc - y, scroller: null };
+      return { y, max: maxDoc, ratio: y / maxDoc, remaining: Math.max(0, maxDoc - y), scroller: null };
     }
     const scroller = getScrollContainer();
     if (scroller) {
       const max = scroller.scrollHeight - scroller.clientHeight;
       const y = scroller.scrollTop || 0;
-      return { y, max, ratio: max > 0 ? y / max : 0, remaining: max - y, scroller };
+      return { y, max, ratio: max > 0 ? y / max : 0, remaining: Math.max(0, max - y), scroller };
     }
     return { y: 0, max: 0, ratio: 0, remaining: Infinity, scroller: null };
   }
@@ -775,7 +776,8 @@
         top: 50%;
         width: 46px;
         height: 64px;
-        z-index: 2147483644;
+        z-index: 2147483647;
+        will-change: transform, opacity;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1006,9 +1008,14 @@
     }
 
     function hasHorizScrollableAncestor(el) {
-      let cur = el && el.nodeType === 1 ? el : null;
+      if (!el || el.nodeType !== 1) return false;
+      if (el.closest('[class*="slider" i], [class*="carousel" i], [class*="swiper" i], table, pre, code')) {
+        return true;
+      }
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      let cur = el;
       while (cur && cur !== document.body && cur !== document.documentElement) {
-        if (cur.scrollWidth > cur.clientWidth + 8) {
+        if (cur.clientWidth < vw * 0.92 && cur.scrollWidth > cur.clientWidth + 24) {
           const ox = window.getComputedStyle(cur).overflowX;
           if (ox === 'auto' || ox === 'scroll') return true;
         }
@@ -1070,7 +1077,7 @@
         isTypingInField(document.activeElement) ||
         !e.touches ||
         e.touches.length !== 1 ||
-        (window.visualViewport?.scale || 1) > 1.06 ||
+        (window.visualViewport?.scale || 1) > 1.35 ||
         hasHorizScrollableAncestor(e.target)
       ) {
         resetTouchPull();
@@ -1100,11 +1107,8 @@
       const ady = Math.abs(dy);
 
       if (pullState.axis === null) {
-        if (ady >= TOUCH_VERTICAL_LOCK_PX) {
-          pullState.axis = 'vertical';
-          return;
-        }
-        if (adx >= TOUCH_PULL_DEADZONE_PX && adx > ady * 2.2) {
+        if (Math.max(adx, ady) < TOUCH_DECISION_PX) return;
+        if (adx >= TOUCH_DECISION_PX && adx >= ady * 1.5) {
           const side = dx > 0 ? 'prev' : 'next';
           if ((side === 'prev' && !prevBtn) || (side === 'next' && !nextBtn)) {
             pullState.axis = 'vertical';
@@ -1113,6 +1117,7 @@
           pullState.axis = 'horizontal';
           pullState.side = side;
         } else {
+          pullState.axis = 'vertical';
           return;
         }
       }
@@ -1200,19 +1205,19 @@
       edgeZoneLocked = null;
     };
     window.addEventListener('mousemove', onMouseMove, { passive: true });
-    window.addEventListener('touchstart', onEdgeTouchStart, { passive: true });
-    window.addEventListener('touchmove', onEdgeTouchMove, { passive: false });
-    window.addEventListener('touchend', onEdgeTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', onEdgeTouchCancel, { passive: true });
+    document.addEventListener('touchstart', onEdgeTouchStart, { passive: true, capture: true });
+    document.addEventListener('touchmove', onEdgeTouchMove, { passive: false, capture: true });
+    document.addEventListener('touchend', onEdgeTouchEnd, { passive: true, capture: true });
+    document.addEventListener('touchcancel', onEdgeTouchCancel, { passive: true, capture: true });
     document.documentElement.addEventListener('mouseleave', onLeaveOrBlur);
     window.addEventListener('blur', onLeaveOrBlur);
     edgeCleanup = () => {
       resetTouchPull();
       window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('touchstart', onEdgeTouchStart);
-      window.removeEventListener('touchmove', onEdgeTouchMove);
-      window.removeEventListener('touchend', onEdgeTouchEnd);
-      window.removeEventListener('touchcancel', onEdgeTouchCancel);
+      document.removeEventListener('touchstart', onEdgeTouchStart, { capture: true });
+      document.removeEventListener('touchmove', onEdgeTouchMove, { capture: true });
+      document.removeEventListener('touchend', onEdgeTouchEnd, { capture: true });
+      document.removeEventListener('touchcancel', onEdgeTouchCancel, { capture: true });
       document.documentElement.removeEventListener('mouseleave', onLeaveOrBlur);
       window.removeEventListener('blur', onLeaveOrBlur);
     };
@@ -1829,7 +1834,8 @@
         const dy = m.y - lastScrollY;
         lastScrollY = m.y;
         if (dy !== 0 && Date.now() - lastWheelAt >= 80 && Date.now() - lastTouchAt >= 120) {
-          applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)));
+          const dist = Date.now() - lastTouchAt < 2500 ? TOUCH_CHARGE_DISTANCE_PX : CHARGE_DISTANCE_PX;
+          applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)), dist);
         }
       },
       { passive: true, capture: true }
@@ -1849,42 +1855,62 @@
       { passive: true }
     );
 
-    window.addEventListener(
+    let bottomTouchStartX = null;
+    let bottomTouchStartY = null;
+    let bottomTouchAxis = null;
+
+    document.addEventListener(
       'touchstart',
       (e) => {
         lastTouchAt = Date.now();
         if (e.touches?.length === 1) {
-          lastTouchY = e.touches[0].clientY;
-          lastTouchX = e.touches[0].clientX;
+          bottomTouchStartX = e.touches[0].clientX;
+          bottomTouchStartY = e.touches[0].clientY;
+          lastTouchX = bottomTouchStartX;
+          lastTouchY = bottomTouchStartY;
+          bottomTouchAxis = null;
         } else {
+          bottomTouchStartX = null;
+          bottomTouchStartY = null;
           lastTouchY = null;
           lastTouchX = null;
+          bottomTouchAxis = null;
         }
       },
-      { passive: true }
+      { passive: true, capture: true }
     );
 
-    window.addEventListener(
+    document.addEventListener(
       'touchmove',
       (e) => {
         lastTouchAt = Date.now();
         if (!e.touches || e.touches.length !== 1) {
+          bottomTouchStartX = null;
+          bottomTouchStartY = null;
           lastTouchY = null;
           lastTouchX = null;
+          bottomTouchAxis = null;
           return;
         }
         const curY = e.touches[0].clientY;
         const curX = e.touches[0].clientX;
         if (typeof lastTouchY === 'number') {
+          const totalDx = Math.abs(curX - (bottomTouchStartX ?? curX));
+          const totalDy = Math.abs(curY - (bottomTouchStartY ?? curY));
+          if (bottomTouchAxis === null && Math.max(totalDx, totalDy) >= 10) {
+            if (totalDy >= totalDx * 1.1) bottomTouchAxis = 'vertical';
+            else if (totalDx >= totalDy * 1.5) bottomTouchAxis = 'horizontal';
+          }
           const dy = lastTouchY - curY;
           const dx = Math.abs((lastTouchX ?? curX) - curX);
           lastTouchY = curY;
           lastTouchX = curX;
-          if (dy !== 0 && Math.abs(dy) >= dx) {
+          if (bottomTouchAxis === 'horizontal') return;
+          if (dy !== 0 && (bottomTouchAxis === 'vertical' || Math.abs(dy) >= dx)) {
             const clampedDy = Math.max(-180, Math.min(180, dy));
             if (clampedDy > 0 && isAtChapterEnd()) {
               if (
-                getScrollMetrics().remaining <= 4 &&
+                getScrollMetrics().remaining <= 72 &&
                 !bottomPaused &&
                 !dismissMenuOpen &&
                 dismissedForUrl !== window.location.href &&
@@ -1903,16 +1929,19 @@
         lastTouchY = curY;
         lastTouchX = curX;
       },
-      { passive: false }
+      { passive: false, capture: true }
     );
 
     const onBottomTouchEnd = () => {
       lastTouchAt = Date.now();
+      bottomTouchStartX = null;
+      bottomTouchStartY = null;
       lastTouchY = null;
       lastTouchX = null;
+      bottomTouchAxis = null;
     };
-    window.addEventListener('touchend', onBottomTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', onBottomTouchEnd, { passive: true });
+    document.addEventListener('touchend', onBottomTouchEnd, { passive: true, capture: true });
+    document.addEventListener('touchcancel', onBottomTouchEnd, { passive: true, capture: true });
 
     window.addEventListener('keydown', (e) => {
       if (isTypingInField(e.target)) return;
