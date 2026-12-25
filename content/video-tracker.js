@@ -651,10 +651,8 @@ function cleanVideoTitle(raw) {
       .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     let cleaned = (raw || '')
-      // Retire un préfixe action éventuel ("Read Episode 1 - ..." / "Watch S01E02 - ...")
-      .replace(/^\s*(?:read|lire|watch|regarder)\s+/i, '')
-      // Retire un préfixe épisode éventuel placé avant le titre ("Episode 5 - Frieren" / "S01E02 - Breaking Bad")
-      .replace(/^\s*(?:S\d{1,2}\s*[-_.]?\s*E\d{1,4}|(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d{1,4})\s*[-|–—·•:]\s*/i, '')
+      // Retire un préfixe épisode éventuel placé avant le titre (ex: "Read Episode 1 - ...", "Episode 5 - Frieren", "S01E02 - Breaking Bad")
+      .replace(/^\s*(?:(?:read|lire|watch|regarder)\s+)?(?:S\d{1,2}\s*[-_.]?\s*E\d{1,4}|(?:episode|épisode|ep\.?)\s*[-:.#=]?\s*\d{1,4})\s*[-|–—·•:]\s*/i, '')
       // Coupe tout à partir des mentions typiques de streaming / langues (ex: "en streaming VF et VOSTFR")
       .replace(
         /\s*[-|–—·•:,]?\s*\b(?:en\s+streaming|regarder\s+en\s+streaming|voir\s+en\s+streaming|streaming\s+(?:vf|vostfr|hd|gratuit|complet)|vf\s*(?:et|\/|&|\|)\s*vostfr|vostfr\s*(?:et|\/|&|\|)\s*vf)\b.*$/i,

@@ -181,7 +181,7 @@
         // Si le chapitre est au début (ou précédé uniquement de "Tome X" / "Vol. X" / "Read" / "Lire"), on garde ce qui suit
         const beforeWithoutVol = before
           .replace(/^(?:(?:read|lire|watch|regarder|lecture(?:\s+en\s+ligne)?)\s+)?(?:tome|volume|vol\.?|livre|book)\s*\d+\s*[-|–—•:,]?\s*/i, '')
-          .replace(/^(?:read|lire|watch|regarder|lecture(?:\s+en\s+ligne)?)(?:\s+|$)/i, '')
+          .replace(/^(?:read(?:\s+online)?|lire(?:\s+en\s+ligne)?|watch(?:\s+online)?|regarder(?:\s+en\s+ligne)?|lecture(?:\s+en\s+ligne)?)$/i, '')
           .trim();
 
         if (beforeWithoutVol.length >= 2) {
