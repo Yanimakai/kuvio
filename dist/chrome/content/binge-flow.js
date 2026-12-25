@@ -41,6 +41,7 @@
   let edgeTimer = null;
   let edgeCleanup = null;
   let edgeState = { prevUrl: '', nextUrl: '' };
+  let cachedTargets = { url: '', prev: null, next: null };
   let countdownTimer = null;
   let remainingSec = COUNTDOWN_SEC;
   let triggerScrollY = 0;
@@ -112,6 +113,9 @@
     if (/(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|lecture|\/read\/|\/novel\/|\/volume[-_/]?\d+|\/tome[-_/]?\d+)/i.test(url)) {
       return true;
     }
+    if (/\/(?:webtoons?|manhwa|manhua|manga|comics?|chapters?|chapitres?|episodes?)\/[^/]+\/\d+(?:\.\d+)?\/?(?:[?#].*)?$/i.test(url)) {
+      return true;
+    }
     return getReaderImages().length >= 3;
   }
 
@@ -150,6 +154,9 @@
     if (parts.length === 0) return null;
     const last = parts[parts.length - 1];
     const dir = '/' + parts.slice(0, -1).join('/');
+    if (/^\d+(?:\.\d+)?$/.test(last) && parts.length >= 2) {
+      return { dir, prefix: '', num: parseFloat(last) };
+    }
     const m = last.match(/^(.*?)(?:[-_](?:ch(?:ap(?:ter|itre)?)?|cap[íi]tulo|kapitel|capitolo|ep(?:isode)?)[-_]?|[-_])(\d+(?:\.\d+)?)(?:[-_.]|$)/i);
     if (!m) return null;
     const prefix = m[1].toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -301,12 +308,12 @@
         (titleVal && !PAGINATION_RE.test(titleVal) && TITLE_RE.test(titleVal)) ||
         (ariaVal && !PAGINATION_RE.test(ariaVal) && TITLE_RE.test(ariaVal));
       if (!matched) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) continue;
       if (el.tagName === 'A') {
         const safe = isValidSameOriginUrl(el.getAttribute('href') || el.href);
         if (safe && !PAGINATION_URL_RE.test(safe)) return { url: safe, el };
       } else {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
         return { url: null, el };
       }
     }
@@ -465,8 +472,21 @@
     return null;
   }
 
+  function getAdjacentTarget(direction = 'next') {
+    const curUrl = window.location.href;
+    if (cachedTargets.url !== curUrl) {
+      cachedTargets = { url: curUrl, prev: null, next: null };
+    }
+    const found = findAdjacentChapterTarget(direction);
+    if (found) {
+      if (found.url) cachedTargets[direction] = found;
+      return found;
+    }
+    return cachedTargets[direction] || null;
+  }
+
   function findNextChapterLink() {
-    return findAdjacentChapterTarget('next');
+    return getAdjacentTarget('next');
   }
 
   function clearBingePill() {
@@ -550,8 +570,8 @@
       clearEdgeNav();
       return;
     }
-    const prevTarget = findAdjacentChapterTarget('prev');
-    const nextTarget = findAdjacentChapterTarget('next');
+    const prevTarget = getAdjacentTarget('prev');
+    const nextTarget = getAdjacentTarget('next');
     if (!prevTarget && !nextTarget) {
       clearEdgeNav();
       return;
@@ -694,7 +714,7 @@
         e.preventDefault();
         e.stopPropagation();
         hideActive();
-        const fresh = findAdjacentChapterTarget(direction) || target;
+        const fresh = getAdjacentTarget(direction) || target;
         navigateToTarget(fresh);
       });
 
@@ -738,7 +758,7 @@
         edgeTimer = setTimeout(() => {
           edgeTimer = null;
           hideActive();
-          const fresh = findAdjacentChapterTarget(side) || target;
+          const fresh = getAdjacentTarget(side) || target;
           navigateToTarget(fresh);
         }, EDGE_DWELL_MS);
       }
@@ -774,21 +794,31 @@
     };
   }
 
+  function checkUrlChange() {
+    if (window.location.href !== lastUrl) {
+      lastUrl = window.location.href;
+      pageReadyAt = Date.now();
+      triggeredForUrl = '';
+      cachedTargets = { url: lastUrl, prev: null, next: null };
+      clearBingePill();
+      clearEdgeNav();
+      if (enabled && !isCurrentHostIgnored()) {
+        mountEdgeNavButtons();
+      }
+      return true;
+    }
+    return false;
+  }
+
   function scheduleEdgeRefresh() {
     if (edgeRefreshTimer) return;
     edgeRefreshTimer = setTimeout(() => {
       edgeRefreshTimer = null;
-      if (window.location.href !== lastUrl) {
-        lastUrl = window.location.href;
-        pageReadyAt = Date.now();
-        triggeredForUrl = '';
-        clearBingePill();
-        clearEdgeNav();
-      }
-      if (enabled && !isCurrentHostIgnored()) {
+      const changed = checkUrlChange();
+      if (!changed && enabled && !isCurrentHostIgnored()) {
         mountEdgeNavButtons();
       }
-    }, 500);
+    }, 350);
   }
 
   function showBingePill(target) {
@@ -986,8 +1016,29 @@
     }
 
     document.addEventListener(
+      'load',
+      (e) => {
+        if (!edgeHost && enabled && !document.hidden && e.target?.tagName === 'IMG') {
+          scheduleEdgeRefresh();
+        }
+      },
+      true
+    );
+
+    setInterval(() => {
+      if (document.hidden || !enabled || isCurrentHostIgnored()) return;
+      if (checkUrlChange()) return;
+      if (!edgeHost && isLikelyChapterPage()) {
+        mountEdgeNavButtons();
+      }
+    }, 1500);
+
+    document.addEventListener(
       'scroll',
       () => {
+        if (window.location.href !== lastUrl || !edgeHost) {
+          scheduleEdgeRefresh();
+        }
         const m = getScrollMetrics();
         if (pillHost && m.y < triggerScrollY - 40) {
           clearBingePill();
