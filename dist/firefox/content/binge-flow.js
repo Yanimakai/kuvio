@@ -29,7 +29,7 @@
     it: { prevCh: 'Capitolo precedente', nextCh: 'Prossimo capitolo', dismiss: 'Nascondi' },
   };
 
-  const EDGE_DWELL_MS = 1000;
+  const EDGE_DWELL_MS = 1500;
   let enabled = true;
   let lang = 'en';
   let ignoredDomains = [];
@@ -236,6 +236,9 @@
   function findAdjacentChapterTarget(direction = 'next') {
     const isNext = direction === 'next';
     const PAGINATION_URL_RE = /[?&]page=\d+|\/page\/\d+/i;
+    const EXCLUDED_NAV_ANCESTORS =
+      '[class*="comment" i], [id*="comment" i], [class*="disqus" i], [class*="carousel" i], [class*="slider" i], [class*="swiper" i], [class*="slick" i], [class*="banner" i], [class*="modal" i], [role="dialog"], [class*="cookie" i], [id*="onetrust" i]';
+    let buttonFallback = null;
 
     // 1. <link rel="next|prev">
     const linkRel = document.querySelector(`link[rel="${isNext ? 'next' : 'prev'}"]`);
@@ -318,7 +321,7 @@
 
     for (const sel of selectors) {
       for (const rawEl of document.querySelectorAll(sel)) {
-        if (rawEl.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+        if (rawEl.closest(EXCLUDED_NAV_ANCESTORS)) continue;
         let el = rawEl;
         if (el.tagName !== 'A' && el.tagName !== 'BUTTON') {
           const inner = el.querySelector('a[href], button');
@@ -332,10 +335,14 @@
           if (safe && !PAGINATION_URL_RE.test(safe)) return { url: safe, el };
         } else if (el.tagName === 'BUTTON') {
           const rect = el.getBoundingClientRect();
-          if (!el.disabled && (rect.width > 0 || rect.height > 0)) return { url: null, el };
+          if (!el.disabled && (rect.width > 0 || rect.height > 0) && !buttonFallback) {
+            buttonFallback = { url: null, el };
+          }
         } else if (el.getAttribute('role') === 'button' || el.hasAttribute('onclick')) {
           const rect = el.getBoundingClientRect();
-          if (rect.width > 0 || rect.height > 0) return { url: null, el };
+          if ((rect.width > 0 || rect.height > 0) && !buttonFallback) {
+            buttonFallback = { url: null, el };
+          }
         }
       }
     }
@@ -351,7 +358,7 @@
     const candidates = document.querySelectorAll('a, button');
     for (let i = 0; i < candidates.length && i < 400; i++) {
       const el = candidates[i];
-      if (el.closest('header, [class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+      if (el.closest('header') || el.closest(EXCLUDED_NAV_ANCESTORS)) continue;
       if (el.disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true') continue;
       const textVal = String(el.textContent || '').replace(/\s+/g, ' ').trim();
       const titleVal = String(el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
@@ -367,7 +374,7 @@
       } else {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) continue;
-        return { url: null, el };
+        if (!buttonFallback) buttonFallback = { url: null, el };
       }
     }
 
@@ -439,15 +446,21 @@
     for (const entry of rankedSelects) {
       const { sel, opts, idx, curVal, valInPath } = entry;
 
-      // Check sibling prev/next <a> buttons next to the chapter <select>
-      const parent = sel.parentElement;
-      if (parent) {
-        const sibLinks = Array.from(parent.querySelectorAll('a[href]')).filter((a) => {
-          if (a.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i]')) return false;
+      // Check sibling prev/next <a> buttons next to the chapter <select> (supports wrapped selects)
+      const navContainer =
+        sel.closest('nav, [class*="nav" i], [class*="chap" i], [class*="control" i]') ||
+        (sel.parentElement?.parentElement &&
+        sel.parentElement.parentElement !== document.body &&
+        sel.parentElement.parentElement.tagName !== 'MAIN'
+          ? sel.parentElement.parentElement
+          : sel.parentElement);
+      if (navContainer) {
+        const sibLinks = Array.from(navContainer.querySelectorAll('a[href]')).filter((a) => {
+          if (a.closest(EXCLUDED_NAV_ANCESTORS)) return false;
           const safe = isValidSameOriginUrl(a.getAttribute('href') || a.href);
           return Boolean(safe && !PAGINATION_URL_RE.test(safe));
         });
-        if (sibLinks.length >= 2) {
+        if (sibLinks.length >= 2 && sibLinks.length <= 8) {
           const cand = isNext ? sibLinks[sibLinks.length - 1] : sibLinks[0];
           const safe = isValidSameOriginUrl(cand.getAttribute('href') || cand.href);
           if (safe) return { url: safe, el: cand };
@@ -518,11 +531,14 @@
         verifyUrl = isValidSameOriginUrl(candidatePath);
       }
 
+      // Prefer a real URL-less button fallback from Tiers 2-3 over dispatching <select>
+      if (buttonFallback) return buttonFallback;
+
       // Trigger the site's native <select> change handler (with HEAD-verified fallback URL if needed)
       return { url: null, el: null, selectEl: sel, selectIdx: targetIdx, verifyUrl };
     }
 
-    return null;
+    return buttonFallback || null;
   }
 
   function getAdjacentTarget(direction = 'next') {
@@ -648,6 +664,13 @@
         }, 350);
       }
     } else if (target.el && typeof target.el.click === 'function') {
+      try {
+        target.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      } catch {}
+      try {
+        target.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        target.el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+      } catch {}
       target.el.click();
     }
   }
@@ -681,7 +704,7 @@
     edgeHost.id = 'kuvio-edge-nav-host';
     const shadow = edgeHost.attachShadow({ mode: 'closed' });
 
-    const CIRC = 2 * Math.PI * 22;
+    const CIRC = 2 * Math.PI * 14.5;
     const style = document.createElement('style');
     style.textContent = `
       .kv-edge-btn {
@@ -689,9 +712,8 @@
         box-sizing: border-box;
         position: fixed;
         top: 50%;
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
+        width: 46px;
+        height: 64px;
         z-index: 2147483644;
         display: flex;
         align-items: center;
@@ -699,54 +721,65 @@
         cursor: pointer;
         opacity: 0;
         pointer-events: none;
-        transform: translateY(-50%) scale(0.88);
-        background: rgba(11, 12, 16, 0.88);
-        border: 1px solid rgba(245, 184, 65, 0.72);
-        backdrop-filter: blur(10px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+        background: linear-gradient(180deg, rgba(24, 26, 36, 0.92), rgba(11, 12, 16, 0.96));
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        backdrop-filter: blur(16px) saturate(145%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.52);
         color: #f4f4f6;
-        transition: opacity 0.16s ease, transform 0.16s ease;
+        transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
         user-select: none;
       }
-      .kv-edge-btn.kv-prev { left: 14px; }
-      .kv-edge-btn.kv-next { right: 14px; }
+      .kv-edge-btn.kv-prev {
+        left: 0;
+        border-left: none;
+        border-radius: 0 24px 24px 0;
+        transform: translate(-100%, -50%);
+      }
+      .kv-edge-btn.kv-next {
+        right: 0;
+        border-right: none;
+        border-radius: 24px 0 0 24px;
+        transform: translate(100%, -50%);
+      }
       .kv-edge-btn.kv-visible {
         opacity: 1;
         pointer-events: auto;
-        transform: translateY(-50%) scale(1);
+        transform: translate(0, -50%);
+        border-color: rgba(245, 184, 65, 0.38);
       }
       .kv-edge-icon {
         position: relative;
-        width: 48px;
-        height: 48px;
+        width: 34px;
+        height: 34px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
       }
       .kv-edge-chevron {
-        width: 20px;
-        height: 20px;
+        width: 16px;
+        height: 16px;
         display: block;
       }
       .kv-edge-ring {
         position: absolute;
         inset: 0;
-        width: 48px;
-        height: 48px;
+        width: 34px;
+        height: 34px;
         transform: rotate(-90deg);
         pointer-events: none;
       }
       .kv-edge-ring circle {
         fill: none;
-        stroke-width: 2.6;
+        stroke-width: 2.2;
       }
       .kv-edge-ring .kv-ring-bg {
-        stroke: rgba(255, 255, 255, 0.14);
+        stroke: rgba(255, 255, 255, 0.13);
       }
       .kv-edge-ring .kv-ring-fg {
         stroke: #f5b841;
         stroke-linecap: round;
+        filter: drop-shadow(0 0 4px rgba(245, 184, 65, 0.55));
         stroke-dasharray: ${CIRC};
         stroke-dashoffset: ${CIRC};
         transition: stroke-dashoffset 0s linear;
@@ -774,17 +807,17 @@
       const ns = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(ns, 'svg');
       svg.setAttribute('class', 'kv-edge-ring');
-      svg.setAttribute('viewBox', '0 0 48 48');
+      svg.setAttribute('viewBox', '0 0 34 34');
       const bg = document.createElementNS(ns, 'circle');
       bg.setAttribute('class', 'kv-ring-bg');
-      bg.setAttribute('cx', '24');
-      bg.setAttribute('cy', '24');
-      bg.setAttribute('r', '22');
+      bg.setAttribute('cx', '17');
+      bg.setAttribute('cy', '17');
+      bg.setAttribute('r', '14.5');
       const fg = document.createElementNS(ns, 'circle');
       fg.setAttribute('class', 'kv-ring-fg');
-      fg.setAttribute('cx', '24');
-      fg.setAttribute('cy', '24');
-      fg.setAttribute('r', '22');
+      fg.setAttribute('cx', '17');
+      fg.setAttribute('cy', '17');
+      fg.setAttribute('r', '14.5');
       svg.append(bg, fg);
 
       const chev = document.createElementNS(ns, 'svg');
@@ -792,7 +825,7 @@
       chev.setAttribute('viewBox', '0 0 24 24');
       chev.setAttribute('fill', 'none');
       chev.setAttribute('stroke', 'currentColor');
-      chev.setAttribute('stroke-width', '2.4');
+      chev.setAttribute('stroke-width', '2.2');
       chev.setAttribute('stroke-linecap', 'round');
       chev.setAttribute('stroke-linejoin', 'round');
       const poly = document.createElementNS(ns, 'polyline');
