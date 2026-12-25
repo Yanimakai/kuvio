@@ -11,6 +11,10 @@
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
   const CHARGE_DISTANCE_PX = 1900;
+  const TOUCH_CHARGE_DISTANCE_PX = 420;
+  const TOUCH_PULL_DEADZONE_PX = 42;
+  const TOUCH_PULL_CHARGE_PX = 140;
+  const TOUCH_VERTICAL_LOCK_PX = 14;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -41,6 +45,8 @@
   let navResetTimer = null;
   let lastScrollY = 0;
   let lastWheelAt = 0;
+  let lastTouchAt = 0;
+  let lastTouchX = null;
   let lastTouchY = null;
   let autoChargeRaf = null;
   let lastUrl = window.location.href;
@@ -843,6 +849,18 @@
         stroke-dashoffset: 0;
         transition: stroke-dashoffset ${EDGE_DWELL_MS}ms linear;
       }
+      .kv-edge-btn.kv-touch-pull {
+        transition: border-color 0.14s ease, box-shadow 0.14s ease;
+        pointer-events: none;
+      }
+      .kv-edge-btn.kv-touch-pull .kv-edge-ring .kv-ring-fg {
+        transition: none;
+      }
+      .kv-edge-btn.kv-touch-ready {
+        border-color: rgba(245, 184, 65, 0.92);
+        color: #fcd34d;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(245, 184, 65, 0.42);
+      }
       @media (prefers-reduced-motion: reduce) {
         .kv-edge-btn, .kv-edge-ring .kv-ring-fg { transition: none; }
       }
@@ -987,7 +1005,160 @@
       }
     }
 
+    function hasHorizScrollableAncestor(el) {
+      let cur = el && el.nodeType === 1 ? el : null;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        if (cur.scrollWidth > cur.clientWidth + 8) {
+          const ox = window.getComputedStyle(cur).overflowX;
+          if (ox === 'auto' || ox === 'scroll') return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
+    let pullState = null;
+
+    function resetTouchPull() {
+      pullState = null;
+      for (const b of [prevBtn, nextBtn]) {
+        if (!b) continue;
+        b.classList.remove('kv-touch-pull', 'kv-touch-ready', 'kv-visible');
+        b.style.transform = '';
+        b.style.opacity = '';
+        const fg = b.querySelector('.kv-ring-fg');
+        if (fg) fg.style.strokeDashoffset = '';
+      }
+    }
+
+    function applyTouchPullVisual(side, progress, startY) {
+      const btn = side === 'prev' ? prevBtn : nextBtn;
+      const other = side === 'prev' ? nextBtn : prevBtn;
+      if (other) {
+        other.classList.remove('kv-touch-pull', 'kv-touch-ready', 'kv-visible');
+        other.style.transform = '';
+        other.style.opacity = '';
+      }
+      if (!btn) return;
+      const clampedY = Math.max(84, Math.min(window.innerHeight - 84, startY));
+      btn.style.top = `${clampedY}px`;
+      const fg = btn.querySelector('.kv-ring-fg');
+      if (progress <= 0) {
+        btn.classList.remove('kv-touch-ready');
+        btn.style.opacity = '0';
+        btn.style.transform = side === 'prev' ? 'translate(-100%, -50%)' : 'translate(100%, -50%)';
+        if (fg) fg.style.strokeDashoffset = String(CIRC);
+        return;
+      }
+      btn.classList.add('kv-touch-pull');
+      btn.classList.toggle('kv-touch-ready', progress >= 1);
+      const slidePct = Math.min(1, progress * 1.35) * 100;
+      const pullPx = Math.round(progress * 14);
+      btn.style.transform =
+        side === 'prev'
+          ? `translate(calc(${-100 + slidePct}% + ${pullPx}px), -50%)`
+          : `translate(calc(${100 - slidePct}% - ${pullPx}px), -50%)`;
+      btn.style.opacity = String(Math.min(1, 0.25 + progress * 0.95));
+      if (fg) fg.style.strokeDashoffset = String(CIRC * (1 - progress));
+    }
+
+    const onEdgeTouchStart = (e) => {
+      lastTouchAt = Date.now();
+      if (
+        !enabled ||
+        document.hidden ||
+        isTypingInField(document.activeElement) ||
+        !e.touches ||
+        e.touches.length !== 1 ||
+        (window.visualViewport?.scale || 1) > 1.06 ||
+        hasHorizScrollableAncestor(e.target)
+      ) {
+        resetTouchPull();
+        return;
+      }
+      const t = e.touches[0];
+      pullState = {
+        startX: t.clientX,
+        startY: t.clientY,
+        axis: null,
+        side: null,
+        progress: 0,
+        readyNotified: false,
+      };
+    };
+
+    const onEdgeTouchMove = (e) => {
+      lastTouchAt = Date.now();
+      if (!pullState || !e.touches || e.touches.length !== 1) {
+        if (pullState) resetTouchPull();
+        return;
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - pullState.startX;
+      const dy = t.clientY - pullState.startY;
+      const adx = Math.abs(dx);
+      const ady = Math.abs(dy);
+
+      if (pullState.axis === null) {
+        if (ady >= TOUCH_VERTICAL_LOCK_PX) {
+          pullState.axis = 'vertical';
+          return;
+        }
+        if (adx >= TOUCH_PULL_DEADZONE_PX && adx > ady * 2.2) {
+          const side = dx > 0 ? 'prev' : 'next';
+          if ((side === 'prev' && !prevBtn) || (side === 'next' && !nextBtn)) {
+            pullState.axis = 'vertical';
+            return;
+          }
+          pullState.axis = 'horizontal';
+          pullState.side = side;
+        } else {
+          return;
+        }
+      }
+
+      if (pullState.axis !== 'horizontal') return;
+      if (e.cancelable) e.preventDefault();
+
+      const signed = pullState.side === 'prev' ? dx : -dx;
+      const progress =
+        signed <= TOUCH_PULL_DEADZONE_PX
+          ? 0
+          : Math.max(0, Math.min(1, (signed - TOUCH_PULL_DEADZONE_PX) / TOUCH_PULL_CHARGE_PX));
+      pullState.progress = progress;
+      if (progress >= 1 && !pullState.readyNotified) {
+        pullState.readyNotified = true;
+        try {
+          navigator.vibrate?.(15);
+        } catch {
+          // Silencieux
+        }
+      } else if (progress < 0.95) {
+        pullState.readyNotified = false;
+      }
+      applyTouchPullVisual(pullState.side, progress, pullState.startY);
+    };
+
+    const onEdgeTouchEnd = () => {
+      lastTouchAt = Date.now();
+      if (pullState && pullState.axis === 'horizontal' && pullState.progress >= 1 && pullState.side) {
+        const side = pullState.side;
+        const fb = side === 'prev' ? prevTarget : nextTarget;
+        resetTouchPull();
+        const fresh = getAdjacentTarget(side) || fb;
+        navigateToTarget(fresh);
+        return;
+      }
+      if (pullState) resetTouchPull();
+    };
+
+    const onEdgeTouchCancel = () => {
+      lastTouchAt = Date.now();
+      resetTouchPull();
+    };
+
     const onMouseMove = (e) => {
+      if (Date.now() - lastTouchAt < 1000) return;
       const vw = document.documentElement.clientWidth || window.innerWidth;
       const x = e.clientX;
       const y = e.clientY;
@@ -1029,10 +1200,19 @@
       edgeZoneLocked = null;
     };
     window.addEventListener('mousemove', onMouseMove, { passive: true });
+    window.addEventListener('touchstart', onEdgeTouchStart, { passive: true });
+    window.addEventListener('touchmove', onEdgeTouchMove, { passive: false });
+    window.addEventListener('touchend', onEdgeTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onEdgeTouchCancel, { passive: true });
     document.documentElement.addEventListener('mouseleave', onLeaveOrBlur);
     window.addEventListener('blur', onLeaveOrBlur);
     edgeCleanup = () => {
+      resetTouchPull();
       window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('touchstart', onEdgeTouchStart);
+      window.removeEventListener('touchmove', onEdgeTouchMove);
+      window.removeEventListener('touchend', onEdgeTouchEnd);
+      window.removeEventListener('touchcancel', onEdgeTouchCancel);
       document.documentElement.removeEventListener('mouseleave', onLeaveOrBlur);
       window.removeEventListener('blur', onLeaveOrBlur);
     };
@@ -1523,7 +1703,7 @@
     restoreHost = host;
   }
 
-  function applyBottomChargeDelta(deltaPx) {
+  function applyBottomChargeDelta(deltaPx, distancePx = CHARGE_DISTANCE_PX) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
     if (Date.now() < navigatingUntil || bottomPaused || dismissMenuOpen) return;
     if (dismissedForUrl === window.location.href) return;
@@ -1534,14 +1714,14 @@
       const target = findNextChapterLink();
       if (!target) return;
       ensureBottomButton(target);
-      updateBottomCharge(bottomCharge + deltaPx / CHARGE_DISTANCE_PX);
+      updateBottomCharge(bottomCharge + deltaPx / distancePx);
       if (bottomCharge >= 1) {
         navigateToNext();
       }
     } else if (deltaPx < 0) {
       if (!bottomUi) return;
       cancelAutoCharge();
-      updateBottomCharge(bottomCharge + deltaPx / CHARGE_DISTANCE_PX);
+      updateBottomCharge(bottomCharge + deltaPx / distancePx);
       if (bottomCharge <= 0) {
         clearBingePill();
       }
@@ -1648,7 +1828,7 @@
         const m = getScrollMetrics();
         const dy = m.y - lastScrollY;
         lastScrollY = m.y;
-        if (dy !== 0 && Date.now() - lastWheelAt >= 80) {
+        if (dy !== 0 && Date.now() - lastWheelAt >= 80 && Date.now() - lastTouchAt >= 120) {
           applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)));
         }
       },
@@ -1672,7 +1852,14 @@
     window.addEventListener(
       'touchstart',
       (e) => {
-        lastTouchY = e.touches?.[0]?.clientY ?? null;
+        lastTouchAt = Date.now();
+        if (e.touches?.length === 1) {
+          lastTouchY = e.touches[0].clientY;
+          lastTouchX = e.touches[0].clientX;
+        } else {
+          lastTouchY = null;
+          lastTouchX = null;
+        }
       },
       { passive: true }
     );
@@ -1680,18 +1867,52 @@
     window.addEventListener(
       'touchmove',
       (e) => {
-        const curY = e.touches?.[0]?.clientY;
-        if (typeof curY !== 'number') return;
+        lastTouchAt = Date.now();
+        if (!e.touches || e.touches.length !== 1) {
+          lastTouchY = null;
+          lastTouchX = null;
+          return;
+        }
+        const curY = e.touches[0].clientY;
+        const curX = e.touches[0].clientX;
         if (typeof lastTouchY === 'number') {
-          const dy = Math.max(-240, Math.min(240, lastTouchY - curY));
-          if (dy !== 0 && (isAtChapterEnd() || bottomUi)) {
-            applyBottomChargeDelta(dy);
+          const dy = lastTouchY - curY;
+          const dx = Math.abs((lastTouchX ?? curX) - curX);
+          lastTouchY = curY;
+          lastTouchX = curX;
+          if (dy !== 0 && Math.abs(dy) >= dx) {
+            const clampedDy = Math.max(-180, Math.min(180, dy));
+            if (clampedDy > 0 && isAtChapterEnd()) {
+              if (
+                getScrollMetrics().remaining <= 4 &&
+                !bottomPaused &&
+                !dismissMenuOpen &&
+                dismissedForUrl !== window.location.href &&
+                Boolean(findNextChapterLink()) &&
+                e.cancelable
+              ) {
+                e.preventDefault();
+              }
+              applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX);
+            } else if (clampedDy < 0 && bottomUi) {
+              applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX);
+            }
           }
+          return;
         }
         lastTouchY = curY;
+        lastTouchX = curX;
       },
-      { passive: true }
+      { passive: false }
     );
+
+    const onBottomTouchEnd = () => {
+      lastTouchAt = Date.now();
+      lastTouchY = null;
+      lastTouchX = null;
+    };
+    window.addEventListener('touchend', onBottomTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onBottomTouchEnd, { passive: true });
 
     window.addEventListener('keydown', (e) => {
       if (isTypingInField(e.target)) return;
