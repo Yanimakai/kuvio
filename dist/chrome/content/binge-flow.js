@@ -94,18 +94,66 @@
 
   function isAtChapterEnd() {
     const m = getScrollMetrics();
-    const images = getReaderImages();
-    if (images.length >= 2) {
-      let maxBottom = -Infinity;
-      for (const item of images) {
-        if (item.rect.bottom > maxBottom) maxBottom = item.rect.bottom;
+    const NON_PANEL_SEL =
+      '[class*="comment" i], [id*="comment" i], [class*="disqus" i], footer, aside, [class*="sidebar" i], [class*="related" i], [class*="recommend" i]';
+    const loadedImgs = getReaderImages();
+    if (loadedImgs.length >= 2) {
+      let lastLoaded = loadedImgs[0];
+      for (let i = 1; i < loadedImgs.length; i++) {
+        if (loadedImgs[i].rect.bottom > lastLoaded.rect.bottom) {
+          lastLoaded = loadedImgs[i];
+        }
       }
-      if (m.y >= 200 && maxBottom <= window.innerHeight + 90) {
-        return true;
+
+      // Walk up from lastLoaded to find the nearest reader container with >= 2 loaded panels
+      let readerRoot = null;
+      let node = lastLoaded.el.parentElement;
+      for (let depth = 0; depth < 4 && node && node !== document.body && node !== document.documentElement; depth++) {
+        const insideCount = loadedImgs.filter((item) => node.contains(item.el)).length;
+        if (insideCount >= 2) {
+          readerRoot = node;
+          break;
+        }
+        node = node.parentElement;
       }
+
+      if (readerRoot) {
+        const candidates = Array.from(readerRoot.querySelectorAll('img')).filter((img) => {
+          if (img.closest(NON_PANEL_SEL)) return false;
+          if (img.complete && img.naturalWidth > 0 && img.naturalWidth < 120) return false;
+          return true;
+        });
+        if (candidates.length > 0) {
+          const veryLast = candidates[candidates.length - 1];
+          if (!veryLast.complete || veryLast.naturalHeight === 0) return false;
+          return (
+            m.y >= 200 &&
+            veryLast.getBoundingClientRect().bottom <= window.innerHeight + 20 &&
+            readerRoot.getBoundingClientRect().bottom <= window.innerHeight + 120
+          );
+        }
+      }
+
+      // No shared container found: ensure no unloaded/below-viewport panel follows lastLoaded
+      const allImgs = document.querySelectorAll('img');
+      let seenLast = false;
+      for (let i = 0; i < allImgs.length; i++) {
+        const img = allImgs[i];
+        if (img === lastLoaded.el) {
+          seenLast = true;
+          continue;
+        }
+        if (!seenLast) continue;
+        if (img.closest(NON_PANEL_SEL)) continue;
+        if (img.complete && img.naturalWidth > 0 && img.naturalWidth < 120) continue;
+        if (!img.complete || img.naturalHeight === 0) return false;
+        if (img.getBoundingClientRect().bottom > window.innerHeight + 20) return false;
+      }
+      return m.y >= 200 && lastLoaded.rect.bottom <= window.innerHeight + 20;
     }
+
     if (m.max <= 120 && isLikelyChapterPage()) return true;
-    return m.max >= 280 && (m.ratio >= 0.96 || m.remaining <= 120);
+    return m.max >= 280 && m.remaining <= 24;
   }
 
   function isLikelyChapterPage() {
@@ -836,6 +884,10 @@
     if (!bottomUi) return;
     const offset = bottomUi.circ * (1 - bottomCharge);
     bottomUi.ringFg.style.strokeDashoffset = String(offset);
+    bottomUi.fillEl.style.transform = `scaleX(${bottomCharge})`;
+    bottomUi.barEl.style.transform = `scaleX(${bottomCharge})`;
+    bottomUi.btn.style.borderColor =
+      bottomCharge > 0.05 ? 'rgba(245, 184, 65, 0.58)' : 'rgba(255, 255, 255, 0.14)';
   }
 
   function ensureBottomButton(target) {
@@ -847,7 +899,7 @@
     host.id = 'kuvio-binge-flow-host';
     const shadow = host.attachShadow({ mode: 'closed' });
 
-    const CIRC = 2 * Math.PI * 25;
+    const CIRC = 2 * Math.PI * 11;
     const style = document.createElement('style');
     style.textContent = `
       .kv-bottom-wrap {
@@ -856,47 +908,81 @@
         left: 50%;
         transform: translateX(-50%);
         z-index: 2147483647;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 10px;
       }
       .kv-bottom-btn {
         all: unset;
         box-sizing: border-box;
         position: relative;
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        display: flex;
+        overflow: hidden;
+        height: 46px;
+        padding: 0 18px 0 12px;
+        border-radius: 999px;
+        display: inline-flex;
         align-items: center;
-        justify-content: center;
+        gap: 10px;
         cursor: pointer;
-        background: rgba(11, 12, 16, 0.90);
-        border: 1px solid rgba(245, 184, 65, 0.68);
-        backdrop-filter: blur(10px);
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+        background: linear-gradient(180deg, rgba(22, 24, 32, 0.94), rgba(11, 12, 16, 0.97));
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(14px) saturate(140%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
         color: #f4f4f6;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         user-select: none;
-        transition: transform 0.16s ease, border-color 0.16s ease;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
       }
       .kv-bottom-btn:hover {
-        transform: scale(1.04);
-        border-color: rgba(245, 184, 65, 0.95);
+        transform: translateY(-1px);
+        border-color: rgba(245, 184, 65, 0.85);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.60), 0 0 16px rgba(245, 184, 65, 0.18);
+      }
+      .kv-bottom-fill {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(245, 184, 65, 0.14), rgba(245, 184, 65, 0.34));
+        transform-origin: left center;
+        transform: scaleX(0);
+        transition: transform 60ms linear;
+        pointer-events: none;
+      }
+      .kv-bottom-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 2px;
+        background: linear-gradient(90deg, #f5b841, #ffd67a);
+        box-shadow: 0 0 10px rgba(245, 184, 65, 0.70);
+        transform-origin: left center;
+        transform: scaleX(0);
+        transition: transform 60ms linear;
+        pointer-events: none;
+      }
+      .kv-bottom-icon {
+        position: relative;
+        z-index: 1;
+        width: 26px;
+        height: 26px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
       }
       .kv-bottom-ring {
         position: absolute;
         inset: 0;
-        width: 56px;
-        height: 56px;
+        width: 26px;
+        height: 26px;
         transform: rotate(-90deg);
         pointer-events: none;
       }
       .kv-bottom-ring circle {
         fill: none;
-        stroke-width: 3;
+        stroke-width: 2.2;
       }
       .kv-bottom-ring .kv-ring-bg {
-        stroke: rgba(255, 255, 255, 0.14);
+        stroke: rgba(255, 255, 255, 0.16);
       }
       .kv-bottom-ring .kv-ring-fg {
         stroke: #f5b841;
@@ -905,46 +991,60 @@
         stroke-dashoffset: ${CIRC};
         transition: stroke-dashoffset 60ms linear;
       }
-      .kv-bottom-chevron {
-        width: 22px;
-        height: 22px;
+      .kv-bottom-arrow {
+        width: 13px;
+        height: 13px;
         display: block;
+      }
+      .kv-bottom-label {
+        position: relative;
+        z-index: 1;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: #f4f4f6;
+        white-space: nowrap;
       }
       .kv-bottom-dismiss {
         all: unset;
         box-sizing: border-box;
-        width: 30px;
-        height: 30px;
+        position: absolute;
+        left: calc(100% + 10px);
+        top: 50%;
+        width: 34px;
+        height: 34px;
         border-radius: 50%;
-        display: flex;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        background: rgba(11, 12, 16, 0.90);
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        backdrop-filter: blur(10px);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        background: rgba(15, 17, 23, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
         color: #e5e7eb;
-        font-size: 16px;
-        font-weight: 700;
-        line-height: 1;
         opacity: 0;
-        transform: scale(0.75);
+        transform: translateY(-50%) scale(0.78);
         pointer-events: none;
-        transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+        transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
       }
       .kv-bottom-wrap.kv-dismiss-open .kv-bottom-dismiss {
         opacity: 1;
-        transform: scale(1);
+        transform: translateY(-50%) scale(1);
         pointer-events: auto;
       }
       .kv-bottom-dismiss:hover {
-        background: rgba(239, 68, 68, 0.30);
-        border-color: rgba(239, 68, 68, 0.72);
+        background: rgba(239, 68, 68, 0.28);
+        border-color: rgba(239, 68, 68, 0.68);
         color: #fecaca;
       }
+      .kv-bottom-dismiss svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
       @media (prefers-reduced-motion: reduce) {
-        .kv-bottom-btn, .kv-bottom-ring .kv-ring-fg, .kv-bottom-dismiss { transition: none; }
+        .kv-bottom-btn, .kv-bottom-fill, .kv-bottom-bar, .kv-bottom-ring .kv-ring-fg, .kv-bottom-dismiss { transition: none; }
       }
     `;
 
@@ -957,42 +1057,78 @@
     btn.title = bt('nextCh');
     btn.setAttribute('aria-label', bt('nextCh'));
 
+    const fillEl = document.createElement('span');
+    fillEl.className = 'kv-bottom-fill';
+    const barEl = document.createElement('span');
+    barEl.className = 'kv-bottom-bar';
+
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'kv-bottom-icon';
+
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'kv-bottom-ring');
-    svg.setAttribute('viewBox', '0 0 56 56');
+    svg.setAttribute('viewBox', '0 0 26 26');
     const bg = document.createElementNS(ns, 'circle');
     bg.setAttribute('class', 'kv-ring-bg');
-    bg.setAttribute('cx', '28');
-    bg.setAttribute('cy', '28');
-    bg.setAttribute('r', '25');
+    bg.setAttribute('cx', '13');
+    bg.setAttribute('cy', '13');
+    bg.setAttribute('r', '11');
     const fg = document.createElementNS(ns, 'circle');
     fg.setAttribute('class', 'kv-ring-fg');
-    fg.setAttribute('cx', '28');
-    fg.setAttribute('cy', '28');
-    fg.setAttribute('r', '25');
+    fg.setAttribute('cx', '13');
+    fg.setAttribute('cy', '13');
+    fg.setAttribute('r', '11');
     svg.append(bg, fg);
 
-    const chev = document.createElementNS(ns, 'svg');
-    chev.setAttribute('class', 'kv-bottom-chevron');
-    chev.setAttribute('viewBox', '0 0 24 24');
-    chev.setAttribute('fill', 'none');
-    chev.setAttribute('stroke', 'currentColor');
-    chev.setAttribute('stroke-width', '2.5');
-    chev.setAttribute('stroke-linecap', 'round');
-    chev.setAttribute('stroke-linejoin', 'round');
-    const poly = document.createElementNS(ns, 'polyline');
-    poly.setAttribute('points', '9 18 15 12 9 6');
-    chev.appendChild(poly);
+    const arrowSvg = document.createElementNS(ns, 'svg');
+    arrowSvg.setAttribute('class', 'kv-bottom-arrow');
+    arrowSvg.setAttribute('viewBox', '0 0 24 24');
+    arrowSvg.setAttribute('fill', 'none');
+    arrowSvg.setAttribute('stroke', 'currentColor');
+    arrowSvg.setAttribute('stroke-width', '2.4');
+    arrowSvg.setAttribute('stroke-linecap', 'round');
+    arrowSvg.setAttribute('stroke-linejoin', 'round');
+    const arrowLine = document.createElementNS(ns, 'line');
+    arrowLine.setAttribute('x1', '5');
+    arrowLine.setAttribute('y1', '12');
+    arrowLine.setAttribute('x2', '19');
+    arrowLine.setAttribute('y2', '12');
+    const arrowHead = document.createElementNS(ns, 'polyline');
+    arrowHead.setAttribute('points', '13 6 19 12 13 18');
+    arrowSvg.append(arrowLine, arrowHead);
 
-    btn.append(svg, chev);
+    iconWrap.append(svg, arrowSvg);
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'kv-bottom-label';
+    labelEl.textContent = bt('nextCh');
+
+    btn.append(fillEl, barEl, iconWrap, labelEl);
 
     const dismissBtn = document.createElement('button');
     dismissBtn.type = 'button';
     dismissBtn.className = 'kv-bottom-dismiss';
     dismissBtn.title = bt('dismiss');
     dismissBtn.setAttribute('aria-label', bt('dismiss'));
-    dismissBtn.textContent = '×';
+    const xSvg = document.createElementNS(ns, 'svg');
+    xSvg.setAttribute('viewBox', '0 0 24 24');
+    xSvg.setAttribute('fill', 'none');
+    xSvg.setAttribute('stroke', 'currentColor');
+    xSvg.setAttribute('stroke-width', '2.3');
+    xSvg.setAttribute('stroke-linecap', 'round');
+    const xl1 = document.createElementNS(ns, 'line');
+    xl1.setAttribute('x1', '18');
+    xl1.setAttribute('y1', '6');
+    xl1.setAttribute('x2', '6');
+    xl1.setAttribute('y2', '18');
+    const xl2 = document.createElementNS(ns, 'line');
+    xl2.setAttribute('x1', '6');
+    xl2.setAttribute('y1', '6');
+    xl2.setAttribute('x2', '18');
+    xl2.setAttribute('y2', '18');
+    xSvg.append(xl1, xl2);
+    dismissBtn.appendChild(xSvg);
 
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -1013,7 +1149,7 @@
     shadow.append(style, wrap);
     (document.body || document.documentElement).appendChild(host);
 
-    bottomUi = { host, wrap, btn, ringFg: fg, dismissBtn, circ: CIRC };
+    bottomUi = { host, wrap, btn, ringFg: fg, fillEl, barEl, dismissBtn, circ: CIRC };
     updateBottomCharge(bottomCharge);
     return bottomUi;
   }
