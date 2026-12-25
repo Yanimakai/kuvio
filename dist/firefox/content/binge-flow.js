@@ -10,43 +10,45 @@
   if (window !== window.top) return;
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
-  const COUNTDOWN_SEC = 5;
+  const CHARGE_DISTANCE_PX = 650;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
 
   const BINGE_I18N = {
-    en: { next: 'Next chapter in {s}s', now: 'Now', cancel: 'Cancel', hint: '↑ / Esc', prevCh: 'Previous chapter', nextCh: 'Next chapter' },
-    fr: { next: 'Chapitre suivant dans {s}s', now: 'Maintenant', cancel: 'Annuler', hint: '↑ / Échap', prevCh: 'Chapitre précédent', nextCh: 'Chapitre suivant' },
-    zh: { next: '{s}秒后跳转下一话', now: '立即跳转', cancel: '取消', hint: '↑ / Esc', prevCh: '上一话', nextCh: '下一话' },
-    es: { next: 'Siguiente capítulo en {s}s', now: 'Ahora', cancel: 'Cancelar', hint: '↑ / Esc', prevCh: 'Capítulo anterior', nextCh: 'Siguiente capítulo' },
-    ar: { next: 'الفصل التالي خلال {s}ث', now: 'الآن', cancel: 'إلغاء', hint: '↑ / Esc', prevCh: 'الفصل السابق', nextCh: 'الفصل التالي' },
-    pt: { next: 'Próximo capítulo em {s}s', now: 'Agora', cancel: 'Cancelar', hint: '↑ / Esc', prevCh: 'Capítulo anterior', nextCh: 'Próximo capítulo' },
-    id: { next: 'Chapter berikutnya dalam {s}d', now: 'Sekarang', cancel: 'Batal', hint: '↑ / Esc', prevCh: 'Chapter sebelumnya', nextCh: 'Chapter berikutnya' },
-    ja: { next: '{s}秒後に次の話へ', now: '今すぐ', cancel: 'キャンセル', hint: '↑ / Esc', prevCh: '前の話', nextCh: '次の話' },
-    ru: { next: 'Следующая глава через {s}с', now: 'Сейчас', cancel: 'Отмена', hint: '↑ / Esc', prevCh: 'Предыдущая глава', nextCh: 'Следующая глава' },
-    de: { next: 'Nächstes Kapitel in {s}s', now: 'Jetzt', cancel: 'Abbrechen', hint: '↑ / Esc', prevCh: 'Vorheriges Kapitel', nextCh: 'Nächstes Kapitel' },
-    it: { next: 'Prossimo capitolo tra {s}s', now: 'Ora', cancel: 'Annulla', hint: '↑ / Esc', prevCh: 'Capitolo precedente', nextCh: 'Prossimo capitolo' },
+    en: { prevCh: 'Previous chapter', nextCh: 'Next chapter', dismiss: 'Hide' },
+    fr: { prevCh: 'Chapitre précédent', nextCh: 'Chapitre suivant', dismiss: 'Masquer' },
+    zh: { prevCh: '上一话', nextCh: '下一话', dismiss: '隐藏' },
+    es: { prevCh: 'Capítulo anterior', nextCh: 'Siguiente capítulo', dismiss: 'Ocultar' },
+    ar: { prevCh: 'الفصل السابق', nextCh: 'الفصل التالي', dismiss: 'إخفاء' },
+    pt: { prevCh: 'Capítulo anterior', nextCh: 'Próximo capítulo', dismiss: 'Ocultar' },
+    id: { prevCh: 'Chapter sebelumnya', nextCh: 'Chapter berikutnya', dismiss: 'Sembunyikan' },
+    ja: { prevCh: '前の話', nextCh: '次の話', dismiss: '非表示' },
+    ru: { prevCh: 'Предыдущая глава', nextCh: 'Следующая глава', dismiss: 'Скрыть' },
+    de: { prevCh: 'Vorheriges Kapitel', nextCh: 'Nächstes Kapitel', dismiss: 'Ausblenden' },
+    it: { prevCh: 'Capitolo precedente', nextCh: 'Prossimo capitolo', dismiss: 'Nascondi' },
   };
 
   const EDGE_DWELL_MS = 1000;
   let enabled = true;
   let lang = 'en';
   let ignoredDomains = [];
-  let triggeredForUrl = '';
+  let dismissedForUrl = '';
+  let dismissMenuOpen = false;
+  let bottomCharge = 0;
+  let lastScrollY = 0;
+  let lastWheelAt = 0;
+  let lastTouchY = null;
+  let autoChargeRaf = null;
   let lastUrl = window.location.href;
   let pageReadyAt = Date.now();
-  let pillHost = null;
+  let bottomUi = null;
   let edgeHost = null;
   let edgeTimer = null;
   let edgeCleanup = null;
   let edgeState = { prevUrl: '', nextUrl: '' };
   let cachedTargets = { url: '', prev: null, next: null };
-  let countdownTimer = null;
-  let remainingSec = COUNTDOWN_SEC;
-  let triggerScrollY = 0;
   let activeNextTarget = null;
-  let scrollDebounce = null;
   let edgeRefreshTimer = null;
 
   function bt(key) {
@@ -102,6 +104,7 @@
         return true;
       }
     }
+    if (m.max <= 120 && isLikelyChapterPage()) return true;
     return m.max >= 280 && (m.ratio >= 0.96 || m.remaining <= 120);
   }
 
@@ -489,14 +492,20 @@
     return getAdjacentTarget('next');
   }
 
-  function clearBingePill() {
-    if (countdownTimer) {
-      clearInterval(countdownTimer);
-      countdownTimer = null;
+  function cancelAutoCharge() {
+    if (autoChargeRaf !== null) {
+      cancelAnimationFrame(autoChargeRaf);
+      autoChargeRaf = null;
     }
+  }
+
+  function clearBingePill() {
+    cancelAutoCharge();
+    bottomCharge = 0;
+    dismissMenuOpen = false;
     activeNextTarget = null;
-    pillHost?.remove();
-    pillHost = null;
+    bottomUi?.host?.remove();
+    bottomUi = null;
   }
 
   function clearEdgeNav() {
@@ -798,7 +807,8 @@
     if (window.location.href !== lastUrl) {
       lastUrl = window.location.href;
       pageReadyAt = Date.now();
-      triggeredForUrl = '';
+      dismissedForUrl = '';
+      lastScrollY = getScrollMetrics().y;
       cachedTargets = { url: lastUrl, prev: null, next: null };
       clearBingePill();
       clearEdgeNav();
@@ -821,158 +831,246 @@
     }, 350);
   }
 
-  function showBingePill(target) {
-    if (pillHost || !enabled) return;
+  function updateBottomCharge(nextCharge) {
+    bottomCharge = Math.max(0, Math.min(1, nextCharge));
+    if (!bottomUi) return;
+    const offset = bottomUi.circ * (1 - bottomCharge);
+    bottomUi.ringFg.style.strokeDashoffset = String(offset);
+  }
+
+  function ensureBottomButton(target) {
+    if (!enabled || !target) return null;
     activeNextTarget = target;
-    remainingSec = COUNTDOWN_SEC;
-    triggerScrollY = getScrollMetrics().y;
+    if (bottomUi) return bottomUi;
 
-    pillHost = document.createElement('div');
-    pillHost.id = 'kuvio-binge-flow-host';
-    const shadow = pillHost.attachShadow({ mode: 'closed' });
+    const host = document.createElement('div');
+    host.id = 'kuvio-binge-flow-host';
+    const shadow = host.attachShadow({ mode: 'closed' });
 
+    const CIRC = 2 * Math.PI * 25;
     const style = document.createElement('style');
     style.textContent = `
-      .kv-wrap {
+      .kv-bottom-wrap {
         position: fixed;
-        bottom: 24px;
+        bottom: 26px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 2147483647;
         display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        min-width: 280px;
-        max-width: calc(100vw - 24px);
-        background: rgba(11, 12, 16, 0.95);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(245, 184, 65, 0.65);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-        border-radius: 14px;
-        color: #f4f4f6;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      }
-      .kv-row {
-        display: flex;
         align-items: center;
         gap: 10px;
-        padding: 10px 14px;
       }
-      .kv-label {
-        font-size: 13px;
-        font-weight: 600;
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-      }
-      .kv-hint {
-        font-size: 10px;
-        color: #8b93a7;
-        white-space: nowrap;
-      }
-      .kv-now, .kv-cancel {
+      .kv-bottom-btn {
         all: unset;
+        box-sizing: border-box;
+        position: relative;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         cursor: pointer;
-        padding: 5px 12px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        white-space: nowrap;
+        background: rgba(11, 12, 16, 0.90);
+        border: 1px solid rgba(245, 184, 65, 0.68);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+        color: #f4f4f6;
+        user-select: none;
+        transition: transform 0.16s ease, border-color 0.16s ease;
       }
-      .kv-now {
-        background: #f5b841;
-        color: #0b0c10;
+      .kv-bottom-btn:hover {
+        transform: scale(1.04);
+        border-color: rgba(245, 184, 65, 0.95);
       }
-      .kv-now:hover { filter: brightness(1.06); }
-      .kv-cancel {
-        background: rgba(255, 255, 255, 0.1);
+      .kv-bottom-ring {
+        position: absolute;
+        inset: 0;
+        width: 56px;
+        height: 56px;
+        transform: rotate(-90deg);
+        pointer-events: none;
+      }
+      .kv-bottom-ring circle {
+        fill: none;
+        stroke-width: 3;
+      }
+      .kv-bottom-ring .kv-ring-bg {
+        stroke: rgba(255, 255, 255, 0.14);
+      }
+      .kv-bottom-ring .kv-ring-fg {
+        stroke: #f5b841;
+        stroke-linecap: round;
+        stroke-dasharray: ${CIRC};
+        stroke-dashoffset: ${CIRC};
+        transition: stroke-dashoffset 60ms linear;
+      }
+      .kv-bottom-chevron {
+        width: 22px;
+        height: 22px;
+        display: block;
+      }
+      .kv-bottom-dismiss {
+        all: unset;
+        box-sizing: border-box;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        background: rgba(11, 12, 16, 0.90);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
         color: #e5e7eb;
-        border: 1px solid rgba(255, 255, 255, 0.18);
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1;
+        opacity: 0;
+        transform: scale(0.75);
+        pointer-events: none;
+        transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
       }
-      .kv-cancel:hover { background: rgba(239, 68, 68, 0.25); }
-      .kv-bar-track {
-        height: 3px;
-        width: 100%;
-        background: rgba(255, 255, 255, 0.08);
+      .kv-bottom-wrap.kv-dismiss-open .kv-bottom-dismiss {
+        opacity: 1;
+        transform: scale(1);
+        pointer-events: auto;
       }
-      .kv-bar-fill {
-        height: 100%;
-        width: 100%;
-        background: linear-gradient(90deg, #f5b841, #fbbf24);
-        transform-origin: left center;
-        animation: kv-shrink ${COUNTDOWN_SEC}s linear forwards;
-      }
-      @keyframes kv-shrink {
-        from { transform: scaleX(1); }
-        to { transform: scaleX(0); }
+      .kv-bottom-dismiss:hover {
+        background: rgba(239, 68, 68, 0.30);
+        border-color: rgba(239, 68, 68, 0.72);
+        color: #fecaca;
       }
       @media (prefers-reduced-motion: reduce) {
-        .kv-bar-fill { animation: none; }
+        .kv-bottom-btn, .kv-bottom-ring .kv-ring-fg, .kv-bottom-dismiss { transition: none; }
       }
     `;
 
     const wrap = document.createElement('div');
-    wrap.className = 'kv-wrap';
-    const row = document.createElement('div');
-    row.className = 'kv-row';
+    wrap.className = 'kv-bottom-wrap';
 
-    const lbl = document.createElement('span');
-    lbl.className = 'kv-label';
-    lbl.textContent = bt('next').replace('{s}', String(remainingSec));
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'kv-bottom-btn';
+    btn.title = bt('nextCh');
+    btn.setAttribute('aria-label', bt('nextCh'));
 
-    const btnNow = document.createElement('button');
-    btnNow.type = 'button';
-    btnNow.className = 'kv-now';
-    btnNow.textContent = bt('now');
-    btnNow.addEventListener('click', (e) => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'kv-bottom-ring');
+    svg.setAttribute('viewBox', '0 0 56 56');
+    const bg = document.createElementNS(ns, 'circle');
+    bg.setAttribute('class', 'kv-ring-bg');
+    bg.setAttribute('cx', '28');
+    bg.setAttribute('cy', '28');
+    bg.setAttribute('r', '25');
+    const fg = document.createElementNS(ns, 'circle');
+    fg.setAttribute('class', 'kv-ring-fg');
+    fg.setAttribute('cx', '28');
+    fg.setAttribute('cy', '28');
+    fg.setAttribute('r', '25');
+    svg.append(bg, fg);
+
+    const chev = document.createElementNS(ns, 'svg');
+    chev.setAttribute('class', 'kv-bottom-chevron');
+    chev.setAttribute('viewBox', '0 0 24 24');
+    chev.setAttribute('fill', 'none');
+    chev.setAttribute('stroke', 'currentColor');
+    chev.setAttribute('stroke-width', '2.5');
+    chev.setAttribute('stroke-linecap', 'round');
+    chev.setAttribute('stroke-linejoin', 'round');
+    const poly = document.createElementNS(ns, 'polyline');
+    poly.setAttribute('points', '9 18 15 12 9 6');
+    chev.appendChild(poly);
+
+    btn.append(svg, chev);
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'kv-bottom-dismiss';
+    dismissBtn.title = bt('dismiss');
+    dismissBtn.setAttribute('aria-label', bt('dismiss'));
+    dismissBtn.textContent = '×';
+
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
       e.stopPropagation();
-      navigateToNext();
+      cancelAutoCharge();
+      dismissMenuOpen = !dismissMenuOpen;
+      wrap.classList.toggle('kv-dismiss-open', dismissMenuOpen);
     });
 
-    const btnCancel = document.createElement('button');
-    btnCancel.type = 'button';
-    btnCancel.className = 'kv-cancel';
-    btnCancel.textContent = bt('cancel');
-    btnCancel.addEventListener('click', (e) => {
+    dismissBtn.addEventListener('click', (e) => {
+      e.preventDefault();
       e.stopPropagation();
+      dismissedForUrl = window.location.href;
       clearBingePill();
     });
 
-    const hint = document.createElement('span');
-    hint.className = 'kv-hint';
-    hint.textContent = bt('hint');
-
-    const track = document.createElement('div');
-    track.className = 'kv-bar-track';
-    const fill = document.createElement('div');
-    fill.className = 'kv-bar-fill';
-    track.appendChild(fill);
-
-    row.append(lbl, btnNow, btnCancel, hint);
-    wrap.append(row, track);
+    wrap.append(btn, dismissBtn);
     shadow.append(style, wrap);
-    (document.body || document.documentElement).appendChild(pillHost);
+    (document.body || document.documentElement).appendChild(host);
 
-    countdownTimer = setInterval(() => {
-      remainingSec--;
-      if (remainingSec <= 0) {
-        navigateToNext();
-      } else {
-        lbl.textContent = bt('next').replace('{s}', String(remainingSec));
-      }
-    }, 1000);
+    bottomUi = { host, wrap, btn, ringFg: fg, dismissBtn, circ: CIRC };
+    updateBottomCharge(bottomCharge);
+    return bottomUi;
   }
 
-  function tryTriggerBinge() {
-    if (!enabled || pillHost) return;
-    if (document.hidden || isTypingInField(document.activeElement)) return;
-    if (triggeredForUrl === window.location.href) return;
+  function applyBottomChargeDelta(deltaPx) {
+    if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
+    if (dismissedForUrl === window.location.href) return;
     if (!isLikelyChapterPage()) return;
 
+    if (deltaPx > 0) {
+      if (dismissMenuOpen) return;
+      if (!isAtChapterEnd()) return;
+      const target = findNextChapterLink();
+      if (!target) return;
+      ensureBottomButton(target);
+      updateBottomCharge(bottomCharge + deltaPx / CHARGE_DISTANCE_PX);
+      if (bottomCharge >= 1) {
+        navigateToNext();
+      }
+    } else if (deltaPx < 0) {
+      if (!bottomUi) return;
+      cancelAutoCharge();
+      updateBottomCharge(bottomCharge + deltaPx / CHARGE_DISTANCE_PX);
+      if (bottomCharge <= 0) {
+        clearBingePill();
+      }
+    }
+  }
+
+  function startAutoCharge() {
+    if (!enabled || document.hidden || isTypingInField(document.activeElement)) return;
+    if (dismissedForUrl === window.location.href || dismissMenuOpen) return;
+    if (!isLikelyChapterPage()) return;
     const target = findNextChapterLink();
     if (!target) return;
+    ensureBottomButton(target);
+    cancelAutoCharge();
 
-    triggeredForUrl = window.location.href;
-    showBingePill(target);
+    const startCharge = bottomCharge;
+    const startTs = performance.now();
+    const durationMs = 2500 * Math.max(0.1, 1 - startCharge);
+
+    const step = (now) => {
+      if (!bottomUi || dismissMenuOpen || dismissedForUrl === window.location.href) {
+        autoChargeRaf = null;
+        return;
+      }
+      const p = Math.min(1, (now - startTs) / durationMs);
+      updateBottomCharge(startCharge + (1 - startCharge) * p);
+      if (bottomCharge >= 1) {
+        autoChargeRaf = null;
+        navigateToNext();
+        return;
+      }
+      autoChargeRaf = requestAnimationFrame(step);
+    };
+    autoChargeRaf = requestAnimationFrame(step);
   }
 
   function applySettings(settings) {
@@ -1003,7 +1101,8 @@
       // defaults
     }
 
-    window.addEventListener('kuvio:chapter-end', tryTriggerBinge);
+    lastScrollY = getScrollMetrics().y;
+    window.addEventListener('kuvio:chapter-end', startAutoCharge);
     window.addEventListener('popstate', scheduleEdgeRefresh);
     window.addEventListener('hashchange', scheduleEdgeRefresh);
     mountEdgeNavButtons();
@@ -1040,18 +1139,10 @@
           scheduleEdgeRefresh();
         }
         const m = getScrollMetrics();
-        if (pillHost && m.y < triggerScrollY - 40) {
-          clearBingePill();
-          return;
-        }
-        if (isAtChapterEnd()) {
-          if (scrollDebounce) clearTimeout(scrollDebounce);
-          scrollDebounce = setTimeout(() => {
-            scrollDebounce = null;
-            if (isAtChapterEnd()) {
-              tryTriggerBinge();
-            }
-          }, 350);
+        const dy = m.y - lastScrollY;
+        lastScrollY = m.y;
+        if (dy !== 0 && Date.now() - lastWheelAt >= 80) {
+          applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)));
         }
       },
       { passive: true, capture: true }
@@ -1060,19 +1151,66 @@
     window.addEventListener(
       'wheel',
       (e) => {
-        if (pillHost && e.deltaY < -15) clearBingePill();
+        let dy = Number(e.deltaY) || 0;
+        if (dy === 0) return;
+        if (e.deltaMode === 1) dy *= 32;
+        else if (e.deltaMode === 2) dy *= 400;
+        dy = Math.max(-240, Math.min(240, dy));
+        lastWheelAt = Date.now();
+        applyBottomChargeDelta(dy);
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'touchstart',
+      (e) => {
+        lastTouchY = e.touches?.[0]?.clientY ?? null;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'touchmove',
+      (e) => {
+        const curY = e.touches?.[0]?.clientY;
+        if (typeof curY !== 'number') return;
+        if (typeof lastTouchY === 'number') {
+          const dy = Math.max(-240, Math.min(240, lastTouchY - curY));
+          if (dy !== 0 && (isAtChapterEnd() || bottomUi)) {
+            applyBottomChargeDelta(dy);
+          }
+        }
+        lastTouchY = curY;
       },
       { passive: true }
     );
 
     window.addEventListener('keydown', (e) => {
-      if (pillHost && e.key === 'Escape') {
+      if (isTypingInField(e.target)) return;
+      if (bottomUi && e.key === 'Escape') {
+        dismissedForUrl = window.location.href;
         clearBingePill();
+        return;
+      }
+      if (getScrollMetrics().remaining <= 4 && isAtChapterEnd()) {
+        if (e.key === 'ArrowDown') {
+          applyBottomChargeDelta(120);
+          return;
+        }
+        if (e.key === 'PageDown' || e.key === ' ') {
+          applyBottomChargeDelta(240);
+          return;
+        }
+      }
+      if (bottomUi) {
+        if (e.key === 'ArrowUp') applyBottomChargeDelta(-120);
+        else if (e.key === 'PageUp') applyBottomChargeDelta(-240);
       }
     });
 
     document.addEventListener('focusin', (e) => {
-      if (pillHost && isTypingInField(e.target)) clearBingePill();
+      if (bottomUi && isTypingInField(e.target)) clearBingePill();
     });
   }
 
