@@ -1,5 +1,5 @@
 // Kuvio Studio Web - Command Palette (Ctrl+K / Cmd+K)
-import { icon } from './icons.js?v=26';
+import { icon } from './icons.js?v=29';
 
 const ITEMS = [
   { route: 'home', mode: null, icon: 'compass', groupFr: 'Navigation', groupEn: 'Navigation', fr: 'Accueil', en: 'Home', kw: 'home accueil start extension' },

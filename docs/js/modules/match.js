@@ -1,13 +1,13 @@
 // Kuvio Studio Web · Match Soirée (Phase 3A)
 // Zero-backend 2-Player Movie / Series / Anime Tinder via compact URL link + Local Couch Mode
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=26';
-import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=26';
-import { getLang } from '../i18n.js?v=26';
-import { icon } from '../../js/icons.js?v=26';
-import { getHashParams } from '../router.js?v=26';
-import { createRouletteController } from './roulette-view.js?v=26';
-import { isExtensionConnected, addBookmarkToExtension, onExtensionStatusChange } from '../ext-bridge.js?v=26';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=29';
+import { getMasterPool, ensureMasterPool, getSavedPersonalLibrary } from '../../data/pool-engine.js?v=29';
+import { getLang } from '../i18n.js?v=29';
+import { icon } from '../../js/icons.js?v=29';
+import { getHashParams } from '../router.js?v=29';
+import { createRouletteController } from './roulette-view.js?v=29';
+import { isExtensionConnected, addBookmarkToExtension, onExtensionStatusChange } from '../ext-bridge.js?v=29';
 
 const GENRE_FILTERS = [
   'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Fantasy',

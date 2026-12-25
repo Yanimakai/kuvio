@@ -3,12 +3,12 @@
 // 3) Higher or Lower (1750+ Works / My List)               4) NoteGuessr (5 Rounds / 5000 pts)
 // 5) Cover Tuiles HD (12-Tile Sharp Reveal)
 
-import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=26';
+import { getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=29';
 import {
   UNIVERSES_CATALOG,
   getCachedUniverse,
   fetchUniverseCharacters
-} from '../../data/universe-engine.js?v=26';
+} from '../../data/universe-engine.js?v=29';
 import {
   getMasterPool,
   getPoolStatus,
@@ -21,13 +21,13 @@ import {
   importFromMalXml,
   importFromImdbCsv,
   importFromKuvioJson
-} from '../../data/pool-engine.js?v=26';
-import { getLang } from '../i18n.js?v=26';
-import { icon } from '../icons.js?v=26';
-import { getHashParams } from '../router.js?v=26';
-import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=26';
-import { createBlindTestController } from './blindtest-view.js?v=26';
-import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=26';
+} from '../../data/pool-engine.js?v=29';
+import { getLang } from '../i18n.js?v=29';
+import { icon } from '../icons.js?v=29';
+import { getHashParams } from '../router.js?v=29';
+import { isExtensionConnected, requestExtensionLibrary, toKuvioBackupJson, onExtensionStatusChange } from '../ext-bridge.js?v=29';
+import { createBlindTestController } from './blindtest-view.js?v=29';
+import { BLINDTEST_CATALOG } from '../../data/blindtest-engine.js?v=29';
 
 const REROLL_PREFIX = 'kuvio_daily_reroll_v15_';
 

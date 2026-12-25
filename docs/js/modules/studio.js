@@ -3,12 +3,12 @@
 // 2) 3x3 & 4x4 Collage Grid Maker (Click any cell + Live Search + AniList Auto-Fill + Square HD PNG Export)
 // 3) 1v1 Elimination Tournament Bracket (8, 16 or 32 entries, Custom Pick List + Themes + Theme/AniList Pools + Podium)
 
-import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=26';
-import { getMasterPool } from '../../data/pool-engine.js?v=26';
-import { fetchAniListProfile } from '../../data/affinity-engine.js?v=26';
-import { getLang } from '../i18n.js?v=26';
-import { icon } from '../icons.js?v=26';
-import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=26';
+import { DAILY_CATALOG, getCachedCover, hydratePackCovers } from '../../data/daily-catalog.js?v=29';
+import { getMasterPool } from '../../data/pool-engine.js?v=29';
+import { fetchAniListProfile } from '../../data/affinity-engine.js?v=29';
+import { getLang } from '../i18n.js?v=29';
+import { icon } from '../icons.js?v=29';
+import { isExtensionConnected, requestExtensionLibrary, onExtensionStatusChange } from '../ext-bridge.js?v=29';
 
 function safeUrl(raw) {
   if (!raw || typeof raw !== 'string') return '';

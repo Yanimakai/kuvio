@@ -2338,6 +2338,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === 'SPOILER_EXCLUDE_BOOKMARK') {
+    let allowedSender = isExtensionOriginSender(sender);
+    if (!allowedSender && sender.tab?.url) {
+      try {
+        const host = new URL(sender.tab.url).hostname.toLowerCase();
+        allowedSender = /(?:^|\.)(?:youtube\.com|reddit\.com|x\.com|twitter\.com|tiktok\.com)$/.test(host);
+      } catch {
+        allowedSender = false;
+      }
+    }
+    if (!allowedSender) {
+      sendResponse({ ok: false, error: 'FORBIDDEN_SENDER' });
+      return false;
+    }
     const bmId = typeof message.bookmarkId === 'string' ? message.bookmarkId.trim().slice(0, 120) : '';
     if (!bmId) {
       sendResponse({ ok: false, error: 'INVALID_ID' });

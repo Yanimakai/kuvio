@@ -1,10 +1,10 @@
 // Kuvio Studio Web · Where to Continue? (Anime -> Manga / Manhwa / Light Novel Bridge)
 // Combines 88+ verified spoiler-free season bridges + live AniList GraphQL adaptation lookup for ANY anime.
 
-import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=26';
-import { getLang } from '../i18n.js?v=26';
-import { getHashParams } from '../router.js?v=26';
-import { icon } from '../icons.js?v=26';
+import { BRIDGE_CATALOG, POPULAR_BRIDGE_SLUGS, normalizeBridgeQuery } from '../../data/bridge-catalog.js?v=29';
+import { getLang } from '../i18n.js?v=29';
+import { getHashParams } from '../router.js?v=29';
+import { icon } from '../icons.js?v=29';
 
 const ANILIST_DETAIL_CACHE = new Map();
 
