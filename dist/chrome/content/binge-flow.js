@@ -954,14 +954,28 @@
       return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     }
 
+    function hasBottomRightDocks() {
+      const a = document.getElementById('mt-autoscroll-host');
+      const c = document.getElementById('mt-cinema-dock-host');
+      return Boolean((a && a.style.display !== 'none') || (c && c.style.display !== 'none'));
+    }
+
     function activateSide(side, clientX, clientY) {
       const btn = side === 'prev' ? prevBtn : nextBtn;
       const target = side === 'prev' ? prevTarget : nextTarget;
       if (!btn || !target) return;
+      if (side === 'next' && hasBottomRightDocks() && clientY > window.innerHeight - 136) {
+        if (activeSide === 'next') hideActive();
+        return;
+      }
       if (activeSide !== side) {
         hideActive();
         activeSide = side;
-        const clampedY = Math.max(76, Math.min(window.innerHeight - 76, clientY));
+        const maxTop =
+          side === 'next' && hasBottomRightDocks()
+            ? window.innerHeight - 168
+            : window.innerHeight - 76;
+        const clampedY = Math.max(76, Math.min(maxTop, clientY));
         btn.style.top = `${clampedY}px`;
         btn.classList.add('kv-visible');
       }
@@ -980,6 +994,10 @@
       if (y < 64 || x >= vw - 2) {
         if (activeSide) hideActive();
         edgeZoneLocked = null;
+        return;
+      }
+      if (hasBottomRightDocks() && y > window.innerHeight - 136 && x >= vw - 86) {
+        if (activeSide === 'next') hideActive();
         return;
       }
 

@@ -187,8 +187,7 @@
         align-items: center;
         gap: 4px;
       }
-      .mt-dock:hover .mt-controls,
-      .mt-dock.active .mt-controls {
+      .mt-dock:hover .mt-controls {
         display: flex;
       }
       .mt-dock.is-hidden-peek {
@@ -331,7 +330,7 @@
     const updateUI = () => {
       dock.classList.toggle('active', isScrolling && !hiddenByUser);
       dock.classList.toggle('is-hidden-peek', hiddenByUser);
-      btnPlay.replaceChildren(createSvgIcon(isScrolling && !hiddenByUser ? 'pause' : 'play'));
+      btnPlay.replaceChildren(createSvgIcon(isScrolling ? 'pause' : 'play'));
       speedLabel.textContent = `x${speedLevel}`;
       updateTooltips();
     };
@@ -424,7 +423,6 @@
     btnSlower.addEventListener('click', () => changeSpeed(-1));
     btnFaster.addEventListener('click', () => changeSpeed(1));
     btnHide.addEventListener('click', () => {
-      stopScroll();
       hiddenByUser = true;
       updateUI();
     });

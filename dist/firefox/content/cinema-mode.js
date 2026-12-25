@@ -41,6 +41,8 @@
       customColor: 'Color',
       autoEnable: 'Auto-enable on chapters',
       fullscreenWithCinema: 'Fullscreen with Cinema',
+      hide: 'Hide',
+      show: 'Show',
     },
     fr: {
       title: 'Mode Cinéma',
@@ -59,6 +61,8 @@
       customColor: 'Couleur',
       autoEnable: 'Activer auto sur les chapitres',
       fullscreenWithCinema: 'Plein écran avec Cinéma',
+      hide: 'Masquer',
+      show: 'Afficher',
     },
     zh: {
       title: '影院模式',
@@ -77,6 +81,8 @@
       customColor: '颜色',
       autoEnable: '打开章节时自动开启',
       fullscreenWithCinema: '开启影院模式时同步全屏',
+      hide: '隐藏',
+      show: '显示',
     },
     es: {
       title: 'Modo Cine',
@@ -95,6 +101,8 @@
       customColor: 'Color',
       autoEnable: 'Activar auto en capítulos',
       fullscreenWithCinema: 'Pantalla completa con Cine',
+      hide: 'Ocultar',
+      show: 'Mostrar',
     },
     ar: {
       title: 'وضع السينما',
@@ -113,6 +121,8 @@
       customColor: 'اللون',
       autoEnable: 'تفعيل تلقائي على الفصول',
       fullscreenWithCinema: 'ملء الشاشة مع السينما',
+      hide: 'إخفاء',
+      show: 'إظهار',
     },
     pt: {
       title: 'Modo Cinema',
@@ -131,6 +141,8 @@
       customColor: 'Cor',
       autoEnable: 'Ativar auto nos capítulos',
       fullscreenWithCinema: 'Tela cheia com Cinema',
+      hide: 'Ocultar',
+      show: 'Mostrar',
     },
     id: {
       title: 'Mode Bioskop',
@@ -149,6 +161,8 @@
       customColor: 'Warna',
       autoEnable: 'Aktif otomatis di chapter',
       fullscreenWithCinema: 'Layar penuh bersama Bioskop',
+      hide: 'Sembunyikan',
+      show: 'Tampilkan',
     },
     ja: {
       title: 'シネマモード',
@@ -167,6 +181,8 @@
       customColor: 'カラー',
       autoEnable: 'チャプターで自動ON',
       fullscreenWithCinema: 'シネマと同時に全画面化',
+      hide: '非表示',
+      show: '表示',
     },
     ru: {
       title: 'Режим кино',
@@ -185,6 +201,8 @@
       customColor: 'Цвет',
       autoEnable: 'Включать авто на главах',
       fullscreenWithCinema: 'Полный экран с Режимом кино',
+      hide: 'Скрыть',
+      show: 'Показать',
     },
     de: {
       title: 'Kinomodus',
@@ -203,6 +221,8 @@
       customColor: 'Farbe',
       autoEnable: 'Bei Kapiteln automatisch an',
       fullscreenWithCinema: 'Vollbild mit Kinomodus',
+      hide: 'Ausblenden',
+      show: 'Einblenden',
     },
     it: {
       title: 'Modalità Cinema',
@@ -221,6 +241,8 @@
       customColor: 'Colore',
       autoEnable: 'Attiva auto sui capitoli',
       fullscreenWithCinema: 'Schermo intero con Cinema',
+      hide: 'Nascondi',
+      show: 'Mostra',
     },
   };
 
@@ -253,6 +275,8 @@
   let featureEnabled = true;
   let cinemaActive = false;
   let popoverOpen = false;
+  let menuExpanded = false;
+  let hiddenByUser = false;
   let prefs = {
     preset: 'obsidian',
     opacity: 92,
@@ -646,6 +670,18 @@
       if (fromUserGesture && prefs.fullscreenWithCinema && !isPageFullscreen()) {
         togglePageFullscreen(true);
       }
+    } else if (kind === 'close') {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '6');
+      l1.setAttribute('y1', '6');
+      l1.setAttribute('x2', '18');
+      l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '18');
+      l2.setAttribute('y1', '6');
+      l2.setAttribute('x2', '6');
+      l2.setAttribute('y2', '18');
+      svg.append(l1, l2);
     } else {
       stopAmbientLoop();
       leftCurtain?.classList.remove('is-visible');
@@ -696,6 +732,18 @@
       c2.setAttribute('cy', '16');
       c2.setAttribute('r', '3');
       svg.append(p, c1, c2);
+    } else if (kind === 'close') {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '6');
+      l1.setAttribute('y1', '6');
+      l1.setAttribute('x2', '18');
+      l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '18');
+      l2.setAttribute('y1', '6');
+      l2.setAttribute('x2', '6');
+      l2.setAttribute('y2', '18');
+      svg.append(l1, l2);
     } else {
       const p = document.createElementNS(ns, 'path');
       p.setAttribute('d', 'M12 6V4m0 16v-2M4.93 7.93 3.51 6.51m16.98 10.98-1.42-1.42M6 12H4m16 0h-2M7.93 19.07l-1.42 1.42M19.07 7.93l1.42-1.42');
@@ -713,6 +761,8 @@
     const pill = dockRoot.querySelector('.mt-cinema-pill');
     const pop = dockRoot.querySelector('.mt-cinema-popover');
     const btnMain = dockRoot.querySelector('.mt-cinema-toggle');
+    const btnLauncher = dockRoot.querySelector('.mt-cinema-launcher');
+    const btnHide = dockRoot.querySelector('.mt-cinema-hide');
     const btnFs = dockRoot.querySelector('.mt-cinema-fs');
     const btnSound = dockRoot.querySelector('.mt-cinema-sound');
     const titleEl = dockRoot.querySelector('.mt-pop-title');
@@ -729,8 +779,22 @@
     const fsWithCheck = dockRoot.querySelector('.mt-fs-with-check');
 
     const fsActive = isPageFullscreen();
-    pill?.classList.toggle('is-active', cinemaActive || fsActive || audioPlaying || audioLoading);
-    pop?.classList.toggle('is-open', popoverOpen);
+    const anyActive = cinemaActive || fsActive || audioPlaying || audioLoading;
+    pill?.classList.toggle('is-active', anyActive && !hiddenByUser);
+    pill?.classList.toggle('is-expanded', menuExpanded && !hiddenByUser);
+    pill?.classList.toggle('is-popover-open', popoverOpen && !hiddenByUser);
+    pill?.classList.toggle('is-hidden-peek', hiddenByUser);
+    pop?.classList.toggle('is-open', popoverOpen && !hiddenByUser);
+    if (btnLauncher) {
+      btnLauncher.classList.toggle('is-launcher-active', anyActive);
+      const lTip = hiddenByUser ? ct('show') : ct('title');
+      btnLauncher.title = lTip;
+      btnLauncher.setAttribute('aria-label', lTip);
+    }
+    if (btnHide) {
+      btnHide.title = ct('hide');
+      btnHide.setAttribute('aria-label', ct('hide'));
+    }
       if (btnMain) {
       btnMain.classList.toggle('is-cinema-active', cinemaActive);
       btnMain.title = ct('toggleTip');
@@ -816,7 +880,19 @@
       } else if (audioPlaying) {
         statusBadge.textContent = `● ${audioStreamLabel || ct('livePlaying')}`;
         statusBadge.className = 'mt-sound-status is-live';
-      } else {
+      } else if (kind === 'close') {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '6');
+      l1.setAttribute('y1', '6');
+      l1.setAttribute('x2', '18');
+      l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '18');
+      l2.setAttribute('y1', '6');
+      l2.setAttribute('x2', '6');
+      l2.setAttribute('y2', '18');
+      svg.append(l1, l2);
+    } else {
         statusBadge.textContent = 'Alt + M';
         statusBadge.className = 'mt-sound-status';
       }
@@ -860,6 +936,56 @@
       .mt-cinema-pill.is-active {
         border-color: rgba(245, 184, 65, 0.65);
         box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 184, 65, 0.2);
+      }
+      .mt-cinema-options {
+        display: none;
+        align-items: center;
+        gap: 5px;
+      }
+      .mt-cinema-launcher {
+        display: flex;
+      }
+      .mt-cinema-launcher.is-launcher-active {
+        background: #f5b841;
+        color: #0b0c10;
+      }
+      .mt-cinema-pill:not(.is-hidden-peek):hover .mt-cinema-launcher,
+      .mt-cinema-pill.is-expanded .mt-cinema-launcher,
+      .mt-cinema-pill.is-popover-open .mt-cinema-launcher {
+        display: none;
+      }
+      .mt-cinema-pill:not(.is-hidden-peek):hover .mt-cinema-options,
+      .mt-cinema-pill.is-expanded .mt-cinema-options,
+      .mt-cinema-pill.is-popover-open .mt-cinema-options {
+        display: flex;
+      }
+      .mt-cinema-pill.is-hidden-peek {
+        opacity: 0;
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .mt-cinema-pill.is-hidden-peek .mt-cinema-options {
+        display: none !important;
+      }
+      .mt-cinema-pill.is-hidden-peek:hover,
+      .mt-cinema-pill.is-hidden-peek:focus-within {
+        opacity: 0.94;
+        background: rgba(11, 12, 16, 0.90);
+        border-color: rgba(245, 184, 65, 0.60);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .mt-cinema-hide {
+        background: transparent;
+        color: #8b93a7;
+      }
+      .mt-cinema-hide:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #f4f4f6;
       }
       .mt-icon-btn {
         all: unset;
@@ -1325,7 +1451,19 @@
       mBtn.addEventListener('click', () => {
         if (prefs.soundMood === mood && (audioPlaying || audioLoading)) {
           stopAmbientAudio();
-        } else {
+        } else if (kind === 'close') {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '6');
+      l1.setAttribute('y1', '6');
+      l1.setAttribute('x2', '18');
+      l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '18');
+      l2.setAttribute('y1', '6');
+      l2.setAttribute('x2', '6');
+      l2.setAttribute('y2', '18');
+      svg.append(l1, l2);
+    } else {
           prefs.soundMood = mood;
           savePrefs();
           startAmbientAudio(mood);
@@ -1366,7 +1504,19 @@
     zenBtn.addEventListener('click', () => {
       if (prefs.soundMood === 'zen' && (audioPlaying || audioLoading)) {
         stopAmbientAudio();
-      } else {
+      } else if (kind === 'close') {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '6');
+      l1.setAttribute('y1', '6');
+      l1.setAttribute('x2', '18');
+      l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '18');
+      l2.setAttribute('y1', '6');
+      l2.setAttribute('x2', '6');
+      l2.setAttribute('y2', '18');
+      svg.append(l1, l2);
+    } else {
         prefs.soundMood = 'zen';
         savePrefs();
         startAmbientAudio('zen');
@@ -1383,9 +1533,23 @@
 
     pop.append(head, grid, customRow, opRow, mRow, soundBox, autoRow, fsWithRow);
 
-    // Pilule flottante compacte (Cinéma + Musique + Plein écran + Réglages)
+    // Pilule flottante compacte (1 bouton de base -> s'ouvre au survol/clic vers les 4 options + masquer)
     const pill = document.createElement('div');
     pill.className = 'mt-cinema-pill';
+
+    const btnLauncher = document.createElement('button');
+    btnLauncher.type = 'button';
+    btnLauncher.className = 'mt-icon-btn mt-cinema-launcher';
+    btnLauncher.appendChild(createSvgIcon('cinema'));
+    btnLauncher.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (hiddenByUser) hiddenByUser = false;
+      menuExpanded = true;
+      syncDockUI();
+    });
+
+    const optionsWrap = document.createElement('div');
+    optionsWrap.className = 'mt-cinema-options';
 
     const btnToggle = document.createElement('button');
     btnToggle.type = 'button';
@@ -1424,11 +1588,25 @@
     btnConfig.appendChild(createSvgIcon('tune'));
     btnConfig.addEventListener('click', (e) => {
       e.stopPropagation();
+      menuExpanded = true;
       popoverOpen = !popoverOpen;
       syncDockUI();
     });
 
-    pill.append(btnToggle, btnSound, btnFs, btnConfig);
+    const btnHide = document.createElement('button');
+    btnHide.type = 'button';
+    btnHide.className = 'mt-icon-btn mt-cinema-hide';
+    btnHide.appendChild(createSvgIcon('close'));
+    btnHide.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hiddenByUser = true;
+      menuExpanded = false;
+      popoverOpen = false;
+      syncDockUI();
+    });
+
+    optionsWrap.append(btnToggle, btnSound, btnFs, btnConfig, btnHide);
+    pill.append(btnLauncher, optionsWrap);
     wrap.append(pop, pill);
     dockRoot.append(style, wrap);
     document.documentElement.appendChild(dockHost);
@@ -1441,6 +1619,8 @@
     }
     setCinemaActive(false);
     popoverOpen = false;
+    menuExpanded = false;
+    hiddenByUser = false;
     dockHost?.remove();
     dockHost = null;
     dockRoot = null;
@@ -1513,11 +1693,12 @@
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
 
-  // Ferme le popover au clic à l'extérieur
+  // Ferme le popover et replie le menu au clic à l'extérieur
   document.addEventListener('click', (e) => {
-    if (!popoverOpen) return;
+    if (!popoverOpen && !menuExpanded) return;
     if (dockHost && (e.target === dockHost || dockHost.contains(e.target))) return;
     popoverOpen = false;
+    menuExpanded = false;
     syncDockUI();
   });
 
@@ -1608,7 +1789,19 @@
                   // Silencieux
                 }
               }
-            } else {
+            } else if (kind === 'close') {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '6');
+      l1.setAttribute('y1', '6');
+      l1.setAttribute('x2', '18');
+      l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '18');
+      l2.setAttribute('y1', '6');
+      l2.setAttribute('x2', '6');
+      l2.setAttribute('y2', '18');
+      svg.append(l1, l2);
+    } else {
               tryMount();
               scheduleLayoutUpdate();
             }
