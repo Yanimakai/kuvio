@@ -39,6 +39,7 @@
   let pillHost = null;
   let edgeHost = null;
   let edgeTimer = null;
+  let edgeCleanup = null;
   let edgeState = { prevUrl: '', nextUrl: '' };
   let countdownTimer = null;
   let remainingSec = COUNTDOWN_SEC;
@@ -137,8 +138,11 @@
   }
 
   function parseChapterNum(str) {
-    const m = String(str || '').match(/(?:ch(?:ap(?:ter|itre)?)?|ep(?:isode)?|#|vol(?:ume)?|tome|cap[íi]tulo)?\s*(\d+(?:\.\d+)?)/i);
-    return m ? parseFloat(m[1]) : NaN;
+    const s = String(str || '');
+    const explicit = s.match(/(?:ch(?:ap(?:ter|itre)?)?|cap[íi]tulo|kapitel|capitolo|ep(?:isode)?)\s*\.?\s*#?\s*(\d+(?:\.\d+)?)/i);
+    if (explicit) return parseFloat(explicit[1]);
+    const fallback = s.match(/(?:vol(?:ume)?|tome|#)?\s*(\d+(?:\.\d+)?)/i);
+    return fallback ? parseFloat(fallback[1]) : NaN;
   }
 
   function parseUrlChapterInfo(pathname) {
@@ -194,8 +198,10 @@
           '.chap-next a',
           'a.next_chap',
           'a.next-chapter',
+          'a.next_chapitre',
           'a.chapitre_suivant',
           '#chapitre_suivant',
+          '[class*="chapitre_suiv" i] a',
           'a[id*="next_chap" i]',
           'a[id*="chap_next" i]',
           'a[id*="chapitre_suivant" i]',
@@ -223,8 +229,10 @@
           '.chap-prev a',
           'a.prev_chap',
           'a.prev-chapter',
+          'a.prev_chapitre',
           'a.chapitre_precedent',
           '#chapitre_precedent',
+          '[class*="chapitre_prec" i] a',
           'a[id*="prev_chap" i]',
           'a[id*="chap_prev" i]',
           'a[id*="chapitre_precedent" i]',
@@ -249,16 +257,25 @@
       : /\bpage\s*(?:pr[ée]c[ée]dente|prev(?:ious)?)\b|\bprev(?:ious)?\s*page\b/i;
 
     for (const sel of selectors) {
-      for (const el of document.querySelectorAll(sel)) {
-        if (el.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+      for (const rawEl of document.querySelectorAll(sel)) {
+        if (rawEl.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+        let el = rawEl;
+        if (el.tagName !== 'A' && el.tagName !== 'BUTTON') {
+          const inner = el.querySelector('a[href], button');
+          if (inner) el = inner;
+        }
         if (el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true') continue;
         const label = `${el.textContent || ''} ${el.getAttribute('title') || ''} ${el.getAttribute('aria-label') || ''}`.trim();
         if (PAGINATION_RE.test(label)) continue;
         if (el.tagName === 'A') {
           const safe = isValidSameOriginUrl(el.getAttribute('href') || el.href);
           if (safe && !PAGINATION_URL_RE.test(safe)) return { url: safe, el };
-        } else {
-          return { url: null, el };
+        } else if (el.tagName === 'BUTTON') {
+          const rect = el.getBoundingClientRect();
+          if (!el.disabled && (rect.width > 0 || rect.height > 0)) return { url: null, el };
+        } else if (el.getAttribute('role') === 'button' || el.hasAttribute('onclick')) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 || rect.height > 0) return { url: null, el };
         }
       }
     }
@@ -274,7 +291,7 @@
     const candidates = document.querySelectorAll('a, button');
     for (let i = 0; i < candidates.length && i < 400; i++) {
       const el = candidates[i];
-      if (el.closest('header, footer, [class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
+      if (el.closest('header, [class*="comment" i], [id*="comment" i], [class*="disqus" i]')) continue;
       if (el.disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true') continue;
       const textVal = String(el.textContent || '').replace(/\s+/g, ' ').trim();
       const titleVal = String(el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
@@ -329,36 +346,71 @@
       if (best) return best;
     }
 
-    // 5. Chapter <select> dropdown fallback (never resolves bare numeric IDs as URLs)
-    const PAGE_OPT_RE = /^\s*(?:page\s*)?\d+(?:\s*\/\s*\d+)?\s*$/i;
-    const selects = document.querySelectorAll('select');
-    for (const sel of selects) {
+    // 5. Chapter <select> dropdown fallback (ranked, never resolves bare numeric IDs blindly)
+    const PAGE_OPT_STRICT_RE = /\bpage\s*\d|^\s*\d+\s*\/\s*\d+\s*$/i;
+    const rankedSelects = [];
+    for (const sel of document.querySelectorAll('select')) {
       if (sel.closest('[class*="comment" i], [id*="comment" i], header')) continue;
       const opts = Array.from(sel.options || []);
       if (opts.length < 2) continue;
-      const sig = `${sel.id || ''} ${sel.name || ''} ${sel.className || ''}`;
-      if (/page/i.test(sig)) continue;
-      const sampleOpts = opts.slice(0, 5);
-      if (sampleOpts.every((o) => PAGE_OPT_RE.test(o.text || ''))) continue;
-
-      const looksChapterSelect =
-        /(chap|ep|vol|tome|list)/i.test(sig) ||
-        sampleOpts.some((o) => /(chapter|chapitre|ch\.?\s*\d|ep\.?\s*\d)/i.test(o.text || ''));
-      if (!looksChapterSelect) continue;
       const idx = sel.selectedIndex;
       if (idx < 0 || idx >= opts.length) continue;
+
+      const sig = `${sel.id || ''} ${sel.name || ''} ${sel.className || ''}`;
+      if (/\b(?:page|pg)\b/i.test(sig)) continue;
+      const sampleOpts = opts.slice(0, 5);
+      if (sampleOpts.every((o) => PAGE_OPT_STRICT_RE.test(o.text || ''))) continue;
+
+      const curVal = String(opts[idx].value || '').trim();
+      const valInPath = curVal.length >= 3 && /^[a-z0-9_-]+$/i.test(curVal) && window.location.pathname.includes(curVal);
+      const hasChapterText = sampleOpts.some((o) => /(chapter|chapitre|ch\.?\s*\d|ep\.?\s*\d)/i.test(o.text || ''));
+      const hasChapterSig = /(chap|ep|ch_)/i.test(sig);
+      if (!valInPath && !hasChapterText && !hasChapterSig) continue;
+
+      let score = 0;
+      if (valInPath) score += 50;
+      if (hasChapterText) score += 30;
+      if (hasChapterSig) score += 20;
+      if (opts.length >= 3) score += 10;
+      rankedSelects.push({ sel, opts, idx, curVal, valInPath, score });
+    }
+    rankedSelects.sort((a, b) => b.score - a.score);
+
+    for (const entry of rankedSelects) {
+      const { sel, opts, idx, curVal, valInPath } = entry;
+
+      // Check sibling prev/next <a> buttons next to the chapter <select>
+      const parent = sel.parentElement;
+      if (parent) {
+        const sibLinks = Array.from(parent.querySelectorAll('a[href]')).filter((a) => {
+          if (a.closest('[class*="comment" i], [id*="comment" i], [class*="disqus" i]')) return false;
+          const safe = isValidSameOriginUrl(a.getAttribute('href') || a.href);
+          return Boolean(safe && !PAGINATION_URL_RE.test(safe));
+        });
+        if (sibLinks.length >= 2) {
+          const cand = isNext ? sibLinks[sibLinks.length - 1] : sibLinks[0];
+          const safe = isValidSameOriginUrl(cand.getAttribute('href') || cand.href);
+          if (safe) return { url: safe, el: cand };
+        }
+      }
 
       let firstNum = NaN;
       let lastNum = NaN;
       for (let i = 0; i < opts.length; i++) {
-        const n = parseChapterNum(opts[i].text || '');
+        let n = parseChapterNum(opts[i].text || '');
+        if (!Number.isFinite(n) && /^\d+$/.test(opts[i].value || '') && Number(opts[i].value) < 10000) {
+          n = Number(opts[i].value);
+        }
         if (Number.isFinite(n)) {
           firstNum = n;
           break;
         }
       }
       for (let i = opts.length - 1; i >= 0; i--) {
-        const n = parseChapterNum(opts[i].text || '');
+        let n = parseChapterNum(opts[i].text || '');
+        if (!Number.isFinite(n) && /^\d+$/.test(opts[i].value || '') && Number(opts[i].value) < 10000) {
+          n = Number(opts[i].value);
+        }
         if (Number.isFinite(n)) {
           lastNum = n;
           break;
@@ -373,6 +425,10 @@
         targetOpt.getAttribute('data-url'),
         targetOpt.getAttribute('data-href'),
         targetOpt.getAttribute('data-link'),
+        targetOpt.getAttribute('data-slug'),
+        ...Array.from(targetOpt.attributes || [])
+          .filter((a) => a.name.startsWith('data-'))
+          .map((a) => a.value),
         targetOpt.value,
       ];
       for (const rawUrl of urlCandidates) {
@@ -386,8 +442,24 @@
       const matchedLink = findLinkByOptionId(targetOpt.value);
       if (matchedLink) return matchedLink;
 
-      // Fallback: trigger the site's native <select> change handler directly
-      return { url: null, el: null, selectEl: sel, selectIdx: targetIdx };
+      // Build optional safe verifyUrl only if current option's value literally appears in pathname
+      let verifyUrl = null;
+      const nextVal = String(targetOpt.value || '').trim();
+      if (valInPath && nextVal.length >= 3 && /^[a-z0-9_-]+$/i.test(nextVal)) {
+        let candidatePath = window.location.pathname.replace(curVal, nextVal);
+        const curChNum = parseChapterNum(opts[idx].text || '');
+        const nextChNum = parseChapterNum(targetOpt.text || '');
+        if (Number.isFinite(curChNum) && Number.isFinite(nextChNum) && curChNum !== nextChNum) {
+          const chRe = new RegExp(`(ch(?:ap(?:ter|itre)?)?|cap[íi]tulo|kapitel|capitolo|ep(?:isode)?|[-_])${String(curChNum).replace('.', '\\.')}(?=[-_./]|$)`, 'i');
+          if (chRe.test(candidatePath)) {
+            candidatePath = candidatePath.replace(chRe, `$1${nextChNum}`);
+          }
+        }
+        verifyUrl = isValidSameOriginUrl(candidatePath);
+      }
+
+      // Trigger the site's native <select> change handler (with HEAD-verified fallback URL if needed)
+      return { url: null, el: null, selectEl: sel, selectIdx: targetIdx, verifyUrl };
     }
 
     return null;
@@ -411,6 +483,10 @@
     if (edgeTimer) {
       clearTimeout(edgeTimer);
       edgeTimer = null;
+    }
+    if (typeof edgeCleanup === 'function') {
+      edgeCleanup();
+      edgeCleanup = null;
     }
     edgeHost?.remove();
     edgeHost = null;
@@ -441,11 +517,25 @@
     if (target.url) {
       window.location.assign(target.url);
     } else if (target.selectEl && typeof target.selectIdx === 'number' && target.selectEl.options[target.selectIdx]) {
+      const startHref = window.location.href;
       const opt = target.selectEl.options[target.selectIdx];
       target.selectEl.selectedIndex = target.selectIdx;
       target.selectEl.value = opt.value;
       target.selectEl.dispatchEvent(new Event('input', { bubbles: true }));
       target.selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      if (target.verifyUrl) {
+        const candidateUrl = target.verifyUrl;
+        setTimeout(() => {
+          if (window.location.href !== startHref) return;
+          fetch(candidateUrl, { method: 'HEAD', credentials: 'same-origin' })
+            .then((res) => {
+              if (res.ok && window.location.href === startHref) {
+                window.location.assign(candidateUrl);
+              }
+            })
+            .catch(() => {});
+        }, 350);
+      }
     } else if (target.el && typeof target.el.click === 'function') {
       target.el.click();
     }
@@ -479,48 +569,44 @@
     edgeHost.id = 'kuvio-edge-nav-host';
     const shadow = edgeHost.attachShadow({ mode: 'closed' });
 
-    const CIRC = 2 * Math.PI * 20;
+    const CIRC = 2 * Math.PI * 22;
     const style = document.createElement('style');
     style.textContent = `
       .kv-edge-btn {
         all: unset;
         box-sizing: border-box;
         position: fixed;
-        top: 64px;
-        bottom: 24px;
-        width: 44px;
+        top: 50%;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
         z-index: 2147483644;
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        opacity: 0.28;
-        background: rgba(11, 12, 16, 0.45);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        backdrop-filter: blur(6px);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-50%) scale(0.88);
+        background: rgba(11, 12, 16, 0.88);
+        border: 1px solid rgba(245, 184, 65, 0.72);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
         color: #f4f4f6;
-        transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+        transition: opacity 0.16s ease, transform 0.16s ease;
         user-select: none;
       }
-      .kv-edge-btn.kv-prev {
-        left: 0;
-        border-left: none;
-        border-radius: 0 14px 14px 0;
-      }
-      .kv-edge-btn.kv-next {
-        right: 0;
-        border-right: none;
-        border-radius: 14px 0 0 14px;
-      }
-      .kv-edge-btn:hover, .kv-edge-btn:focus-visible {
+      .kv-edge-btn.kv-prev { left: 14px; }
+      .kv-edge-btn.kv-next { right: 14px; }
+      .kv-edge-btn.kv-visible {
         opacity: 1;
-        background: rgba(11, 12, 16, 0.84);
-        border-color: rgba(245, 184, 65, 0.78);
+        pointer-events: auto;
+        transform: translateY(-50%) scale(1);
       }
       .kv-edge-icon {
         position: relative;
-        width: 44px;
-        height: 44px;
+        width: 48px;
+        height: 48px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -534,8 +620,8 @@
       .kv-edge-ring {
         position: absolute;
         inset: 0;
-        width: 44px;
-        height: 44px;
+        width: 48px;
+        height: 48px;
         transform: rotate(-90deg);
         pointer-events: none;
       }
@@ -557,12 +643,6 @@
         stroke-dashoffset: 0;
         transition: stroke-dashoffset ${EDGE_DWELL_MS}ms linear;
       }
-      @media (max-width: 760px) {
-        .kv-edge-btn { width: 28px; opacity: 0.16; }
-        .kv-edge-icon { width: 28px; height: 28px; }
-        .kv-edge-ring { width: 28px; height: 28px; }
-        .kv-edge-chevron { width: 15px; height: 15px; }
-      }
       @media (prefers-reduced-motion: reduce) {
         .kv-edge-btn, .kv-edge-ring .kv-ring-fg { transition: none; }
       }
@@ -582,17 +662,17 @@
       const ns = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(ns, 'svg');
       svg.setAttribute('class', 'kv-edge-ring');
-      svg.setAttribute('viewBox', '0 0 44 44');
+      svg.setAttribute('viewBox', '0 0 48 48');
       const bg = document.createElementNS(ns, 'circle');
       bg.setAttribute('class', 'kv-ring-bg');
-      bg.setAttribute('cx', '22');
-      bg.setAttribute('cy', '22');
-      bg.setAttribute('r', '20');
+      bg.setAttribute('cx', '24');
+      bg.setAttribute('cy', '24');
+      bg.setAttribute('r', '22');
       const fg = document.createElementNS(ns, 'circle');
       fg.setAttribute('class', 'kv-ring-fg');
-      fg.setAttribute('cx', '22');
-      fg.setAttribute('cy', '22');
-      fg.setAttribute('r', '20');
+      fg.setAttribute('cx', '24');
+      fg.setAttribute('cy', '24');
+      fg.setAttribute('r', '22');
       svg.append(bg, fg);
 
       const chev = document.createElementNS(ns, 'svg');
@@ -610,31 +690,10 @@
       iconWrap.append(svg, chev);
       btn.appendChild(iconWrap);
 
-      const cancelDwell = () => {
-        if (edgeTimer) {
-          clearTimeout(edgeTimer);
-          edgeTimer = null;
-        }
-        btn.classList.remove('kv-dwelling');
-      };
-
-      btn.addEventListener('mouseenter', () => {
-        if (Date.now() - pageReadyAt < 1200) return;
-        cancelDwell();
-        void btn.offsetWidth;
-        btn.classList.add('kv-dwelling');
-        edgeTimer = setTimeout(() => {
-          edgeTimer = null;
-          btn.classList.remove('kv-dwelling');
-          const fresh = findAdjacentChapterTarget(direction) || target;
-          navigateToTarget(fresh);
-        }, EDGE_DWELL_MS);
-      });
-      btn.addEventListener('mouseleave', cancelDwell);
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        cancelDwell();
+        hideActive();
         const fresh = findAdjacentChapterTarget(direction) || target;
         navigateToTarget(fresh);
       });
@@ -643,9 +702,76 @@
     }
 
     shadow.appendChild(style);
-    if (prevTarget) shadow.appendChild(makeEdgeButton('prev', prevTarget));
-    if (nextTarget) shadow.appendChild(makeEdgeButton('next', nextTarget));
+    const prevBtn = prevTarget ? makeEdgeButton('prev', prevTarget) : null;
+    const nextBtn = nextTarget ? makeEdgeButton('next', nextTarget) : null;
+    if (prevBtn) shadow.appendChild(prevBtn);
+    if (nextBtn) shadow.appendChild(nextBtn);
     (document.body || document.documentElement).appendChild(edgeHost);
+
+    let activeSide = null;
+
+    function hideActive() {
+      if (edgeTimer) {
+        clearTimeout(edgeTimer);
+        edgeTimer = null;
+      }
+      prevBtn?.classList.remove('kv-visible', 'kv-dwelling');
+      nextBtn?.classList.remove('kv-visible', 'kv-dwelling');
+      activeSide = null;
+    }
+
+    function activateSide(side, clientY) {
+      const btn = side === 'prev' ? prevBtn : nextBtn;
+      const target = side === 'prev' ? prevTarget : nextTarget;
+      if (!btn || !target) return;
+      if (activeSide === side) return;
+
+      hideActive();
+      activeSide = side;
+      const clampedY = Math.max(76, Math.min(window.innerHeight - 76, clientY));
+      btn.style.top = `${clampedY}px`;
+      btn.classList.add('kv-visible');
+
+      if (Date.now() - pageReadyAt >= 1200) {
+        void btn.offsetWidth;
+        btn.classList.add('kv-dwelling');
+        edgeTimer = setTimeout(() => {
+          edgeTimer = null;
+          hideActive();
+          const fresh = findAdjacentChapterTarget(side) || target;
+          navigateToTarget(fresh);
+        }, EDGE_DWELL_MS);
+      }
+    }
+
+    const onMouseMove = (e) => {
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const x = e.clientX;
+      const y = e.clientY;
+      if (y < 64) {
+        if (activeSide) hideActive();
+        return;
+      }
+      if (prevBtn && x <= 52) {
+        activateSide('prev', y);
+      } else if (nextBtn && x >= vw - 56 && x < vw - 2) {
+        activateSide('next', y);
+      } else if (activeSide === 'prev' && x > 82) {
+        hideActive();
+      } else if (activeSide === 'next' && x < vw - 86) {
+        hideActive();
+      }
+    };
+
+    const onLeaveOrBlur = () => hideActive();
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    document.documentElement.addEventListener('mouseleave', onLeaveOrBlur);
+    window.addEventListener('blur', onLeaveOrBlur);
+    edgeCleanup = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      document.documentElement.removeEventListener('mouseleave', onLeaveOrBlur);
+      window.removeEventListener('blur', onLeaveOrBlur);
+    };
   }
 
   function scheduleEdgeRefresh() {
