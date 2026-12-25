@@ -1544,18 +1544,29 @@ function renderList() {
     const actions = document.createElement('div');
     actions.className = 'card-actions';
 
-    const btnResume = document.createElement('button');
-    btnResume.type = 'button';
-    btnResume.className = 'btn-resume';
-    btnResume.textContent = t('btnResume');
-    btnResume.addEventListener('click', () => {
+    const openBookmark = () => {
       const safeUrl = sanitizeUrl(bm.url);
       if (safeUrl) {
         chrome.tabs.create({ url: safeUrl });
       } else {
         showStatus(t('errInvalidUrl'), true);
       }
+    };
+
+    card.classList.add('card--clickable');
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button, a, input, select, .status-picker, .chapter-picker, .card-more-picker, .card-rewatch-wrap')) {
+        return;
+      }
+      if (window.getSelection()?.toString()) return;
+      openBookmark();
     });
+
+    const btnResume = document.createElement('button');
+    btnResume.type = 'button';
+    btnResume.className = 'btn-resume';
+    btnResume.textContent = t('btnResume');
+    btnResume.addEventListener('click', openBookmark);
 
     const hasReviewData = (bm.rating !== null && bm.rating !== undefined) || Boolean(bm.review);
     const btnReview = document.createElement('button');
@@ -2898,6 +2909,33 @@ function renderDiscoverCards() {
   }
 }
 
+function createDiscoverSkeletons(count = 4) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i += 1) {
+    const card = document.createElement('div');
+    card.className = 'discover-skeleton-card';
+    card.setAttribute('aria-hidden', 'true');
+
+    const cover = document.createElement('div');
+    cover.className = 'discover-skeleton-cover';
+
+    const body = document.createElement('div');
+    body.className = 'discover-skeleton-body';
+
+    const l1 = document.createElement('div');
+    l1.className = 'discover-skeleton-line discover-skeleton-line--title';
+    const l2 = document.createElement('div');
+    l2.className = 'discover-skeleton-line discover-skeleton-line--meta';
+    const l3 = document.createElement('div');
+    l3.className = 'discover-skeleton-line discover-skeleton-line--short';
+
+    body.append(l1, l2, l3);
+    card.append(cover, body);
+    frag.appendChild(card);
+  }
+  return frag;
+}
+
 async function loadAndRenderSeasonalPane({ force = false } = {}) {
   if (!discoverListEl) return;
   updateSeasonButtonsLabels();
@@ -2911,11 +2949,7 @@ async function loadAndRenderSeasonalPane({ force = false } = {}) {
     return;
   }
 
-  discoverListEl.replaceChildren();
-  const loading = document.createElement('div');
-  loading.className = 'discover-empty-box';
-  loading.textContent = t('discoverLoading');
-  discoverListEl.appendChild(loading);
+  discoverListEl.replaceChildren(createDiscoverSkeletons(4));
   btnDiscoverRefresh?.classList.add('is-spinning');
 
   try {

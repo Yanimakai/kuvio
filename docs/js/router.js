@@ -69,8 +69,7 @@ export function renderStageView(route) {
     <section class="module-stage">
       <div class="container">
         <div class="module-stage-card">
-          <span class="kicker"><span class="kicker-dot"></span>${esc(mod.phase)} · ${esc(t('stageSoonBadge'))}</span>
-          <h1 class="section-title" style="margin-top:20px;">${esc(copy.title)}</h1>
+          <h1 class="section-title">${esc(copy.title)}</h1>
           <p class="section-sub">${esc(copy.sub)}</p>
           <ul class="module-stage-list">
             ${copy.items.map((item) => `<li><span class="module-stage-bullet"></span><span>${item}</span></li>`).join('')}

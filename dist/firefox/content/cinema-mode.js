@@ -1235,17 +1235,51 @@
       .mt-auto-row {
         display: flex;
         align-items: center;
-        gap: 7px;
+        justify-content: space-between;
+        gap: 10px;
         font-size: 11px;
         color: #d4d7e0;
         cursor: pointer;
-        padding-top: 6px;
+        padding-top: 7px;
         border-top: 1px solid rgba(255, 255, 255, 0.08);
       }
-      .mt-auto-check {
-        accent-color: #f5b841;
+      .mt-auto-check,
+      .mt-fs-with-check {
+        order: 2;
+        appearance: none;
+        -webkit-appearance: none;
+        position: relative;
+        flex-shrink: 0;
+        width: 32px;
+        height: 18px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.18);
         cursor: pointer;
         margin: 0;
+        transition: background 0.18s ease, border-color 0.18s ease;
+      }
+      .mt-auto-check::after,
+      .mt-fs-with-check::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #a8adb9;
+        transition: transform 0.18s ease, background 0.18s ease;
+      }
+      .mt-auto-check:checked,
+      .mt-fs-with-check:checked {
+        background: rgba(245, 184, 65, 0.24);
+        border-color: rgba(245, 184, 65, 0.6);
+      }
+      .mt-auto-check:checked::after,
+      .mt-fs-with-check:checked::after {
+        transform: translateX(14px);
+        background: #f5b841;
       }
       .mt-icon-btn:focus-visible,
       .mt-preset-btn:focus-visible,

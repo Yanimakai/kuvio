@@ -40,7 +40,7 @@
 
 .bridge-header p {
   color: var(--text-secondary);
-  font-size: 0.96rem;
+  font-size: var(--text-base);
   max-width: 660px;
   margin-top: 6px;
 }
@@ -75,7 +75,7 @@
   border: 0;
   outline: none;
   color: var(--text-primary);
-  font-size: 1rem;
+  font-size: var(--text-base);
   padding: 6px 0;
 }
 
@@ -133,7 +133,7 @@
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--amber-300);
 }
 
@@ -145,12 +145,12 @@
 
 .bridge-opt-title {
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   color: var(--text-primary);
 }
 
 .bridge-opt-sub {
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -171,7 +171,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   transition: all 0.16s ease;
 }
@@ -219,7 +219,7 @@
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   font-weight: 800;
   color: rgba(255, 255, 255, 0.25);
 }
@@ -257,7 +257,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: 0.84rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   transition: all 0.18s ease;
 }
@@ -297,7 +297,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 800;
@@ -311,7 +311,7 @@
 .bridge-answer-big {
   margin-top: 6px;
   font-family: var(--font-display);
-  font-size: 1.85rem;
+  font-size: var(--text-xl);
   font-weight: 800;
   color: #ffffff;
   line-height: 1.15;
@@ -320,7 +320,7 @@
 
 .bridge-answer-sub {
   margin-top: 6px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
@@ -330,7 +330,7 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
   line-height: 1.5;
   display: flex;
@@ -355,7 +355,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
 }
 
 .bridge-actions-row {
@@ -383,7 +383,7 @@
 
 .bridge-dir-head h3 {
   font-family: var(--font-display);
-  font-size: 1.12rem;
+  font-size: var(--text-lg);
   font-weight: 800;
 }
 
@@ -409,7 +409,7 @@
 
 .bridge-dir-title {
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -418,7 +418,7 @@
 
 .bridge-dir-meta {
   margin-top: 4px;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
