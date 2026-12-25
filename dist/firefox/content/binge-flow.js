@@ -10,23 +10,23 @@
   if (window !== window.top) return;
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
-  const CHARGE_DISTANCE_PX = 1050;
+  const CHARGE_DISTANCE_PX = 1450;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
 
   const BINGE_I18N = {
-    en: { prevCh: 'Previous chapter', nextCh: 'Next chapter', dismiss: 'Hide' },
-    fr: { prevCh: 'Chapitre précédent', nextCh: 'Chapitre suivant', dismiss: 'Masquer' },
-    zh: { prevCh: '上一话', nextCh: '下一话', dismiss: '隐藏' },
-    es: { prevCh: 'Capítulo anterior', nextCh: 'Siguiente capítulo', dismiss: 'Ocultar' },
-    ar: { prevCh: 'الفصل السابق', nextCh: 'الفصل التالي', dismiss: 'إخفاء' },
-    pt: { prevCh: 'Capítulo anterior', nextCh: 'Próximo capítulo', dismiss: 'Ocultar' },
-    id: { prevCh: 'Chapter sebelumnya', nextCh: 'Chapter berikutnya', dismiss: 'Sembunyikan' },
-    ja: { prevCh: '前の話', nextCh: '次の話', dismiss: '非表示' },
-    ru: { prevCh: 'Предыдущая глава', nextCh: 'Следующая глава', dismiss: 'Скрыть' },
-    de: { prevCh: 'Vorheriges Kapitel', nextCh: 'Nächstes Kapitel', dismiss: 'Ausblenden' },
-    it: { prevCh: 'Capitolo precedente', nextCh: 'Prossimo capitolo', dismiss: 'Nascondi' },
+    en: { prevCh: 'Previous chapter', nextCh: 'Next chapter', dismiss: 'Hide', pause: 'Pause', resume: 'Resume', restore: 'Show Next button' },
+    fr: { prevCh: 'Chapitre précédent', nextCh: 'Chapitre suivant', dismiss: 'Masquer', pause: 'Pause', resume: 'Reprendre', restore: 'Afficher le bouton Suivant' },
+    zh: { prevCh: '上一话', nextCh: '下一话', dismiss: '隐藏', pause: '暂停', resume: '继续', restore: '显示下一话按钮' },
+    es: { prevCh: 'Capítulo anterior', nextCh: 'Siguiente capítulo', dismiss: 'Ocultar', pause: 'Pausar', resume: 'Reanudar', restore: 'Mostrar botón Siguiente' },
+    ar: { prevCh: 'الفصل السابق', nextCh: 'الفصل التالي', dismiss: 'إخفاء', pause: 'إيقاف مؤقت', resume: 'استئناف', restore: 'إظهار زر التالي' },
+    pt: { prevCh: 'Capítulo anterior', nextCh: 'Próximo capítulo', dismiss: 'Ocultar', pause: 'Pausar', resume: 'Retomar', restore: 'Mostrar botão Próximo' },
+    id: { prevCh: 'Chapter sebelumnya', nextCh: 'Chapter berikutnya', dismiss: 'Sembunyikan', pause: 'Jeda', resume: 'Lanjutkan', restore: 'Tampilkan tombol Berikutnya' },
+    ja: { prevCh: '前の話', nextCh: '次の話', dismiss: '非表示', pause: '一時停止', resume: '再開', restore: '次へボタンを表示' },
+    ru: { prevCh: 'Предыдущая глава', nextCh: 'Следующая глава', dismiss: 'Скрыть', pause: 'Пауза', resume: 'Продолжить', restore: 'Показать кнопку Далее' },
+    de: { prevCh: 'Vorheriges Kapitel', nextCh: 'Nächstes Kapitel', dismiss: 'Ausblenden', pause: 'Pausieren', resume: 'Fortsetzen', restore: 'Weiter-Button anzeigen' },
+    it: { prevCh: 'Capitolo precedente', nextCh: 'Prossimo capitolo', dismiss: 'Nascondi', pause: 'Pausa', resume: 'Riprendi', restore: 'Mostra pulsante Successivo' },
   };
 
   const EDGE_DWELL_MS = 1500;
@@ -35,6 +35,7 @@
   let ignoredDomains = [];
   let dismissedForUrl = '';
   let dismissMenuOpen = false;
+  let bottomPaused = false;
   let bottomCharge = 0;
   let navigatingUntil = 0;
   let navResetTimer = null;
@@ -45,6 +46,7 @@
   let lastUrl = window.location.href;
   let pageReadyAt = Date.now();
   let bottomUi = null;
+  let restoreHost = null;
   let edgeHost = null;
   let edgeTimer = null;
   let edgeCleanup = null;
@@ -69,13 +71,41 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target.isContentEditable);
   }
 
+  function getScrollContainer() {
+    const docMax = document.documentElement.scrollHeight - window.innerHeight;
+    if (docMax > 120) return null;
+    let best = null;
+    let bestScrollHeight = 0;
+    const minH = window.innerHeight * 0.5;
+    const els = document.querySelectorAll('div, main, section');
+    for (let i = 0; i < els.length && i < 350; i++) {
+      const el = els[i];
+      if (el.clientHeight < minH) continue;
+      if (el.scrollHeight - el.clientHeight <= 120) continue;
+      const cs = getComputedStyle(el);
+      if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') {
+        if (el.scrollHeight > bestScrollHeight) {
+          bestScrollHeight = el.scrollHeight;
+          best = el;
+        }
+      }
+    }
+    return best;
+  }
+
   function getScrollMetrics() {
     const maxDoc = document.documentElement.scrollHeight - window.innerHeight;
     if (maxDoc > 120) {
       const y = window.scrollY || document.documentElement.scrollTop || 0;
-      return { y, max: maxDoc, ratio: y / maxDoc, remaining: maxDoc - y };
+      return { y, max: maxDoc, ratio: y / maxDoc, remaining: maxDoc - y, scroller: null };
     }
-    return { y: 0, max: 0, ratio: 0, remaining: Infinity };
+    const scroller = getScrollContainer();
+    if (scroller) {
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      const y = scroller.scrollTop || 0;
+      return { y, max, ratio: max > 0 ? y / max : 0, remaining: max - y, scroller };
+    }
+    return { y: 0, max: 0, ratio: 0, remaining: Infinity, scroller: null };
   }
 
   function getReaderImages() {
@@ -120,6 +150,18 @@
       }
 
       if (readerRoot) {
+        // Virtualized reader guard (e.g., Tappytoon 57,912px spacer div below mounted panels)
+        if (m.remaining > 350) {
+          const checkRoot = m.scroller || readerRoot.parentElement || readerRoot;
+          const lastBottom = lastLoaded.rect.bottom;
+          for (const d of checkRoot.querySelectorAll('div')) {
+            if (d.closest(NON_PANEL_SEL) || d.contains(lastLoaded.el)) continue;
+            const dr = d.getBoundingClientRect();
+            if (dr.top >= lastBottom - 40 && dr.height >= 400 && (d.textContent || '').trim().length < 20) {
+              return false;
+            }
+          }
+        }
         const candidates = Array.from(readerRoot.querySelectorAll('img')).filter((img) => {
           if (img.closest(NON_PANEL_SEL)) return false;
           if (img.complete && img.naturalWidth > 0 && img.naturalWidth < 120) return false;
@@ -349,14 +391,14 @@
 
     // 3. Visible text / title / aria-label matching (strictly excluding pagination)
     const TEXT_RE = isNext
-      ? /^[→›»►▶\s]*(?:next\s+chapter|chapitre\s+suivant|cap[íi]tulo\s+siguiente|pr[óo]ximo\s+cap[íi]tulo|n[äa]chstes\s+kapitel|capitolo\s+successivo|next\s+ep(?:isode)?|ep(?:isode)?\s+suivant|suivant|next|siguiente|pr[óo]ximo|次へ|次の話|下一章|下一話)\s*[→›»►▶]?$/i
-      : /^[←‹«◄◀\s]*(?:prev(?:ious)?\s+chapter|chapitre\s+pr[ée]c[ée]dent|cap[íi]tulo\s+anterior|vorheriges\s+kapitel|capitolo\s+precedente|prev(?:ious)?\s+ep(?:isode)?|ep(?:isode)?\s+pr[ée]c[ée]dent|pr[ée]c[ée]dent|prev(?:ious)?|anterior|前へ|前の話|上一章|上一話)\s*[←‹«◄◀]?$/i;
+      ? /^[→›»►▶\s]*(?:next\s+chapter|chapitre\s+suivant|cap[íi]tulo\s+siguiente|pr[óo]ximo\s+cap[íi]tulo|n[äa]chstes\s+kapitel|capitolo\s+successivo|next\s*ep(?:isode)?(?:\s*\d+)?|ep(?:isode)?\s+suivant|suivant|next|siguiente|pr[óo]ximo|次へ|次の話|下一章|下一話)\s*[→›»►▶]?$/i
+      : /^[←‹«◄◀\s]*(?:prev(?:ious)?\s+chapter|chapitre\s+pr[ée]c[ée]dent|cap[íi]tulo\s+anterior|vorheriges\s+kapitel|capitolo\s+precedente|prev(?:ious)?\s*ep(?:isode)?(?:\s*\d+)?|ep(?:isode)?\s+pr[ée]c[ée]dent|pr[ée]c[ée]dent|prev(?:ious)?|anterior|前へ|前の話|上一章|上一話)\s*[←‹«◄◀]?$/i;
     const TITLE_RE = isNext
       ? /\b(?:next\s+ch(?:ap(?:ter)?)?|chapitre\s+suivant|next\s+ep(?:isode)?|[ée]pisode\s+suivant)\b/i
       : /\b(?:prev(?:ious)?\s+ch(?:ap(?:ter)?)?|chapitre\s+pr[ée]c[ée]dent|prev(?:ious)?\s+ep(?:isode)?|[ée]pisode\s+pr[ée]c[ée]dent)\b/i;
 
-    const candidates = document.querySelectorAll('a, button');
-    for (let i = 0; i < candidates.length && i < 400; i++) {
+    const candidates = document.querySelectorAll('a, button, [role="button"]');
+    for (let i = 0; i < candidates.length && i < 450; i++) {
       const el = candidates[i];
       if (el.closest('header') || el.closest(EXCLUDED_NAV_ANCESTORS)) continue;
       if (el.disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true') continue;
@@ -374,6 +416,8 @@
       } else {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.pointerEvents === 'none' || parseFloat(cs.opacity) < 0.45) continue;
         if (!buttonFallback) buttonFallback = { url: null, el };
       }
     }
@@ -565,9 +609,15 @@
     }
   }
 
+  function clearRestoreHandle() {
+    restoreHost?.remove();
+    restoreHost = null;
+  }
+
   function clearBingePill() {
     cancelAutoCharge();
     bottomCharge = 0;
+    bottomPaused = false;
     dismissMenuOpen = false;
     activeNextTarget = null;
     bottomUi?.host?.remove();
@@ -669,6 +719,11 @@
       } catch {}
       try {
         target.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      } catch {}
+      try {
+        target.el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+      } catch {}
+      try {
         target.el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
       } catch {}
       target.el.click();
@@ -835,6 +890,14 @@
       iconWrap.append(svg, chev);
       btn.appendChild(iconWrap);
 
+      btn.addEventListener('mouseenter', () => {
+        const side = direction;
+        if (activeSide === side) startDwell(side, btn, target);
+      });
+      btn.addEventListener('mouseleave', () => {
+        cancelDwell();
+      });
+
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -855,37 +918,56 @@
 
     let activeSide = null;
 
-    function hideActive() {
+    function cancelDwell() {
       if (edgeTimer) {
         clearTimeout(edgeTimer);
         edgeTimer = null;
       }
-      prevBtn?.classList.remove('kv-visible', 'kv-dwelling');
-      nextBtn?.classList.remove('kv-visible', 'kv-dwelling');
+      prevBtn?.classList.remove('kv-dwelling');
+      nextBtn?.classList.remove('kv-dwelling');
+    }
+
+    function startDwell(side, btn, target) {
+      if (edgeTimer) return;
+      if (Date.now() - pageReadyAt < 1200) return;
+      void btn.offsetWidth;
+      btn.classList.add('kv-dwelling');
+      edgeTimer = setTimeout(() => {
+        edgeTimer = null;
+        hideActive();
+        const fresh = getAdjacentTarget(side) || target;
+        navigateToTarget(fresh);
+      }, EDGE_DWELL_MS);
+    }
+
+    function hideActive() {
+      cancelDwell();
+      prevBtn?.classList.remove('kv-visible');
+      nextBtn?.classList.remove('kv-visible');
       activeSide = null;
     }
 
-    function activateSide(side, clientY) {
+    function isPointInsideBtn(btn, x, y) {
+      const r = btn.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    }
+
+    function activateSide(side, clientX, clientY) {
       const btn = side === 'prev' ? prevBtn : nextBtn;
       const target = side === 'prev' ? prevTarget : nextTarget;
       if (!btn || !target) return;
-      if (activeSide === side) return;
-
-      hideActive();
-      activeSide = side;
-      const clampedY = Math.max(76, Math.min(window.innerHeight - 76, clientY));
-      btn.style.top = `${clampedY}px`;
-      btn.classList.add('kv-visible');
-
-      if (Date.now() - pageReadyAt >= 1200) {
-        void btn.offsetWidth;
-        btn.classList.add('kv-dwelling');
-        edgeTimer = setTimeout(() => {
-          edgeTimer = null;
-          hideActive();
-          const fresh = getAdjacentTarget(side) || target;
-          navigateToTarget(fresh);
-        }, EDGE_DWELL_MS);
+      if (activeSide !== side) {
+        hideActive();
+        activeSide = side;
+        const clampedY = Math.max(76, Math.min(window.innerHeight - 76, clientY));
+        btn.style.top = `${clampedY}px`;
+        btn.classList.add('kv-visible');
+      }
+      // Strictly charge ONLY when the cursor is physically over the tab button itself
+      if (isPointInsideBtn(btn, clientX, clientY)) {
+        startDwell(side, btn, target);
+      } else {
+        cancelDwell();
       }
     }
 
@@ -893,18 +975,21 @@
       const vw = document.documentElement.clientWidth || window.innerWidth;
       const x = e.clientX;
       const y = e.clientY;
-      if (y < 64) {
+      if (y < 64 || x >= vw - 2) {
         if (activeSide) hideActive();
         return;
       }
       if (prevBtn && x <= 52) {
-        activateSide('prev', y);
+        activateSide('prev', x, y);
       } else if (nextBtn && x >= vw - 56 && x < vw - 2) {
-        activateSide('next', y);
+        activateSide('next', x, y);
       } else if (activeSide === 'prev' && x > 82) {
         hideActive();
       } else if (activeSide === 'next' && x < vw - 86) {
         hideActive();
+      } else if (activeSide) {
+        const curBtn = activeSide === 'prev' ? prevBtn : nextBtn;
+        if (!curBtn || !isPointInsideBtn(curBtn, x, y)) cancelDwell();
       }
     };
 
@@ -932,6 +1017,7 @@
       lastScrollY = getScrollMetrics().y;
       cachedTargets = { url: lastUrl, prev: null, next: null };
       clearBingePill();
+      clearRestoreHandle();
       clearEdgeNav();
       if (enabled && !isCurrentHostIgnored()) {
         mountEdgeNavButtons();
@@ -1078,12 +1164,26 @@
         color: #f4f4f6;
         white-space: nowrap;
       }
-      .kv-bottom-dismiss {
-        all: unset;
-        box-sizing: border-box;
+      .kv-bottom-controls {
         position: absolute;
         left: calc(100% + 10px);
         top: 50%;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        opacity: 0;
+        transform: translateY(-50%) scale(0.82);
+        pointer-events: none;
+        transition: opacity 0.16s ease, transform 0.16s ease;
+      }
+      .kv-bottom-wrap.kv-dismiss-open .kv-bottom-controls {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+        pointer-events: auto;
+      }
+      .kv-bottom-ctrl {
+        all: unset;
+        box-sizing: border-box;
         width: 34px;
         height: 34px;
         border-radius: 50%;
@@ -1096,28 +1196,29 @@
         backdrop-filter: blur(12px);
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
         color: #e5e7eb;
-        opacity: 0;
-        transform: translateY(-50%) scale(0.78);
-        pointer-events: none;
-        transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+        transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
       }
-      .kv-bottom-wrap.kv-dismiss-open .kv-bottom-dismiss {
-        opacity: 1;
-        transform: translateY(-50%) scale(1);
-        pointer-events: auto;
+      .kv-bottom-pause:hover {
+        background: rgba(245, 184, 65, 0.22);
+        border-color: rgba(245, 184, 65, 0.68);
+        color: #fde68a;
       }
       .kv-bottom-dismiss:hover {
         background: rgba(239, 68, 68, 0.28);
         border-color: rgba(239, 68, 68, 0.68);
         color: #fecaca;
       }
-      .kv-bottom-dismiss svg {
+      .kv-bottom-ctrl svg {
         width: 14px;
         height: 14px;
         display: block;
       }
+      .kv-bottom-wrap.kv-paused .kv-bottom-fill,
+      .kv-bottom-wrap.kv-paused .kv-bottom-bar {
+        opacity: 0.45;
+      }
       @media (prefers-reduced-motion: reduce) {
-        .kv-bottom-btn, .kv-bottom-fill, .kv-bottom-bar, .kv-bottom-ring .kv-ring-fg, .kv-bottom-dismiss { transition: none; }
+        .kv-bottom-btn, .kv-bottom-fill, .kv-bottom-bar, .kv-bottom-ring .kv-ring-fg, .kv-bottom-controls, .kv-bottom-ctrl { transition: none; }
       }
     `;
 
@@ -1179,9 +1280,53 @@
 
     btn.append(fillEl, barEl, iconWrap, labelEl);
 
+    const controls = document.createElement('div');
+    controls.className = 'kv-bottom-controls';
+
+    const pauseBtn = document.createElement('button');
+    pauseBtn.type = 'button';
+    pauseBtn.className = 'kv-bottom-ctrl kv-bottom-pause';
+
+    function setSvgChildren(targetSvg, specs) {
+      while (targetSvg.firstChild) targetSvg.removeChild(targetSvg.firstChild);
+      for (const [tag, attrs] of specs) {
+        const el = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        targetSvg.appendChild(el);
+      }
+    }
+
+    const pauseIcon = document.createElementNS(ns, 'svg');
+    pauseIcon.setAttribute('viewBox', '0 0 24 24');
+    pauseIcon.setAttribute('fill', 'currentColor');
+    pauseBtn.appendChild(pauseIcon);
+
+    function syncPauseUi() {
+      wrap.classList.toggle('kv-paused', bottomPaused);
+      const pLabel = bt(bottomPaused ? 'resume' : 'pause');
+      pauseBtn.title = pLabel;
+      pauseBtn.setAttribute('aria-label', pLabel);
+      if (bottomPaused) {
+        setSvgChildren(pauseIcon, [['polygon', { points: '6 4 20 12 6 20 6 4' }]]);
+        setSvgChildren(arrowSvg, [
+          ['rect', { x: '6', y: '5', width: '4', height: '14', rx: '1', fill: 'currentColor', stroke: 'none' }],
+          ['rect', { x: '14', y: '5', width: '4', height: '14', rx: '1', fill: 'currentColor', stroke: 'none' }],
+        ]);
+      } else {
+        setSvgChildren(pauseIcon, [
+          ['rect', { x: '6', y: '4', width: '4', height: '16', rx: '1' }],
+          ['rect', { x: '14', y: '4', width: '4', height: '16', rx: '1' }],
+        ]);
+        setSvgChildren(arrowSvg, [
+          ['line', { x1: '5', y1: '12', x2: '19', y2: '12' }],
+          ['polyline', { points: '13 6 19 12 13 18' }],
+        ]);
+      }
+    }
+
     const dismissBtn = document.createElement('button');
     dismissBtn.type = 'button';
-    dismissBtn.className = 'kv-bottom-dismiss';
+    dismissBtn.className = 'kv-bottom-ctrl kv-bottom-dismiss';
     dismissBtn.title = bt('dismiss');
     dismissBtn.setAttribute('aria-label', bt('dismiss'));
     const xSvg = document.createElementNS(ns, 'svg');
@@ -1211,25 +1356,130 @@
       wrap.classList.toggle('kv-dismiss-open', dismissMenuOpen);
     });
 
+    pauseBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelAutoCharge();
+      bottomPaused = !bottomPaused;
+      syncPauseUi();
+    });
+
     dismissBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       dismissedForUrl = window.location.href;
       clearBingePill();
+      mountRestoreHandle();
     });
 
-    wrap.append(btn, dismissBtn);
+    controls.append(pauseBtn, dismissBtn);
+    wrap.append(btn, controls);
     shadow.append(style, wrap);
     (document.body || document.documentElement).appendChild(host);
 
-    bottomUi = { host, wrap, btn, ringFg: fg, fillEl, barEl, dismissBtn, circ: CIRC };
+    syncPauseUi();
+    bottomUi = { host, wrap, btn, ringFg: fg, fillEl, barEl, pauseBtn, dismissBtn, circ: CIRC };
     updateBottomCharge(bottomCharge);
     return bottomUi;
   }
 
+  function mountRestoreHandle() {
+    if (restoreHost || !enabled) return;
+    const host = document.createElement('div');
+    host.id = 'kuvio-binge-restore-host';
+    const shadow = host.attachShadow({ mode: 'closed' });
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .kv-restore {
+        all: unset;
+        box-sizing: border-box;
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 2147483646;
+        width: 56px;
+        height: 10px;
+        border-radius: 10px 10px 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        opacity: 0.35;
+        background: rgba(15, 17, 23, 0.90);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-bottom: none;
+        backdrop-filter: blur(10px);
+        color: #f5b841;
+        transition: width 0.18s ease, height 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
+      }
+      .kv-restore:hover, .kv-restore:focus-visible {
+        width: 72px;
+        height: 28px;
+        opacity: 1;
+        border-color: rgba(245, 184, 65, 0.55);
+      }
+      .kv-restore-dash {
+        width: 24px;
+        height: 2px;
+        border-radius: 999px;
+        background: rgba(245, 184, 65, 0.72);
+        display: block;
+      }
+      .kv-restore-chev {
+        width: 15px;
+        height: 15px;
+        display: none;
+      }
+      .kv-restore:hover .kv-restore-dash, .kv-restore:focus-visible .kv-restore-dash { display: none; }
+      .kv-restore:hover .kv-restore-chev, .kv-restore:focus-visible .kv-restore-chev { display: block; }
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'kv-restore';
+    btn.title = bt('restore');
+    btn.setAttribute('aria-label', bt('restore'));
+
+    const dash = document.createElement('span');
+    dash.className = 'kv-restore-dash';
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const chev = document.createElementNS(ns, 'svg');
+    chev.setAttribute('class', 'kv-restore-chev');
+    chev.setAttribute('viewBox', '0 0 24 24');
+    chev.setAttribute('fill', 'none');
+    chev.setAttribute('stroke', 'currentColor');
+    chev.setAttribute('stroke-width', '2.4');
+    chev.setAttribute('stroke-linecap', 'round');
+    chev.setAttribute('stroke-linejoin', 'round');
+    const poly = document.createElementNS(ns, 'polyline');
+    poly.setAttribute('points', '18 15 12 9 6 15');
+    chev.appendChild(poly);
+
+    btn.append(dash, chev);
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissedForUrl = '';
+      clearRestoreHandle();
+      const target = findNextChapterLink();
+      if (target) {
+        bottomPaused = false;
+        bottomCharge = 0.08;
+        ensureBottomButton(target);
+      }
+    });
+
+    shadow.append(style, btn);
+    (document.body || document.documentElement).appendChild(host);
+    restoreHost = host;
+  }
+
   function applyBottomChargeDelta(deltaPx) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
-    if (Date.now() < navigatingUntil) return;
+    if (Date.now() < navigatingUntil || bottomPaused) return;
     if (dismissedForUrl === window.location.href) return;
     if (!isLikelyChapterPage()) return;
 
@@ -1293,6 +1543,7 @@
       : [];
     if (!enabled || isCurrentHostIgnored()) {
       clearBingePill();
+      clearRestoreHandle();
       clearEdgeNav();
     } else {
       scheduleEdgeRefresh();
