@@ -852,10 +852,10 @@
       const zenSelected = prefs.soundMood === 'zen' && (audioPlaying || audioLoading);
       zenBtn.classList.toggle('is-selected', zenSelected);
       zenBtn.classList.toggle('is-chosen', prefs.soundMood === 'zen');
-      zenBtn.textContent = `✦ ${ct('zen')}`;
+      zenBtn.textContent = ct('zen');
     }
     if (nextBtn) {
-      nextBtn.textContent = `↻ ${ct('nextStream')}`;
+      nextBtn.textContent = ct('nextStream');
       nextBtn.disabled = !audioPlaying && !audioLoading;
     }
     if (statusBadge) {

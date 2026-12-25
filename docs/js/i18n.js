@@ -27,7 +27,7 @@ export const STRINGS = {
     trustLangs: '11 langues incluses',
     trustSync: 'Synchro AniList · MAL · Trakt',
 
-    demoLabel: 'Démo interactive en direct',
+    demoLabel: 'Démo interactive',
     demoLive: 'Actif',
     demoTabLibrary: 'Bibliothèque',
     demoTabAgenda: 'Agenda',
@@ -93,9 +93,9 @@ export const STRINGS = {
     tagBridge: 'Où reprendre ?',
 
     showcaseKicker: 'L\'extension en images',
-    showcaseTitle1: 'Pensée pour disparaître',
-    showcaseTitle2: 'jusqu\'au moment où tu en as besoin.',
-    showcaseSub: 'Une interface Obsidienne & Ambre rapide, propre et sans surcharge, disponible en popup ou en panneau latéral.',
+    showcaseTitle1: 'L\'extension',
+    showcaseTitle2: 'en un coup d\'œil.',
+    showcaseSub: 'Disponible en popup ou dans le panneau latéral de ton navigateur.',
     tab01: 'Auto-Tracking',
     tab02: 'Vidéo & Bridge',
     tab03: 'Agenda & Recos',
@@ -103,8 +103,8 @@ export const STRINGS = {
     tab05: 'Sync & Vie privée',
 
     privacyKicker: 'Transparence totale',
-    privacyTitle1: 'Tes données t\'appartiennent.',
-    privacyTitle2: 'Point final.',
+    privacyTitle1: 'Vie privée',
+    privacyTitle2: 'et stockage local.',
     privacySub: 'Kuvio ne monétise jamais tes lectures ni ton historique. Tout fonctionne en local par défaut et le code est consultable librement sur GitHub.',
     pillar1Title: 'Stockage local par défaut',
     pillar1Desc: 'Tes favoris, positions de scroll, notes et stats restent dans ton navigateur. Aucun compte obligatoire pour utiliser 100 % des fonctionnalités.',
@@ -114,8 +114,8 @@ export const STRINGS = {
     pillar3Desc: 'AniList, MyAnimeList, Trakt et la sauvegarde Cloud restent totalement inactifs tant que tu ne décides pas de les connecter dans Paramètres.',
 
     faqKicker: 'Questions fréquentes',
-    faqTitle1: 'Tout ce qu\'il faut savoir',
-    faqTitle2: 'avant d\'installer.',
+    faqTitle1: 'Questions',
+    faqTitle2: 'fréquentes.',
 
     faq1Q: 'Sur quels navigateurs fonctionne l\'extension Kuvio ?',
     faq1A: 'Kuvio fonctionne sur Chrome, Microsoft Edge, Brave, Opera, Vivaldi, Arc (via le Chrome Web Store) ainsi que sur Firefox Desktop et Firefox pour Android (via Firefox Add-ons).',
@@ -131,7 +131,7 @@ export const STRINGS = {
     faq6A: 'Ouvre simplement une issue sur le dépôt GitHub Yanimakai/kuvio : les retours de la communauté servent directement à améliorer les détecteurs et ajouter de nouvelles fonctionnalités.',
 
     ctaKicker: 'Prêt à tout centraliser ?',
-    ctaTitle: 'Installe Kuvio gratuitement et ne perds plus jamais ta page.',
+    ctaTitle: 'Installer Kuvio gratuitement.',
     ctaSub: '100 % gratuit, sans pub, compatible Chrome, Edge, Brave, Firefox et Android.',
 
     footerDesc: 'Extension navigateur et hub web gratuit pour suivre, organiser et partager tes mangas, webtoons, animés, films, séries et livres.',
@@ -145,7 +145,7 @@ export const STRINGS = {
     footerCopy: '© 2026 Yanimakai · All Rights Reserved',
 
     modalReviewTitle: 'Validation sur les stores en cours',
-    modalReviewBody: 'Kuvio v1.0.0 est en cours de validation sur le Chrome Web Store et Firefox Add-ons. Les boutons directs seront actifs dès validation. En attendant, retrouve le projet sur GitHub.',
+    modalReviewBody: 'Kuvio v1.3.0 est en cours de validation sur le Chrome Web Store et Firefox Add-ons. Les boutons directs seront actifs dès validation. En attendant, retrouve le projet sur GitHub.',
     modalReviewGithub: 'Ouvrir sur GitHub',
     modalReviewClose: 'Fermer',
 
@@ -181,7 +181,7 @@ export const STRINGS = {
     trustLangs: '11 languages built in',
     trustSync: 'AniList · MAL · Trakt sync',
 
-    demoLabel: 'Live interactive preview',
+    demoLabel: 'Interactive preview',
     demoLive: 'Live',
     demoTabLibrary: 'Library',
     demoTabAgenda: 'Agenda',
@@ -247,9 +247,9 @@ export const STRINGS = {
     tagBridge: 'Where to Continue?',
 
     showcaseKicker: 'Inside the extension',
-    showcaseTitle1: 'Designed to stay out of the way',
-    showcaseTitle2: 'until the second you need it.',
-    showcaseSub: 'A fast, calm Obsidian & Amber interface available as a crisp popup or pinned in your browser Side Panel.',
+    showcaseTitle1: 'Inside the extension',
+    showcaseTitle2: 'at a glance.',
+    showcaseSub: 'Available as a popup or pinned in your browser Side Panel.',
     tab01: 'Auto-Tracking',
     tab02: 'Video & Bridge',
     tab03: 'Agenda & Picks',
@@ -257,8 +257,8 @@ export const STRINGS = {
     tab05: 'Sync & Privacy',
 
     privacyKicker: 'Full transparency',
-    privacyTitle1: 'Your data stays yours.',
-    privacyTitle2: 'Always.',
+    privacyTitle1: 'Privacy',
+    privacyTitle2: 'and local storage.',
     privacySub: 'Kuvio never monetizes your reading or watch history. Everything runs locally by default and the full extension code is publicly readable on GitHub.',
     pillar1Title: 'Local-first storage',
     pillar1Desc: 'Bookmarks, scroll offsets, ratings and activity stats stay inside your browser. Zero account required to use 100% of features.',
@@ -268,8 +268,8 @@ export const STRINGS = {
     pillar3Desc: 'AniList, MyAnimeList, Trakt and optional Cloud backup remain completely inactive until you explicitly connect them in Settings.',
 
     faqKicker: 'FAQ',
-    faqTitle1: 'Everything to know',
-    faqTitle2: 'before installing.',
+    faqTitle1: 'Frequently asked',
+    faqTitle2: 'questions.',
 
     faq1Q: 'Which browsers does Kuvio support?',
     faq1A: 'Kuvio works on Chrome, Microsoft Edge, Brave, Opera, Vivaldi and Arc (via Chrome Web Store), plus Firefox Desktop and Firefox for Android (via Firefox Add-ons).',
@@ -285,7 +285,7 @@ export const STRINGS = {
     faq6A: 'Open an issue on the Yanimakai/kuvio GitHub repository. Community feedback directly drives site detector improvements and new features.',
 
     ctaKicker: 'Ready to simplify your library?',
-    ctaTitle: 'Install Kuvio for free and never lose your place again.',
+    ctaTitle: 'Install Kuvio for free.',
     ctaSub: '100% free, ad-free, available on Chrome, Edge, Brave, Firefox and Android.',
 
     footerDesc: 'Free browser extension and web hub to track, organize and share your manga, webtoons, anime, movies, series and books.',
@@ -299,7 +299,7 @@ export const STRINGS = {
     footerCopy: '© 2026 Yanimakai · All Rights Reserved',
 
     modalReviewTitle: 'Store review in progress',
-    modalReviewBody: 'Kuvio v1.0.0 is currently in review on the Chrome Web Store and Firefox Add-ons. Direct install buttons will go live once approved. Meanwhile, check out the project on GitHub.',
+    modalReviewBody: 'Kuvio v1.3.0 is currently in review on the Chrome Web Store and Firefox Add-ons. Direct install buttons will go live once approved. Meanwhile, check out the project on GitHub.',
     modalReviewGithub: 'View on GitHub',
     modalReviewClose: 'Close',
 

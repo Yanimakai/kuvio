@@ -94,8 +94,12 @@
     <span class="radio-mini-dot" aria-hidden="true"></span>
     <span id="radio-mini-label" class="radio-mini-label">Radio</span>
     <div class="radio-mini-actions">
-      <button id="btn-radio-mini-next" class="btn-small radio-mini-btn" type="button" title="Switch stream" aria-label="Switch stream">↻</button>
-      <button id="btn-radio-mini-stop" class="btn-small radio-mini-stop" type="button" title="Stop" aria-label="Stop">■</button>
+      <button id="btn-radio-mini-next" class="btn-small radio-mini-btn" type="button" title="Switch stream" aria-label="Switch stream">
+        <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      </button>
+      <button id="btn-radio-mini-stop" class="btn-small radio-mini-stop" type="button" title="Stop" aria-label="Stop">
+        <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
     </div>
   </div>
 
@@ -172,7 +176,7 @@
       </div>
       <div class="panel-actions">
         <button id="btn-cancel-manual" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
-        <button class="btn-primary" type="submit" data-i18n="btnSave">Save</button>
+        <button class="btn-primary" type="submit" data-i18n="btnAdd">Add</button>
       </div>
     </form>
   </section>
@@ -200,7 +204,9 @@
               </svg>
               <span data-i18n="coverAutoBtn">Auto</span>
             </button>
-            <button id="btn-edit-cover-clear" class="btn-small btn-danger" type="button" data-i18n-title="coverRemoveBtn" data-i18n-aria="coverRemoveBtn" title="Remove cover" aria-label="Remove cover">✕</button>
+            <button id="btn-edit-cover-clear" class="btn-small btn-danger" type="button" data-i18n-title="coverRemoveBtn" data-i18n-aria="coverRemoveBtn" title="Remove cover" aria-label="Remove cover">
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
             <input id="edit-cover-file" type="file" accept="image/*" hidden />
           </div>
           <input id="edit-cover-url" type="url" placeholder="https://... (cover URL)" data-i18n-placeholder="coverUrlPlaceholder" />
@@ -262,7 +268,7 @@
 
       <div class="panel-actions">
         <button id="btn-cancel-edit" class="btn-secondary" type="button" data-i18n="btnCancel">Cancel</button>
-        <button class="btn-primary" type="submit" data-i18n="btnSave">Save</button>
+        <button class="btn-primary" type="submit" data-i18n="btnAdd">Add</button>
       </div>
     </form>
   </section>
@@ -627,7 +633,10 @@
     </div>
 
     <div class="tl-advanced-toggle-row">
-      <button id="btn-tl-advanced" class="btn-small" type="button" data-i18n="tierlistAdvanced">⚙ Advanced settings</button>
+      <button id="btn-tl-advanced" class="btn-small has-icon" type="button">
+        <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span data-i18n="tierlistAdvanced">Advanced settings</span>
+      </button>
       <button id="btn-tl-reset" class="btn-small hidden" type="button" data-i18n="tierlistReset">Reset</button>
     </div>
 
@@ -699,7 +708,7 @@
       <div id="storage-meter-box" class="settings-card storage-meter-card">
         <div class="storage-meter-head">
           <span class="storage-meter-label" data-i18n="settingsStorageLabel">Storage</span>
-          <span id="storage-meter-value" class="storage-meter-value">— / 10 MB</span>
+          <span id="storage-meter-value" class="storage-meter-value">-- / 10 MB</span>
         </div>
         <div class="storage-meter-track" aria-hidden="true">
           <div id="storage-meter-fill" class="storage-meter-fill"></div>
@@ -767,7 +776,7 @@
     <!-- ONGLET 3 : SYNCHRO -->
     <div class="settings-pane hidden" data-settings-pane="sync">
       <div class="settings-card" id="cloud-sync-section">
-        <div class="settings-card-title" data-i18n="cloudTitle">☁️ Account &amp; Cloud Sync</div>
+        <div class="settings-card-title" data-i18n="cloudTitle">Account &amp; Cloud Sync</div>
 
         <div id="auth-logged-out" class="cloud-auth-box">
           <input type="email" id="auth-email" class="cloud-input" placeholder="Email" data-i18n-placeholder="cloudEmailPlaceholder" autocomplete="email" />
@@ -785,7 +794,10 @@
           </div>
           <div id="auth-sync-status" class="cloud-sync-status" data-i18n="cloudNeverSynced">Never synced</div>
           <div class="cloud-btn-row">
-            <button type="button" id="btn-sync-now" class="btn-resume" data-i18n="cloudSyncNow">↻ Sync now</button>
+            <button type="button" id="btn-sync-now" class="btn-resume has-icon">
+              <svg class="ui-icon ui-icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              <span data-i18n="cloudSyncNow">Sync now</span>
+            </button>
             <button type="button" id="btn-auth-signout" class="btn-small btn-danger" data-i18n="cloudSignOut">Sign out</button>
           </div>
         </div>

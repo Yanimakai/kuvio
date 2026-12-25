@@ -1571,8 +1571,11 @@ function renderList() {
     const hasReviewData = (bm.rating !== null && bm.rating !== undefined) || Boolean(bm.review);
     const btnReview = document.createElement('button');
     btnReview.type = 'button';
-    btnReview.className = 'btn-small';
-    btnReview.textContent = hasReviewData ? t('btnReview') : t('btnRate');
+    btnReview.className = 'btn-small has-icon';
+    btnReview.append(
+      createStarIconSvg(hasReviewData),
+      document.createTextNode(hasReviewData ? t('btnReview') : t('btnRate'))
+    );
     btnReview.addEventListener('click', () => openReviewPanel(bm));
 
     const moreWrapper = document.createElement('div');
@@ -4149,6 +4152,24 @@ btnConfirmMerge.addEventListener('click', async () => {
 // --- Notes et avis (sur 10 avec étoiles proportionnelles) ---
 function formatRating(rating) {
   return COMMA_DECIMAL_LANGS.has(appSettings.language) ? String(rating).replace('.', ',') : String(rating);
+}
+
+function createStarIconSvg(filled = false) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'ui-icon ui-icon--sm');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', filled ? 'currentColor' : 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z');
+  svg.appendChild(p);
+  return svg;
 }
 
 function createStarsElement(rating) {
@@ -6745,17 +6766,18 @@ btnAuthSignUp?.addEventListener('click', async () => {
 
 btnSyncNow?.addEventListener('click', async () => {
   setAuthBusy(true);
-  const originalText = btnSyncNow.textContent;
-  btnSyncNow.textContent = t('cloudSyncing');
+  const syncLabel = btnSyncNow.querySelector('[data-i18n="cloudSyncNow"]') || btnSyncNow;
+  const originalText = syncLabel.textContent;
+  syncLabel.textContent = t('cloudSyncing');
 
   try {
     const res = await chrome.runtime.sendMessage({ type: 'SYNC_NOW', full: true });
     if (!res?.ok) {
-      btnSyncNow.textContent = t('cloudSyncErrShort');
+      syncLabel.textContent = t('cloudSyncErrShort');
       showStatus(res?.error || t('cloudErrorPrefix'), true);
     } else {
       await loadBookmarks();
-      btnSyncNow.textContent = t('cloudUpToDate');
+      syncLabel.textContent = t('cloudUpToDate');
       showStatus(
         t('cloudSyncedStats')
           .replace('{pushed}', String(res.pushed || 0))
@@ -6764,11 +6786,11 @@ btnSyncNow?.addEventListener('click', async () => {
     }
     await refreshAuthUI();
   } catch (err) {
-    btnSyncNow.textContent = t('cloudSyncErrShort');
+    syncLabel.textContent = t('cloudSyncErrShort');
     showStatus(err?.message || t('cloudErrorPrefix'), true);
   } finally {
     setTimeout(() => {
-      btnSyncNow.textContent = originalText;
+      syncLabel.textContent = originalText;
       setAuthBusy(false);
     }, 1200);
   }
