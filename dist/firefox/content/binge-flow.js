@@ -10,7 +10,7 @@
   if (window !== window.top) return;
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
-  const CHARGE_DISTANCE_PX = 1450;
+  const CHARGE_DISTANCE_PX = 1900;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -895,7 +895,8 @@
         if (activeSide === side) startDwell(side, btn, target);
       });
       btn.addEventListener('mouseleave', () => {
-        cancelDwell();
+        hideActive();
+        edgeZoneLocked = direction;
       });
 
       btn.addEventListener('click', (e) => {
@@ -917,6 +918,7 @@
     (document.body || document.documentElement).appendChild(edgeHost);
 
     let activeSide = null;
+    let edgeZoneLocked = null;
 
     function cancelDwell() {
       if (edgeTimer) {
@@ -977,23 +979,37 @@
       const y = e.clientY;
       if (y < 64 || x >= vw - 2) {
         if (activeSide) hideActive();
+        edgeZoneLocked = null;
         return;
       }
-      if (prevBtn && x <= 52) {
-        activateSide('prev', x, y);
-      } else if (nextBtn && x >= vw - 56 && x < vw - 2) {
-        activateSide('next', x, y);
-      } else if (activeSide === 'prev' && x > 82) {
-        hideActive();
-      } else if (activeSide === 'next' && x < vw - 86) {
-        hideActive();
-      } else if (activeSide) {
+
+      if (edgeZoneLocked === 'prev' && x > 64) edgeZoneLocked = null;
+      if (edgeZoneLocked === 'next' && x < vw - 68) edgeZoneLocked = null;
+
+      if (activeSide) {
         const curBtn = activeSide === 'prev' ? prevBtn : nextBtn;
-        if (!curBtn || !isPointInsideBtn(curBtn, x, y)) cancelDwell();
+        const prevSide = activeSide;
+        if (!curBtn || !isPointInsideBtn(curBtn, x, y)) {
+          hideActive();
+          if ((prevSide === 'prev' && x <= 46) || (prevSide === 'next' && x >= vw - 46)) {
+            edgeZoneLocked = prevSide;
+          }
+          return;
+        }
+        return;
+      }
+
+      if (prevBtn && x <= 46 && edgeZoneLocked !== 'prev') {
+        activateSide('prev', x, y);
+      } else if (nextBtn && x >= vw - 46 && x < vw - 2 && edgeZoneLocked !== 'next') {
+        activateSide('next', x, y);
       }
     };
 
-    const onLeaveOrBlur = () => hideActive();
+    const onLeaveOrBlur = () => {
+      hideActive();
+      edgeZoneLocked = null;
+    };
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     document.documentElement.addEventListener('mouseleave', onLeaveOrBlur);
     window.addEventListener('blur', onLeaveOrBlur);
@@ -1058,7 +1074,7 @@
     host.id = 'kuvio-binge-flow-host';
     const shadow = host.attachShadow({ mode: 'closed' });
 
-    const CIRC = 2 * Math.PI * 11;
+    const CIRC = 2 * Math.PI * 12;
     const style = document.createElement('style');
     style.textContent = `
       .kv-bottom-wrap {
@@ -1121,8 +1137,8 @@
       .kv-bottom-icon {
         position: relative;
         z-index: 1;
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1131,8 +1147,8 @@
       .kv-bottom-ring {
         position: absolute;
         inset: 0;
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
         transform: rotate(-90deg);
         pointer-events: none;
       }
@@ -1151,9 +1167,14 @@
         transition: stroke-dashoffset 60ms linear;
       }
       .kv-bottom-arrow {
-        width: 13px;
-        height: 13px;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 14px;
+        height: 14px;
         display: block;
+        pointer-events: none;
       }
       .kv-bottom-label {
         position: relative;
@@ -1242,22 +1263,25 @@
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'kv-bottom-ring');
-    svg.setAttribute('viewBox', '0 0 26 26');
+    svg.setAttribute('viewBox', '0 0 28 28');
     const bg = document.createElementNS(ns, 'circle');
     bg.setAttribute('class', 'kv-ring-bg');
-    bg.setAttribute('cx', '13');
-    bg.setAttribute('cy', '13');
-    bg.setAttribute('r', '11');
+    bg.setAttribute('cx', '14');
+    bg.setAttribute('cy', '14');
+    bg.setAttribute('r', '12');
     const fg = document.createElementNS(ns, 'circle');
     fg.setAttribute('class', 'kv-ring-fg');
-    fg.setAttribute('cx', '13');
-    fg.setAttribute('cy', '13');
-    fg.setAttribute('r', '11');
+    fg.setAttribute('cx', '14');
+    fg.setAttribute('cy', '14');
+    fg.setAttribute('r', '12');
     svg.append(bg, fg);
 
     const arrowSvg = document.createElementNS(ns, 'svg');
     arrowSvg.setAttribute('class', 'kv-bottom-arrow');
+    arrowSvg.setAttribute('width', '14');
+    arrowSvg.setAttribute('height', '14');
     arrowSvg.setAttribute('viewBox', '0 0 24 24');
+    arrowSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     arrowSvg.setAttribute('fill', 'none');
     arrowSvg.setAttribute('stroke', 'currentColor');
     arrowSvg.setAttribute('stroke-width', '2.4');
@@ -1307,10 +1331,10 @@
       pauseBtn.title = pLabel;
       pauseBtn.setAttribute('aria-label', pLabel);
       if (bottomPaused) {
-        setSvgChildren(pauseIcon, [['polygon', { points: '6 4 20 12 6 20 6 4' }]]);
+        setSvgChildren(pauseIcon, [['polygon', { points: '8 5 19 12 8 19' }]]);
         setSvgChildren(arrowSvg, [
-          ['rect', { x: '6', y: '5', width: '4', height: '14', rx: '1', fill: 'currentColor', stroke: 'none' }],
-          ['rect', { x: '14', y: '5', width: '4', height: '14', rx: '1', fill: 'currentColor', stroke: 'none' }],
+          ['rect', { x: '7', y: '6', width: '3.5', height: '12', rx: '1.2', fill: 'currentColor', stroke: 'none' }],
+          ['rect', { x: '13.5', y: '6', width: '3.5', height: '12', rx: '1.2', fill: 'currentColor', stroke: 'none' }],
         ]);
       } else {
         setSvgChildren(pauseIcon, [
@@ -1361,6 +1385,10 @@
       e.stopPropagation();
       cancelAutoCharge();
       bottomPaused = !bottomPaused;
+      if (!bottomPaused) {
+        dismissMenuOpen = false;
+        wrap.classList.remove('kv-dismiss-open');
+      }
       syncPauseUi();
     });
 
@@ -1479,12 +1507,11 @@
 
   function applyBottomChargeDelta(deltaPx) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
-    if (Date.now() < navigatingUntil || bottomPaused) return;
+    if (Date.now() < navigatingUntil || bottomPaused || dismissMenuOpen) return;
     if (dismissedForUrl === window.location.href) return;
     if (!isLikelyChapterPage()) return;
 
     if (deltaPx > 0) {
-      if (dismissMenuOpen) return;
       if (!isAtChapterEnd()) return;
       const target = findNextChapterLink();
       if (!target) return;
