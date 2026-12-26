@@ -7,200 +7,152 @@
   <link rel="stylesheet" href="welcome.css" />
 </head>
 <body>
-  <div class="ambient-glow" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M6 3.75A1.75 1.75 0 0 1 7.75 2h8.5A1.75 1.75 0 0 1 18 3.75v17.2a.6.6 0 0 1-.96.48L12 17.65l-5.04 3.78A.6.6 0 0 1 6 20.95V3.75Z" fill="#f5b841" fill-opacity="0.18" stroke="#f5b841" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M9.5 7.5h5" stroke="#f5b841" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">Kuvio</span>
+    </div>
 
-  <main class="container">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M6 3.75A1.75 1.75 0 0 1 7.75 2h8.5A1.75 1.75 0 0 1 18 3.75v17.2a.6.6 0 0 1-.96.48L12 17.65l-5.04 3.78A.6.6 0 0 1 6 20.95V3.75Z" fill="url(#w-gold)" fill-opacity="0.22" stroke="url(#w-gold)" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M9.5 7.5h5" stroke="url(#w-gold)" stroke-width="1.7" stroke-linecap="round"/>
-            <defs>
-              <linearGradient id="w-gold" x1="6" y1="2" x2="18" y2="22" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#fcd34d"/>
-                <stop offset="1" stop-color="#d97706"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </span>
-        <span class="brand-name">Kuvio</span>
-        <span id="w-privacy-badge" class="privacy-badge">100% Local · Private</span>
+    <div class="top-controls">
+      <label class="control-group" for="welcome-theme">
+        <span id="lbl-theme">Theme</span>
+        <select id="welcome-theme">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+          <option value="auto">System</option>
+        </select>
+      </label>
+      <label class="control-group" for="welcome-lang">
+        <span id="lbl-lang">Language</span>
+        <select id="welcome-lang"></select>
+      </label>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <section class="welcome-card" aria-labelledby="w-title">
+      <div class="card-head">
+        <h1 id="w-title">What do you want to track?</h1>
+        <p id="w-subtitle" class="subtitle">You can change this anytime in settings.</p>
       </div>
 
-      <div class="top-controls">
-        <div class="control-group">
-          <label for="welcome-theme" id="lbl-theme">Theme</label>
-          <select id="welcome-theme">
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-            <option value="auto">System</option>
-          </select>
-        </div>
-        <div class="control-group">
-          <label for="welcome-lang" id="lbl-lang">Language</label>
-          <select id="welcome-lang"></select>
-        </div>
-      </div>
-    </header>
-
-    <section class="hero">
-      <h1 id="w-title">Track everything you read &amp; watch, effortlessly.</h1>
-      <p id="w-subtitle" class="subtitle">
-        Mangas, webtoons, anime, movies, TV shows, books, comics &amp; YouTube playlists, saved automatically across your favorite sites, with zero account required.
-      </p>
-
-      <div class="pin-strip">
-        <span class="pin-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 17v5"/>
-            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
-          </svg>
-        </span>
-        <p id="w-pin-tip"></p>
-      </div>
-    </section>
-
-    <section class="setup-studio">
-      <div class="setup-head">
-        <h2 id="w-profile-title">Choose your profile</h2>
-        <p id="w-profile-hint" class="hint">Pick a 1-click preset to keep your interface clean, then fine-tune any category below.</p>
+      <div class="cat-toolbar">
+        <span id="w-selected-count" class="selected-count">Pick at least one category</span>
+        <button id="btn-toggle-all" class="btn-ghost-link" type="button">Select all</button>
       </div>
 
-      <div id="welcome-profiles" class="profiles-grid">
-        <button type="button" class="profile-card" data-profile-id="otaku">
-          <span class="profile-icon" aria-hidden="true">
+      <div id="welcome-categories" class="cat-grid" role="group" aria-labelledby="w-title">
+        <label class="cat-tile">
+          <input type="checkbox" value="manga" />
+          <span class="tile-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           </span>
-          <span class="profile-name" data-i18n="profileOtaku">Manga &amp; Anime</span>
-          <span class="profile-desc" data-i18n="profileOtakuDesc">Manga, Webtoon, Anime, LN</span>
-        </button>
-
-        <button type="button" class="profile-card" data-profile-id="cine">
-          <span class="profile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 12h20"/></svg>
+          <span class="tile-label" data-i18n="catManga">Manga</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </span>
-          <span class="profile-name" data-i18n="profileCine">Movies &amp; Series</span>
-          <span class="profile-desc" data-i18n="profileCineDesc">Movies, TV Series, Anime</span>
-        </button>
+        </label>
 
-        <button type="button" class="profile-card" data-profile-id="reader">
-          <span class="profile-icon" aria-hidden="true">
+        <label class="cat-tile">
+          <input type="checkbox" value="manhwa" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="6" y1="8" x2="18" y2="8"/><line x1="6" y1="15" x2="18" y2="15"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catManhwa">Manhwa</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="manhua" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catManhua">Manhua</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="ln" />
+          <span class="tile-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           </span>
-          <span class="profile-name" data-i18n="profileReader">Books &amp; Comics</span>
-          <span class="profile-desc" data-i18n="profileReaderDesc">Books, Wattpad, Comics, Manga</span>
-        </button>
-
-        <button type="button" class="profile-card" data-profile-id="all">
-          <span class="profile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span class="tile-label" data-i18n="catLn">Light Novel</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </span>
-          <span class="profile-name" data-i18n="profileAll">All-in-One</span>
-          <span class="profile-desc" data-i18n="profileAllDesc">Everything + YouTube playlists</span>
-        </button>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="book" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14.5"/><path d="M4 19.5a2.5 2.5 0 0 1 2.5-2.5H20"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="13" y2="12"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catBook">Books / Comics</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="anime" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><polygon points="10 8 16 11 10 14 10 8"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catAnime">Anime</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="series" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catSeries">Series</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="movie" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 12h20"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catMovie">Movies</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
+
+        <label class="cat-tile">
+          <input type="checkbox" value="youtube" />
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+          </span>
+          <span class="tile-label" data-i18n="catYoutube">YouTube</span>
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </label>
       </div>
 
-      <div class="setup-divider">
-        <span id="w-cat-label">Tracked categories</span>
-      </div>
-
-      <div id="welcome-categories" class="cat-grid">
-        <label class="cat-chip"><input type="checkbox" value="manga" checked /><span data-i18n="catManga">Manga</span></label>
-        <label class="cat-chip"><input type="checkbox" value="manhwa" checked /><span data-i18n="catManhwa">Manhwa</span></label>
-        <label class="cat-chip"><input type="checkbox" value="manhua" checked /><span data-i18n="catManhua">Manhua</span></label>
-        <label class="cat-chip"><input type="checkbox" value="ln" checked /><span data-i18n="catLn">Light Novel</span></label>
-        <label class="cat-chip"><input type="checkbox" value="book" /><span data-i18n="catBook">Books / Comics</span></label>
-        <label class="cat-chip"><input type="checkbox" value="anime" checked /><span data-i18n="catAnime">Anime</span></label>
-        <label class="cat-chip"><input type="checkbox" value="series" checked /><span data-i18n="catSeries">Series</span></label>
-        <label class="cat-chip"><input type="checkbox" value="movie" /><span data-i18n="catMovie">Movies</span></label>
-        <label class="cat-chip"><input type="checkbox" value="youtube" /><span data-i18n="catYoutube">YouTube</span></label>
-      </div>
-
-      <div class="setup-cta">
-        <button id="btn-start" class="btn-primary" type="button">Get Started</button>
-      </div>
-    </section>
-
-    <section class="features-section">
-      <div class="section-head">
-        <h2 id="w-features-title">Everything included</h2>
-        <p id="w-features-sub" class="hint">Built for comfort, discovery and zero friction, right inside your browser.</p>
-      </div>
-
-      <div class="features-grid">
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-          </div>
-          <h3 id="wf-1-title">Automatic tracking</h3>
-          <p id="wf-1-desc">Saves chapters, episodes, movies &amp; exact scroll or video timestamp across all your sites, with misclick protection.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-          </div>
-          <h3 id="wf-2-title">Cinema Mode &amp; Ad-Free Radio</h3>
-          <p id="wf-2-desc">Immersive Ambilight side-bars, true fullscreen, hands-free Auto-Scroll and 7 ad-free 24/7 reading radio moods.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-          </div>
-          <h3 id="wf-3-title">Release Calendar &amp; Taste DNA</h3>
-          <p id="wf-3-desc">Track upcoming episodes of your active shows and discover seasonal anime tailored to your personal taste.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-          </div>
-          <h3 id="wf-4-title">Anime → Manga / LN Bridge</h3>
-          <p id="wf-4-desc">Finished a season? Instantly see the exact manga chapter or light novel volume to continue the story.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>
-          </div>
-          <h3 id="wf-5-title">Stats, Records &amp; Wrapped PNG</h3>
-          <p id="wf-5-desc">Daily watch time, chapter streaks, record day, 14-day activity chart and studio PNG summary cards.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          </div>
-          <h3 id="wf-6-title">Profile &amp; Friend Affinity</h3>
-          <p id="wf-6-desc">Compare your library taste % with friends 100% locally and export studio recommendation cards in PNG.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          </div>
-          <h3 id="wf-7-title">Tier List &amp; Custom Folders</h3>
-          <p id="wf-7-desc">Organize with colored folders, upload custom covers and generate shareable Tier Lists from your ratings.</p>
-        </article>
-
-        <article class="feature-card">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-          </div>
-          <h3 id="wf-8-title">Sync &amp; Imports</h3>
-          <p id="wf-8-desc">Sync with AniList, MyAnimeList, Trakt or optional Cloud backup, and import your IMDb / MAL lists in seconds.</p>
-        </article>
+      <div class="card-footer">
+        <button id="btn-start" class="btn-primary" type="button" disabled>Get started</button>
+        <p id="w-next-hint" class="next-hint">Open any chapter or episode on your usual site. Kuvio handles the rest.</p>
+        <p id="w-pin-tip" class="pin-tip"></p>
       </div>
     </section>
-
-    <footer class="shortcuts-bar">
-      <span class="shortcut-item"><kbd>Alt + C</kbd> <span id="ws-cinema">Cinema Mode</span></span>
-      <span class="shortcut-item"><kbd>Alt + F</kbd> <span id="ws-fs">Fullscreen</span></span>
-      <span class="shortcut-item"><kbd>Alt + M</kbd> <span id="ws-radio">Ad-Free Radio</span></span>
-      <span class="shortcut-item"><kbd>Alt + S</kbd> <span id="ws-scroll">Auto-Scroll</span></span>
-    </footer>
   </main>
 
   <script type="module" src="welcome.js"></script>

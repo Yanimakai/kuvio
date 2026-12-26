@@ -1,437 +1,218 @@
-import { USER_PROFILES } from '../shared/constants.js';
 import { getSettings, saveSettings } from '../shared/storage.js';
 import { applyTranslations, LANGUAGES, setLanguage } from '../shared/i18n.js';
 
 const langSelect = document.getElementById('welcome-lang');
 const themeSelect = document.getElementById('welcome-theme');
-const profilesContainer = document.getElementById('welcome-profiles');
 const catContainer = document.getElementById('welcome-categories');
+const btnToggleAll = document.getElementById('btn-toggle-all');
+const selectedCountEl = document.getElementById('w-selected-count');
 const btnStart = document.getElementById('btn-start');
 
 const IS_FIREFOX = /\bFirefox\//i.test(navigator.userAgent);
 const BROWSER_NAME = IS_FIREFOX ? 'Firefox' : 'Chrome';
 
+let currentLang = 'en';
 let currentThemeSetting = 'dark';
 const colorSchemeMedia = window.matchMedia('(prefers-color-scheme: light)');
 
 const WELCOME_COPY = {
   en: {
     pageTitle: 'Welcome · Kuvio',
-    privacy: '100% Local · Private',
     lang: 'Language',
     theme: 'Theme',
     themeDark: 'Dark',
     themeLight: 'Light',
     themeAuto: 'System',
-    title: 'Track what you read and watch, automatically.',
-    subtitle: 'Mangas, webtoons, anime, movies, series, books and YouTube playlists saved on your favorite sites. 100% local, no account needed.',
-    pinTip: 'Tip: click the **puzzle icon** at the top-right of {browser} and pin **Kuvio** so it stays one click away.',
-    profileTitle: 'Choose your profile',
-    profileHint: 'Pick a preset to keep only the tabs you care about, then adjust any category below.',
-    catLabel: 'Tracked categories',
-    cta: 'Start using Kuvio',
-    featuresTitle: 'What it does',
-    featuresSub: 'Everything works directly in your browser without getting in your way.',
-    f1Title: 'Automatic tracking',
-    f1Desc: 'Saves chapters, episodes, movies and your exact scroll or video timestamp across sites, with misclick protection.',
-    f2Title: 'Cinema Mode & Ad-Free Radio',
-    f2Desc: 'Dark or Ambilight side curtains, true fullscreen, Auto-Scroll and 7 ad-free 24/7 reading radios.',
-    f3Title: 'Release Calendar & Taste Picks',
-    f3Desc: 'See upcoming episodes for your active shows and browse seasonal anime matched to what you rate highly.',
-    f4Title: 'Anime to Manga / LN Bridge',
-    f4Desc: 'Finished an anime season? Check the exact manga chapter or light novel volume where the story continues.',
-    f5Title: 'Stats, Records & PNG Export',
-    f5Desc: 'Daily watch time, reading streak, record day, 14-day chart and clean PNG summary cards.',
-    f6Title: 'Profile & Friend Affinity',
-    f6Desc: 'Compare libraries locally with a friend to get your match score (%) and export recommendation cards.',
-    f7Title: 'Tier List, Pins & Folders',
-    f7Desc: 'Pin current favorites to the top, organize with custom folders and covers, and generate PNG Tier Lists.',
-    f8Title: 'Sync & Imports',
-    f8Desc: 'Link AniList, MyAnimeList, Trakt or optional cloud backup, and import your IMDb or MAL lists in seconds.',
-    sCinema: 'Cinema Mode',
-    sFs: 'Fullscreen',
-    sRadio: 'Ad-Free Radio',
-    sScroll: 'Auto-Scroll',
+    title: 'What do you want to track?',
+    subtitle: 'You can change this anytime in settings.',
+    pickOne: 'Pick at least one category',
+    selectedCount: '{n} selected',
+    selectAll: 'Select all',
+    clearAll: 'Clear all',
+    cta: 'Get started',
+    savedNotice: 'Saved!',
+    nextHint: 'Open any chapter or episode on your usual site. Kuvio handles the rest.',
+    pinTip: 'Tip: click the **puzzle icon** in {browser} and pin **Kuvio** for 1-click access.',
   },
   fr: {
     pageTitle: 'Bienvenue · Kuvio',
-    privacy: '100 % Local · Privé',
     lang: 'Langue',
     theme: 'Thème',
     themeDark: 'Sombre',
     themeLight: 'Clair',
     themeAuto: 'Système',
-    title: 'Suis tes lectures et tes vidéos, automatiquement.',
-    subtitle: 'Mangas, webtoons, animés, films, séries, livres et playlists YouTube sauvegardés sur tes sites habituels. 100 % local, sans compte obligatoire.',
-    pinTip: 'Astuce : clique sur **l’icône puzzle** en haut à droite de {browser}, puis épingle **Kuvio** pour l’ouvrir en un clic.',
-    profileTitle: 'Choisis ton profil',
-    profileHint: 'Sélectionne un profil pour n’afficher que les onglets utiles, puis ajuste librement chaque catégorie ci-dessous.',
-    catLabel: 'Catégories suivies',
-    cta: 'Commencer avec ce profil',
-    featuresTitle: 'Ce que fait l’extension',
-    featuresSub: 'Tout fonctionne directement dans ton navigateur, sans gêner ta lecture.',
-    f1Title: 'Suivi automatique',
-    f1Desc: 'Sauvegarde chapitres, épisodes, films, livres et ta position exacte (scroll ou seconde vidéo) avec protection anti-missclick.',
-    f2Title: 'Mode Cinéma & Radio sans pub',
-    f2Desc: 'Bandes latérales Ambilight, vrai plein écran, Auto-Scroll et 7 radios lecture 24/7 sans aucune publicité.',
-    f3Title: 'Agenda & Découverte',
-    f3Desc: 'Calendrier des sorties de tes animés et séries en cours, plus des recommandations saisonnières basées sur tes notes.',
-    f4Title: 'Suite Animé → Manga / LN',
-    f4Desc: 'Saison terminée ? Vois directement le chapitre du manga ou le tome du Light Novel où reprendre l’histoire.',
-    f5Title: 'Stats, Records & Export PNG',
-    f5Desc: 'Temps passé, moyenne par jour, journée record, streak de lecture et carte récap exportable en PNG.',
-    f6Title: 'Profil & Affinité entre amis',
-    f6Desc: 'Compare ta liste en local avec un ami pour obtenir votre score d’affinité (%) et créer des cartes de recommandation PNG.',
-    f7Title: 'Tier List, Épingles & Dossiers',
-    f7Desc: 'Épingle tes œuvres du moment en haut, classe-les par dossiers, importe tes couvertures et génère ta Tier List PNG.',
-    f8Title: 'Synchro & Imports',
-    f8Desc: 'Connecte AniList, MyAnimeList, Trakt ou le Cloud optionnel, et importe tes listes IMDb ou MAL en quelques secondes.',
-    sCinema: 'Mode Cinéma',
-    sFs: 'Plein écran',
-    sRadio: 'Radio sans pub',
-    sScroll: 'Auto-Scroll',
+    title: 'Que veux-tu suivre ?',
+    subtitle: 'Modifiable à tout moment dans les paramètres.',
+    pickOne: 'Choisis au moins une catégorie',
+    selectedCount: '{n} sélectionnée(s)',
+    selectAll: 'Tout sélectionner',
+    clearAll: 'Tout décocher',
+    cta: "C'est parti",
+    savedNotice: 'Enregistré !',
+    nextHint: "Ouvre simplement un chapitre ou un épisode sur ton site habituel, Kuvio s'occupe du reste.",
+    pinTip: "Astuce : clique sur **l'icône puzzle** de {browser} et épingle **Kuvio** pour l'ouvrir en un clic.",
   },
   zh: {
     pageTitle: '欢迎 · Kuvio',
-    privacy: '100% 本地 · 隐私安全',
     lang: '语言',
     theme: '主题',
     themeDark: '深色',
     themeLight: '浅色',
     themeAuto: '跟随系统',
-    title: '自动记录你阅读与观看的一切，轻松省心。',
-    subtitle: '漫画、韩漫、动漫、电影、剧集、书籍与 YouTube 播放列表，在你喜欢的网站上全自动保存进度，无需账号。',
-    pinTip: '小提示：点击 {browser} 右上角的 **拼图图标**，固定 **Kuvio** 即可一键打开。',
-    profileTitle: '选择你的使用配置',
-    profileHint: '一键套用预设保持界面清爽，也可在下方自由勾选任意分类。',
-    catLabel: '追踪分类',
-    cta: '使用此配置开始 →',
-    featuresTitle: '核心功能一览',
-    featuresSub: '专注阅读体验、智能发现与零打扰，全程内置于浏览器。',
-    f1Title: '全自动进度追踪',
-    f1Desc: '跨网站自动记录章节、集数、电影、阅读滚动位置和视频精确秒数，并支持防误触保护。',
-    f2Title: '影院模式与无广告电台',
-    f2Desc: '沉浸式流光侧边背景、真全屏阅读、自动滚动与 7 种全天候无广告阅读电台。',
-    f3Title: '更新日历与品味推荐',
-    f3Desc: '追踪在追番剧与剧集的更新日程，并根据你的评分品味推荐当季新番。',
-    f4Title: '动画 → 漫画 / 轻小说衔接',
-    f4Desc: '看完一季动画？一键查看对应漫画章节或轻小说卷数，无缝续读原作。',
-    f5Title: '数据统计、纪录与 PNG 卡片',
-    f5Desc: '每日时长、连读天数、最高单日纪录、14 天趋势图与可分享的 PNG 统计卡片。',
-    f6Title: '个人档案与好友契合度',
-    f6Desc: '纯本地计算你与好友的作品品味契合度 %，并生成精美 PNG 推荐卡片。',
-    f7Title: 'Tier List 与自定义文件夹',
-    f7Desc: '彩色文件夹整理书架、上传自定义封面，并按评分一键生成 Tier List 图片。',
-    f8Title: '同步与快速导入',
-    f8Desc: '支持 AniList、MyAnimeList、Trakt 与可选云同步，快速导入 IMDb / MAL 列表。',
-    sCinema: '影院模式',
-    sFs: '全屏阅读',
-    sRadio: '无广告电台',
-    sScroll: '自动滚动',
+    title: '你想追踪什么内容？',
+    subtitle: '随时可在设置中更改。',
+    pickOne: '请至少选择一个分类',
+    selectedCount: '已选 {n} 项',
+    selectAll: '全选',
+    clearAll: '全部取消',
+    cta: '开始使用',
+    savedNotice: '已保存！',
+    nextHint: '打开你常看的章节或剧集页面，剩下的交给 Kuvio。',
+    pinTip: '提示：点击 {browser} 右上角的 **拼图图标** 并固定 **Kuvio**，一键打开。',
   },
   es: {
     pageTitle: 'Bienvenido · Kuvio',
-    privacy: '100 % Local · Privado',
     lang: 'Idioma',
     theme: 'Tema',
     themeDark: 'Oscuro',
     themeLight: 'Claro',
     themeAuto: 'Sistema',
-    title: 'Sigue todo lo que lees y miras, sin esfuerzo.',
-    subtitle: 'Mangas, webtoons, anime, películas, series, libros, cómics y playlists de YouTube: guardado automático en tus sitios favoritos, sin cuenta.',
-    pinTip: 'Consejo: haz clic en el **icono de puzle** arriba a la derecha en {browser} y fija **Kuvio** para abrirla en 1 clic.',
-    profileTitle: 'Elige tu perfil',
-    profileHint: 'Aplica un perfil en 1 clic para mantener tu interfaz limpia y ajusta las categorías abajo.',
-    catLabel: 'Categorías seguidas',
-    cta: 'Empezar con este perfil →',
-    featuresTitle: 'Todo lo que incluye',
-    featuresSub: 'Diseñada para tu comodidad, descubrimiento y cero fricción.',
-    f1Title: 'Seguimiento 100 % automático',
-    f1Desc: 'Guarda capítulos, episodios, películas y posición exacta (scroll o segundo de vídeo) con protección anti-clic accidental.',
-    f2Title: 'Modo Cine y Radio sin anuncios',
-    f2Desc: 'Bandas laterales Ambilight, pantalla completa real, Auto-Scroll y 7 radios 24/7 sin publicidad.',
-    f3Title: 'Agenda y Descubrimiento ADN',
-    f3Desc: 'Calendario de estrenos de tus series/animes activos y recomendaciones según tus gustos.',
-    f4Title: 'Puente Anime → Manga / LN',
-    f4Desc: '¿Terminaste la temporada? Descubre al instante el capítulo exacto del manga o novela para continuar.',
-    f5Title: 'Estadísticas, Récords y PNG',
-    f5Desc: 'Tiempo diario, racha, día récord, gráfico de 14 días y tarjetas resumen exportables en PNG.',
-    f6Title: 'Perfil y Afinidad con amigos',
-    f6Desc: 'Compara tus gustos en % con amigos 100 % en local y crea tarjetas de recomendación PNG.',
-    f7Title: 'Tier List y Carpetas propias',
-    f7Desc: 'Organiza con carpetas de colores, sube portadas personalizadas y genera Tier Lists PNG.',
-    f8Title: 'Sincronización e Importación',
-    f8Desc: 'Sincroniza con AniList, MyAnimeList, Trakt o nube opcional e importa listas IMDb / MAL.',
-    sCinema: 'Modo Cine',
-    sFs: 'Pantalla completa',
-    sRadio: 'Radio sin anuncios',
-    sScroll: 'Auto-Scroll',
+    title: '¿Qué quieres seguir?',
+    subtitle: 'Puedes cambiarlo en cualquier momento en los ajustes.',
+    pickOne: 'Elige al menos una categoría',
+    selectedCount: '{n} seleccionada(s)',
+    selectAll: 'Seleccionar todo',
+    clearAll: 'Desmarcar todo',
+    cta: 'Empezar',
+    savedNotice: '¡Guardado!',
+    nextHint: 'Abre cualquier capítulo o episodio en tu sitio habitual. Kuvio hace el resto.',
+    pinTip: 'Consejo: pulsa el **icono de puzle** en {browser} y fija **Kuvio** para abrirlo en 1 clic.',
   },
   ar: {
     pageTitle: 'مرحباً · Kuvio',
-    privacy: 'محلي 100% · خاص',
     lang: 'اللغة',
     theme: 'المظهر',
     themeDark: 'داكن',
     themeLight: 'فاتح',
     themeAuto: 'النظام',
-    title: 'تتبّع كل ما تقرأه وتشاهده تلقائياً وبسهولة.',
-    subtitle: 'مانغا، ويبتون، أنمي، أفلام، مسلسلات، كتب، كوميكس وقوائم يوتيوب: حفظ تلقائي على مواقعك المفضلة بدون الحاجة لحساب.',
-    pinTip: 'نصيحة: انقر على **أيقونة الأحجية** أعلى {browser} ثم ثبّت **Kuvio** للوصول بنقرة واحدة.',
-    profileTitle: 'اختر ملفك الشخصي',
-    profileHint: 'اختر إعداداً جاهزاً بنقرة واحدة ثم خصّص الفئات أدناه كما تشاء.',
-    catLabel: 'الفئات المتابعة',
-    cta: 'ابدأ بهذا الملف →',
-    featuresTitle: 'كل المميزات المدمجة',
-    featuresSub: 'مصممة لراحتك والاكتشاف الذكي بدون أي إزعاج داخل متصفحك.',
-    f1Title: 'تتبّع تلقائي بالكامل',
-    f1Desc: 'يحفظ الفصول والحلقات والأفلام وموضع القراءة أو الثانية الدقيقة في الفيديو مع حماية من النقرات الخاطئة.',
-    f2Title: 'وضع السينما وراديو بدون إعلانات',
-    f2Desc: 'إضاءة جانبية تفاعلية، ملء الشاشة الحقيقي، تمرير تلقائي و7 محطات راديو للقراءة بدون إعلانات.',
-    f3Title: 'جدول الإصدارات واكتشاف الذوق',
-    f3Desc: 'تقويم حلقاتك القادمة واقتراحات أنمي موسمية مبنية على ذوقك الخاص.',
-    f4Title: 'جسر الأنمي ← المانغا والرواية',
-    f4Desc: 'أنهيت الموسم؟ اعرف فوراً الفصل الدقيق في المانغا أو المجلد في الرواية لإكمال القصة.',
-    f5Title: 'إحصائيات وأرقام قياسية PNG',
-    f5Desc: 'وقت المشاهدة اليومي، سلسلة الأيام، يومك القياسي وبطاقات ملخص جاهزة للمشاركة.',
-    f6Title: 'الملف والتوافق مع الأصدقاء',
-    f6Desc: 'قارن نسبة التوافق مع أصدقائك محلياً 100% وأنشئ بطاقات توصية PNG أنيقة.',
-    f7Title: 'Tier List ومجلدات مخصصة',
-    f7Desc: 'نظّم مكتبتك بمجلدات ملونة وأغلفة مخصصة وأنشئ قوائم Tier List من تقييماتك.',
-    f8Title: 'المزامنة والاستيراد السريع',
-    f8Desc: 'مزامنة مع AniList وMyAnimeList وTrakt أو السحابة الاختيارية واستيراد قوائم IMDb وMAL.',
-    sCinema: 'وضع السينما',
-    sFs: 'ملء الشاشة',
-    sRadio: 'راديو بدون إعلانات',
-    sScroll: 'تمرير تلقائي',
+    title: 'ماذا تريد أن تتابع؟',
+    subtitle: 'يمكنك تغيير ذلك في أي وقت من الإعدادات.',
+    pickOne: 'اختر فئة واحدة على الأقل',
+    selectedCount: 'تم تحديد {n}',
+    selectAll: 'تحديد الكل',
+    clearAll: 'إلغاء الكل',
+    cta: 'ابدأ الآن',
+    savedNotice: 'تم الحفظ!',
+    nextHint: 'افتح أي فصل أو حلقة على موقعك المعتاد، وسيتولى Kuvio الباقي.',
+    pinTip: 'نصيحة: انقر على **أيقونة الأحجية** في {browser} وثبّت **Kuvio** للوصول بنقرة واحدة.',
   },
   pt: {
     pageTitle: 'Bem-vindo · Kuvio',
-    privacy: '100% Local · Privado',
     lang: 'Idioma',
     theme: 'Tema',
     themeDark: 'Escuro',
     themeLight: 'Claro',
     themeAuto: 'Sistema',
-    title: 'Acompanhe tudo o que você lê e assiste, sem esforço.',
-    subtitle: 'Mangás, webtoons, animes, filmes, séries, livros, HQs e playlists do YouTube, salvos automaticamente nos seus sites favoritos, sem precisar de conta.',
-    pinTip: 'Dica: clique no **ícone de quebra-cabeça** no topo do {browser} e fixe o **Kuvio** para abrir em 1 clique.',
-    profileTitle: 'Escolha seu perfil',
-    profileHint: 'Aplique um preset em 1 clique para manter a interface limpa e ajuste as categorias abaixo.',
-    catLabel: 'Categorias seguidas',
-    cta: 'Começar com este perfil →',
-    featuresTitle: 'Tudo incluído',
-    featuresSub: 'Feito para conforto, descoberta e zero fricção direto no seu navegador.',
-    f1Title: 'Rastreamento 100% automático',
-    f1Desc: 'Salva capítulos, episódios, filmes e o ponto exato de leitura ou vídeo com proteção contra clique acidental.',
-    f2Title: 'Modo Cinema e Rádio sem anúncios',
-    f2Desc: 'Laterais Ambilight, tela cheia real, Auto-Scroll e 7 rádios 24/7 sem publicidade.',
-    f3Title: 'Agenda e Descoberta por DNA',
-    f3Desc: 'Calendário dos próximos episódios e recomendações da temporada feitas sob medida para você.',
-    f4Title: 'Ponte Anime → Mangá / LN',
-    f4Desc: 'Terminou a temporada? Veja na hora o capítulo exato do mangá ou volume da light novel para continuar.',
-    f5Title: 'Stats, Recordes e Wrapped PNG',
-    f5Desc: 'Tempo assistido, sequência diária, dia recorde, gráfico de 14 dias e cards PNG compartilháveis.',
-    f6Title: 'Perfil e Afinidade com amigos',
-    f6Desc: 'Compare seu gosto em % com amigos 100% local e gere cards de recomendação em PNG.',
-    f7Title: 'Tier List e Pastas personalizadas',
-    f7Desc: 'Organize em pastas coloridas, envie capas próprias e crie Tier Lists em PNG das suas notas.',
-    f8Title: 'Sincronização e Importações',
-    f8Desc: 'Sincronize com AniList, MyAnimeList, Trakt ou nuvem opcional e importe listas IMDb / MAL.',
-    sCinema: 'Modo Cinema',
-    sFs: 'Tela cheia',
-    sRadio: 'Rádio sem anúncios',
-    sScroll: 'Auto-Scroll',
+    title: 'O que você quer acompanhar?',
+    subtitle: 'Você pode mudar isso quando quiser nas configurações.',
+    pickOne: 'Escolha pelo menos uma categoria',
+    selectedCount: '{n} selecionada(s)',
+    selectAll: 'Selecionar tudo',
+    clearAll: 'Limpar tudo',
+    cta: 'Começar',
+    savedNotice: 'Salvo!',
+    nextHint: 'Abra qualquer capítulo ou episódio no seu site habitual. O Kuvio faz o resto.',
+    pinTip: 'Dica: clique no **ícone de quebra-cabeça** no {browser} e fixe o **Kuvio** para abrir em 1 clique.',
   },
   id: {
     pageTitle: 'Selamat Datang · Kuvio',
-    privacy: '100% Lokal · Privat',
     lang: 'Bahasa',
     theme: 'Tema',
     themeDark: 'Gelap',
     themeLight: 'Terang',
     themeAuto: 'Sistem',
-    title: 'Lacak semua yang kamu baca & tonton secara otomatis.',
-    subtitle: 'Manga, webtoon, anime, film, serial, buku, komik & playlist YouTube, tersimpan otomatis di situs favoritmu tanpa perlu akun.',
-    pinTip: 'Tips: klik **ikon puzzle** di kanan atas {browser}, lalu sematkan **Kuvio** agar selalu siap dalam 1 klik.',
-    profileTitle: 'Pilih profilmu',
-    profileHint: 'Pilih preset 1 klik agar tampilan rapi, lalu sesuaikan kategori di bawah kapan saja.',
-    catLabel: 'Kategori aktif',
-    cta: 'Mulai dengan profil ini →',
-    featuresTitle: 'Semua fitur unggulan',
-    featuresSub: 'Dirancang untuk kenyamanan baca, rekomendasi personal, dan tanpa ribet.',
-    f1Title: 'Pelacakan 100% otomatis',
-    f1Desc: 'Menyimpan chapter, episode, film & posisi scroll atau detik video secara presisi dengan proteksi salah klik.',
-    f2Title: 'Mode Bioskop & Radio Tanpa Iklan',
-    f2Desc: 'Latar Ambilight imersif, layar penuh asli, Auto-Scroll, dan 7 stasiun radio baca 24/7 bebas iklan.',
-    f3Title: 'Kalender Rilis & DNA Selera',
-    f3Desc: 'Pantau jadwal episode baru dan temukan anime musiman yang cocok dengan seleramu.',
-    f4Title: 'Jembatan Anime → Manga / LN',
-    f4Desc: 'Selesai satu musim? Langsung lihat chapter manga atau volume light novel yang tepat untuk lanjut baca.',
-    f5Title: 'Statistik, Rekor & Wrapped PNG',
-    f5Desc: 'Waktu tonton harian, streak, hari rekor, grafik 14 hari, dan kartu statistik PNG siap bagikan.',
-    f6Title: 'Profil & Kecocokan Teman',
-    f6Desc: 'Bandingkan % kesamaan selera dengan teman secara lokal dan buat kartu rekomendasi PNG.',
-    f7Title: 'Tier List & Folder Kustom',
-    f7Desc: 'Rapikan dengan folder berwarna, unggah cover sendiri, dan buat Tier List PNG dari ratingmu.',
-    f8Title: 'Sinkronisasi & Impor Cepat',
-    f8Desc: 'Sinkron ke AniList, MyAnimeList, Trakt atau Cloud opsional, serta impor daftar IMDb / MAL.',
-    sCinema: 'Mode Bioskop',
-    sFs: 'Layar penuh',
-    sRadio: 'Radio Tanpa Iklan',
-    sScroll: 'Auto-Scroll',
+    title: 'Apa yang ingin kamu lacak?',
+    subtitle: 'Kamu bisa mengubahnya kapan saja di pengaturan.',
+    pickOne: 'Pilih minimal satu kategori',
+    selectedCount: '{n} dipilih',
+    selectAll: 'Pilih semua',
+    clearAll: 'Hapus semua',
+    cta: 'Mulai',
+    savedNotice: 'Tersimpan!',
+    nextHint: 'Buka chapter atau episode apa saja di situs favoritmu. Kuvio mengurus sisanya.',
+    pinTip: 'Tips: klik **ikon puzzle** di {browser} lalu sematkan **Kuvio** untuk akses 1 klik.',
   },
   ja: {
     pageTitle: 'ようこそ · Kuvio',
-    privacy: '100% ローカル・安心設計',
     lang: '言語',
     theme: 'テーマ',
     themeDark: 'ダーク',
     themeLight: 'ライト',
     themeAuto: 'システム',
-    title: '読む・観るを、すべて自動でスマートに記録。',
-    subtitle: '漫画、ウェブトゥーン、アニメ、映画、ドラマ、書籍、YouTube再生リストまで。お気に入りサイトで自動保存、アカウント不要。',
-    pinTip: 'ヒント：{browser} 右上の **パズルアイコン** から **Kuvio** をピン留めするとワンクリックで開けます。',
-    profileTitle: 'プロフィールを選択',
-    profileHint: 'ワンクリックで表示を最適化し、下のチェックで自由にカスタマイズできます。',
-    catLabel: '記録するカテゴリー',
-    cta: 'この設定ではじめる →',
-    featuresTitle: 'すべての機能',
-    featuresSub: '快適な読書体験と発見のために設計されたオールインワン拡張機能。',
-    f1Title: '完全自動トラッキング',
-    f1Desc: '話数・エピソード・映画・スクロール位置や再生秒数まで自動記録。誤操作ガード付き。',
-    f2Title: 'シネマモード＆広告なしラジオ',
-    f2Desc: 'アンビエント背景、フルスクリーン、自動スクロール、7種の24時間広告なし読書ラジオ。',
-    f3Title: '放送カレンダー＆好みDNA診断',
-    f3Desc: '視聴中作品の最新話スケジュールと、あなたの評価傾向に合う今期アニメを提案。',
-    f4Title: 'アニメ → 漫画・ラノベ続き案内',
-    f4Desc: 'アニメ完走後、原作漫画の何話・ラノベの何巻から読めばいいかワンクリックで確認。',
-    f5Title: '統計・最高記録＆PNGカード',
-    f5Desc: '視聴時間、連続記録、自己ベスト日、14日グラフ、共有用PNGサマリーカードを生成。',
-    f6Title: 'プロフィール＆フレンド相性診断',
-    f6Desc: '友達との好みの一致率（％）を完全ローカル比較＆おすすめPNGカード作成。',
-    f7Title: 'Tier List＆カスタムフォルダ',
-    f7Desc: 'カラーフォルダ整理、カスタム表紙アップロード、評価からPNG Tier List作成。',
-    f8Title: '外部連携＆インポート',
-    f8Desc: 'AniList、MyAnimeList、Trakt、任意クラウド同期、IMDb / MAL一括インポート対応。',
-    sCinema: 'シネマモード',
-    sFs: 'フルスクリーン',
-    sRadio: '広告なしラジオ',
-    sScroll: '自動スクロール',
+    title: '何を記録しますか？',
+    subtitle: '設定からいつでも変更できます。',
+    pickOne: 'カテゴリーを1つ以上選んでください',
+    selectedCount: '{n}件選択中',
+    selectAll: 'すべて選択',
+    clearAll: 'すべて解除',
+    cta: 'はじめる',
+    savedNotice: '保存しました！',
+    nextHint: 'いつものサイトで話数やエピソードを開くだけ。あとは Kuvio におまかせ。',
+    pinTip: 'ヒント：{browser} の **パズルアイコン** から **Kuvio** をピン留めするとすぐ開けます。',
   },
   ru: {
     pageTitle: 'Добро пожаловать · Kuvio',
-    privacy: '100% Локально · Приватно',
     lang: 'Язык',
     theme: 'Тема',
     themeDark: 'Тёмная',
     themeLight: 'Светлая',
     themeAuto: 'Система',
-    title: 'Отслеживайте всё, что читаете и смотрите, без усилий.',
-    subtitle: 'Манга, вебтуны, аниме, фильмы, сериалы, книги, комиксы и плейлисты YouTube: автосохранение на любимых сайтах без регистрации.',
-    pinTip: 'Совет: нажмите на **значок пазла** в правом верхнем углу {browser} и закрепите **Kuvio** для быстрого доступа.',
-    profileTitle: 'Выберите свой профиль',
-    profileHint: 'Примените пресет в 1 клик, чтобы интерфейс оставался чистым, и настройте категории ниже.',
-    catLabel: 'Отслеживаемые категории',
-    cta: 'Начать с этим профилем →',
-    featuresTitle: 'Всё уже включено',
-    featuresSub: 'Создано для максимального комфорта, открытий и нуля лишних действий.',
-    f1Title: '100% автотрекинг',
-    f1Desc: 'Сохраняет главы, серии, фильмы и точную позицию чтения или таймкод видео с защитой от мискликов.',
-    f2Title: 'Режим кино и Радио без рекламы',
-    f2Desc: 'Адаптивная подсветка Ambilight, полный экран, автоскролл и 7 станций радио 24/7 без рекламы.',
-    f3Title: 'Календарь релизов и ДНК вкуса',
-    f3Desc: 'Расписание выхода серий ваших тайтлов и сезонные рекомендации на основе ваших оценок.',
-    f4Title: 'Мост Аниме → Манга / Ранобэ',
-    f4Desc: 'Досмотрели сезон? Узнайте точную главу манги или том ранобэ, чтобы продолжить историю.',
-    f5Title: 'Статистика, рекорды и PNG',
-    f5Desc: 'Время просмотра, серия дней, рекордный день, график за 14 дней и PNG-карточка итогов.',
-    f6Title: 'Профиль и Совместимость с друзьями',
-    f6Desc: 'Сравните вкусы с другом в % локально и создайте стильные PNG-карточки рекомендаций.',
-    f7Title: 'Tier List и свои папки',
-    f7Desc: 'Цветные папки, загрузка своих обложек и генерация Tier List в PNG по вашим оценкам.',
-    f8Title: 'Синхронизация и импорт',
-    f8Desc: 'AniList, MyAnimeList, Trakt, облачный бэкап по желанию и быстрый импорт из IMDb / MAL.',
-    sCinema: 'Режим кино',
-    sFs: 'Полный экран',
-    sRadio: 'Радио без рекламы',
-    sScroll: 'Автоскролл',
+    title: 'Что вы хотите отслеживать?',
+    subtitle: 'Это можно изменить в любой момент в настройках.',
+    pickOne: 'Выберите хотя бы одну категорию',
+    selectedCount: 'Выбрано: {n}',
+    selectAll: 'Выбрать все',
+    clearAll: 'Снять все',
+    cta: 'Начать',
+    savedNotice: 'Сохранено!',
+    nextHint: 'Просто откройте любую главу или серию на привычном сайте. Остальное сделает Kuvio.',
+    pinTip: 'Совет: нажмите **значок пазла** в {browser} и закрепите **Kuvio** для быстрого доступа.',
   },
   de: {
     pageTitle: 'Willkommen · Kuvio',
-    privacy: '100 % Lokal · Privat',
     lang: 'Sprache',
     theme: 'Design',
     themeDark: 'Dunkel',
     themeLight: 'Hell',
     themeAuto: 'System',
-    title: 'Verfolge alles, was du liest & schaust, ganz automatisch.',
-    subtitle: 'Mangas, Webtoons, Anime, Filme, Serien, Bücher, Comics & YouTube-Playlists, automatisch auf deinen Lieblingsseiten gespeichert, ohne Konto.',
-    pinTip: 'Tipp: Klicke oben rechts in {browser} auf das **Puzzle-Symbol** und hefte **Kuvio** mit 1 Klick an.',
-    profileTitle: 'Wähle dein Profil',
-    profileHint: 'Wähle ein Preset mit 1 Klick für eine aufgeräumte Oberfläche und passe die Kategorien unten an.',
-    catLabel: 'Verfolgte Kategorien',
-    cta: 'Mit diesem Profil starten →',
-    featuresTitle: 'Alles inklusive',
-    featuresSub: 'Entwickelt für Komfort, Entdeckungen und null Aufwand, direkt im Browser.',
-    f1Title: '100 % automatisches Tracking',
-    f1Desc: 'Speichert Kapitel, Folgen, Filme sowie exakte Scroll- oder Video-Position inklusive Verklick-Schutz.',
-    f2Title: 'Kinomodus & Werbefreies Radio',
-    f2Desc: 'Immersives Ambilight, echtes Vollbild, Auto-Scroll und 7 werbefreie 24/7-Leseradios.',
-    f3Title: 'Release-Kalender & Geschmacks-DNA',
-    f3Desc: 'Behalte neue Episoden im Blick und entdecke Saison-Animes passend zu deinem Geschmack.',
-    f4Title: 'Brücke Anime → Manga / LN',
-    f4Desc: 'Staffel beendet? Sieh sofort das exakte Manga-Kapitel oder den Light-Novel-Band zum Weiterlesen.',
-    f5Title: 'Statistik, Rekorde & Wrapped PNG',
-    f5Desc: 'Tägliche Watchtime, Streaks, Rekordtag, 14-Tage-Diagramm und teilbare PNG-Karten.',
-    f6Title: 'Profil & Freunde-Affinität',
-    f6Desc: 'Vergleiche deinen Geschmack in % lokal mit Freunden und exportiere PNG-Empfehlungskarten.',
-    f7Title: 'Tier List & Eigene Ordner',
-    f7Desc: 'Ordne mit farbigen Ordnern, lade eigene Cover hoch und erstelle PNG-Tier-Lists aus deinen Bewertungen.',
-    f8Title: 'Sync & Importe',
-    f8Desc: 'Synchronisiere mit AniList, MyAnimeList, Trakt oder Cloud-Backup und importiere IMDb / MAL-Listen.',
-    sCinema: 'Kinomodus',
-    sFs: 'Vollbild',
-    sRadio: 'Werbefreies Radio',
-    sScroll: 'Auto-Scroll',
+    title: 'Was möchtest du verfolgen?',
+    subtitle: 'Jederzeit in den Einstellungen änderbar.',
+    pickOne: 'Wähle mindestens eine Kategorie',
+    selectedCount: '{n} ausgewählt',
+    selectAll: 'Alle wählen',
+    clearAll: 'Alle abwählen',
+    cta: 'Los geht’s',
+    savedNotice: 'Gespeichert!',
+    nextHint: 'Öffne einfach ein Kapitel oder eine Folge auf deiner gewohnten Seite. Kuvio erledigt den Rest.',
+    pinTip: 'Tipp: Klicke auf das **Puzzle-Symbol** in {browser} und hefte **Kuvio** für 1-Klick-Zugriff an.',
   },
   it: {
     pageTitle: 'Benvenuto · Kuvio',
-    privacy: '100% Locale · Privato',
     lang: 'Lingua',
     theme: 'Tema',
     themeDark: 'Scuro',
     themeLight: 'Chiaro',
     themeAuto: 'Sistema',
-    title: 'Tieni traccia di tutto ciò che leggi e guardi, senza sforzo.',
-    subtitle: 'Manga, webtoon, anime, film, serie TV, libri, fumetti e playlist YouTube, salvati automaticamente sui tuoi siti preferiti, senza account.',
-    pinTip: 'Consiglio: clicca sull’**icona del puzzle** in alto a destra su {browser} e fissa **Kuvio** a un clic di distanza.',
-    profileTitle: 'Scegli il tuo profilo',
-    profileHint: 'Applica un profilo in 1 clic per un’interfaccia pulita, poi personalizza le categorie qui sotto.',
-    catLabel: 'Categorie seguite',
-    cta: 'Inizia con questo profilo →',
-    featuresTitle: 'Tutto incluso',
-    featuresSub: 'Progettata per il comfort, la scoperta e zero attrito, direttamente nel browser.',
-    f1Title: 'Tracciamento 100% automatico',
-    f1Desc: 'Salva capitoli, episodi, film e punto esatto di lettura o video con protezione anti-clic accidentale.',
-    f2Title: 'Modalità Cinema e Radio senza pubblicità',
-    f2Desc: 'Bande Ambilight, schermo intero reale, Auto-Scroll e 7 radio lettura 24/7 senza spot.',
-    f3Title: 'Agenda uscite e DNA Gusti',
-    f3Desc: 'Calendario dei prossimi episodi e consigli stagionali calibrati sui tuoi voti.',
-    f4Title: 'Ponte Anime → Manga / LN',
-    f4Desc: 'Stagione finita? Scopri subito il capitolo esatto del manga o il volume della light novel da cui ripartire.',
-    f5Title: 'Statistiche, Record e Wrapped PNG',
-    f5Desc: 'Ore viste, serie di giorni, giorno record, grafico 14 giorni e schede PNG condivisibili.',
-    f6Title: 'Profilo e Affinità tra amici',
-    f6Desc: 'Confronta i gusti in % con un amico in locale e genera schede di raccomandazione PNG.',
-    f7Title: 'Tier List e Cartelle personalizzate',
-    f7Desc: 'Organizza con cartelle colorate, carica copertine personalizzate e crea Tier List PNG.',
-    f8Title: 'Sincronizzazione e Importazioni',
-    f8Desc: 'Sincronizza con AniList, MyAnimeList, Trakt o Cloud opzionale e importa liste IMDb / MAL.',
-    sCinema: 'Modalità Cinema',
-    sFs: 'Schermo intero',
-    sRadio: 'Radio senza pubblicità',
-    sScroll: 'Auto-Scroll',
+    title: 'Cosa vuoi seguire?',
+    subtitle: 'Puoi cambiarlo in qualsiasi momento nelle impostazioni.',
+    pickOne: 'Scegli almeno una categoria',
+    selectedCount: '{n} selezionata/e',
+    selectAll: 'Seleziona tutto',
+    clearAll: 'Deseleziona tutto',
+    cta: 'Inizia',
+    savedNotice: 'Salvato!',
+    nextHint: 'Apri un capitolo o un episodio sul tuo sito abituale. Al resto pensa Kuvio.',
+    pinTip: 'Consiglio: clicca sull’**icona del puzzle** in {browser} e fissa **Kuvio** per aprirlo in 1 clic.',
   },
 };
 
@@ -468,31 +249,44 @@ function renderRichText(el, template) {
   }
 }
 
+function getAllCheckboxes() {
+  return Array.from(catContainer.querySelectorAll('input[type="checkbox"]'));
+}
+
 function getCheckedCategories() {
-  return Array.from(catContainer.querySelectorAll('input[type="checkbox"]:checked')).map(
-    (cb) => cb.value
-  );
+  return getAllCheckboxes()
+    .filter((cb) => cb.checked)
+    .map((cb) => cb.value);
 }
 
-function detectMatchingProfileId(cats) {
-  const set = new Set(cats || []);
-  for (const prof of USER_PROFILES) {
-    if (prof.categories.length === set.size && prof.categories.every((c) => set.has(c))) {
-      return prof.id;
-    }
+function syncSelectionUI() {
+  const c = WELCOME_COPY[currentLang] || WELCOME_COPY.en;
+  const all = getAllCheckboxes();
+  let checkedCount = 0;
+
+  for (const cb of all) {
+    if (cb.checked) checkedCount++;
+    cb.closest('.cat-tile')?.classList.toggle('is-checked', cb.checked);
   }
-  return '';
-}
 
-function syncProfileCardsHighlight() {
-  const matched = detectMatchingProfileId(getCheckedCategories());
-  profilesContainer?.querySelectorAll('.profile-card[data-profile-id]').forEach((card) => {
-    card.classList.toggle('is-active', card.dataset.profileId === matched);
-  });
+  if (selectedCountEl) {
+    selectedCountEl.textContent =
+      checkedCount > 0 ? c.selectedCount.replace('{n}', String(checkedCount)) : c.pickOne;
+    selectedCountEl.classList.toggle('has-selection', checkedCount > 0);
+  }
+
+  if (btnToggleAll) {
+    btnToggleAll.textContent = checkedCount === all.length ? c.clearAll : c.selectAll;
+  }
+
+  if (btnStart) {
+    btnStart.disabled = checkedCount === 0;
+  }
 }
 
 function applyWelcomeLanguage(lang) {
   const code = WELCOME_COPY[lang] ? lang : 'en';
+  currentLang = code;
   const c = WELCOME_COPY[code];
   setLanguage(code);
   applyTranslations();
@@ -506,7 +300,6 @@ function applyWelcomeLanguage(lang) {
     if (el) el.textContent = val;
   };
 
-  setText('w-privacy-badge', c.privacy);
   setText('lbl-lang', c.lang);
   setText('lbl-theme', c.theme);
   if (themeSelect) {
@@ -517,34 +310,11 @@ function applyWelcomeLanguage(lang) {
 
   setText('w-title', c.title);
   setText('w-subtitle', c.subtitle);
+  setText('w-next-hint', c.nextHint);
   renderRichText(document.getElementById('w-pin-tip'), c.pinTip);
-
-  setText('w-profile-title', c.profileTitle);
-  setText('w-profile-hint', c.profileHint);
-  setText('w-cat-label', c.catLabel);
   if (btnStart) btnStart.textContent = c.cta;
 
-  setText('w-features-title', c.featuresTitle);
-  setText('w-features-sub', c.featuresSub);
-  for (let i = 1; i <= 8; i++) {
-    setText(`wf-${i}-title`, c[`f${i}Title`]);
-    setText(`wf-${i}-desc`, c[`f${i}Desc`]);
-  }
-  setText('ws-cinema', c.sCinema);
-  setText('ws-fs', c.sFs);
-  setText('ws-radio', c.sRadio);
-  setText('ws-scroll', c.sScroll);
-}
-
-async function persistSelection() {
-  const checked = getCheckedCategories();
-  const safe = checked.length > 0 ? checked : USER_PROFILES[0].categories;
-  const matched = detectMatchingProfileId(safe);
-  await saveSettings({
-    enabledCategories: safe,
-    userProfile: matched,
-    onboardingDone: true,
-  });
+  syncSelectionUI();
 }
 
 async function init() {
@@ -565,34 +335,30 @@ async function init() {
 
   langSelect.value = initialLang;
   applyTheme(settings.theme || 'dark');
+
+  // New installs start with ALL categories unchecked; returning users keep their saved selection.
+  const returningCats =
+    settings.onboardingDone === true &&
+    Array.isArray(settings.enabledCategories) &&
+    settings.enabledCategories.length > 0
+      ? settings.enabledCategories
+      : [];
+
+  for (const cb of getAllCheckboxes()) {
+    cb.checked = returningCats.includes(cb.value);
+  }
+
   applyWelcomeLanguage(initialLang);
 
-  const enabled = settings.enabledCategories || USER_PROFILES[0].categories;
-  catContainer.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-    cb.checked = enabled.includes(cb.value);
-  });
-  syncProfileCardsHighlight();
-
-  profilesContainer?.addEventListener('click', async (e) => {
-    const card = e.target.closest('.profile-card[data-profile-id]');
-    if (!card) return;
-    const prof = USER_PROFILES.find((p) => p.id === card.dataset.profileId);
-    if (!prof) return;
-    catContainer.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-      cb.checked = prof.categories.includes(cb.value);
-    });
-    syncProfileCardsHighlight();
-    await persistSelection();
+  catContainer.addEventListener('change', () => {
+    syncSelectionUI();
   });
 
-  catContainer.addEventListener('change', async (e) => {
-    const checked = getCheckedCategories();
-    if (checked.length === 0) {
-      e.target.checked = true;
-      return;
-    }
-    syncProfileCardsHighlight();
-    await persistSelection();
+  btnToggleAll.addEventListener('click', () => {
+    const all = getAllCheckboxes();
+    const shouldCheckAll = all.some((cb) => !cb.checked);
+    for (const cb of all) cb.checked = shouldCheckAll;
+    syncSelectionUI();
   });
 
   langSelect.addEventListener('change', async () => {
@@ -614,13 +380,21 @@ async function init() {
   });
 
   btnStart.addEventListener('click', async () => {
+    const checked = getCheckedCategories();
+    if (checked.length === 0) return;
+    btnStart.disabled = true;
     await saveSettings({
+      enabledCategories: checked,
+      userProfile: '',
       language: langSelect.value,
       theme: themeSelect.value,
       onboardingDone: true,
     });
-    await persistSelection();
-    window.close();
+    const c = WELCOME_COPY[currentLang] || WELCOME_COPY.en;
+    btnStart.textContent = c.savedNotice;
+    setTimeout(() => {
+      window.close();
+    }, 180);
   });
 }
 
