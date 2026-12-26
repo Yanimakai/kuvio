@@ -11,14 +11,15 @@
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
   const PREV_HISTORY_KEY = 'kuvio_binge_prev_v1';
-  const CHARGE_DISTANCE_PX = 720;
+  const CHARGE_DISTANCE_PX = 820;
   const TOUCH_CHARGE_DISTANCE_PX = 260;
   const TOUCH_DECISION_PX = 14;
   const TOUCH_PULL_DEADZONE_PX = 34;
   const TOUCH_PULL_CHARGE_PX = 120;
-  const BOTTOM_ARRIVAL_DAMP_MS = 280;
-  const BOTTOM_REF_SPEED_PER_SEC = 1.20;
-  const BOTTOM_MAX_CHARGE_PER_SEC = 2.10;
+  const BOTTOM_ARRIVAL_CAP = 0.18;
+  const BOTTOM_STREAM_GAP_MS = 160;
+  const BOTTOM_REF_SPEED_PER_SEC = 1.10;
+  const BOTTOM_MAX_CHARGE_PER_SEC = 1.85;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -47,6 +48,11 @@
   let bottomCharge = 0;
   let bottomAppearedAt = 0;
   let lastChargeStepAt = 0;
+  let arrivalLatchActive = false;
+  let arrivalMinDy = Infinity;
+  let lastDownScrollEventAt = 0;
+  let isFingerDown = false;
+  let touchStartedAtEnd = false;
   let navigatingUntil = 0;
   let navResetTimer = null;
   let lastScrollY = 0;
@@ -759,6 +765,8 @@
     bottomCharge = 0;
     bottomAppearedAt = 0;
     lastChargeStepAt = 0;
+    arrivalLatchActive = false;
+    arrivalMinDy = Infinity;
     bottomPaused = false;
     dismissMenuOpen = false;
     activeNextTarget = null;
@@ -1858,7 +1866,11 @@
     restoreHost = host;
   }
 
-  function applyBottomChargeDelta(deltaPx, distancePx = CHARGE_DISTANCE_PX, { bypassRateLimit = false } = {}) {
+  function applyBottomChargeDelta(
+    deltaPx,
+    distancePx = CHARGE_DISTANCE_PX,
+    { bypassRateLimit = false, source = 'other', prevDownAt = 0 } = {}
+  ) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
     if (Date.now() < navigatingUntil || bottomPaused || dismissMenuOpen) return;
     if (dismissedForUrl === window.location.href) return;
@@ -1871,15 +1883,50 @@
         target = activeNextTarget;
       }
       if (!target) return;
+      const wasMounted = Boolean(bottomUi);
       ensureBottomButton(target);
+      const now = performance.now();
       const rawDelta = deltaPx / distancePx;
+      const gapMs = prevDownAt > 0 ? now - prevDownAt : Infinity;
+      const isMobileMomentum = source === 'scroll' && !isFingerDown && Date.now() - lastTouchAt < 2500;
       let effectiveDelta;
       if (bypassRateLimit) {
+        arrivalLatchActive = false;
+        arrivalMinDy = Infinity;
         effectiveDelta = rawDelta;
       } else {
-        const now = performance.now();
-        if (!lastChargeStepAt) {
-          effectiveDelta = Math.min(rawDelta, 0.06);
+        if (!wasMounted) {
+          if (
+            isMobileMomentum ||
+            (source === 'touch' && !touchStartedAtEnd) ||
+            gapMs < BOTTOM_STREAM_GAP_MS
+          ) {
+            arrivalLatchActive = true;
+            arrivalMinDy = deltaPx;
+          }
+        } else if (arrivalLatchActive) {
+          const paused = !isMobileMomentum && gapMs >= BOTTOM_STREAM_GAP_MS;
+          const freshTouchAtEnd = source === 'touch' && isFingerDown && touchStartedAtEnd;
+          const reAccelerated =
+            source === 'wheel' &&
+            now - bottomAppearedAt >= 260 &&
+            deltaPx >= Math.max(32, arrivalMinDy * 2.2);
+          if (paused || freshTouchAtEnd || reAccelerated) {
+            arrivalLatchActive = false;
+            arrivalMinDy = Infinity;
+            lastChargeStepAt = 0;
+          } else {
+            arrivalMinDy = Math.min(arrivalMinDy, deltaPx);
+          }
+        }
+        if (isMobileMomentum) {
+          arrivalLatchActive = true;
+        }
+        if (arrivalLatchActive) {
+          effectiveDelta = Math.max(0, Math.min(rawDelta, 0.06, BOTTOM_ARRIVAL_CAP - bottomCharge));
+          lastChargeStepAt = now;
+        } else if (!lastChargeStepAt) {
+          effectiveDelta = Math.min(rawDelta, 0.08);
           lastChargeStepAt = now;
         } else {
           const dtSec = Math.max(0.008, Math.min(0.25, (now - lastChargeStepAt) / 1000));
@@ -1890,8 +1937,7 @@
               ? rawRate
               : BOTTOM_REF_SPEED_PER_SEC * Math.sqrt(rawRate / BOTTOM_REF_SPEED_PER_SEC);
           const cappedRate = Math.min(BOTTOM_MAX_CHARGE_PER_SEC, compressedRate);
-          const dampFactor = now - bottomAppearedAt < BOTTOM_ARRIVAL_DAMP_MS ? 0.25 : 1;
-          effectiveDelta = Math.min(rawDelta, cappedRate * dtSec * dampFactor);
+          effectiveDelta = Math.min(rawDelta, cappedRate * dtSec);
         }
       }
       updateBottomCharge(bottomCharge + effectiveDelta);
@@ -1902,6 +1948,8 @@
       if (!bottomUi) return;
       cancelAutoCharge();
       lastChargeStepAt = 0;
+      arrivalLatchActive = false;
+      arrivalMinDy = Infinity;
       updateBottomCharge(bottomCharge + deltaPx / distancePx);
       if (bottomCharge <= 0) {
         clearBingePill();
@@ -2013,7 +2061,9 @@
         lastScrollY = m.y;
         if (dy !== 0 && Date.now() - lastWheelAt >= 80 && Date.now() - lastTouchOverscrollAt >= 120) {
           const dist = Date.now() - lastTouchAt < 4000 ? TOUCH_CHARGE_DISTANCE_PX : CHARGE_DISTANCE_PX;
-          applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)), dist);
+          const prevDownAt = dy > 0 ? lastDownScrollEventAt : 0;
+          if (dy > 0) lastDownScrollEventAt = performance.now();
+          applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)), dist, { source: 'scroll', prevDownAt });
         }
       },
       { passive: true, capture: true }
@@ -2028,7 +2078,9 @@
         else if (e.deltaMode === 2) dy *= 400;
         dy = Math.max(-240, Math.min(240, dy));
         lastWheelAt = Date.now();
-        applyBottomChargeDelta(dy);
+        const prevDownAt = dy > 0 ? lastDownScrollEventAt : 0;
+        if (dy > 0) lastDownScrollEventAt = performance.now();
+        applyBottomChargeDelta(dy, CHARGE_DISTANCE_PX, { source: 'wheel', prevDownAt });
       },
       { passive: true }
     );
@@ -2044,6 +2096,8 @@
       (e) => {
         lastTouchAt = Date.now();
         if (e.touches?.length === 1) {
+          isFingerDown = true;
+          touchStartedAtEnd = isAtChapterEnd();
           bottomTouchStartX = e.touches[0].clientX;
           bottomTouchStartY = e.touches[0].clientY;
           bottomTouchStartScrollY = getScrollMetrics().y;
@@ -2052,6 +2106,8 @@
           lastTouchY = bottomTouchStartY;
           bottomTouchAxis = null;
         } else {
+          isFingerDown = false;
+          touchStartedAtEnd = false;
           bottomTouchStartX = null;
           bottomTouchStartY = null;
           bottomTouchScrolled = false;
@@ -2109,10 +2165,12 @@
                 e.preventDefault();
               }
               lastTouchOverscrollAt = Date.now();
-              applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX);
+              const prevDownAt = lastDownScrollEventAt;
+              lastDownScrollEventAt = performance.now();
+              applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX, { source: 'touch', prevDownAt });
             } else if (clampedDy < 0 && bottomUi && sm.y <= 2) {
               lastTouchOverscrollAt = Date.now();
-              applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX);
+              applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX, { source: 'touch' });
             }
           }
           return;
@@ -2125,6 +2183,8 @@
 
     const onBottomTouchEnd = () => {
       lastTouchAt = Date.now();
+      isFingerDown = false;
+      touchStartedAtEnd = false;
       bottomTouchStartX = null;
       bottomTouchStartY = null;
       bottomTouchScrolled = false;
