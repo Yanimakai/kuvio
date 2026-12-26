@@ -67,7 +67,7 @@
   function getReaderImages() {
     return Array.from(document.querySelectorAll('img')).filter((img) => {
       const rect = img.getBoundingClientRect();
-      return rect.width >= 280 && rect.height >= 180;
+      return rect.width >= 260 && rect.height >= 160;
     });
   }
 
@@ -83,7 +83,7 @@
       if (r.width >= 260 && r.height >= 150) return false;
     }
     const url = window.location.href.toLowerCase();
-    if (/(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/works\/\d+|\/s\/\d+\/\d+)/i.test(url)) {
+    if (/(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|ep[-_/]?\d+|episode[-_]?no=\d+|\/c\d+|\/lecture\/|\/read\/[^/?#]+\/[^/?#]+|\/works\/\d+|\/s\/\d+\/\d+)/i.test(url)) {
       return true;
     }
     return getReaderImages().length >= 3;
@@ -553,6 +553,34 @@
     }
 
     syncDockVisibility();
+    if (autoScrollEnabled && !isCurrentHostIgnored() && (!dockHost || dockHost.style.display === 'none')) {
+      if (retryInitTimer) clearTimeout(retryInitTimer);
+      retryInitTimer = setTimeout(() => {
+        retryInitTimer = null;
+        syncDockVisibility();
+      }, 2000);
+    }
+
+    let imgRetryTimer = null;
+    document.addEventListener(
+      'load',
+      (e) => {
+        if (
+          !autoScrollEnabled ||
+          isCurrentHostIgnored() ||
+          (dockHost && dockHost.style.display !== 'none') ||
+          e.target?.tagName !== 'IMG'
+        ) {
+          return;
+        }
+        if (imgRetryTimer) return;
+        imgRetryTimer = setTimeout(() => {
+          imgRetryTimer = null;
+          syncDockVisibility();
+        }, 350);
+      },
+      true
+    );
 
     window.addEventListener('popstate', handleUrlChange);
     window.addEventListener('hashchange', handleUrlChange);

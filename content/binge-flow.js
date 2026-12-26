@@ -10,6 +10,7 @@
   if (window !== window.top) return;
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
+  const PREV_HISTORY_KEY = 'kuvio_binge_prev_v1';
   const CHARGE_DISTANCE_PX = 1900;
   const TOUCH_CHARGE_DISTANCE_PX = 360;
   const TOUCH_DECISION_PX = 14;
@@ -51,6 +52,8 @@
   let lastTouchY = null;
   let autoChargeRaf = null;
   let lastUrl = window.location.href;
+  let lastUrlDir = '';
+  let lastUrlChNum = NaN;
   let pageReadyAt = Date.now();
   let bottomUi = null;
   let restoreHost = null;
@@ -102,7 +105,11 @@
 
   function getScrollMetrics() {
     const vh = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
-    const maxDoc = Math.max(0, document.documentElement.scrollHeight - vh);
+    const rawMaxDoc = Math.max(0, document.documentElement.scrollHeight - vh);
+    const maxDoc =
+      typeof window.scrollMaxY === 'number' && Number.isFinite(window.scrollMaxY) && window.scrollMaxY >= 0
+        ? window.scrollMaxY
+        : rawMaxDoc;
     if (maxDoc > 120) {
       const y = window.scrollY || document.documentElement.scrollTop || 0;
       return { y, max: maxDoc, ratio: y / maxDoc, remaining: Math.max(0, maxDoc - y), scroller: null };
@@ -256,6 +263,7 @@
     const parts = String(pathname || '').split('/').filter(Boolean);
     if (parts.length === 0) return null;
     const last = parts[parts.length - 1];
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(last)) return null;
     const dir = '/' + parts.slice(0, -1).join('/');
     if (/^\d+(?:\.\d+)?$/.test(last) && parts.length >= 2) {
       return { dir, prefix: '', num: parseFloat(last) };
@@ -266,6 +274,76 @@
     const num = parseFloat(m[2]);
     if (!prefix || !Number.isFinite(num)) return null;
     return { dir, prefix, num };
+  }
+
+  function getPathDir(pathname) {
+    const parts = String(pathname || '').split('/').filter(Boolean);
+    if (parts.length < 2) return '';
+    return '/' + parts.slice(0, -1).join('/');
+  }
+
+  function getCurrentExplicitChapterNum() {
+    const info = parseUrlChapterInfo(window.location.pathname);
+    if (info && Number.isFinite(info.num)) return info.num;
+    const title = String(document.title || '');
+    const m = title.match(/(?:ch(?:ap(?:ter|itre)?)?|cap[íi]tulo|kapitel|capitolo|ep(?:isode)?)\s*\.?\s*#?\s*(\d+(?:\.\d+)?)/i);
+    if (m) {
+      const n = parseFloat(m[1]);
+      if (Number.isFinite(n)) return n;
+    }
+    return NaN;
+  }
+
+  function recordPrevChapter(fromUrl, toUrl) {
+    try {
+      const fromU = new URL(fromUrl, window.location.href);
+      const toU = new URL(toUrl, window.location.href);
+      if (fromU.origin !== toU.origin) return;
+      const fromNoHash = fromU.href.split('#')[0];
+      const toNoHash = toU.href.split('#')[0];
+      if (fromNoHash === toNoHash) return;
+      const fromDir = getPathDir(fromU.pathname);
+      const toDir = getPathDir(toU.pathname);
+      if (!fromDir || fromDir !== toDir) return;
+      let list = [];
+      try {
+        const raw = sessionStorage.getItem(PREV_HISTORY_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) list = parsed;
+        }
+      } catch {
+        list = [];
+      }
+      list = list.filter((entry) => entry && entry.to !== toNoHash);
+      list.push({ to: toNoHash, from: fromNoHash, dir: toDir, ts: Date.now() });
+      if (list.length > 30) list = list.slice(list.length - 30);
+      sessionStorage.setItem(PREV_HISTORY_KEY, JSON.stringify(list));
+    } catch {
+      // Silencieux
+    }
+  }
+
+  function getRecordedPrevChapter(curUrl) {
+    try {
+      const curU = new URL(curUrl, window.location.href);
+      const curNoHash = curU.href.split('#')[0];
+      const curDir = getPathDir(curU.pathname);
+      if (!curDir) return null;
+      const raw = sessionStorage.getItem(PREV_HISTORY_KEY);
+      if (!raw) return null;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) return null;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const entry = list[i];
+        if (!entry || entry.to !== curNoHash || entry.dir !== curDir) continue;
+        const safeFrom = isValidSameOriginUrl(entry.from);
+        if (safeFrom) return { url: safeFrom, el: null };
+      }
+    } catch {
+      // Silencieux
+    }
+    return null;
   }
 
   function findLinkByOptionId(rawId) {
@@ -465,6 +543,50 @@
       if (best) return best;
     }
 
+    // 4b. Same-directory explicit chapter-action links for opaque/UUID URLs (e.g. /read/kubera/<uuid> "Lire le chapitre 180")
+    const curChNum = getCurrentExplicitChapterNum();
+    const curDir = getPathDir(window.location.pathname);
+    if (Number.isFinite(curChNum) && curDir) {
+      const CH_ACTION_RE =
+        /^[→›»►▶←‹«◄◀\s]*(?:(?:lire|read|voir|watch|go\s+to|continue(?:\s+to)?|next|suivant|prev(?:ious)?|pr[ée]c[ée]dent)\s+(?:le\s+|la\s+|the\s+)?)?(?:ch(?:ap(?:ter|itre)?)?|cap[íi]tulo|kapitel|capitolo|ep(?:isode)?)\s*\.?\s*#?\s*(\d+(?:\.\d+)?)\s*[→›»►▶←‹«◄◀]?$/i;
+      let best = null;
+      let bestNum = isNext ? Infinity : -Infinity;
+      const anchors = document.querySelectorAll('a[href]');
+      for (let i = 0; i < anchors.length && i < 600; i++) {
+        const a = anchors[i];
+        if (a.closest('header') || a.closest(EXCLUDED_NAV_ANCESTORS) || a.closest('aside, [class*="sidebar" i], [class*="related" i]')) {
+          continue;
+        }
+        const safe = isValidSameOriginUrl(a.getAttribute('href') || a.href);
+        if (!safe || PAGINATION_URL_RE.test(safe)) continue;
+        let linkDir = '';
+        try {
+          linkDir = getPathDir(new URL(safe).pathname);
+        } catch {
+          continue;
+        }
+        if (linkDir !== curDir) continue;
+        const textVal = String(a.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!textVal || textVal.length > 48 || PAGINATION_RE.test(textVal)) continue;
+        const m = textVal.match(CH_ACTION_RE);
+        if (!m) continue;
+        const num = parseFloat(m[1]);
+        if (!Number.isFinite(num)) continue;
+        if (isNext) {
+          if (num > curChNum && num <= curChNum + 2 && num < bestNum) {
+            bestNum = num;
+            best = { url: safe, el: a };
+          }
+        } else {
+          if (num < curChNum && num >= curChNum - 2 && num > bestNum) {
+            bestNum = num;
+            best = { url: safe, el: a };
+          }
+        }
+      }
+      if (best) return best;
+    }
+
     // 5. Chapter <select> dropdown fallback (ranked, never resolves bare numeric IDs blindly)
     const PAGE_OPT_STRICT_RE = /\bpage\s*\d|^\s*\d+\s*\/\s*\d+\s*$/i;
     const rankedSelects = [];
@@ -590,7 +712,12 @@
       return { url: null, el: null, selectEl: sel, selectIdx: targetIdx, verifyUrl };
     }
 
-    return buttonFallback || null;
+    if (buttonFallback) return buttonFallback;
+    if (!isNext) {
+      const prevHist = getRecordedPrevChapter(window.location.href);
+      if (prevHist) return prevHist;
+    }
+    return null;
   }
 
   function getAdjacentTarget(direction = 'next') {
@@ -646,9 +773,13 @@
     edgeState = { prevUrl: '', nextUrl: '' };
   }
 
-  function navigateToTarget(target, { keepBottomAtFull = false } = {}) {
+  function navigateToTarget(target, { keepBottomAtFull = false, direction = null } = {}) {
     if (!target || Date.now() < navigatingUntil) return;
     navigatingUntil = Date.now() + 3000;
+
+    if (direction === 'next' && target.url) {
+      recordPrevChapter(window.location.href, target.url);
+    }
 
     if (navResetTimer) {
       clearTimeout(navResetTimer);
@@ -740,7 +871,7 @@
 
   function navigateToNext() {
     const target = activeNextTarget || findNextChapterLink();
-    navigateToTarget(target, { keepBottomAtFull: true });
+    navigateToTarget(target, { keepBottomAtFull: true, direction: 'next' });
   }
 
   function mountEdgeNavButtons() {
@@ -925,7 +1056,7 @@
         e.stopPropagation();
         hideActive();
         const fresh = getAdjacentTarget(direction) || target;
-        navigateToTarget(fresh);
+        navigateToTarget(fresh, { direction });
       });
 
       return btn;
@@ -959,7 +1090,7 @@
         edgeTimer = null;
         hideActive();
         const fresh = getAdjacentTarget(side) || target;
-        navigateToTarget(fresh);
+        navigateToTarget(fresh, { direction: side });
       }, EDGE_DWELL_MS);
     }
 
@@ -1152,7 +1283,7 @@
         const fb = side === 'prev' ? prevTarget : nextTarget;
         resetTouchPull();
         const fresh = getAdjacentTarget(side) || fb;
-        navigateToTarget(fresh);
+        navigateToTarget(fresh, { direction: side });
         return;
       }
       if (pullState) resetTouchPull();
@@ -1226,7 +1357,15 @@
 
   function checkUrlChange() {
     if (window.location.href !== lastUrl) {
+      const prevUrl = lastUrl;
+      const prevDir = lastUrlDir;
+      const prevChNum = lastUrlChNum;
       lastUrl = window.location.href;
+      lastUrlDir = getPathDir(window.location.pathname);
+      lastUrlChNum = getCurrentExplicitChapterNum();
+      if (prevDir && prevDir === lastUrlDir && Number.isFinite(prevChNum) && Number.isFinite(lastUrlChNum) && lastUrlChNum > prevChNum) {
+        recordPrevChapter(prevUrl, lastUrl);
+      }
       pageReadyAt = Date.now();
       dismissedForUrl = '';
       navigatingUntil = 0;
@@ -1717,7 +1856,10 @@
 
     if (deltaPx > 0) {
       if (!isAtChapterEnd()) return;
-      const target = findNextChapterLink();
+      let target = findNextChapterLink();
+      if (!target && bottomUi && activeNextTarget && (activeNextTarget.url || activeNextTarget.el?.isConnected)) {
+        target = activeNextTarget;
+      }
       if (!target) return;
       ensureBottomButton(target);
       updateBottomCharge(bottomCharge + deltaPx / distancePx);
@@ -1795,6 +1937,8 @@
     }
 
     lastScrollY = getScrollMetrics().y;
+    lastUrlDir = getPathDir(window.location.pathname);
+    lastUrlChNum = getCurrentExplicitChapterNum();
     window.addEventListener('kuvio:chapter-end', startAutoCharge);
     window.addEventListener('popstate', scheduleEdgeRefresh);
     window.addEventListener('hashchange', scheduleEdgeRefresh);
@@ -1858,6 +2002,8 @@
 
     let bottomTouchStartX = null;
     let bottomTouchStartY = null;
+    let bottomTouchStartScrollY = 0;
+    let bottomTouchScrolled = false;
     let bottomTouchAxis = null;
 
     document.addEventListener(
@@ -1867,12 +2013,15 @@
         if (e.touches?.length === 1) {
           bottomTouchStartX = e.touches[0].clientX;
           bottomTouchStartY = e.touches[0].clientY;
+          bottomTouchStartScrollY = getScrollMetrics().y;
+          bottomTouchScrolled = false;
           lastTouchX = bottomTouchStartX;
           lastTouchY = bottomTouchStartY;
           bottomTouchAxis = null;
         } else {
           bottomTouchStartX = null;
           bottomTouchStartY = null;
+          bottomTouchScrolled = false;
           lastTouchY = null;
           lastTouchX = null;
           bottomTouchAxis = null;
@@ -1888,6 +2037,7 @@
         if (!e.touches || e.touches.length !== 1) {
           bottomTouchStartX = null;
           bottomTouchStartY = null;
+          bottomTouchScrolled = false;
           lastTouchY = null;
           lastTouchX = null;
           bottomTouchAxis = null;
@@ -1910,12 +2060,17 @@
           if (dy !== 0 && (bottomTouchAxis === 'vertical' || Math.abs(dy) >= dx)) {
             const clampedDy = Math.max(-180, Math.min(180, dy));
             const sm = getScrollMetrics();
-            if (clampedDy > 0 && isAtChapterEnd() && sm.remaining <= 72) {
+            if (Math.abs(sm.y - bottomTouchStartScrollY) >= 4) bottomTouchScrolled = true;
+            const pinnedAtBottom = sm.remaining <= 80 || (!bottomTouchScrolled && totalDy >= 22);
+            if (clampedDy > 0 && isAtChapterEnd() && pinnedAtBottom) {
+              const hasTarget =
+                Boolean(findNextChapterLink()) ||
+                Boolean(bottomUi && activeNextTarget && (activeNextTarget.url || activeNextTarget.el?.isConnected));
               if (
                 !bottomPaused &&
                 !dismissMenuOpen &&
                 dismissedForUrl !== window.location.href &&
-                Boolean(findNextChapterLink()) &&
+                hasTarget &&
                 e.cancelable
               ) {
                 e.preventDefault();
@@ -1939,6 +2094,7 @@
       lastTouchAt = Date.now();
       bottomTouchStartX = null;
       bottomTouchStartY = null;
+      bottomTouchScrolled = false;
       lastTouchY = null;
       lastTouchX = null;
       bottomTouchAxis = null;

@@ -431,7 +431,7 @@
     const imgs = getReaderImages();
     if (imgs.length >= 3) return true;
     const url = window.location.href.toLowerCase();
-    if (/(chapter|chapitre|ch[-_/]?\d+|episode[-_]?no=\d+|\/scan\/|\/lecture\/)/i.test(url) && imgs.length >= 1) {
+    if (/(chapter|chapitre|ch[-_/]?\d+|episode[-_]?no=\d+|\/scan\/|\/lecture\/|\/read\/[^/?#]+\/[^/?#]+)/i.test(url) && imgs.length >= 1) {
       return true;
     }
     return false;
