@@ -81,6 +81,16 @@
     return BINGE_I18N[lang]?.[key] || BINGE_I18N.en[key];
   }
 
+  function safeVibrate(ms) {
+    if (Date.now() - lastTouchAt > 5000) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try {
+      navigator.vibrate?.(ms);
+    } catch {
+      // Silencieux
+    }
+  }
+
   function isCurrentHostIgnored() {
     if (!ignoredDomains.length) return false;
     const host = window.location.hostname.toLowerCase().replace(/^www\./, '');
@@ -1305,11 +1315,7 @@
       pullState.progress = progress;
       if (progress >= 1 && !pullState.readyNotified) {
         pullState.readyNotified = true;
-        try {
-          navigator.vibrate?.(15);
-        } catch {
-          // Silencieux
-        }
+        safeVibrate(15);
       } else if (progress < 0.95) {
         pullState.readyNotified = false;
       }
@@ -1819,11 +1825,7 @@
         unlockPulseTimer = null;
         wrap.classList.remove('kv-unlock-pulse');
       }, 220);
-      try {
-        navigator.vibrate?.(10);
-      } catch {
-        // Silencieux
-      }
+      safeVibrate(10);
     }
 
     function setLoading(active) {
@@ -1832,11 +1834,7 @@
         setSvgChildren(arrowSvg, [
           ['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }],
         ]);
-        try {
-          navigator.vibrate?.(20);
-        } catch {
-          // Silencieux
-        }
+        safeVibrate(20);
       } else {
         syncPauseUi();
       }
