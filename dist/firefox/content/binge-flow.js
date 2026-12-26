@@ -11,16 +11,16 @@
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
   const PREV_HISTORY_KEY = 'kuvio_binge_prev_v1';
-  const CHARGE_DISTANCE_PX = 900;
-  const TOUCH_CHARGE_DISTANCE_PX = 280;
+  const CHARGE_DISTANCE_PX = 750;
+  const TOUCH_CHARGE_DISTANCE_PX = 250;
   const TOUCH_DECISION_PX = 14;
   const TOUCH_PULL_DEADZONE_PX = 34;
   const TOUCH_PULL_CHARGE_PX = 120;
   const BOTTOM_MOMENTUM_CAP = 0.20;
   const BOTTOM_BRAKE_END = 0.30;
-  const BOTTOM_BRAKE_MAX_PER_SEC = 0.45;
-  const BOTTOM_LAUNCH_REF_PER_SEC = 0.90;
-  const BOTTOM_LAUNCH_MAX_PER_SEC = 1.55;
+  const BOTTOM_BRAKE_MAX_PER_SEC = 0.50;
+  const BOTTOM_LAUNCH_REF_PER_SEC = 1.25;
+  const BOTTOM_LAUNCH_MAX_PER_SEC = 2.35;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
