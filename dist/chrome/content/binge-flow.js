@@ -17,10 +17,8 @@
   const TOUCH_PULL_DEADZONE_PX = 34;
   const TOUCH_PULL_CHARGE_PX = 120;
   const BOTTOM_ARRIVAL_CAP = 0.20;
-  const BOTTOM_LATCH_MIN_MS = 500;
-  const BOTTOM_STREAM_GAP_MS = 160;
-  const BOTTOM_SPRING_IDLE_MS = 1200;
-  const BOTTOM_SPRING_DURATION_MS = 360;
+  const BOTTOM_UNLOCK_PAUSE_MS = 450;
+  const BOTTOM_TOUCH_UNLOCK_PAUSE_MS = 350;
   const BOTTOM_REF_SPEED_PER_SEC = 1.10;
   const BOTTOM_MAX_CHARGE_PER_SEC = 1.85;
 
@@ -49,15 +47,12 @@
   let dismissMenuOpen = false;
   let bottomPaused = false;
   let bottomCharge = 0;
-  let bottomAppearedAt = 0;
   let lastChargeStepAt = 0;
   let arrivalLatchActive = false;
-  let arrivalMinDy = Infinity;
-  let lastDownScrollEventAt = 0;
+  let lastMeaningfulDownAt = 0;
   let isFingerDown = false;
   let touchStartedAtEnd = false;
-  let springIdleTimer = null;
-  let springRaf = null;
+  let touchStartedAfterGapMs = Infinity;
   let unlockPulseTimer = null;
   let navigatingUntil = 0;
   let navResetTimer = null;
@@ -754,68 +749,7 @@
     return getAdjacentTarget('next');
   }
 
-  function cancelBottomSpring() {
-    if (springIdleTimer) {
-      clearTimeout(springIdleTimer);
-      springIdleTimer = null;
-    }
-    if (springRaf !== null) {
-      cancelAnimationFrame(springRaf);
-      springRaf = null;
-    }
-  }
-
-  function scheduleBottomSpring() {
-    cancelBottomSpring();
-    if (
-      !bottomUi ||
-      bottomPaused ||
-      dismissMenuOpen ||
-      autoChargeRaf !== null ||
-      Date.now() < navigatingUntil ||
-      bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005 ||
-      bottomCharge >= 1
-    ) {
-      return;
-    }
-    springIdleTimer = setTimeout(() => {
-      springIdleTimer = null;
-      if (
-        !bottomUi ||
-        bottomPaused ||
-        dismissMenuOpen ||
-        autoChargeRaf !== null ||
-        Date.now() < navigatingUntil ||
-        bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005
-      ) {
-        return;
-      }
-      const startCharge = bottomCharge;
-      const startTs = performance.now();
-      const step = (now) => {
-        if (!bottomUi || bottomPaused || dismissMenuOpen || Date.now() < navigatingUntil) {
-          springRaf = null;
-          return;
-        }
-        const p = Math.min(1, (now - startTs) / BOTTOM_SPRING_DURATION_MS);
-        const eased = 1 - Math.pow(1 - p, 3);
-        updateBottomCharge(startCharge + (BOTTOM_ARRIVAL_CAP - startCharge) * eased);
-        if (p >= 1) {
-          springRaf = null;
-          arrivalLatchActive = true;
-          arrivalMinDy = Infinity;
-          lastChargeStepAt = 0;
-          bottomUi?.wrap?.classList.remove('kv-armed');
-          return;
-        }
-        springRaf = requestAnimationFrame(step);
-      };
-      springRaf = requestAnimationFrame(step);
-    }, BOTTOM_SPRING_IDLE_MS);
-  }
-
   function cancelAutoCharge() {
-    cancelBottomSpring();
     if (autoChargeRaf !== null) {
       cancelAnimationFrame(autoChargeRaf);
       autoChargeRaf = null;
@@ -829,16 +763,13 @@
 
   function clearBingePill() {
     cancelAutoCharge();
-    cancelBottomSpring();
     if (unlockPulseTimer) {
       clearTimeout(unlockPulseTimer);
       unlockPulseTimer = null;
     }
     bottomCharge = 0;
-    bottomAppearedAt = 0;
     lastChargeStepAt = 0;
     arrivalLatchActive = false;
-    arrivalMinDy = Infinity;
     bottomPaused = false;
     dismissMenuOpen = false;
     activeNextTarget = null;
@@ -863,7 +794,6 @@
   function navigateToTarget(target, { keepBottomAtFull = false, direction = null } = {}) {
     if (!target || Date.now() < navigatingUntil) return;
     navigatingUntil = Date.now() + 3000;
-    cancelBottomSpring();
 
     if (direction === 'next' && target.url) {
       recordPrevChapter(window.location.href, target.url);
@@ -1502,7 +1432,6 @@
     activeNextTarget = target;
     if (bottomUi) return bottomUi;
 
-    bottomAppearedAt = performance.now();
     lastChargeStepAt = 0;
 
     const host = document.createElement('div');
@@ -1880,7 +1809,6 @@
     function setLoading(active) {
       wrap.classList.toggle('kv-loading', Boolean(active));
       if (active) {
-        cancelBottomSpring();
         setSvgChildren(arrowSvg, [
           ['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }],
         ]);
@@ -2017,7 +1945,6 @@
     if (!isLikelyChapterPage()) return;
 
     if (deltaPx > 0) {
-      cancelBottomSpring();
       if (!isAtChapterEnd()) return;
       let target = findNextChapterLink();
       if (!target && bottomUi && activeNextTarget && (activeNextTarget.url || activeNextTarget.el?.isConnected)) {
@@ -2033,36 +1960,23 @@
       let effectiveDelta;
       if (bypassRateLimit) {
         arrivalLatchActive = false;
-        arrivalMinDy = Infinity;
         bottomUi?.wrap?.classList.add('kv-armed');
         effectiveDelta = rawDelta;
       } else {
         if (!wasMounted) {
-          if (
-            isMobileMomentum ||
-            (source === 'touch' && !touchStartedAtEnd) ||
-            gapMs < BOTTOM_STREAM_GAP_MS
-          ) {
-            arrivalLatchActive = true;
-            arrivalMinDy = deltaPx;
-          } else {
-            bottomUi?.wrap?.classList.add('kv-armed');
-          }
+          arrivalLatchActive = true;
+          touchStartedAfterGapMs = 0;
         } else if (arrivalLatchActive) {
-          const latchReady = now - bottomAppearedAt >= BOTTOM_LATCH_MIN_MS;
-          const paused = !isMobileMomentum && gapMs >= BOTTOM_STREAM_GAP_MS;
-          const freshTouchAtEnd = source === 'touch' && isFingerDown && touchStartedAtEnd;
-          const reAccelerated =
-            source === 'wheel' &&
-            now - bottomAppearedAt >= 260 &&
-            deltaPx >= Math.max(32, arrivalMinDy * 2.2);
-          if (latchReady && (paused || freshTouchAtEnd || reAccelerated)) {
+          const paused = !isMobileMomentum && gapMs >= BOTTOM_UNLOCK_PAUSE_MS;
+          const freshTouchAtEnd =
+            source === 'touch' &&
+            isFingerDown &&
+            touchStartedAtEnd &&
+            touchStartedAfterGapMs >= BOTTOM_TOUCH_UNLOCK_PAUSE_MS;
+          if (paused || freshTouchAtEnd) {
             arrivalLatchActive = false;
-            arrivalMinDy = Infinity;
             lastChargeStepAt = 0;
             bottomUi?.triggerUnlockPulse?.();
-          } else {
-            arrivalMinDy = Math.min(arrivalMinDy, deltaPx);
           }
         }
         if (isMobileMomentum) {
@@ -2090,24 +2004,18 @@
       updateBottomCharge(bottomCharge + effectiveDelta);
       if (bottomCharge >= 1) {
         navigateToNext();
-      } else if (!arrivalLatchActive && bottomCharge > BOTTOM_ARRIVAL_CAP + 0.005) {
-        scheduleBottomSpring();
       }
     } else if (deltaPx < 0) {
-      cancelBottomSpring();
       if (!bottomUi) return;
       cancelAutoCharge();
       lastChargeStepAt = 0;
       arrivalLatchActive = false;
-      arrivalMinDy = Infinity;
       updateBottomCharge(bottomCharge + deltaPx / distancePx);
       if (bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005) {
         bottomUi?.wrap?.classList.remove('kv-armed');
       }
       if (bottomCharge <= 0) {
         clearBingePill();
-      } else if (bottomCharge > BOTTOM_ARRIVAL_CAP + 0.005) {
-        scheduleBottomSpring();
       }
     }
   }
@@ -2216,8 +2124,8 @@
         lastScrollY = m.y;
         if (dy !== 0 && Date.now() - lastWheelAt >= 80 && Date.now() - lastTouchOverscrollAt >= 120) {
           const dist = Date.now() - lastTouchAt < 4000 ? TOUCH_CHARGE_DISTANCE_PX : CHARGE_DISTANCE_PX;
-          const prevDownAt = dy > 0 ? lastDownScrollEventAt : 0;
-          if (dy > 0) lastDownScrollEventAt = performance.now();
+          const prevDownAt = dy > 0 ? lastMeaningfulDownAt : 0;
+          if (dy >= 4) lastMeaningfulDownAt = performance.now();
           applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)), dist, { source: 'scroll', prevDownAt });
         }
       },
@@ -2233,8 +2141,8 @@
         else if (e.deltaMode === 2) dy *= 400;
         dy = Math.max(-240, Math.min(240, dy));
         lastWheelAt = Date.now();
-        const prevDownAt = dy > 0 ? lastDownScrollEventAt : 0;
-        if (dy > 0) lastDownScrollEventAt = performance.now();
+        const prevDownAt = dy > 0 ? lastMeaningfulDownAt : 0;
+        if (dy >= 4) lastMeaningfulDownAt = performance.now();
         applyBottomChargeDelta(dy, CHARGE_DISTANCE_PX, { source: 'wheel', prevDownAt });
       },
       { passive: true }
@@ -2253,6 +2161,7 @@
         if (e.touches?.length === 1) {
           isFingerDown = true;
           touchStartedAtEnd = isAtChapterEnd();
+          touchStartedAfterGapMs = lastMeaningfulDownAt > 0 ? performance.now() - lastMeaningfulDownAt : Infinity;
           bottomTouchStartX = e.touches[0].clientX;
           bottomTouchStartY = e.touches[0].clientY;
           bottomTouchStartScrollY = getScrollMetrics().y;
@@ -2320,8 +2229,8 @@
                 e.preventDefault();
               }
               lastTouchOverscrollAt = Date.now();
-              const prevDownAt = lastDownScrollEventAt;
-              lastDownScrollEventAt = performance.now();
+              const prevDownAt = lastMeaningfulDownAt;
+              if (clampedDy >= 4) lastMeaningfulDownAt = performance.now();
               applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX, { source: 'touch', prevDownAt });
             } else if (clampedDy < 0 && bottomUi && sm.y <= 2) {
               lastTouchOverscrollAt = Date.now();
@@ -2340,6 +2249,7 @@
       lastTouchAt = Date.now();
       isFingerDown = false;
       touchStartedAtEnd = false;
+      touchStartedAfterGapMs = Infinity;
       bottomTouchStartX = null;
       bottomTouchStartY = null;
       bottomTouchScrolled = false;
