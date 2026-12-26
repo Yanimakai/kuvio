@@ -16,8 +16,11 @@
   const TOUCH_DECISION_PX = 14;
   const TOUCH_PULL_DEADZONE_PX = 34;
   const TOUCH_PULL_CHARGE_PX = 120;
-  const BOTTOM_ARRIVAL_CAP = 0.18;
+  const BOTTOM_ARRIVAL_CAP = 0.20;
+  const BOTTOM_LATCH_MIN_MS = 500;
   const BOTTOM_STREAM_GAP_MS = 160;
+  const BOTTOM_SPRING_IDLE_MS = 1200;
+  const BOTTOM_SPRING_DURATION_MS = 360;
   const BOTTOM_REF_SPEED_PER_SEC = 1.10;
   const BOTTOM_MAX_CHARGE_PER_SEC = 1.85;
 
@@ -53,6 +56,9 @@
   let lastDownScrollEventAt = 0;
   let isFingerDown = false;
   let touchStartedAtEnd = false;
+  let springIdleTimer = null;
+  let springRaf = null;
+  let unlockPulseTimer = null;
   let navigatingUntil = 0;
   let navResetTimer = null;
   let lastScrollY = 0;
@@ -748,7 +754,68 @@
     return getAdjacentTarget('next');
   }
 
+  function cancelBottomSpring() {
+    if (springIdleTimer) {
+      clearTimeout(springIdleTimer);
+      springIdleTimer = null;
+    }
+    if (springRaf !== null) {
+      cancelAnimationFrame(springRaf);
+      springRaf = null;
+    }
+  }
+
+  function scheduleBottomSpring() {
+    cancelBottomSpring();
+    if (
+      !bottomUi ||
+      bottomPaused ||
+      dismissMenuOpen ||
+      autoChargeRaf !== null ||
+      Date.now() < navigatingUntil ||
+      bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005 ||
+      bottomCharge >= 1
+    ) {
+      return;
+    }
+    springIdleTimer = setTimeout(() => {
+      springIdleTimer = null;
+      if (
+        !bottomUi ||
+        bottomPaused ||
+        dismissMenuOpen ||
+        autoChargeRaf !== null ||
+        Date.now() < navigatingUntil ||
+        bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005
+      ) {
+        return;
+      }
+      const startCharge = bottomCharge;
+      const startTs = performance.now();
+      const step = (now) => {
+        if (!bottomUi || bottomPaused || dismissMenuOpen || Date.now() < navigatingUntil) {
+          springRaf = null;
+          return;
+        }
+        const p = Math.min(1, (now - startTs) / BOTTOM_SPRING_DURATION_MS);
+        const eased = 1 - Math.pow(1 - p, 3);
+        updateBottomCharge(startCharge + (BOTTOM_ARRIVAL_CAP - startCharge) * eased);
+        if (p >= 1) {
+          springRaf = null;
+          arrivalLatchActive = true;
+          arrivalMinDy = Infinity;
+          lastChargeStepAt = 0;
+          bottomUi?.wrap?.classList.remove('kv-armed');
+          return;
+        }
+        springRaf = requestAnimationFrame(step);
+      };
+      springRaf = requestAnimationFrame(step);
+    }, BOTTOM_SPRING_IDLE_MS);
+  }
+
   function cancelAutoCharge() {
+    cancelBottomSpring();
     if (autoChargeRaf !== null) {
       cancelAnimationFrame(autoChargeRaf);
       autoChargeRaf = null;
@@ -762,6 +829,11 @@
 
   function clearBingePill() {
     cancelAutoCharge();
+    cancelBottomSpring();
+    if (unlockPulseTimer) {
+      clearTimeout(unlockPulseTimer);
+      unlockPulseTimer = null;
+    }
     bottomCharge = 0;
     bottomAppearedAt = 0;
     lastChargeStepAt = 0;
@@ -791,6 +863,7 @@
   function navigateToTarget(target, { keepBottomAtFull = false, direction = null } = {}) {
     if (!target || Date.now() < navigatingUntil) return;
     navigatingUntil = Date.now() + 3000;
+    cancelBottomSpring();
 
     if (direction === 'next' && target.url) {
       recordPrevChapter(window.location.href, target.url);
@@ -803,6 +876,7 @@
     if (keepBottomAtFull && bottomUi) {
       cancelAutoCharge();
       updateBottomCharge(1);
+      bottomUi.setLoading?.(true);
       const lockedHref = window.location.href;
       navResetTimer = setTimeout(() => {
         navResetTimer = null;
@@ -1599,8 +1673,31 @@
       .kv-bottom-wrap.kv-paused .kv-bottom-bar {
         opacity: 0.45;
       }
+      .kv-bottom-wrap.kv-armed .kv-bottom-btn {
+        border-color: rgba(245, 184, 65, 0.72);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 32px rgba(0, 0, 0, 0.56), 0 0 18px rgba(245, 184, 65, 0.24);
+      }
+      .kv-bottom-wrap.kv-unlock-pulse .kv-bottom-btn {
+        transform: scale(1.035);
+        border-color: rgba(245, 184, 65, 0.92);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 36px rgba(0, 0, 0, 0.58), 0 0 24px rgba(245, 184, 65, 0.42);
+      }
+      .kv-bottom-wrap.kv-loading .kv-bottom-btn {
+        border-color: rgba(245, 184, 65, 0.95);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 14px 38px rgba(0, 0, 0, 0.60), 0 0 28px rgba(245, 184, 65, 0.50);
+      }
+      @keyframes kv-bottom-spin {
+        from { transform: translate(-50%, -50%) rotate(0deg); }
+        to { transform: translate(-50%, -50%) rotate(360deg); }
+      }
+      .kv-bottom-wrap.kv-loading .kv-bottom-arrow {
+        color: #fcd34d;
+        animation: kv-bottom-spin 0.75s linear infinite;
+      }
       @media (prefers-reduced-motion: reduce) {
         .kv-bottom-btn, .kv-bottom-fill, .kv-bottom-bar, .kv-bottom-ring .kv-ring-fg, .kv-bottom-controls, .kv-bottom-ctrl { transition: none; }
+        .kv-bottom-wrap.kv-loading .kv-bottom-arrow { animation: none; }
+        .kv-bottom-wrap.kv-unlock-pulse .kv-bottom-btn { transform: none; }
       }
     `;
 
@@ -1766,8 +1863,51 @@
     shadow.append(style, wrap);
     (document.body || document.documentElement).appendChild(host);
 
+    function triggerUnlockPulse() {
+      wrap.classList.add('kv-armed', 'kv-unlock-pulse');
+      if (unlockPulseTimer) clearTimeout(unlockPulseTimer);
+      unlockPulseTimer = setTimeout(() => {
+        unlockPulseTimer = null;
+        wrap.classList.remove('kv-unlock-pulse');
+      }, 220);
+      try {
+        navigator.vibrate?.(10);
+      } catch {
+        // Silencieux
+      }
+    }
+
+    function setLoading(active) {
+      wrap.classList.toggle('kv-loading', Boolean(active));
+      if (active) {
+        cancelBottomSpring();
+        setSvgChildren(arrowSvg, [
+          ['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }],
+        ]);
+        try {
+          navigator.vibrate?.(20);
+        } catch {
+          // Silencieux
+        }
+      } else {
+        syncPauseUi();
+      }
+    }
+
     syncPauseUi();
-    bottomUi = { host, wrap, btn, ringFg: fg, fillEl, barEl, pauseBtn, dismissBtn, circ: CIRC };
+    bottomUi = {
+      host,
+      wrap,
+      btn,
+      ringFg: fg,
+      fillEl,
+      barEl,
+      pauseBtn,
+      dismissBtn,
+      circ: CIRC,
+      triggerUnlockPulse,
+      setLoading,
+    };
     updateBottomCharge(bottomCharge);
     return bottomUi;
   }
@@ -1877,6 +2017,7 @@
     if (!isLikelyChapterPage()) return;
 
     if (deltaPx > 0) {
+      cancelBottomSpring();
       if (!isAtChapterEnd()) return;
       let target = findNextChapterLink();
       if (!target && bottomUi && activeNextTarget && (activeNextTarget.url || activeNextTarget.el?.isConnected)) {
@@ -1893,6 +2034,7 @@
       if (bypassRateLimit) {
         arrivalLatchActive = false;
         arrivalMinDy = Infinity;
+        bottomUi?.wrap?.classList.add('kv-armed');
         effectiveDelta = rawDelta;
       } else {
         if (!wasMounted) {
@@ -1903,24 +2045,29 @@
           ) {
             arrivalLatchActive = true;
             arrivalMinDy = deltaPx;
+          } else {
+            bottomUi?.wrap?.classList.add('kv-armed');
           }
         } else if (arrivalLatchActive) {
+          const latchReady = now - bottomAppearedAt >= BOTTOM_LATCH_MIN_MS;
           const paused = !isMobileMomentum && gapMs >= BOTTOM_STREAM_GAP_MS;
           const freshTouchAtEnd = source === 'touch' && isFingerDown && touchStartedAtEnd;
           const reAccelerated =
             source === 'wheel' &&
             now - bottomAppearedAt >= 260 &&
             deltaPx >= Math.max(32, arrivalMinDy * 2.2);
-          if (paused || freshTouchAtEnd || reAccelerated) {
+          if (latchReady && (paused || freshTouchAtEnd || reAccelerated)) {
             arrivalLatchActive = false;
             arrivalMinDy = Infinity;
             lastChargeStepAt = 0;
+            bottomUi?.triggerUnlockPulse?.();
           } else {
             arrivalMinDy = Math.min(arrivalMinDy, deltaPx);
           }
         }
         if (isMobileMomentum) {
           arrivalLatchActive = true;
+          bottomUi?.wrap?.classList.remove('kv-armed');
         }
         if (arrivalLatchActive) {
           effectiveDelta = Math.max(0, Math.min(rawDelta, 0.06, BOTTOM_ARRIVAL_CAP - bottomCharge));
@@ -1943,16 +2090,24 @@
       updateBottomCharge(bottomCharge + effectiveDelta);
       if (bottomCharge >= 1) {
         navigateToNext();
+      } else if (!arrivalLatchActive && bottomCharge > BOTTOM_ARRIVAL_CAP + 0.005) {
+        scheduleBottomSpring();
       }
     } else if (deltaPx < 0) {
+      cancelBottomSpring();
       if (!bottomUi) return;
       cancelAutoCharge();
       lastChargeStepAt = 0;
       arrivalLatchActive = false;
       arrivalMinDy = Infinity;
       updateBottomCharge(bottomCharge + deltaPx / distancePx);
+      if (bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005) {
+        bottomUi?.wrap?.classList.remove('kv-armed');
+      }
       if (bottomCharge <= 0) {
         clearBingePill();
+      } else if (bottomCharge > BOTTOM_ARRIVAL_CAP + 0.005) {
+        scheduleBottomSpring();
       }
     }
   }
