@@ -11,16 +11,16 @@
 
   const CARRY_KEY = 'kuvio_binge_carry_v1';
   const PREV_HISTORY_KEY = 'kuvio_binge_prev_v1';
-  const CHARGE_DISTANCE_PX = 820;
-  const TOUCH_CHARGE_DISTANCE_PX = 260;
+  const CHARGE_DISTANCE_PX = 900;
+  const TOUCH_CHARGE_DISTANCE_PX = 280;
   const TOUCH_DECISION_PX = 14;
   const TOUCH_PULL_DEADZONE_PX = 34;
   const TOUCH_PULL_CHARGE_PX = 120;
-  const BOTTOM_ARRIVAL_CAP = 0.20;
-  const BOTTOM_UNLOCK_PAUSE_MS = 450;
-  const BOTTOM_TOUCH_UNLOCK_PAUSE_MS = 350;
-  const BOTTOM_REF_SPEED_PER_SEC = 1.10;
-  const BOTTOM_MAX_CHARGE_PER_SEC = 1.85;
+  const BOTTOM_MOMENTUM_CAP = 0.20;
+  const BOTTOM_BRAKE_END = 0.30;
+  const BOTTOM_BRAKE_MAX_PER_SEC = 0.45;
+  const BOTTOM_LAUNCH_REF_PER_SEC = 0.90;
+  const BOTTOM_LAUNCH_MAX_PER_SEC = 1.55;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -48,9 +48,7 @@
   let bottomPaused = false;
   let bottomCharge = 0;
   let lastChargeStepAt = 0;
-  let arrivalLatchActive = false;
-  let latchReleaseTimer = null;
-  let pendingUnlockPulse = false;
+  let bottomArmed = false;
   let isFingerDown = false;
   let touchStartedAtEnd = false;
   let unlockPulseTimer = null;
@@ -771,36 +769,15 @@
     restoreHost = null;
   }
 
-  function clearLatchTimer() {
-    if (latchReleaseTimer) {
-      clearTimeout(latchReleaseTimer);
-      latchReleaseTimer = null;
-    }
-  }
-
-  function armLatchReleaseTimer(delayMs = BOTTOM_UNLOCK_PAUSE_MS) {
-    clearLatchTimer();
-    latchReleaseTimer = setTimeout(() => {
-      latchReleaseTimer = null;
-      if (!bottomUi || !arrivalLatchActive) return;
-      arrivalLatchActive = false;
-      pendingUnlockPulse = true;
-      lastChargeStepAt = 0;
-      bottomUi.wrap?.classList.add('kv-armed');
-    }, delayMs);
-  }
-
   function clearBingePill() {
     cancelAutoCharge();
-    clearLatchTimer();
     if (unlockPulseTimer) {
       clearTimeout(unlockPulseTimer);
       unlockPulseTimer = null;
     }
     bottomCharge = 0;
     lastChargeStepAt = 0;
-    arrivalLatchActive = false;
-    pendingUnlockPulse = false;
+    bottomArmed = false;
     bottomPaused = false;
     dismissMenuOpen = false;
     activeNextTarget = null;
@@ -1969,72 +1946,51 @@
         target = activeNextTarget;
       }
       if (!target) return;
-      const wasMounted = Boolean(bottomUi);
       ensureBottomButton(target);
       const now = performance.now();
       const rawDelta = deltaPx / distancePx;
       const isMobileMomentum = source === 'scroll' && !isFingerDown && Date.now() - lastTouchAt < 2500;
-      const delayMs = source === 'touch' ? BOTTOM_TOUCH_UNLOCK_PAUSE_MS : BOTTOM_UNLOCK_PAUSE_MS;
       let effectiveDelta;
       if (bypassRateLimit) {
-        clearLatchTimer();
-        arrivalLatchActive = false;
-        pendingUnlockPulse = false;
-        bottomUi?.wrap?.classList.add('kv-armed');
         effectiveDelta = rawDelta;
+      } else if (isMobileMomentum) {
+        effectiveDelta = Math.max(0, Math.min(rawDelta, 0.05, BOTTOM_MOMENTUM_CAP - bottomCharge));
+        lastChargeStepAt = now;
+      } else if (!lastChargeStepAt) {
+        effectiveDelta = Math.min(rawDelta, 0.05);
+        lastChargeStepAt = now;
       } else {
-        if (!wasMounted) {
-          arrivalLatchActive = true;
-          pendingUnlockPulse = false;
-          armLatchReleaseTimer(delayMs);
-        } else if (arrivalLatchActive) {
-          if (deltaPx >= 4 || isMobileMomentum) {
-            armLatchReleaseTimer(delayMs);
-          }
-        }
-        if (isMobileMomentum) {
-          arrivalLatchActive = true;
-          pendingUnlockPulse = false;
-          bottomUi?.wrap?.classList.remove('kv-armed');
-          armLatchReleaseTimer(BOTTOM_TOUCH_UNLOCK_PAUSE_MS);
-        }
-        if (arrivalLatchActive) {
-          effectiveDelta = Math.max(0, Math.min(rawDelta, 0.06, BOTTOM_ARRIVAL_CAP - bottomCharge));
-          lastChargeStepAt = now;
+        const dtSec = Math.max(0.008, Math.min(0.25, (now - lastChargeStepAt) / 1000));
+        lastChargeStepAt = now;
+        const rawRate = rawDelta / dtSec;
+        if (bottomCharge < BOTTOM_BRAKE_END) {
+          const rate = Math.min(BOTTOM_BRAKE_MAX_PER_SEC, rawRate);
+          effectiveDelta = Math.min(rawDelta, rate * dtSec);
         } else {
-          if (pendingUnlockPulse) {
-            pendingUnlockPulse = false;
-            bottomUi?.triggerUnlockPulse?.();
-          }
-          if (!lastChargeStepAt) {
-            effectiveDelta = Math.min(rawDelta, 0.08);
-            lastChargeStepAt = now;
-          } else {
-            const dtSec = Math.max(0.008, Math.min(0.25, (now - lastChargeStepAt) / 1000));
-            lastChargeStepAt = now;
-            const rawRate = rawDelta / dtSec;
-            const compressedRate =
-              rawRate <= BOTTOM_REF_SPEED_PER_SEC
-                ? rawRate
-                : BOTTOM_REF_SPEED_PER_SEC * Math.sqrt(rawRate / BOTTOM_REF_SPEED_PER_SEC);
-            const cappedRate = Math.min(BOTTOM_MAX_CHARGE_PER_SEC, compressedRate);
-            effectiveDelta = Math.min(rawDelta, cappedRate * dtSec);
-          }
+          const compressedRate =
+            rawRate <= BOTTOM_LAUNCH_REF_PER_SEC
+              ? rawRate
+              : BOTTOM_LAUNCH_REF_PER_SEC * Math.sqrt(rawRate / BOTTOM_LAUNCH_REF_PER_SEC);
+          const cappedRate = Math.min(BOTTOM_LAUNCH_MAX_PER_SEC, compressedRate);
+          effectiveDelta = Math.min(rawDelta, cappedRate * dtSec);
         }
       }
-      updateBottomCharge(bottomCharge + effectiveDelta);
+      const nextCharge = bottomCharge + effectiveDelta;
+      if (!bottomArmed && nextCharge >= BOTTOM_BRAKE_END) {
+        bottomArmed = true;
+        bottomUi?.triggerUnlockPulse?.();
+      }
+      updateBottomCharge(nextCharge);
       if (bottomCharge >= 1) {
         navigateToNext();
       }
     } else if (deltaPx < 0) {
       if (!bottomUi) return;
       cancelAutoCharge();
-      clearLatchTimer();
       lastChargeStepAt = 0;
-      arrivalLatchActive = false;
-      pendingUnlockPulse = false;
       updateBottomCharge(bottomCharge + deltaPx / distancePx);
-      if (bottomCharge <= BOTTOM_ARRIVAL_CAP + 0.005) {
+      if (bottomCharge < BOTTOM_BRAKE_END) {
+        bottomArmed = false;
         bottomUi?.wrap?.classList.remove('kv-armed');
       }
       if (bottomCharge <= 0) {
