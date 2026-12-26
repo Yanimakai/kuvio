@@ -16,6 +16,9 @@
   const TOUCH_DECISION_PX = 14;
   const TOUCH_PULL_DEADZONE_PX = 34;
   const TOUCH_PULL_CHARGE_PX = 120;
+  const BOTTOM_ARRIVAL_DAMP_MS = 280;
+  const BOTTOM_REF_SPEED_PER_SEC = 0.35;
+  const BOTTOM_MAX_CHARGE_PER_SEC = 0.68;
 
   const NON_READER_HOSTS =
     /(?:^|\.)(youtube\.com|youtu\.be|netflix\.com|disneyplus\.com|primevideo\.com|crunchyroll\.com|animationdigitalnetwork\.|hidive\.|max\.com|hbomax\.|tv\.apple\.com|paramountplus\.|canalplus\.|arte\.tv|france\.tv|stremio\.|plex\.tv|viki\.com|m6\.fr|6play\.fr|tf1\.fr|hulu\.com|peacocktv\.com|tubitv\.com|pluto\.tv|bilibili\.tv|wcostream\.|wcofun\.|wco\.tv|kickassanime\.|allanime\.|molotov\.tv|reanime\.|twitch\.tv|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|reddit\.com|discord\.com|github\.com|gitlab\.com|stackoverflow\.com|google\.|bing\.com|amazon\.|ebay\.|wikipedia\.org|deeplol\.gg|op\.gg|u\.gg|anime-sama\.|voiranime\.|hianime\.|aniwatch\.|miruro\.|animepahe\.|franime\.|kaido\.|movix\.|coflix\.|imdb\.com|anilist\.co|myanimelist\.net|allocine\.fr|senscritique\.com|letterboxd\.com|trakt\.tv|themoviedb\.org|novelupdates\.com|mangaupdates\.com|goodreads\.com|fandom\.com)$/i;
@@ -42,6 +45,8 @@
   let dismissMenuOpen = false;
   let bottomPaused = false;
   let bottomCharge = 0;
+  let bottomAppearedAt = 0;
+  let lastChargeStepAt = 0;
   let navigatingUntil = 0;
   let navResetTimer = null;
   let lastScrollY = 0;
@@ -752,6 +757,8 @@
   function clearBingePill() {
     cancelAutoCharge();
     bottomCharge = 0;
+    bottomAppearedAt = 0;
+    lastChargeStepAt = 0;
     bottomPaused = false;
     dismissMenuOpen = false;
     activeNextTarget = null;
@@ -1413,6 +1420,9 @@
     activeNextTarget = target;
     if (bottomUi) return bottomUi;
 
+    bottomAppearedAt = performance.now();
+    lastChargeStepAt = 0;
+
     const host = document.createElement('div');
     host.id = 'kuvio-binge-flow-host';
     const shadow = host.attachShadow({ mode: 'closed' });
@@ -1848,7 +1858,7 @@
     restoreHost = host;
   }
 
-  function applyBottomChargeDelta(deltaPx, distancePx = CHARGE_DISTANCE_PX) {
+  function applyBottomChargeDelta(deltaPx, distancePx = CHARGE_DISTANCE_PX, { bypassRateLimit = false } = {}) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
     if (Date.now() < navigatingUntil || bottomPaused || dismissMenuOpen) return;
     if (dismissedForUrl === window.location.href) return;
@@ -1862,13 +1872,36 @@
       }
       if (!target) return;
       ensureBottomButton(target);
-      updateBottomCharge(bottomCharge + deltaPx / distancePx);
+      const rawDelta = deltaPx / distancePx;
+      let effectiveDelta;
+      if (bypassRateLimit) {
+        effectiveDelta = rawDelta;
+      } else {
+        const now = performance.now();
+        if (!lastChargeStepAt) {
+          effectiveDelta = Math.min(rawDelta, 0.06);
+          lastChargeStepAt = now;
+        } else {
+          const dtSec = Math.max(0.008, Math.min(0.25, (now - lastChargeStepAt) / 1000));
+          lastChargeStepAt = now;
+          const rawRate = rawDelta / dtSec;
+          const compressedRate =
+            rawRate <= BOTTOM_REF_SPEED_PER_SEC
+              ? rawRate
+              : BOTTOM_REF_SPEED_PER_SEC * Math.sqrt(rawRate / BOTTOM_REF_SPEED_PER_SEC);
+          const cappedRate = Math.min(BOTTOM_MAX_CHARGE_PER_SEC, compressedRate);
+          const dampFactor = now - bottomAppearedAt < BOTTOM_ARRIVAL_DAMP_MS ? 0.25 : 1;
+          effectiveDelta = Math.min(rawDelta, cappedRate * dtSec * dampFactor);
+        }
+      }
+      updateBottomCharge(bottomCharge + effectiveDelta);
       if (bottomCharge >= 1) {
         navigateToNext();
       }
     } else if (deltaPx < 0) {
       if (!bottomUi) return;
       cancelAutoCharge();
+      lastChargeStepAt = 0;
       updateBottomCharge(bottomCharge + deltaPx / distancePx);
       if (bottomCharge <= 0) {
         clearBingePill();
@@ -2111,11 +2144,11 @@
       }
       if (getScrollMetrics().remaining <= 4 && isAtChapterEnd()) {
         if (e.key === 'ArrowDown') {
-          applyBottomChargeDelta(120);
+          applyBottomChargeDelta(120, CHARGE_DISTANCE_PX, { bypassRateLimit: true });
           return;
         }
         if (e.key === 'PageDown' || e.key === ' ') {
-          applyBottomChargeDelta(240);
+          applyBottomChargeDelta(240, CHARGE_DISTANCE_PX, { bypassRateLimit: true });
           return;
         }
       }

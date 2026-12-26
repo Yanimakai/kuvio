@@ -5,6 +5,9 @@
   const MAX_SPEED = 16.0;
   const STEP = 0.1;
   const ACTIVE_FLASH_MS = 1800;
+  const SHORT_VIDEO_SEC = 60;
+  const QUIET_DEFAULT_HOSTS =
+    /(?:^|\.)(x\.com|twitter\.com|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|reddit\.com|bsky\.app|linkedin\.com|pinterest\.com|snapchat\.com|tumblr\.com|discord\.com|twitch\.tv|kick\.com|9gag\.com|imgur\.com|giphy\.com|tenor\.com)$/i;
 
   const VSC_I18N = {
     en: { slower: 'Slower (-0.1×)', faster: 'Faster (+0.1×)', reset: 'Toggle 1.0× (Alt + R)', hide: 'Hide (Alt + V)', show: 'Show speed controller (Alt + V)', skip: 'Skip +{s}s (Alt + Shift + →)' },
@@ -25,7 +28,7 @@
   let skipIntroSeconds = 85;
   let ignoredDomains = [];
   let currentLang = 'en';
-  let hiddenByUser = false;
+  let userVisibilityOverride = null; // null | 'hidden' | 'shown'
   let activeVideo = null;
   let userSelectedSpeed = (() => {
     try {
@@ -51,6 +54,44 @@
     if (!ignoredDomains.length) return false;
     const host = (window.location.hostname || '').toLowerCase().replace(/^www\./, '');
     return ignoredDomains.some((d) => host === d || host.endsWith(`.${d}`));
+  }
+
+  function isQuietUrl(hostname, pathname) {
+    const h = String(hostname || '').toLowerCase();
+    if (QUIET_DEFAULT_HOSTS.test(h)) return true;
+    if (/(?:^|\.)youtube\.com$/i.test(h) && /^\/shorts(?:\/|$)/i.test(String(pathname || ''))) {
+      return true;
+    }
+    return false;
+  }
+
+  function isQuietContextHost() {
+    if (isQuietUrl(window.location.hostname, window.location.pathname)) return true;
+    if (window !== window.top && document.referrer) {
+      try {
+        const ref = new URL(document.referrer);
+        if (isQuietUrl(ref.hostname, ref.pathname)) return true;
+      } catch {
+        // Silencieux
+      }
+    }
+    return false;
+  }
+
+  function shouldAutoHideForVideo(vid) {
+    if (isQuietContextHost()) return true;
+    if (vid instanceof HTMLVideoElement) {
+      const dur = Number(vid.duration);
+      if (vid.loop && (vid.muted || !Number.isFinite(dur) || dur < 90)) return true;
+      if (Number.isFinite(dur) && dur > 0 && dur < SHORT_VIDEO_SEC) return true;
+    }
+    return false;
+  }
+
+  function isEffectivelyHidden(vid = activeVideo) {
+    if (userVisibilityOverride === 'hidden') return true;
+    if (userVisibilityOverride === 'shown') return false;
+    return shouldAutoHideForVideo(vid);
   }
 
   function clampSkipSeconds(val) {
@@ -208,12 +249,13 @@
       return;
     }
     dockHost.style.display = 'block';
+    const hidden = isEffectivelyHidden(activeVideo);
     if (dockEl) {
-      dockEl.classList.toggle('is-hidden-peek', hiddenByUser);
+      dockEl.classList.toggle('is-hidden-peek', hidden);
     }
     if (speedBtn) {
       const l = labels();
-      speedBtn.title = hiddenByUser ? (l.show || VSC_I18N.en.show) : l.reset;
+      speedBtn.title = hidden ? (l.show || VSC_I18N.en.show) : l.reset;
     }
     const top = Math.max(8, Math.min(window.innerHeight - 44, rect.top + 12));
     const left = Math.max(8, Math.min(window.innerWidth - 80, rect.left + 12));
@@ -276,7 +318,7 @@
     const hide = dockEl.querySelector('.mt-vsc-hide');
     if (minus) minus.title = l.slower;
     if (plus) plus.title = l.faster;
-    if (speedBtn) speedBtn.title = hiddenByUser ? (l.show || VSC_I18N.en.show) : l.reset;
+    if (speedBtn) speedBtn.title = isEffectivelyHidden(activeVideo) ? (l.show || VSC_I18N.en.show) : l.reset;
     if (hide) hide.title = l.hide;
     if (skipBtn) {
       skipBtn.textContent = `+${skipIntroSeconds}s`;
@@ -411,6 +453,11 @@
       .mt-vsc.is-hidden-peek .mt-vsc-extra {
         display: none !important;
       }
+      @media (hover: none) {
+        .mt-vsc.is-hidden-peek {
+          pointer-events: none;
+        }
+      }
       .mt-vsc.is-hidden-peek:hover,
       .mt-vsc.is-hidden-peek:focus-within {
         opacity: 0.94;
@@ -492,8 +539,8 @@
     speedBtn.className = 'mt-vsc-speed';
     speedBtn.textContent = '1.0×';
     speedBtn.addEventListener('click', () => {
-      if (hiddenByUser) {
-        hiddenByUser = false;
+      if (isEffectivelyHidden(activeVideo)) {
+        userVisibilityOverride = 'shown';
         updatePosition();
         flashActive();
         return;
@@ -521,7 +568,7 @@
     btnHide.className = 'mt-vsc-btn mt-vsc-hide';
     btnHide.appendChild(createSvgIcon('close'));
     btnHide.addEventListener('click', () => {
-      hiddenByUser = true;
+      userVisibilityOverride = 'hidden';
       updatePosition();
     });
 
@@ -553,7 +600,7 @@
     if (!vid || !(vid instanceof HTMLVideoElement)) return;
     if (activeVideo !== vid) {
       activeVideo = vid;
-      if (userSelectedSpeed !== null) {
+      if (userSelectedSpeed !== null && !shouldAutoHideForVideo(vid)) {
         applySpeed(userSelectedSpeed, { remember: false, flash: false });
       }
     }
@@ -562,8 +609,11 @@
       vid.addEventListener('ratechange', () => {
         if (vid === activeVideo) updateSpeedUI();
       });
+      vid.addEventListener('durationchange', () => {
+        if (vid === activeVideo) updatePosition();
+      });
       vid.addEventListener('loadedmetadata', () => {
-        if (vid === activeVideo && userSelectedSpeed !== null) {
+        if (vid === activeVideo && userSelectedSpeed !== null && !shouldAutoHideForVideo(vid)) {
           applySpeed(userSelectedSpeed, { remember: false, flash: false });
         }
         schedulePositionUpdate();
@@ -635,15 +685,16 @@
     }
     if (e.code === 'KeyV') {
       e.preventDefault();
-      hiddenByUser = !hiddenByUser;
+      const nowHidden = !isEffectivelyHidden(activeVideo);
+      userVisibilityOverride = nowHidden ? 'hidden' : 'shown';
       updatePosition();
-      if (!hiddenByUser) flashActive();
+      if (!nowHidden) flashActive();
       return;
     }
     if (e.code === 'KeyR') {
       e.preventDefault();
-      if (hiddenByUser) {
-        hiddenByUser = false;
+      if (isEffectivelyHidden(activeVideo)) {
+        userVisibilityOverride = 'shown';
         updatePosition();
       }
       toggleDefaultSpeed();
@@ -651,8 +702,8 @@
     }
     if ((e.shiftKey && e.code === 'ArrowUp') || e.code === 'BracketRight') {
       e.preventDefault();
-      if (hiddenByUser) {
-        hiddenByUser = false;
+      if (isEffectivelyHidden(activeVideo)) {
+        userVisibilityOverride = 'shown';
         updatePosition();
       }
       applySpeed(roundSpeed(activeVideo.playbackRate) + STEP);
@@ -660,8 +711,8 @@
     }
     if ((e.shiftKey && e.code === 'ArrowDown') || e.code === 'BracketLeft') {
       e.preventDefault();
-      if (hiddenByUser) {
-        hiddenByUser = false;
+      if (isEffectivelyHidden(activeVideo)) {
+        userVisibilityOverride = 'shown';
         updatePosition();
       }
       applySpeed(roundSpeed(activeVideo.playbackRate) - STEP);
@@ -688,7 +739,7 @@
       if (!enabled || nowIgnored) {
         if (dockHost) dockHost.style.display = 'none';
       } else {
-        hiddenByUser = false;
+        userVisibilityOverride = null;
         scanForVideo();
       }
     }
