@@ -1,7 +1,7 @@
 // Kuvio Studio Web - Centralized Store & External Links Config
 // Update chromeStore and firefoxStore as soon as store reviews are approved.
 export const KUVIO_CONFIG = {
-  version: '1.3.2',
+  version: '1.3.3',
   links: {
     chromeStore: 'https://chromewebstore.google.com/detail/apkkickolefmcojahompepmfmnoiidej',
     firefoxStore: 'https://addons.mozilla.org/firefox/addon/kuvio/',

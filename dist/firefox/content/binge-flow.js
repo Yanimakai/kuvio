@@ -46,6 +46,7 @@
   let lastScrollY = 0;
   let lastWheelAt = 0;
   let lastTouchAt = 0;
+  let lastTouchOverscrollAt = 0;
   let lastTouchX = null;
   let lastTouchY = null;
   let autoChargeRaf = null;
@@ -164,7 +165,7 @@
           for (const d of checkRoot.querySelectorAll('div')) {
             if (d.closest(NON_PANEL_SEL) || d.contains(lastLoaded.el)) continue;
             const dr = d.getBoundingClientRect();
-            if (dr.top >= lastBottom - 40 && dr.height >= 400 && (d.textContent || '').trim().length < 20) {
+            if (dr.top >= lastBottom - 40 && dr.height >= Math.max(1200, window.innerHeight * 1.4) && (d.textContent || '').trim().length < 20) {
               return false;
             }
           }
@@ -212,7 +213,7 @@
     if (globalThis.__KUVIO_VIDEO_ACTIVE__ === window.location.href) return false;
     if (NON_READER_HOSTS.test(window.location.hostname)) return false;
     const url = window.location.href.toLowerCase();
-    if (/(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|lecture|\/read\/|\/novel\/|\/volume[-_/]?\d+|\/tome[-_/]?\d+)/i.test(url)) {
+    if (/(chapter|chapitre|cap[íi]tulo|kapitel|capitolo|ch[-_/]?\d+|episode[-_]?no=\d+|lecture|\/read\/|\/novel\/|\/volume[-_/]?\d+|\/tome[-_/]?\d+)/i.test(url)) {
       return true;
     }
     if (/\/(?:webtoons?|manhwa|manhua|manga|comics?|chapters?|chapitres?|episodes?)\/[^/]+\/\d+(?:\.\d+)?\/?(?:[?#].*)?$/i.test(url)) {
@@ -1833,8 +1834,8 @@
         const m = getScrollMetrics();
         const dy = m.y - lastScrollY;
         lastScrollY = m.y;
-        if (dy !== 0 && Date.now() - lastWheelAt >= 80 && Date.now() - lastTouchAt >= 120) {
-          const dist = Date.now() - lastTouchAt < 2500 ? TOUCH_CHARGE_DISTANCE_PX : CHARGE_DISTANCE_PX;
+        if (dy !== 0 && Date.now() - lastWheelAt >= 80 && Date.now() - lastTouchOverscrollAt >= 120) {
+          const dist = Date.now() - lastTouchAt < 4000 ? TOUCH_CHARGE_DISTANCE_PX : CHARGE_DISTANCE_PX;
           applyBottomChargeDelta(Math.max(-240, Math.min(240, dy)), dist);
         }
       },
@@ -1908,9 +1909,9 @@
           if (bottomTouchAxis === 'horizontal') return;
           if (dy !== 0 && (bottomTouchAxis === 'vertical' || Math.abs(dy) >= dx)) {
             const clampedDy = Math.max(-180, Math.min(180, dy));
-            if (clampedDy > 0 && isAtChapterEnd()) {
+            const sm = getScrollMetrics();
+            if (clampedDy > 0 && isAtChapterEnd() && sm.remaining <= 72) {
               if (
-                getScrollMetrics().remaining <= 72 &&
                 !bottomPaused &&
                 !dismissMenuOpen &&
                 dismissedForUrl !== window.location.href &&
@@ -1919,8 +1920,10 @@
               ) {
                 e.preventDefault();
               }
+              lastTouchOverscrollAt = Date.now();
               applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX);
-            } else if (clampedDy < 0 && bottomUi) {
+            } else if (clampedDy < 0 && bottomUi && sm.y <= 2) {
+              lastTouchOverscrollAt = Date.now();
               applyBottomChargeDelta(clampedDy, TOUCH_CHARGE_DISTANCE_PX);
             }
           }
