@@ -145,7 +145,7 @@ export const STRINGS = {
     footerCopy: '© 2026 Yanimakai · All Rights Reserved',
 
     modalReviewTitle: 'Validation sur les stores en cours',
-    modalReviewBody: 'Kuvio v1.3.5 est en cours de validation sur le Chrome Web Store et Firefox Add-ons. Les boutons directs seront actifs dès validation. En attendant, retrouve le projet sur GitHub.',
+    modalReviewBody: 'Kuvio v1.3.6 est en cours de validation sur le Chrome Web Store et Firefox Add-ons. Les boutons directs seront actifs dès validation. En attendant, retrouve le projet sur GitHub.',
     modalReviewGithub: 'Ouvrir sur GitHub',
     modalReviewClose: 'Fermer',
 
@@ -299,7 +299,7 @@ export const STRINGS = {
     footerCopy: '© 2026 Yanimakai · All Rights Reserved',
 
     modalReviewTitle: 'Store review in progress',
-    modalReviewBody: 'Kuvio v1.3.5 is currently in review on the Chrome Web Store and Firefox Add-ons. Direct install buttons will go live once approved. Meanwhile, check out the project on GitHub.',
+    modalReviewBody: 'Kuvio v1.3.6 is currently in review on the Chrome Web Store and Firefox Add-ons. Direct install buttons will go live once approved. Meanwhile, check out the project on GitHub.',
     modalReviewGithub: 'View on GitHub',
     modalReviewClose: 'Close',
 
