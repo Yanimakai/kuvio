@@ -12,6 +12,7 @@
   const CARRY_KEY = 'kuvio_binge_carry_v1';
   const PREV_HISTORY_KEY = 'kuvio_binge_prev_v1';
   const CHARGE_DISTANCE_PX = 750;
+  const WHEEL_NOTCH_DISTANCE_PX = 480;
   const TOUCH_CHARGE_DISTANCE_PX = 250;
   const TOUCH_DECISION_PX = 14;
   const TOUCH_PULL_DEADZONE_PX = 34;
@@ -56,6 +57,7 @@
   let navResetTimer = null;
   let lastScrollY = 0;
   let lastWheelAt = 0;
+  let prevWheelEventAt = 0;
   let lastTouchAt = 0;
   let lastTouchOverscrollAt = 0;
   let lastTouchX = null;
@@ -1932,7 +1934,7 @@
   function applyBottomChargeDelta(
     deltaPx,
     distancePx = CHARGE_DISTANCE_PX,
-    { bypassRateLimit = false, source = 'other' } = {}
+    { bypassRateLimit = false, source = 'other', isNotch = false } = {}
   ) {
     if (!deltaPx || !enabled || document.hidden || isTypingInField(document.activeElement)) return;
     if (Date.now() < navigatingUntil || bottomPaused || dismissMenuOpen) return;
@@ -1964,7 +1966,8 @@
         lastChargeStepAt = now;
         const rawRate = rawDelta / dtSec;
         if (bottomCharge < BOTTOM_BRAKE_END) {
-          const rate = Math.min(BOTTOM_BRAKE_MAX_PER_SEC, rawRate);
+          const brakeMax = isNotch ? 0.85 : BOTTOM_BRAKE_MAX_PER_SEC;
+          const rate = Math.min(brakeMax, rawRate);
           effectiveDelta = Math.min(rawDelta, rate * dtSec);
         } else {
           const compressedRate =
@@ -2118,7 +2121,17 @@
         else if (e.deltaMode === 2) dy *= 400;
         dy = Math.max(-240, Math.min(240, dy));
         lastWheelAt = Date.now();
-        applyBottomChargeDelta(dy, CHARGE_DISTANCE_PX, { source: 'wheel' });
+        const nowPerf = performance.now();
+        const wheelGapMs = prevWheelEventAt > 0 ? nowPerf - prevWheelEventAt : Infinity;
+        prevWheelEventAt = nowPerf;
+        const rawAbsY = Math.abs(Number(e.deltaY) || 0);
+        const isWheelNotch =
+          wheelGapMs >= 65 &&
+          (e.deltaMode === 1 || (e.deltaMode === 0 && (Number(e.deltaX) || 0) === 0 && rawAbsY >= 80));
+        applyBottomChargeDelta(dy, isWheelNotch ? WHEEL_NOTCH_DISTANCE_PX : CHARGE_DISTANCE_PX, {
+          source: 'wheel',
+          isNotch: isWheelNotch,
+        });
       },
       { passive: true, capture: true }
     );
