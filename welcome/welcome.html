@@ -11,25 +11,47 @@
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none">
-          <path d="M6 3.75A1.75 1.75 0 0 1 7.75 2h8.5A1.75 1.75 0 0 1 18 3.75v17.2a.6.6 0 0 1-.96.48L12 17.65l-5.04 3.78A.6.6 0 0 1 6 20.95V3.75Z" fill="#f5b841" fill-opacity="0.18" stroke="#f5b841" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M9.5 7.5h5" stroke="#f5b841" stroke-width="1.7" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="brand-gold" x1="6" y1="2" x2="18" y2="22" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#fcd34d"/>
+              <stop offset="1" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <path d="M6 3.75A1.75 1.75 0 0 1 7.75 2h8.5A1.75 1.75 0 0 1 18 3.75v17.2a.6.6 0 0 1-.96.48L12 17.65l-5.04 3.78A.6.6 0 0 1 6 20.95V3.75Z" fill="url(#brand-gold)" fill-opacity="0.22" stroke="url(#brand-gold)" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M9.5 7.5h5" stroke="url(#brand-gold)" stroke-width="1.7" stroke-linecap="round"/>
         </svg>
       </span>
       <span class="brand-name">Kuvio</span>
     </div>
 
     <div class="top-controls">
-      <label class="control-group" for="welcome-theme">
-        <span id="lbl-theme">Theme</span>
-        <select id="welcome-theme">
+      <label class="control-group select-pill" for="welcome-theme">
+        <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/>
+        </svg>
+        <span id="lbl-theme" class="sr-only">Theme</span>
+        <select id="welcome-theme" aria-label="Theme">
           <option value="dark">Dark</option>
           <option value="light">Light</option>
           <option value="auto">System</option>
         </select>
+        <svg class="pill-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
       </label>
-      <label class="control-group" for="welcome-lang">
-        <span id="lbl-lang">Language</span>
-        <select id="welcome-lang"></select>
+
+      <label class="control-group select-pill" for="welcome-lang">
+        <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3 12h18"/>
+          <path d="M12 3a14.5 14.5 0 0 1 0 18 14.5 14.5 0 0 1 0-18"/>
+        </svg>
+        <span id="lbl-lang" class="sr-only">Language</span>
+        <select id="welcome-lang" aria-label="Language"></select>
+        <svg class="pill-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
       </label>
     </div>
   </header>
@@ -41,116 +63,133 @@
         <p id="w-subtitle" class="subtitle">You can change this anytime in settings.</p>
       </div>
 
-      <div class="cat-toolbar">
-        <span id="w-selected-count" class="selected-count">Pick at least one category</span>
-        <button id="btn-toggle-all" class="btn-ghost-link" type="button">Select all</button>
-      </div>
+      <div class="picker-block">
+        <div class="cat-toolbar">
+          <div class="selection-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="w-selected-count" class="selected-count">Pick at least one category</span>
+          </div>
+          <button id="btn-toggle-all" class="btn-ghost-link" type="button">Select all</button>
+        </div>
 
-      <div id="welcome-categories" class="cat-grid" role="group" aria-labelledby="w-title">
-        <label class="cat-tile">
-          <input type="checkbox" value="manga" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catManga">Manga</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+        <div id="welcome-categories" class="cat-grid" role="group" aria-labelledby="w-title">
+          <label class="cat-tile" data-cat="manga">
+            <input type="checkbox" value="manga" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catManga">Manga</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="manhwa" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="6" y1="8" x2="18" y2="8"/><line x1="6" y1="15" x2="18" y2="15"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catManhwa">Manhwa</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="manhwa">
+            <input type="checkbox" value="manhwa" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="6" y1="8" x2="18" y2="8"/><line x1="6" y1="15" x2="18" y2="15"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catManhwa">Manhwa</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="manhua" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catManhua">Manhua</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="manhua">
+            <input type="checkbox" value="manhua" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catManhua">Manhua</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="ln" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catLn">Light Novel</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="ln">
+            <input type="checkbox" value="ln" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catLn">Light Novel</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="book" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14.5"/><path d="M4 19.5a2.5 2.5 0 0 1 2.5-2.5H20"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="13" y2="12"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catBook">Books / Comics</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="book">
+            <input type="checkbox" value="book" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14.5"/><path d="M4 19.5a2.5 2.5 0 0 1 2.5-2.5H20"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="13" y2="12"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catBook">Books / Comics</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="anime" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><polygon points="10 8 16 11 10 14 10 8"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catAnime">Anime</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="anime">
+            <input type="checkbox" value="anime" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><polygon points="10 8 16 11 10 14 10 8"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catAnime">Anime</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="series" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catSeries">Series</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="series">
+            <input type="checkbox" value="series" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catSeries">Series</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="movie" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 12h20"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catMovie">Movies</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="movie">
+            <input type="checkbox" value="movie" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 12h20"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catMovie">Movies</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
 
-        <label class="cat-tile">
-          <input type="checkbox" value="youtube" />
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
-          </span>
-          <span class="tile-label" data-i18n="catYoutube">YouTube</span>
-          <span class="tile-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-        </label>
+          <label class="cat-tile" data-cat="youtube">
+            <input type="checkbox" value="youtube" />
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+            </span>
+            <span class="tile-label" data-i18n="catYoutube">YouTube</span>
+            <span class="tile-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
+        </div>
       </div>
 
       <div class="card-footer">
-        <button id="btn-start" class="btn-primary" type="button" disabled>Get started</button>
+        <button id="btn-start" class="btn-primary" type="button" disabled>
+          <span id="btn-start-label">Get started</span>
+          <svg class="cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+            <polyline points="13 6 19 12 13 18"/>
+          </svg>
+        </button>
         <p id="w-next-hint" class="next-hint">Open any chapter or episode on your usual site. Kuvio handles the rest.</p>
-        <p id="w-pin-tip" class="pin-tip"></p>
+        <div class="footer-divider" aria-hidden="true"></div>
+        <div class="pin-tip-row">
+          <svg class="pin-tip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/>
+          </svg>
+          <p id="w-pin-tip" class="pin-tip"></p>
+        </div>
       </div>
     </section>
   </main>

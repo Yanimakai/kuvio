@@ -6,7 +6,9 @@ const themeSelect = document.getElementById('welcome-theme');
 const catContainer = document.getElementById('welcome-categories');
 const btnToggleAll = document.getElementById('btn-toggle-all');
 const selectedCountEl = document.getElementById('w-selected-count');
+const selectionStatusEl = selectedCountEl?.closest('.selection-status');
 const btnStart = document.getElementById('btn-start');
+const btnStartLabel = document.getElementById('btn-start-label');
 
 const IS_FIREFOX = /\bFirefox\//i.test(navigator.userAgent);
 const BROWSER_NAME = IS_FIREFOX ? 'Firefox' : 'Chrome';
@@ -274,6 +276,7 @@ function syncSelectionUI() {
       checkedCount > 0 ? c.selectedCount.replace('{n}', String(checkedCount)) : c.pickOne;
     selectedCountEl.classList.toggle('has-selection', checkedCount > 0);
   }
+  selectionStatusEl?.classList.toggle('has-selection', checkedCount > 0);
 
   if (btnToggleAll) {
     btnToggleAll.textContent = checkedCount === all.length ? c.clearAll : c.selectAll;
@@ -302,7 +305,11 @@ function applyWelcomeLanguage(lang) {
 
   setText('lbl-lang', c.lang);
   setText('lbl-theme', c.theme);
+  if (langSelect) {
+    langSelect.setAttribute('aria-label', c.lang);
+  }
   if (themeSelect) {
+    themeSelect.setAttribute('aria-label', c.theme);
     themeSelect.options[0].textContent = c.themeDark;
     themeSelect.options[1].textContent = c.themeLight;
     themeSelect.options[2].textContent = c.themeAuto;
@@ -312,7 +319,7 @@ function applyWelcomeLanguage(lang) {
   setText('w-subtitle', c.subtitle);
   setText('w-next-hint', c.nextHint);
   renderRichText(document.getElementById('w-pin-tip'), c.pinTip);
-  if (btnStart) btnStart.textContent = c.cta;
+  if (btnStartLabel) btnStartLabel.textContent = c.cta;
 
   syncSelectionUI();
 }
@@ -391,7 +398,8 @@ async function init() {
       onboardingDone: true,
     });
     const c = WELCOME_COPY[currentLang] || WELCOME_COPY.en;
-    btnStart.textContent = c.savedNotice;
+    btnStart.classList.add('is-saved');
+    if (btnStartLabel) btnStartLabel.textContent = c.savedNotice;
     setTimeout(() => {
       window.close();
     }, 180);
